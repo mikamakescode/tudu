@@ -1,0 +1,13 @@
+{
+  "name": "TUDU",
+  "short_name": "TUDU",
+  "description": "Plan your days, weeks, tasks and projects.",
+  "start_url": "./#/today",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f7fb",
+  "theme_color": "#4f46e5",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

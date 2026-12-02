@@ -1,0 +1,12 @@
+services:
+  tudu:
+    build: .
+    container_name: tudu
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      # Set this in a .env file next to this one: TUDU_PASSWORD=something-long
+      TUDU_PASSWORD: ${TUDU_PASSWORD:?Set TUDU_PASSWORD in .env}
+    volumes:
+      - ./data:/data
