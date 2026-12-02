@@ -1,9 +1,15 @@
+import logging
+import shutil
 from collections.abc import Iterator
+from pathlib import Path
 
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
+from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
 from .config import settings
+
+log = logging.getLogger("tudu")
 
 engine = None
 
@@ -22,8 +28,64 @@ def init_engine(url: str | None = None):
         cur.execute("PRAGMA journal_mode=WAL")
         cur.close()
 
-    SQLModel.metadata.create_all(engine)
+    upgrade(engine)
     return engine
+
+
+def upgrade(engine: Engine) -> None:
+    """Create new tables and add new columns to existing ones, keeping all data.
+
+    SQLite can add columns in place, so an older database only gains the new
+    (empty) columns. A copy of the database file is kept before the first change.
+    """
+    existing = inspect(engine)
+    tables = set(existing.get_table_names())
+    missing: list[tuple[str, object]] = []
+    for table in SQLModel.metadata.sorted_tables:
+        if table.name not in tables:
+            continue
+        have = {c["name"] for c in existing.get_columns(table.name)}
+        missing += [(table.name, col) for col in table.columns if col.name not in have]
+
+    if missing:
+        _backup(engine)
+    with engine.begin() as conn:
+        for table_name, col in missing:
+            col_type = col.type.compile(engine.dialect)
+            sql = f'ALTER TABLE "{table_name}" ADD COLUMN "{col.name}" {col_type}'
+            default = _default_sql(col)
+            if default is not None:
+                sql += f" NOT NULL DEFAULT {default}" if not col.nullable else f" DEFAULT {default}"
+            log.info("Database upgrade: %s", sql)
+            conn.execute(text(sql))
+    SQLModel.metadata.create_all(engine)
+
+
+def _default_sql(col) -> str | None:
+    default = col.default.arg if col.default is not None else None
+    if callable(default):
+        return None
+    if isinstance(default, bool):
+        return "1" if default else "0"
+    if isinstance(default, (int, float)):
+        return str(default)
+    if isinstance(default, str):
+        return "'" + default.replace("'", "''") + "'"
+    # Non-null columns with no simple default still need one for existing rows.
+    return None if col.nullable else "0"
+
+
+def _backup(engine: Engine) -> None:
+    db_path = engine.url.database
+    if not db_path or db_path == ":memory:":
+        return
+    src = Path(db_path)
+    if src.exists():
+        dest = src.with_name(src.name + ".before-upgrade")
+        with engine.connect() as conn:
+            conn.exec_driver_sql("PRAGMA wal_checkpoint(TRUNCATE)")
+        shutil.copy2(src, dest)
+        log.info("Database upgrade: saved a copy at %s", dest)
 
 
 def get_session() -> Iterator[Session]:

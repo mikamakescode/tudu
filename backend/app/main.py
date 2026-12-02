@@ -1,23 +1,29 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db
+from . import db, push
 from .config import settings
 from .routes import api, public
 
 
-def create_app(database_url: str | None = None) -> FastAPI:
+def create_app(database_url: str | None = None, reminders: bool = True) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         if db.engine is None or database_url is not None:
             db.init_engine(database_url)
+        checker = asyncio.create_task(push.run_forever()) if reminders else None
         yield
+        if checker:
+            checker.cancel()
+            with suppress(asyncio.CancelledError):
+                await checker
 
-    app = FastAPI(title="TUDU", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="TUDU", version="0.2.0", lifespan=lifespan)
 
     if settings.cors_origins:
         app.add_middleware(
