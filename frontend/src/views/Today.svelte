@@ -1,5 +1,7 @@
 <script lang="ts">
   import { store } from '../lib/store.svelte'
+  import { calendar } from '../lib/calendar.svelte'
+  import EventList from '../lib/EventList.svelte'
   import { today, relativeLabel, parse, localDate, durationLabel } from '../lib/dates'
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
@@ -24,6 +26,12 @@
     return `${d} of ${total} done`
   })
 
+  const showEvents = $derived(calendar.configured && calendar.showInPlanner)
+  const appointments = $derived(showEvents ? calendar.eventsOn(t) : [])
+  $effect(() => {
+    if (showEvents) calendar.load(t, t)
+  })
+
   function moveOverdue() {
     for (const task of overdue) store.updateTask(task.id, { due_date: t })
   }
@@ -42,6 +50,12 @@
       </div>
     {/if}
   </header>
+
+  {#if appointments.length}
+    <section class="appointments" aria-label="Appointments today">
+      <EventList events={appointments} day={t} />
+    </section>
+  {/if}
 
   {#if overdue.length}
     <section>

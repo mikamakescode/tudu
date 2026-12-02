@@ -9,6 +9,11 @@ services:
     environment:
       # Set this in a .env file next to this one: TUDU_PASSWORD=something-long
       TUDU_PASSWORD: ${TUDU_PASSWORD:?Set TUDU_PASSWORD in .env}
+      # Optional: your Nextcloud calendar (see README, "Connect your Nextcloud calendar").
+      TUDU_CALDAV_URL: ${TUDU_CALDAV_URL:-}
+      TUDU_CALDAV_USER: ${TUDU_CALDAV_USER:-}
+      TUDU_CALDAV_PASSWORD: ${TUDU_CALDAV_PASSWORD:-}
+      TUDU_CALDAV_CALENDARS: ${TUDU_CALDAV_CALENDARS:-}
       # Trust X-Forwarded-* headers from the reverse proxy (Traefik etc.).
       FORWARDED_ALLOW_IPS: "*"
     volumes:

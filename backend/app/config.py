@@ -16,6 +16,15 @@ class Settings:
             o.strip() for o in os.environ.get("TUDU_CORS_ORIGINS", "").split(",") if o.strip()
         ]
 
+        # Nextcloud (or any CalDAV) calendar. Leave the address empty to hide the Calendar.
+        self.caldav_url = os.environ.get("TUDU_CALDAV_URL", "").strip()
+        self.caldav_user = os.environ.get("TUDU_CALDAV_USER", "").strip()
+        self.caldav_password = os.environ.get("TUDU_CALDAV_PASSWORD", "")
+        # Optional comma-separated list of calendar names to show; empty shows all.
+        self.caldav_calendars = [
+            c.strip() for c in os.environ.get("TUDU_CALDAV_CALENDARS", "").split(",") if c.strip()
+        ]
+
     @property
     def database_url(self) -> str:
         return f"sqlite:///{self.data_dir / 'tudu.db'}"

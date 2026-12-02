@@ -3,6 +3,7 @@
   import { logout } from '../lib/api'
   import { theme, HIGHLIGHTERS } from '../lib/theme.svelte'
   import { push } from '../lib/push.svelte'
+  import { calendar } from '../lib/calendar.svelte'
 
   async function doLogout() {
     await logout()
@@ -75,6 +76,34 @@
 </section>
 
 <section class="block">
+  <h2>Calendar</h2>
+  {#if !calendar.checked}
+    <p class="sub">Checking…</p>
+  {:else if !calendar.configured}
+    <p class="sub">
+      Not connected. To see your Nextcloud calendar, add your Nextcloud address, user name and an app password to the
+      server's <code>.env</code> file (see the README).
+    </p>
+  {:else if calendar.error}
+    <p class="sub danger-text">{calendar.error}</p>
+  {:else}
+    <p class="sub">
+      Connected to {calendar.calendars.length === 1 ? '1 calendar' : `${calendar.calendars.length} calendars`}:
+      {calendar.calendars.map((c) => c.name).join(', ')}.
+    </p>
+  {/if}
+  <label class="toggle">
+    <input
+      type="checkbox"
+      checked={calendar.showInPlanner}
+      onchange={(e) => calendar.setShowInPlanner(e.currentTarget.checked)}
+    />
+    Show appointments in Today and Week
+  </label>
+  <p class="sub">They're always in the Calendar view. Saved on this device.</p>
+</section>
+
+<section class="block">
   <h2>Light and dark</h2>
   <p class="sub">TUDU follows your device. Switch your phone or computer to dark mode and it turns dark too.</p>
 </section>
@@ -121,6 +150,16 @@
     border-color: var(--accent);
     box-shadow: 0 0 0 1px var(--accent);
     font-weight: 600;
+  }
+  .toggle input {
+    accent-color: var(--accent);
+  }
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    font-size: 15px;
   }
   .swatch {
     width: 26px;

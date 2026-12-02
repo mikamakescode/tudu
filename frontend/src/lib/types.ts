@@ -63,3 +63,46 @@ export type TaskInput = Partial<
     | 'time_spent_sec'
   >
 >
+
+export interface CalendarInfo {
+  name: string
+  url: string
+  color: string
+  writable: boolean
+}
+
+export interface CalendarStatus {
+  configured: boolean
+  calendars: CalendarInfo[]
+  error: string
+}
+
+/** An appointment from the calendar server. Times are ISO strings; all-day ends are exclusive dates. */
+export interface CalEvent {
+  id: string
+  href: string
+  etag: string
+  uid: string
+  recurring: boolean
+  occurrence: string | null
+  calendar: string
+  calendar_url: string
+  writable: boolean
+  color: string
+  title: string
+  start: string
+  end: string
+  all_day: boolean
+  location: string
+  description: string
+}
+
+export interface CalEventInput {
+  title: string
+  start: string
+  end: string
+  all_day: boolean
+  location: string
+  description: string
+  timezone?: string
+}

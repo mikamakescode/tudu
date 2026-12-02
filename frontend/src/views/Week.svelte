@@ -1,5 +1,7 @@
 <script lang="ts">
   import { store } from '../lib/store.svelte'
+  import { calendar } from '../lib/calendar.svelte'
+  import EventList from '../lib/EventList.svelte'
   import { addDays, today, weekStart, weekdayName, shortDate } from '../lib/dates'
   import { go } from '../lib/router.svelte'
   import TaskList from '../lib/TaskList.svelte'
@@ -19,6 +21,11 @@
     d.setDate(d.getDate() + 3) // Thursday of this week decides the year
     const jan4 = new Date(d.getFullYear(), 0, 4)
     return 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7)
+  })
+
+  const showEvents = $derived(calendar.configured && calendar.showInPlanner)
+  $effect(() => {
+    if (showEvents) calendar.load(start, end)
   })
 
   let over = $state<string | null>(null)
@@ -76,6 +83,7 @@
         <span class="date">{shortDate(d)}</span>
         {#if list.length}<span class="count">{list.filter((x) => !x.done).length}</span>{/if}
       </h2>
+      {#if showEvents}<EventList events={calendar.eventsOn(d)} day={d} compact />{/if}
       <QuickAdd due_date={d} placeholder="Add" compact />
       <TaskList tasks={list} showDate={false} draggable />
     </section>
