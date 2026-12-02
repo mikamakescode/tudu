@@ -1,0 +1,165 @@
+:root {
+  --bg: #f7f7fb;
+  --surface: #ffffff;
+  --surface-2: #f0f0f6;
+  --border: #e4e4ee;
+  --border-strong: #cfcfdc;
+  --text: #1c1c28;
+  --muted: #6b6b80;
+  --accent: #4f46e5;
+  --accent-strong: #4338ca;
+  --accent-soft: #eef0ff;
+  --danger: #dc2626;
+  --danger-soft: #fdecec;
+  --prio-1: #0ea5e9;
+  --prio-2: #f59e0b;
+  --prio-3: #ef4444;
+  --radius: 10px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111118;
+    --surface: #1a1a24;
+    --surface-2: #22222e;
+    --border: #2d2d3b;
+    --border-strong: #3d3d50;
+    --text: #ececf3;
+    --muted: #9a9ab0;
+    --accent: #818cf8;
+    --accent-strong: #a5b4fc;
+    --accent-soft: #262a4a;
+    --danger: #f87171;
+    --danger-soft: #3a1d22;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.view-head {
+  margin-bottom: 20px;
+}
+
+.sub {
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+
+main > section + section {
+  margin-top: 24px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.section-head h2 {
+  font-size: 14px;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.danger-text {
+  color: var(--danger) !important;
+}
+
+input:not([type='checkbox']),
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 9px 11px;
+  width: 100%;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+
+textarea {
+  resize: vertical;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  padding: 9px 16px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+button.ghost {
+  background: transparent;
+  border-color: var(--border-strong);
+}
+
+button.ghost:hover {
+  background: var(--surface-2);
+}
+
+button.danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+button.ghost.danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: transparent;
+}
+
+button.pill {
+  padding: 5px 10px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+
+button.small {
+  padding: 5px 10px;
+  font-size: 13px;
+}

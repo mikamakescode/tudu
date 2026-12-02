@@ -1,0 +1,95 @@
+<script lang="ts">
+  import { login, getServer } from './api'
+  import { store } from './store.svelte'
+
+  let password = $state('')
+  let server = $state(getServer())
+  let showServer = $state(!!getServer())
+  let error = $state('')
+  let busy = $state(false)
+
+  async function submit(e: SubmitEvent) {
+    e.preventDefault()
+    busy = true
+    error = ''
+    try {
+      await login(password, showServer ? server : '')
+      store.loggedIn = true
+      await store.refresh()
+    } catch (err) {
+      error = err instanceof Error ? err.message : 'Could not log in'
+    } finally {
+      busy = false
+    }
+  }
+</script>
+
+<main class="login">
+  <form onsubmit={submit}>
+    <img src="./icon.svg" alt="" width="56" height="56" />
+    <h1>TUDU</h1>
+    <p class="sub">Plan your days, weeks and projects.</p>
+    {#if showServer}
+      <label>
+        <span>Server address</span>
+        <input bind:value={server} placeholder="https://tudu.example.com" inputmode="url" autocomplete="url" />
+      </label>
+    {/if}
+    <label>
+      <span>Password</span>
+      <input type="password" bind:value={password} autocomplete="current-password" required />
+    </label>
+    {#if error}<p class="error">{error}</p>{/if}
+    <button class="primary" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
+    {#if !showServer}
+      <button type="button" class="link" onclick={() => (showServer = true)}>Use a different server</button>
+    {/if}
+  </form>
+</main>
+
+<style>
+  .login {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+  }
+  form {
+    width: min(360px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    text-align: center;
+  }
+  img {
+    margin: 0 auto;
+  }
+  h1 {
+    margin: 0;
+    font-size: 28px;
+    letter-spacing: 0.06em;
+  }
+  .sub {
+    margin: -8px 0 8px;
+    color: var(--muted);
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .error {
+    color: var(--danger);
+    margin: 0;
+  }
+  .link {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    font-size: 13px;
+    cursor: pointer;
+  }
+</style>
