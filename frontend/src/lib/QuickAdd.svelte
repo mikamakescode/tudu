@@ -1,5 +1,7 @@
 <script lang="ts">
   import { store } from './store.svelte'
+  import { parseQuick } from './quickparse'
+  import { HIGHLIGHTERS } from './theme.svelte'
 
   let {
     due_date = null,
@@ -16,7 +18,21 @@
     const t = title.trim()
     if (!t || busy) return
     busy = true
-    const ok = await store.addTask({ title: t, due_date, project_id })
+    const p = parseQuick(t)
+    const label_ids: number[] = []
+    for (const name of p.labels) {
+      const color = HIGHLIGHTERS[store.labels.length % HIGHLIGHTERS.length].color
+      const l = store.labels.find((x) => x.name.toLowerCase() === name.toLowerCase()) ?? (await store.addLabel(name, color))
+      if (l && !label_ids.includes(l.id)) label_ids.push(l.id)
+    }
+    const ok = await store.addTask({
+      title: p.title,
+      due_date,
+      project_id,
+      due_time: p.due_time ?? null,
+      duration_min: p.duration_min ?? null,
+      label_ids,
+    })
     busy = false
     if (ok) title = ''
   }
@@ -24,7 +40,13 @@
 
 <form class="quick" class:compact onsubmit={submit}>
   <span class="plus" aria-hidden="true">+</span>
-  <input bind:value={title} {placeholder} aria-label={placeholder} maxlength="500" />
+  <input
+    bind:value={title}
+    {placeholder}
+    aria-label={placeholder}
+    title="Shortcuts: 14:30 for a time, 30m or 1h for how long, #label"
+    maxlength="500"
+  />
 </form>
 
 <style>

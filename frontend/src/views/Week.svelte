@@ -11,7 +11,7 @@
   const start = $derived(weekStart(startParam ?? t))
   const days = $derived(Array.from({ length: 7 }, (_, i) => addDays(start, i)))
   const end = $derived(days[6])
-  const unscheduled = $derived(store.tasks.filter((x) => !x.done && !x.due_date))
+  const unscheduled = $derived(store.top.filter((x) => !x.done && !x.due_date))
   const range = $derived(`${shortDate(start)} to ${shortDate(end)}`)
   /** ISO week number, as printed in paper planners. */
   const weekNo = $derived.by(() => {
@@ -24,7 +24,7 @@
   let over = $state<string | null>(null)
 
   function tasksOn(d: string) {
-    return store.tasks.filter((x) => x.due_date === d)
+    return store.top.filter((x) => x.due_date === d)
   }
 
   function allow(e: DragEvent, key: string) {

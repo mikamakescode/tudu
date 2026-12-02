@@ -1,10 +1,22 @@
 from datetime import date, datetime, timezone
 
+from pydantic import field_serializer, field_validator
 from sqlmodel import Field, SQLModel
+
+RECURRENCES = ("daily", "weekdays", "weekly", "monthly", "yearly")
 
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def as_utc(dt: datetime | None) -> datetime | None:
+    """Times without a zone are taken to be UTC."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 # ---------- Projects ----------
@@ -39,46 +51,177 @@ class ProjectRead(ProjectBase):
     done_count: int = 0
 
 
+# ---------- Labels ----------
+
+class LabelBase(SQLModel):
+    name: str = Field(min_length=1, max_length=60)
+    color: str = Field(default="#ffe36e", max_length=20)
+
+
+class Label(LabelBase, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class LabelCreate(LabelBase):
+    pass
+
+
+class LabelUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    color: str | None = Field(default=None, max_length=20)
+
+
+class LabelRead(LabelBase):
+    id: int
+
+
+class TaskLabel(SQLModel, table=True):
+    task_id: int = Field(foreign_key="task.id", primary_key=True, ondelete="CASCADE")
+    label_id: int = Field(foreign_key="label.id", primary_key=True, ondelete="CASCADE")
+
+
 # ---------- Tasks ----------
 
-class TaskBase(SQLModel):
+def _check_time(v: str | None) -> str | None:
+    if v in (None, ""):
+        return None
+    try:
+        h, m = v.split(":")
+        if len(h) == 2 and len(m) == 2 and 0 <= int(h) < 24 and 0 <= int(m) < 60:
+            return v
+    except ValueError:
+        pass
+    raise ValueError("Time must look like HH:MM")
+
+
+def _check_recurrence(v: str | None) -> str | None:
+    if v in (None, ""):
+        return None
+    if v not in RECURRENCES:
+        raise ValueError(f"Repeat must be one of: {', '.join(RECURRENCES)}")
+    return v
+
+
+class TaskFields(SQLModel):
+    """Fields the person can set, shared by the table and the create/update bodies."""
+
     title: str = Field(min_length=1, max_length=500)
     notes: str = ""
     due_date: date | None = None
+    # Time of day on the due date, "HH:MM" in the person's local time.
+    due_time: str | None = Field(default=None, max_length=5)
+    # How long the task takes, in minutes.
+    duration_min: int | None = Field(default=None, ge=1, le=24 * 60)
     # 0 = none, 1 = low, 2 = medium, 3 = high
     priority: int = Field(default=0, ge=0, le=3)
     project_id: int | None = Field(default=None, foreign_key="project.id", ondelete="SET NULL")
+    # Subtasks point at their parent task.
+    parent_id: int | None = Field(default=None, foreign_key="task.id", ondelete="CASCADE")
     sort_order: float = 0
+    # Repeat rule: daily, weekdays, weekly, monthly, yearly, every `recur_every` periods.
+    recurrence: str | None = Field(default=None, max_length=20)
+    recur_every: int = Field(default=1, ge=1, le=365)
+    # When to send a reminder (UTC). The app works it out from the person's local time.
+    remind_at: datetime | None = None
+
+    @field_validator("due_time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+    @field_validator("recurrence")
+    @classmethod
+    def _v_rec(cls, v):
+        return _check_recurrence(v)
 
 
-class Task(TaskBase, table=True):
+class Task(TaskFields, table=True):
     id: int | None = Field(default=None, primary_key=True)
     done: bool = False
     done_at: datetime | None = None
+    reminder_sent_at: datetime | None = None
+    # Time tracking: seconds logged so far, and when the running timer started.
+    time_spent_sec: int = 0
+    timer_started_at: datetime | None = None
+    timer_alerted: bool = False
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
 
-class TaskCreate(TaskBase):
-    pass
+class TaskCreate(TaskFields):
+    label_ids: list[int] = []
 
 
 class TaskUpdate(SQLModel):
     title: str | None = Field(default=None, min_length=1, max_length=500)
     notes: str | None = None
     due_date: date | None = None
+    due_time: str | None = None
+    duration_min: int | None = Field(default=None, ge=1, le=24 * 60)
     priority: int | None = Field(default=None, ge=0, le=3)
     project_id: int | None = None
     sort_order: float | None = None
     done: bool | None = None
+    recurrence: str | None = None
+    recur_every: int | None = Field(default=None, ge=1, le=365)
+    remind_at: datetime | None = None
+    label_ids: list[int] | None = None
+    time_spent_sec: int | None = Field(default=None, ge=0)
+
+    @field_validator("due_time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+    @field_validator("recurrence")
+    @classmethod
+    def _v_rec(cls, v):
+        return _check_recurrence(v)
 
 
-class TaskRead(TaskBase):
+class TaskRead(TaskFields):
     id: int
     done: bool
     done_at: datetime | None
+    reminder_sent_at: datetime | None
+    time_spent_sec: int
+    timer_started_at: datetime | None
     created_at: datetime
     updated_at: datetime
+    label_ids: list[int] = []
+
+    @field_serializer(
+        "remind_at", "done_at", "reminder_sent_at", "timer_started_at", "created_at", "updated_at"
+    )
+    def _utc(self, dt: datetime | None) -> str | None:
+        # Always send times as UTC with a "Z" so every device reads them the same way.
+        if dt is None:
+            return None
+        return as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+# ---------- Push notifications ----------
+
+class PushSubscription(SQLModel, table=True):
+    endpoint: str = Field(primary_key=True)
+    p256dh: str
+    auth: str
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class PushKeys(SQLModel):
+    p256dh: str
+    auth: str
+
+
+class PushSubscribe(SQLModel):
+    endpoint: str = Field(max_length=2000)
+    keys: PushKeys
+
+
+class PushUnsubscribe(SQLModel):
+    endpoint: str
 
 
 # ---------- Auth ----------

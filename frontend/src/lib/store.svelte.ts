@@ -1,17 +1,36 @@
 import { api, AuthError, getToken } from './api'
-import type { Project, Task, TaskInput } from './types'
+import { daysBetween } from './dates'
+import type { Label, Project, Task, TaskInput } from './types'
 
 class Store {
   tasks = $state<Task[]>([])
   projects = $state<Project[]>([])
+  labels = $state<Label[]>([])
   loggedIn = $state(!!getToken())
   loaded = $state(false)
   error = $state('')
   /** Id of the task open in the editor, if any. */
   editing = $state<number | null>(null)
+  /** The quick-actions menu: which task, and the button it opened from. */
+  menu = $state<{ id: number; anchor: HTMLElement } | null>(null)
+
+  /** Tasks that aren't subtasks. Every list view shows these. */
+  top = $derived(this.tasks.filter((t) => t.parent_id == null))
+  /** The task whose timer is running, if any. */
+  timing = $derived(this.tasks.find((t) => t.timer_started_at))
 
   projectById(id: number | null | undefined): Project | undefined {
     return id == null ? undefined : this.projects.find((p) => p.id === id)
+  }
+
+  labelById(id: number): Label | undefined {
+    return this.labels.find((l) => l.id === id)
+  }
+
+  subtasksOf(id: number): Task[] {
+    return this.tasks
+      .filter((t) => t.parent_id === id)
+      .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
   }
 
   private fail(e: unknown) {
@@ -26,9 +45,10 @@ class Store {
   async refresh() {
     if (!this.loggedIn) return
     try {
-      const [tasks, projects] = await Promise.all([api.tasks(), api.projects()])
+      const [tasks, projects, labels] = await Promise.all([api.tasks(), api.projects(), api.labels()])
       this.tasks = tasks
       this.projects = projects
+      this.labels = labels
       this.loaded = true
       this.error = ''
     } catch (e) {
@@ -58,13 +78,29 @@ class Store {
   async updateTask(id: number, changes: TaskInput) {
     const before = this.tasks.find((t) => t.id === id)
     if (!before) return
+    changes = { ...changes }
+    // Moving a task to another day moves its reminder along with it.
+    if (
+      changes.due_date &&
+      before.due_date &&
+      before.remind_at &&
+      !('remind_at' in changes) &&
+      changes.due_date !== before.due_date
+    ) {
+      const shifted = new Date(before.remind_at)
+      shifted.setDate(shifted.getDate() + daysBetween(before.due_date, changes.due_date))
+      changes.remind_at = shifted.toISOString()
+    }
     // Optimistic: show the change right away, roll back if the server refuses.
     const snapshot = { ...before }
     Object.assign(before, changes)
+    if (changes.done) before.timer_started_at = null
     try {
       const saved = await api.updateTask(id, changes)
       Object.assign(before, saved)
-      if ('done' in changes || 'project_id' in changes) this.refreshProjects()
+      // Ticking off a repeating task makes its next copy on the server.
+      if (changes.done && snapshot.recurrence) await this.refresh()
+      else if ('done' in changes || 'project_id' in changes) this.refreshProjects()
     } catch (e) {
       Object.assign(before, snapshot)
       this.fail(e)
@@ -73,12 +109,35 @@ class Store {
 
   async deleteTask(id: number) {
     const prev = this.tasks
-    this.tasks = this.tasks.filter((t) => t.id !== id)
+    this.tasks = this.tasks.filter((t) => t.id !== id && t.parent_id !== id)
     try {
       await api.deleteTask(id)
       this.refreshProjects()
     } catch (e) {
       this.tasks = prev
+      this.fail(e)
+    }
+  }
+
+  private merge(saved: Task[]) {
+    for (const s of saved) {
+      const t = this.tasks.find((x) => x.id === s.id)
+      if (t) Object.assign(t, s)
+    }
+  }
+
+  async startTimer(id: number) {
+    try {
+      this.merge(await api.startTimer(id))
+    } catch (e) {
+      this.fail(e)
+    }
+  }
+
+  async stopTimer(id: number) {
+    try {
+      this.merge([await api.stopTimer(id)])
+    } catch (e) {
       this.fail(e)
     }
   }
@@ -110,17 +169,57 @@ class Store {
       this.fail(e)
     }
   }
+
+  async addLabel(name: string, color: string) {
+    try {
+      const l = await api.createLabel({ name, color })
+      this.labels = [...this.labels, l].sort((a, b) => a.name.localeCompare(b.name))
+      return l
+    } catch (e) {
+      this.fail(e)
+    }
+  }
+
+  async updateLabel(id: number, changes: Partial<Pick<Label, 'name' | 'color'>>) {
+    try {
+      const l = await api.updateLabel(id, changes)
+      this.labels = this.labels.map((x) => (x.id === id ? l : x)).sort((a, b) => a.name.localeCompare(b.name))
+    } catch (e) {
+      this.fail(e)
+    }
+  }
+
+  async deleteLabel(id: number) {
+    try {
+      await api.deleteLabel(id)
+      this.labels = this.labels.filter((l) => l.id !== id)
+      for (const t of this.tasks) t.label_ids = t.label_ids.filter((x) => x !== id)
+    } catch (e) {
+      this.fail(e)
+    }
+  }
 }
 
 export const store = new Store()
 
-/** Sort for display: open tasks first, then by priority (high first), then manual order, then age. */
+/**
+ * Sort for display: open tasks first, then tasks with a time in time order,
+ * then by priority (high first), then manual order, then age.
+ */
 export function sortTasks(list: Task[]): Task[] {
   return [...list].sort(
     (a, b) =>
       Number(a.done) - Number(b.done) ||
+      Number(!a.due_time) - Number(!b.due_time) ||
+      (a.due_time ?? '').localeCompare(b.due_time ?? '') ||
       b.priority - a.priority ||
       a.sort_order - b.sort_order ||
       a.id - b.id,
   )
+}
+
+/** Seconds logged on a task, including a timer that is running now. */
+export function spentSeconds(t: Task, nowMs = Date.now()): number {
+  const running = t.timer_started_at ? Math.max(0, (nowMs - Date.parse(t.timer_started_at)) / 1000) : 0
+  return t.time_spent_sec + running
 }

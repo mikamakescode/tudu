@@ -1,25 +1,36 @@
-from datetime import date
+from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import func
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from sqlalchemy import delete, func
 from sqlmodel import Session, col, select
 
 from .auth import check_password, new_token, require_auth
 from .db import get_session
 from .models import (
     AuthToken,
+    Label,
+    LabelCreate,
+    LabelRead,
+    LabelUpdate,
     LoginRequest,
     LoginResponse,
     Project,
     ProjectCreate,
     ProjectRead,
     ProjectUpdate,
+    PushSubscribe,
+    PushSubscription,
+    PushUnsubscribe,
     Task,
     TaskCreate,
+    TaskLabel,
     TaskRead,
     TaskUpdate,
+    as_utc,
     utcnow,
 )
+from .recurrence import next_due
+from . import push
 
 public = APIRouter(prefix="/api")
 api = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
@@ -53,7 +64,7 @@ def logout(token: AuthToken = Depends(require_auth), session: Session = Depends(
 def _project_read(session: Session, project: Project) -> ProjectRead:
     total, done = session.exec(
         select(func.count(Task.id), func.coalesce(func.sum(Task.done), 0)).where(
-            Task.project_id == project.id
+            Task.project_id == project.id, Task.parent_id == None  # noqa: E711
         )
     ).one()
     return ProjectRead(**project.model_dump(), task_count=total, done_count=int(done))
@@ -112,41 +123,156 @@ def delete_project(project_id: int, session: Session = Depends(get_session)):
     return Response(status_code=204)
 
 
+# ---------- Labels ----------
+
+@api.get("/labels", response_model=list[LabelRead])
+def list_labels(session: Session = Depends(get_session)):
+    return session.exec(select(Label).order_by(func.lower(Label.name))).all()
+
+
+@api.post("/labels", response_model=LabelRead, status_code=201)
+def create_label(body: LabelCreate, session: Session = Depends(get_session)):
+    label = Label.model_validate(body)
+    session.add(label)
+    session.commit()
+    session.refresh(label)
+    return label
+
+
+def _get_label(session: Session, label_id: int) -> Label:
+    label = session.get(Label, label_id)
+    if label is None:
+        raise HTTPException(404, "Label not found")
+    return label
+
+
+@api.patch("/labels/{label_id}", response_model=LabelRead)
+def update_label(label_id: int, body: LabelUpdate, session: Session = Depends(get_session)):
+    label = _get_label(session, label_id)
+    label.sqlmodel_update(body.model_dump(exclude_unset=True))
+    session.add(label)
+    session.commit()
+    session.refresh(label)
+    return label
+
+
+@api.delete("/labels/{label_id}", status_code=204)
+def delete_label(label_id: int, session: Session = Depends(get_session)):
+    """Deletes the label. Tasks keep everything else."""
+    label = _get_label(session, label_id)
+    session.exec(delete(TaskLabel).where(TaskLabel.label_id == label_id))
+    session.delete(label)
+    session.commit()
+    return Response(status_code=204)
+
+
 # ---------- Tasks ----------
+
+def _labels_for(session: Session, task_ids: list[int]) -> dict[int, list[int]]:
+    out: dict[int, list[int]] = {i: [] for i in task_ids}
+    if task_ids:
+        rows = session.exec(select(TaskLabel).where(col(TaskLabel.task_id).in_(task_ids)))
+        for link in rows:
+            out[link.task_id].append(link.label_id)
+    return out
+
+
+def _read(session: Session, tasks: list[Task]) -> list[TaskRead]:
+    labels = _labels_for(session, [t.id for t in tasks])
+    return [TaskRead(**t.model_dump(), label_ids=sorted(labels[t.id])) for t in tasks]
+
+
+def _read_one(session: Session, task: Task) -> TaskRead:
+    return _read(session, [task])[0]
+
+
+def _set_labels(session: Session, task_id: int, label_ids: list[int]) -> None:
+    wanted = set(label_ids)
+    for label_id in wanted:
+        _get_label(session, label_id)
+    for link in session.exec(select(TaskLabel).where(TaskLabel.task_id == task_id)):
+        if link.label_id in wanted:
+            wanted.discard(link.label_id)
+        else:
+            session.delete(link)
+    for label_id in wanted:
+        session.add(TaskLabel(task_id=task_id, label_id=label_id))
+
+
+def _local_today(x_local_date: str | None) -> date:
+    """The person's own date, sent by the app, so "today" matches their clock."""
+    if x_local_date:
+        try:
+            return date.fromisoformat(x_local_date)
+        except ValueError:
+            pass
+    return date.today()
+
+
+LocalDate = Header(None, alias="X-Local-Date")
+
 
 @api.get("/tasks", response_model=list[TaskRead])
 def list_tasks(
     session: Session = Depends(get_session),
     inbox: bool = Query(False, description="Only tasks with no date and no project"),
     project_id: int | None = None,
+    parent_id: int | None = Query(None, description="Only the subtasks of this task"),
+    label_id: int | None = None,
     start: date | None = Query(None, description="Due on or after this date"),
     end: date | None = Query(None, description="Due on or before this date"),
     done: bool | None = None,
 ):
     q = select(Task)
     if inbox:
-        q = q.where(Task.due_date == None, Task.project_id == None)  # noqa: E711
+        q = q.where(Task.due_date == None, Task.project_id == None, Task.parent_id == None)  # noqa: E711
     if project_id is not None:
         q = q.where(Task.project_id == project_id)
+    if parent_id is not None:
+        q = q.where(Task.parent_id == parent_id)
+    if label_id is not None:
+        q = q.where(col(Task.id).in_(select(TaskLabel.task_id).where(TaskLabel.label_id == label_id)))
     if start is not None:
         q = q.where(Task.due_date >= start)
     if end is not None:
         q = q.where(Task.due_date <= end)
     if done is not None:
         q = q.where(Task.done == done)
-    q = q.order_by(col(Task.done), col(Task.sort_order), col(Task.priority).desc(), col(Task.id))
-    return session.exec(q).all()
+    q = q.order_by(
+        col(Task.done),
+        col(Task.sort_order),
+        col(Task.due_time).is_(None),
+        col(Task.due_time),
+        col(Task.priority).desc(),
+        col(Task.id),
+    )
+    return _read(session, list(session.exec(q).all()))
+
+
+def _check_parent(session: Session, parent_id: int | None, task_id: int | None = None) -> None:
+    if parent_id is None:
+        return
+    parent = session.get(Task, parent_id)
+    if parent is None:
+        raise HTTPException(404, "Parent task not found")
+    if parent.parent_id is not None or parent_id == task_id:
+        raise HTTPException(422, "Subtasks can't have their own subtasks")
 
 
 @api.post("/tasks", response_model=TaskRead, status_code=201)
 def create_task(body: TaskCreate, session: Session = Depends(get_session)):
     if body.project_id is not None:
         _get_project(session, body.project_id)
-    task = Task.model_validate(body)
+    _check_parent(session, body.parent_id)
+    data = body.model_dump(exclude={"label_ids"})
+    data["remind_at"] = as_utc(data.get("remind_at"))
+    task = Task.model_validate(data)
     session.add(task)
+    session.flush()
+    _set_labels(session, task.id, body.label_ids)
     session.commit()
     session.refresh(task)
-    return task
+    return _read_one(session, task)
 
 
 def _get_task(session: Session, task_id: int) -> Task:
@@ -158,27 +284,159 @@ def _get_task(session: Session, task_id: int) -> Task:
 
 @api.get("/tasks/{task_id}", response_model=TaskRead)
 def get_task(task_id: int, session: Session = Depends(get_session)):
-    return _get_task(session, task_id)
+    return _read_one(session, _get_task(session, task_id))
+
+
+def _stop_timer(task: Task) -> None:
+    if task.timer_started_at is not None:
+        elapsed = (utcnow() - as_utc(task.timer_started_at)).total_seconds()
+        task.time_spent_sec += max(0, int(elapsed))
+        task.timer_started_at = None
+        task.updated_at = utcnow()
+
+
+def _repeat(session: Session, task: Task, today: date) -> Task:
+    """Make the next copy of a repeating task that was just ticked off."""
+    base = task.due_date or today
+    due = next_due(base, task.recurrence, task.recur_every, today)
+    nxt = Task.model_validate(
+        task.model_dump(
+            include={
+                "title", "notes", "due_time", "duration_min", "priority", "project_id",
+                "sort_order", "recurrence", "recur_every",
+            }
+        )
+    )
+    nxt.due_date = due
+    if task.remind_at is not None:
+        nxt.remind_at = as_utc(task.remind_at) + timedelta(days=(due - base).days)
+    session.add(nxt)
+    session.flush()
+    labels = _labels_for(session, [task.id])[task.id]
+    _set_labels(session, nxt.id, labels)
+    for sub in session.exec(select(Task).where(Task.parent_id == task.id).order_by(col(Task.sort_order), col(Task.id))):
+        session.add(Task(title=sub.title, notes=sub.notes, parent_id=nxt.id, sort_order=sub.sort_order))
+    # The finished one stays in the history but no longer repeats.
+    task.recurrence = None
+    return nxt
 
 
 @api.patch("/tasks/{task_id}", response_model=TaskRead)
-def update_task(task_id: int, body: TaskUpdate, session: Session = Depends(get_session)):
+def update_task(
+    task_id: int,
+    body: TaskUpdate,
+    session: Session = Depends(get_session),
+    x_local_date: str | None = LocalDate,
+):
     task = _get_task(session, task_id)
     changes = body.model_dump(exclude_unset=True)
+    label_ids = changes.pop("label_ids", None)
     if changes.get("project_id") is not None:
         _get_project(session, changes["project_id"])
+    if "remind_at" in changes:
+        changes["remind_at"] = as_utc(changes["remind_at"])
+        if changes["remind_at"] != as_utc(task.remind_at):
+            task.reminder_sent_at = None
+    if "duration_min" in changes:
+        task.timer_alerted = False
+    finishing = changes.get("done") is True and not task.done
     if "done" in changes and changes["done"] != task.done:
         task.done_at = utcnow() if changes["done"] else None
     task.sqlmodel_update(changes)
+    if finishing:
+        _stop_timer(task)
+        if task.recurrence:
+            _repeat(session, task, _local_today(x_local_date))
+    if label_ids is not None:
+        _set_labels(session, task.id, label_ids)
     task.updated_at = utcnow()
     session.add(task)
     session.commit()
     session.refresh(task)
-    return task
+    return _read_one(session, task)
 
 
 @api.delete("/tasks/{task_id}", status_code=204)
 def delete_task(task_id: int, session: Session = Depends(get_session)):
-    session.delete(_get_task(session, task_id))
+    task = _get_task(session, task_id)
+    ids = [task_id, *session.exec(select(Task.id).where(Task.parent_id == task_id))]
+    session.exec(delete(TaskLabel).where(col(TaskLabel.task_id).in_(ids)))
+    session.exec(delete(Task).where(Task.parent_id == task_id))
+    session.delete(task)
     session.commit()
+    return Response(status_code=204)
+
+
+# ---------- Timers ----------
+
+@api.post("/tasks/{task_id}/timer/start", response_model=list[TaskRead])
+def start_timer(task_id: int, session: Session = Depends(get_session)):
+    """Start the timer on a task. Only one timer runs at a time, so any other one stops.
+
+    Returns every task that changed.
+    """
+    task = _get_task(session, task_id)
+    changed = []
+    for other in session.exec(select(Task).where(Task.timer_started_at != None, Task.id != task_id)):  # noqa: E711
+        _stop_timer(other)
+        session.add(other)
+        changed.append(other)
+    if task.timer_started_at is None:
+        task.timer_started_at = utcnow()
+        task.timer_alerted = False
+        task.updated_at = utcnow()
+        session.add(task)
+    changed.append(task)
+    session.commit()
+    for t in changed:
+        session.refresh(t)
+    return _read(session, changed)
+
+
+@api.post("/tasks/{task_id}/timer/stop", response_model=TaskRead)
+def stop_timer(task_id: int, session: Session = Depends(get_session)):
+    task = _get_task(session, task_id)
+    _stop_timer(task)
+    session.add(task)
+    session.commit()
+    session.refresh(task)
+    return _read_one(session, task)
+
+
+# ---------- Push notifications (reminders) ----------
+
+@api.get("/push/key")
+def push_key():
+    """The server's public key, which the browser needs to subscribe."""
+    return {"key": push.public_key()}
+
+
+@api.post("/push/subscribe", status_code=204)
+def push_subscribe(body: PushSubscribe, session: Session = Depends(get_session)):
+    sub = session.get(PushSubscription, body.endpoint) or PushSubscription(
+        endpoint=body.endpoint, p256dh=body.keys.p256dh, auth=body.keys.auth
+    )
+    sub.p256dh, sub.auth = body.keys.p256dh, body.keys.auth
+    session.add(sub)
+    session.commit()
+    return Response(status_code=204)
+
+
+@api.post("/push/unsubscribe", status_code=204)
+def push_unsubscribe(body: PushUnsubscribe, session: Session = Depends(get_session)):
+    sub = session.get(PushSubscription, body.endpoint)
+    if sub:
+        session.delete(sub)
+        session.commit()
+    return Response(status_code=204)
+
+
+@api.post("/push/test", status_code=204)
+def push_test(body: PushUnsubscribe, session: Session = Depends(get_session)):
+    """Send a test notification to one device."""
+    sub = session.get(PushSubscription, body.endpoint)
+    if sub is None:
+        raise HTTPException(404, "This device isn't signed up for reminders")
+    if not push.send(session, sub, {"title": "TUDU", "body": "Reminders are working on this device."}):
+        raise HTTPException(502, "The notification couldn't be delivered")
     return Response(status_code=204)

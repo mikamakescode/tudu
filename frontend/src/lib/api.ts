@@ -1,4 +1,5 @@
-import type { Project, Task, TaskInput } from './types'
+import type { Label, Project, Task, TaskInput } from './types'
+import { today } from './dates'
 
 const TOKEN_KEY = 'tudu.token'
 const SERVER_KEY = 'tudu.server'
@@ -33,7 +34,8 @@ export class AuthError extends Error {}
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const base = getServer().replace(/\/+$/, '')
-  const headers: Record<string, string> = {}
+  // The person's own date, so repeating tasks roll over on their calendar, not the server's.
+  const headers: Record<string, string> = { 'X-Local-Date': today() }
   const token = getToken()
   if (token) headers['Authorization'] = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -82,4 +84,14 @@ export const api = {
   updateProject: (id: number, p: Partial<Pick<Project, 'name' | 'color' | 'archived'>>) =>
     request<Project>('PATCH', `/projects/${id}`, p),
   deleteProject: (id: number) => request<void>('DELETE', `/projects/${id}`),
+  labels: () => request<Label[]>('GET', '/labels'),
+  createLabel: (l: { name: string; color?: string }) => request<Label>('POST', '/labels', l),
+  updateLabel: (id: number, l: Partial<Pick<Label, 'name' | 'color'>>) => request<Label>('PATCH', `/labels/${id}`, l),
+  deleteLabel: (id: number) => request<void>('DELETE', `/labels/${id}`),
+  startTimer: (id: number) => request<Task[]>('POST', `/tasks/${id}/timer/start`),
+  stopTimer: (id: number) => request<Task>('POST', `/tasks/${id}/timer/stop`),
+  pushKey: () => request<{ key: string }>('GET', '/push/key'),
+  pushSubscribe: (sub: PushSubscriptionJSON) => request<void>('POST', '/push/subscribe', sub),
+  pushUnsubscribe: (endpoint: string) => request<void>('POST', '/push/unsubscribe', { endpoint }),
+  pushTest: (endpoint: string) => request<void>('POST', '/push/test', { endpoint }),
 }

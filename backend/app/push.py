@@ -1,0 +1,137 @@
+"""Web Push: reminders and "time's up" alerts that reach a device even when TUDU is closed.
+
+The server signs its messages with its own key pair (VAPID), made on first start and
+kept in the data folder. Browsers deliver the messages through their push service.
+"""
+
+import asyncio
+import base64
+import json
+import logging
+from datetime import timedelta
+
+from cryptography.hazmat.primitives import serialization
+from py_vapid import Vapid02
+from pywebpush import WebPushException, webpush
+from sqlmodel import Session, select
+
+from . import db
+from .config import settings
+from .models import PushSubscription, Task, as_utc, utcnow
+
+log = logging.getLogger("tudu")
+
+CHECK_EVERY_SEC = 20
+# Reminders that are more than this late (say the server was off) are skipped.
+MAX_LATE = timedelta(hours=12)
+
+_vapid: Vapid02 | None = None
+
+
+def _key() -> Vapid02:
+    global _vapid
+    if _vapid is None:
+        path = settings.data_dir / "push-key.pem"
+        if path.exists():
+            _vapid = Vapid02.from_file(str(path))
+        else:
+            settings.data_dir.mkdir(parents=True, exist_ok=True)
+            _vapid = Vapid02()
+            _vapid.generate_keys()
+            _vapid.save_key(str(path))
+    return _vapid
+
+
+def public_key() -> str:
+    raw = _key().public_key.public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+    )
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+
+
+def send(session: Session, sub: PushSubscription, payload: dict) -> bool:
+    """Send one notification. Forgets devices that have unsubscribed. True if delivered."""
+    try:
+        webpush(
+            {"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
+            json.dumps(payload),
+            vapid_private_key=_key(),
+            vapid_claims={"sub": settings.push_contact},
+            ttl=60 * 60,
+            timeout=10,
+        )
+        return True
+    except WebPushException as e:
+        status = getattr(e.response, "status_code", None)
+        if status in (404, 410):
+            session.delete(sub)
+            session.commit()
+        else:
+            log.warning("Push to a device failed: %s", e)
+    except Exception as e:  # network trouble: try again on the next reminder
+        log.warning("Push to a device failed: %s", e)
+    return False
+
+
+def send_all(session: Session, payload: dict) -> None:
+    for sub in list(session.exec(select(PushSubscription))):
+        send(session, sub, payload)
+
+
+def _fmt(minutes: int) -> str:
+    h, m = divmod(minutes, 60)
+    return f"{h} h {m} min" if h and m else f"{h} h" if h else f"{m} min"
+
+
+def check_once() -> None:
+    """Send any reminders that are due and alert when a timer runs out."""
+    with Session(db.engine) as session:
+        t = utcnow()
+        due = session.exec(
+            select(Task).where(
+                Task.remind_at != None,  # noqa: E711
+                Task.remind_at <= t,
+                Task.reminder_sent_at == None,  # noqa: E711
+                Task.done == False,  # noqa: E712
+            )
+        ).all()
+        for task in due:
+            task.reminder_sent_at = t
+            session.add(task)
+            session.commit()
+            if t - as_utc(task.remind_at) > MAX_LATE:
+                continue
+            body = f"Due {task.due_time}" if task.due_time else "Reminder"
+            send_all(session, {"title": task.title, "body": body, "tag": f"task-{task.id}", "task": task.id})
+
+        running = session.exec(
+            select(Task).where(
+                Task.timer_started_at != None,  # noqa: E711
+                Task.duration_min != None,  # noqa: E711
+                Task.timer_alerted == False,  # noqa: E712
+            )
+        ).all()
+        for task in running:
+            spent = task.time_spent_sec + (t - as_utc(task.timer_started_at)).total_seconds()
+            if spent >= task.duration_min * 60:
+                task.timer_alerted = True
+                session.add(task)
+                session.commit()
+                send_all(
+                    session,
+                    {
+                        "title": f"Time's up: {task.title}",
+                        "body": f"You planned {_fmt(task.duration_min)}. The timer keeps counting.",
+                        "tag": f"timer-{task.id}",
+                        "task": task.id,
+                    },
+                )
+
+
+async def run_forever() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(check_once)
+        except Exception:
+            log.exception("Reminder check failed")
+        await asyncio.sleep(CHECK_EVERY_SEC)
