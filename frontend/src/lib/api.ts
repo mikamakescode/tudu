@@ -1,4 +1,4 @@
-import type { Label, Project, Task, TaskInput } from './types'
+import type { CalEvent, CalEventInput, CalendarStatus, Label, Project, Task, TaskInput } from './types'
 import { today } from './dates'
 
 const TOKEN_KEY = 'tudu.token'
@@ -94,4 +94,12 @@ export const api = {
   pushSubscribe: (sub: PushSubscriptionJSON) => request<void>('POST', '/push/subscribe', sub),
   pushUnsubscribe: (endpoint: string) => request<void>('POST', '/push/unsubscribe', { endpoint }),
   pushTest: (endpoint: string) => request<void>('POST', '/push/test', { endpoint }),
+  calendarStatus: () => request<CalendarStatus>('GET', '/calendar'),
+  events: (start: string, end: string) =>
+    request<CalEvent[]>('GET', `/calendar/events?start=${start}&end=${end}`),
+  createEvent: (e: CalEventInput & { calendar_url: string }) => request<void>('POST', '/calendar/events', e),
+  updateEvent: (e: CalEventInput & { href: string; etag: string; occurrence: string | null; only_this: boolean }) =>
+    request<void>('POST', '/calendar/events/update', e),
+  deleteEvent: (e: { href: string; etag: string; occurrence: string | null; only_this: boolean }) =>
+    request<void>('POST', '/calendar/events/delete', e),
 }

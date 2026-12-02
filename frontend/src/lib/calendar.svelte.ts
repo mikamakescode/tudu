@@ -1,0 +1,143 @@
+import { api, AuthError } from './api'
+import { addDays } from './dates'
+import type { CalEvent, CalEventInput, CalendarInfo } from './types'
+
+const SHOW_KEY = 'tudu-show-appointments'
+
+function loadShow(): boolean {
+  try {
+    return localStorage.getItem(SHOW_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+/** The day ("YYYY-MM-DD", local time) an ISO value falls on. */
+export function dayOf(value: string, allDay: boolean): string {
+  if (allDay) return value.slice(0, 10)
+  const d = new Date(value)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** "14:30" in the person's own locale. */
+export function timeOf(value: string): string {
+  return new Date(value).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+}
+
+/** Does this appointment take place (at least partly) on the given day? */
+function touches(e: CalEvent, day: string): boolean {
+  const first = dayOf(e.start, e.all_day)
+  let last = dayOf(e.end, e.all_day)
+  if (e.all_day) last = addDays(last, -1)
+  else if (e.end !== e.start && new Date(e.end).getHours() === 0 && new Date(e.end).getMinutes() === 0)
+    last = addDays(last, -1) // ends at midnight: not on the next day
+  if (last < first) last = first
+  return first <= day && day <= last
+}
+
+/** What the appointment editor has open: an existing appointment, or a new one on a day. */
+export type Editing = { event: CalEvent } | { day: string } | null
+
+class CalendarStore {
+  configured = $state(false)
+  checked = $state(false)
+  calendars = $state<CalendarInfo[]>([])
+  error = $state('')
+  /** Appointments per day, for the days loaded so far. */
+  byDay = $state<Record<string, CalEvent[]>>({})
+  loading = $state(false)
+  editing = $state<Editing>(null)
+  /** Show appointments next to tasks in Today and Week. Saved on this device. */
+  showInPlanner = $state(loadShow())
+  private ranges: [string, string][] = []
+
+  setShowInPlanner(on: boolean) {
+    this.showInPlanner = on
+    try {
+      localStorage.setItem(SHOW_KEY, on ? 'on' : 'off')
+    } catch {
+      /* ignore */
+    }
+  }
+
+  get writable(): CalendarInfo[] {
+    return this.calendars.filter((c) => c.writable)
+  }
+
+  eventsOn(day: string): CalEvent[] {
+    return this.byDay[day] ?? []
+  }
+
+  async checkStatus() {
+    try {
+      const s = await api.calendarStatus()
+      this.configured = s.configured
+      this.calendars = s.calendars
+      this.error = s.error
+      this.checked = true
+    } catch (e) {
+      if (e instanceof AuthError) return // not logged in yet: ask again after login
+      this.error = e instanceof Error ? e.message : String(e)
+      this.checked = true
+    }
+  }
+
+  /** Load appointments for the days from start to end (inclusive). */
+  async load(start: string, end: string) {
+    if (!this.checked) await this.checkStatus()
+    if (!this.configured) return
+    if (!this.ranges.some(([a, b]) => a === start && b === end)) {
+      this.ranges = [[start, end] as [string, string], ...this.ranges].slice(0, 4)
+    }
+    this.loading = true
+    try {
+      const events = await api.events(start, end)
+      const next = { ...this.byDay }
+      for (let d = start; d <= end; d = addDays(d, 1)) {
+        next[d] = events.filter((e) => touches(e, d))
+      }
+      this.byDay = next
+      this.error = ''
+    } catch (e) {
+      if (!(e instanceof AuthError)) this.error = e instanceof Error ? e.message : String(e)
+    } finally {
+      this.loading = false
+    }
+  }
+
+  /** Fetch the recently viewed days again, so changes made in Nextcloud show up. */
+  async refresh() {
+    if (!this.configured) return
+    for (const [a, b] of this.ranges) await this.load(a, b)
+  }
+
+  private async after(action: () => Promise<void>): Promise<boolean> {
+    try {
+      await action()
+      this.error = ''
+      await this.refresh()
+      return true
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e)
+      return false
+    }
+  }
+
+  create(calendar_url: string, input: CalEventInput) {
+    return this.after(() => api.createEvent({ ...input, calendar_url }))
+  }
+
+  update(e: CalEvent, input: CalEventInput, onlyThis: boolean) {
+    return this.after(() =>
+      api.updateEvent({ ...input, href: e.href, etag: e.etag, occurrence: e.occurrence, only_this: onlyThis }),
+    )
+  }
+
+  remove(e: CalEvent, onlyThis: boolean) {
+    return this.after(() =>
+      api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, only_this: onlyThis }),
+    )
+  }
+}
+
+export const calendar = new CalendarStore()

@@ -11,6 +11,8 @@ app built from the same code will follow, published as GitHub releases for
 - **Today** with overdue tasks, today's tasks and what you've finished
 - **Week** board: drag tasks between days, or from "No date" onto a day
 - **Projects** that group tasks and show progress
+- **Calendar**: your Nextcloud (or any CalDAV) appointments, which you can also
+  add, change and delete from TUDU. They can show in Today and Week too.
 - Tasks with notes, due date, priority (none, low, medium, high) and project
 - A **time of day** and **how long** a task takes; Today adds up what's planned
 - **Quick date changes**: the calendar button on any task moves it to today,
@@ -59,6 +61,41 @@ http:
 Everything (web app and `/api`) is served from the root of the host, so no path
 rewriting is needed.
 
+## Connect your Nextcloud calendar
+
+TUDU can show your Nextcloud Calendar and save changes back to it. It talks to
+Nextcloud directly; appointments are never copied into TUDU's database.
+
+1. In Nextcloud, click your picture (top right) → **Personal settings** →
+   **Security**. Under **Devices & sessions**, type `TUDU` as the app name and
+   click **Create new app password**. Copy the password it shows. (Using an app
+   password means your real password never sits on the TUDU server, and you
+   can revoke it any time from the same page.)
+2. On the TUDU server, open the `.env` file next to `docker-compose.yml`
+   (for example `nano /opt/tudu/.env`) and add these lines with your own
+   values:
+
+   ```sh
+   TUDU_CALDAV_URL=https://cloud.example.com
+   TUDU_CALDAV_USER=your-nextcloud-user-name
+   TUDU_CALDAV_PASSWORD=the-app-password-from-step-1
+   ```
+
+3. Restart TUDU: `docker compose up -d`.
+4. Open TUDU and go to **Settings**. Under *Calendar* it should say which
+   calendars it found. If it shows an error, it says what went wrong (for
+   example a mistyped password).
+
+To show only some calendars, add `TUDU_CALDAV_CALENDARS=Personal,Work` (the
+names as Nextcloud shows them). Read-only calendars, such as *Contact
+birthdays* or calendars shared with you without edit rights, are shown but
+can't be changed.
+
+Changes made in Nextcloud show up in TUDU within a couple of minutes, or when
+you switch back to the TUDU tab. If an appointment was changed in Nextcloud
+while you were editing it in TUDU, TUDU refuses to overwrite it and asks you to
+reload.
+
 ## Develop
 
 Backend (Python 3.12+):
@@ -88,6 +125,10 @@ npm run dev   # http://localhost:5173, proxies /api to the backend
 | `TUDU_STATIC_DIR`   | `../frontend/dist`  | Built web app to serve.                         |
 | `TUDU_CORS_ORIGINS` | (none)              | Extra origins allowed to call the API, comma separated. |
 | `TUDU_PUSH_CONTACT` | project page URL    | Contact (`mailto:` or `https:`) sent to browser push services with reminders. |
+| `TUDU_CALDAV_URL`   | (none)              | Nextcloud (or other CalDAV server) address. Leave empty for no calendar. |
+| `TUDU_CALDAV_USER`  | (none)              | Calendar user name.                             |
+| `TUDU_CALDAV_PASSWORD` | (none)           | Calendar password; use a Nextcloud app password. |
+| `TUDU_CALDAV_CALENDARS` | (none)          | Only show these calendars (names, comma separated). |
 
 The server's key for sending reminders is made on first start and kept in
 `data/push-key.pem`. Keep it with your backups: if it changes, each device has
@@ -102,7 +143,7 @@ copy of the old database as `data/tudu.db.before-upgrade`.
 ## How it's built
 
 - `backend/`: FastAPI + SQLModel on SQLite. A plain JSON API under `/api`
-  (`/api/tasks`, `/api/projects`, `/api/login`) with bearer-token auth. The
+  (`/api/tasks`, `/api/projects`, `/api/calendar`, `/api/login`) with bearer-token auth. The
   interactive API docs are at `/docs`.
 - `frontend/`: Svelte 5 + TypeScript, built with Vite as a PWA. It talks only to
   the JSON API, so the same code can be wrapped into the Android app.

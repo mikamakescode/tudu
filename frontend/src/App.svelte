@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { store } from './lib/store.svelte'
+  import { calendar } from './lib/calendar.svelte'
   import { router } from './lib/router.svelte'
   import { today } from './lib/dates'
   import Login from './lib/Login.svelte'
@@ -9,12 +10,14 @@
   import TimerBar from './lib/TimerBar.svelte'
   import { push } from './lib/push.svelte'
   import LabelView from './views/Label.svelte'
+  import EventEditor from './lib/EventEditor.svelte'
   import Today from './views/Today.svelte'
   import Inbox from './views/Inbox.svelte'
   import Week from './views/Week.svelte'
   import Projects from './views/Projects.svelte'
   import Project from './views/Project.svelte'
   import Settings from './views/Settings.svelte'
+  import Calendar from './views/Calendar.svelte'
 
   const SYNC_MS = 30_000
 
@@ -22,7 +25,11 @@
     store.refresh()
     push.check()
     // Keep devices in sync: pull on focus and every 30 seconds while visible.
-    const onVisible = () => document.visibilityState === 'visible' && store.refresh()
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      store.refresh()
+      calendar.refresh()
+    }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
     const timer = setInterval(onVisible, SYNC_MS)
@@ -42,6 +49,11 @@
     }
   })
 
+  // Find out whether a calendar is connected, once logged in.
+  $effect(() => {
+    if (store.loggedIn && !calendar.checked) calendar.checkStatus()
+  })
+
   const t = $derived(today())
   const counts = $derived({
     inbox: store.top.filter((x) => !x.done && !x.due_date && x.project_id == null).length,
@@ -52,6 +64,7 @@
     { key: 'inbox', href: '#/inbox', label: 'Inbox', icon: 'M4 13h4l2 3h4l2-3h4M5 5h14l1 8v6H4v-6z' },
     { key: 'today', href: '#/today', label: 'Today', icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
     { key: 'week', href: '#/week', label: 'Week', icon: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4' },
+    { key: 'calendar', href: '#/calendar', label: 'Calendar', icon: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z' },
     { key: 'projects', href: '#/projects', label: 'Projects', icon: 'M3 7h7l2 2h9v10H3z' },
   ] as const
 
@@ -126,6 +139,8 @@
         <Inbox />
       {:else if router.route.name === 'week'}
         <Week start={router.route.start} />
+      {:else if router.route.name === 'calendar'}
+        <Calendar start={router.route.start} />
       {:else if router.route.name === 'projects'}
         <Projects />
       {:else if router.route.name === 'settings'}
@@ -142,6 +157,7 @@
   <TaskEditor />
   <TaskMenu />
   <TimerBar />
+  <EventEditor />
 {/if}
 
 <style>
@@ -292,7 +308,7 @@
       flex-direction: column;
       gap: 2px;
       font-size: 11px;
-      padding: 6px 12px;
+      padding: 6px 8px;
       position: relative;
     }
     .side a .badge {
