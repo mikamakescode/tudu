@@ -46,7 +46,7 @@
   <div class="timer" class:over role="timer" aria-label="Timer for {task.title}">
     <button class="what" onclick={() => (store.editing = task.id)}>
       <span class="name">{task.title}</span>
-      <span class="sub">
+      <span class="detail">
         {#if over}Time's up, {clock(-left)} over{:else if planned}of {durationLabel(task.duration_min!)}{:else}time spent{/if}
       </span>
     </button>
@@ -90,7 +90,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .sub {
+  .detail {
     font-size: 12px;
     opacity: 0.75;
   }
@@ -102,7 +102,7 @@
     font-variant-numeric: tabular-nums;
   }
   .over .clock,
-  .over .sub {
+  .over .detail {
     color: #b4352a;
     opacity: 1;
   }
