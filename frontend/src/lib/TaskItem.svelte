@@ -46,36 +46,34 @@
 </li>
 
 <style>
+  /* A line in the planner: tasks sit on ruled lines rather than in boxes. */
   .task {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
-    padding: 8px 10px;
-    border-radius: var(--radius);
-    background: var(--surface);
-    border: 1px solid var(--border);
+    gap: 12px;
+    padding: 9px 4px;
+    min-height: 42px;
+    border-bottom: 1px solid var(--rule);
   }
   .task[draggable='true'] {
     cursor: grab;
   }
-  .task + :global(.task) {
-    margin-top: 6px;
-  }
   .check {
     appearance: none;
     flex: none;
-    width: 20px;
-    height: 20px;
-    margin: 1px 0 0;
-    border-radius: 50%;
-    border: 2px solid var(--muted);
+    width: 18px;
+    height: 18px;
+    margin: 2px 0 0;
+    border-radius: 3px;
+    border: 1.8px solid var(--text);
+    background: transparent;
     cursor: pointer;
     display: grid;
     place-content: center;
   }
   .check.prio-1 { border-color: var(--prio-1); }
   .check.prio-2 { border-color: var(--prio-2); }
-  .check.prio-3 { border-color: var(--prio-3); }
+  .check.prio-3 { border-color: var(--prio-3); border-width: 2.2px; }
   .check:checked {
     background: var(--accent);
     border-color: var(--accent);
@@ -84,10 +82,14 @@
     content: '';
     width: 9px;
     height: 5px;
-    border: 2px solid #fff;
+    border: 2px solid var(--on-accent);
     border-top: 0;
     border-right: 0;
     transform: translateY(-1px) rotate(-45deg);
+  }
+  .check:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   .body {
     all: unset;
@@ -96,35 +98,37 @@
     cursor: pointer;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 2px;
   }
   .body:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: 2px;
   }
   .title {
     overflow-wrap: anywhere;
-    line-height: 1.35;
+    line-height: 1.4;
   }
   .done .title {
     color: var(--muted);
     text-decoration: line-through;
+    text-decoration-color: var(--pen);
+    text-decoration-thickness: 1.5px;
   }
   .meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 10px;
   }
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     font-size: 12px;
     color: var(--muted);
   }
   .chip.overdue {
-    color: var(--danger);
+    color: var(--pen);
     font-weight: 600;
   }
   .dot {

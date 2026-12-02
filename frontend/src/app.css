@@ -1,37 +1,65 @@
+/*
+ * TUDU "paper planner" theme.
+ * Light: a dotted paper page with navy ink and a highlighter.
+ * Dark: the same planner at night, following the device setting.
+ * --hl is the highlighter colour, which the person can change in Settings.
+ */
 :root {
-  --bg: #f7f7fb;
-  --surface: #ffffff;
-  --surface-2: #f0f0f6;
-  --border: #e4e4ee;
-  --border-strong: #cfcfdc;
-  --text: #1c1c28;
-  --muted: #6b6b80;
-  --accent: #4f46e5;
-  --accent-strong: #4338ca;
-  --accent-soft: #eef0ff;
-  --danger: #dc2626;
-  --danger-soft: #fdecec;
-  --prio-1: #0ea5e9;
-  --prio-2: #f59e0b;
-  --prio-3: #ef4444;
-  --radius: 10px;
+  --hl: #ffe36e;
+  --on-hl: #1f2b40;
+  --bg: #f6f2e9;
+  --surface: #fffdf8;
+  --surface-2: #f3eee2;
+  --border: #e6dfcf;
+  --border-strong: #cfc6b2;
+  --rule: #ebe4d4;
+  --dots: #ddd5c3;
+  --text: #23324a;
+  --muted: #7d7766;
+  --accent: #23324a;
+  --accent-strong: #1a2638;
+  --on-accent: #fffdf8;
+  --accent-soft: color-mix(in srgb, var(--hl) 45%, transparent);
+  --side: #23324a;
+  --side-text: #e9e4d8;
+  --side-muted: #a9b0bd;
+  --pen: #b0553a;
+  --danger: #b4352a;
+  --danger-soft: #f8e2dc;
+  --prio-1: #3b7fc4;
+  --prio-2: #d08a12;
+  --prio-3: #c0392b;
+  --radius: 6px;
+  --font-head: 'Fraunces Variable', Georgia, serif;
+  --font-hand: 'Caveat', 'Segoe Print', cursive;
+  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111118;
-    --surface: #1a1a24;
-    --surface-2: #22222e;
-    --border: #2d2d3b;
-    --border-strong: #3d3d50;
-    --text: #ececf3;
-    --muted: #9a9ab0;
-    --accent: #818cf8;
-    --accent-strong: #a5b4fc;
-    --accent-soft: #262a4a;
-    --danger: #f87171;
-    --danger-soft: #3a1d22;
+    --bg: #12161f;
+    --surface: #1a202c;
+    --surface-2: #212836;
+    --border: #2c3445;
+    --border-strong: #3d4659;
+    --rule: #262d3b;
+    --dots: #262d3a;
+    --text: #e9e4d8;
+    --muted: #9a9a9a;
+    --accent: #e9e4d8;
+    --accent-strong: #ffffff;
+    --on-accent: #1a202c;
+    --accent-soft: color-mix(in srgb, var(--hl) 22%, transparent);
+    --side: #0c0f16;
+    --side-text: #e9e4d8;
+    --side-muted: #8a909c;
+    --pen: #f0957a;
+    --danger: #f08a7a;
+    --danger-soft: #3a2224;
+    --prio-1: #7ab4ec;
+    --prio-2: #f0b54a;
+    --prio-3: #f07a6a;
     color-scheme: dark;
   }
 }
@@ -43,16 +71,22 @@
 html,
 body {
   margin: 0;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dots) 1px, transparent 1.3px);
+  background-size: 18px 18px;
   color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body);
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
 }
 
 h1 {
   margin: 0;
-  font-size: 26px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 
 .view-head {
@@ -62,6 +96,15 @@ h1 {
 .sub {
   color: var(--muted);
   margin: 4px 0 0;
+}
+
+/* Handwritten note, like a date pencilled in red. */
+.hand {
+  font-family: var(--font-hand);
+  font-weight: 600;
+  font-size: 22px;
+  color: var(--pen);
+  line-height: 1.1;
 }
 
 main > section + section {
@@ -77,10 +120,10 @@ main > section + section {
 }
 
 .section-head h2 {
-  font-size: 14px;
+  font-family: var(--font-hand);
+  font-weight: 600;
+  font-size: 22px;
   margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--muted);
 }
 
@@ -95,7 +138,7 @@ select {
   color: inherit;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 9px 11px;
   width: 100%;
 }
@@ -115,7 +158,7 @@ textarea {
 button {
   font: inherit;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid transparent;
   padding: 9px 16px;
   background: var(--surface-2);
@@ -129,7 +172,7 @@ button:disabled {
 
 button.primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 

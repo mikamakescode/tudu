@@ -2,7 +2,6 @@
   import { onMount } from 'svelte'
   import { store } from './lib/store.svelte'
   import { router } from './lib/router.svelte'
-  import { logout } from './lib/api'
   import { today } from './lib/dates'
   import Login from './lib/Login.svelte'
   import TaskEditor from './lib/TaskEditor.svelte'
@@ -11,6 +10,7 @@
   import Week from './views/Week.svelte'
   import Projects from './views/Projects.svelte'
   import Project from './views/Project.svelte'
+  import Settings from './views/Settings.svelte'
 
   const SYNC_MS = 30_000
 
@@ -42,14 +42,8 @@
   ] as const
 
   const active = $derived(router.route.name === 'project' ? 'projects' : router.route.name)
-
-  async function doLogout() {
-    await logout()
-    store.loggedIn = false
-    store.loaded = false
-    store.tasks = []
-    store.projects = []
-  }
+  const gear =
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
 </script>
 
 {#if !store.loggedIn}
@@ -57,7 +51,7 @@
 {:else}
   <div class="shell">
     <aside class="side">
-      <div class="brand"><img src="./icon.svg" alt="" width="28" height="28" /> TUDU</div>
+      <div class="brand">TUDU</div>
       <nav>
         {#each nav as item (item.key)}
           <a href={item.href} class:active={active === item.key}>
@@ -83,10 +77,16 @@
           {/each}
         </div>
       {/if}
-      <button class="ghost small logout" onclick={doLogout}>Log out</button>
+      <a href="#/settings" class="settings-link" class:active={active === 'settings'}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={gear} /></svg>
+        <span class="label">Settings</span>
+      </a>
     </aside>
 
     <main class="main">
+      <a href="#/settings" class="phone-settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={gear} /></svg>
+      </a>
       {#if store.error}
         <div class="error-bar" role="alert">
           {store.error}
@@ -101,6 +101,8 @@
         <Week start={router.route.start} />
       {:else if router.route.name === 'projects'}
         <Projects />
+      {:else if router.route.name === 'settings'}
+        <Settings />
       {:else if router.route.name === 'project'}
         {#key router.route.id}<Project id={router.route.id} />{/key}
       {:else}
@@ -117,25 +119,25 @@
     grid-template-columns: 240px minmax(0, 1fr);
     min-height: 100dvh;
   }
+  /* The planner's cover: dark navy with paper-coloured text. */
   .side {
     position: sticky;
     top: 0;
     height: 100dvh;
     overflow-y: auto;
-    padding: 18px 12px;
-    border-right: 1px solid var(--border);
-    background: var(--surface);
+    padding: 22px 14px 16px;
+    background: var(--side);
+    color: var(--side-text);
     display: flex;
     flex-direction: column;
     gap: 18px;
   }
   .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    font-family: var(--font-head);
     font-weight: 700;
-    letter-spacing: 0.08em;
-    padding: 0 8px;
+    font-size: 26px;
+    letter-spacing: 0.02em;
+    padding: 0 10px;
   }
   nav,
   .side-projects {
@@ -144,29 +146,32 @@
     gap: 2px;
   }
   .side-projects h3 {
-    font-size: 12px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--muted);
-    margin: 0 10px 6px;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 20px;
+    color: var(--side-muted);
+    margin: 0 10px 4px;
   }
   .side a {
     display: flex;
     align-items: center;
     gap: 10px;
     padding: 8px 10px;
-    border-radius: 8px;
-    color: var(--text);
+    border-radius: 4px;
+    color: var(--side-text);
     text-decoration: none;
     font-size: 15px;
   }
   .side a:hover {
-    background: var(--surface-2);
+    background: rgb(255 255 255 / 0.07);
   }
   .side a.active {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+    background: var(--hl);
+    color: var(--on-hl);
     font-weight: 600;
+  }
+  .side a.active .badge {
+    color: var(--on-hl);
   }
   .label {
     flex: 1;
@@ -194,14 +199,16 @@
   }
   .badge {
     font-size: 12px;
-    color: var(--muted);
+    color: var(--side-muted);
   }
-  .logout {
+  .settings-link {
     margin-top: auto;
-    align-self: flex-start;
+  }
+  .phone-settings {
+    display: none;
   }
   .main {
-    padding: 28px 32px 60px;
+    padding: 32px 40px 60px;
     max-width: 1500px;
     width: 100%;
     box-sizing: border-box;
@@ -213,7 +220,7 @@
     gap: 10px;
     padding: 10px 14px;
     margin-bottom: 16px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: var(--danger-soft);
     color: var(--danger);
   }
@@ -228,14 +235,12 @@
       inset: auto 0 0 0;
       height: auto;
       padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-      border-right: 0;
-      border-top: 1px solid var(--border);
       flex-direction: row;
       z-index: 10;
     }
     .brand,
     .side-projects,
-    .logout {
+    .side a.settings-link {
       display: none;
     }
     nav {
@@ -247,21 +252,36 @@
       flex-direction: column;
       gap: 2px;
       font-size: 11px;
-      padding: 6px 10px;
+      padding: 6px 12px;
       position: relative;
     }
     .side a .badge {
       position: absolute;
-      top: 0;
+      top: 1px;
       right: 4px;
       font-size: 10px;
-      background: var(--accent);
+      background: var(--pen);
       color: #fff;
       border-radius: 8px;
       padding: 0 5px;
     }
+    .side a.active .badge {
+      color: #fff;
+    }
     .main {
-      padding: 20px 16px 96px;
+      padding: 20px 18px 96px;
+      position: relative;
+    }
+    .phone-settings {
+      display: grid;
+      place-items: center;
+      position: absolute;
+      top: 18px;
+      right: 14px;
+      width: 40px;
+      height: 40px;
+      color: var(--muted);
+      border-radius: 50%;
     }
   }
 </style>
