@@ -182,9 +182,7 @@
     color: var(--muted);
     margin-left: 5px;
   }
-  @media (prefers-color-scheme: dark) {
-    .tag {
-      box-shadow: inset 0 -0.5em color-mix(in srgb, var(--tag) 40%, transparent);
-    }
+  :global(:root[data-theme='dark']) .tag {
+    box-shadow: inset 0 -0.5em color-mix(in srgb, var(--tag) 40%, transparent);
   }
 </style>

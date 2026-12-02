@@ -262,9 +262,7 @@
   .more:focus-visible {
     outline: 2px solid var(--accent);
   }
-  @media (prefers-color-scheme: dark) {
-    .tag {
-      box-shadow: inset 0 -0.55em color-mix(in srgb, var(--tag) 35%, transparent);
-    }
+  :global(:root[data-theme='dark']) .tag {
+    box-shadow: inset 0 -0.55em color-mix(in srgb, var(--tag) 35%, transparent);
   }
 </style>

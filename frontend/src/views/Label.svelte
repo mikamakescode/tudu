@@ -92,10 +92,8 @@
     box-shadow: inset 0 -0.45em color-mix(in srgb, var(--tag) 85%, transparent);
     padding: 0 4px;
   }
-  @media (prefers-color-scheme: dark) {
-    .tag {
-      box-shadow: inset 0 -0.45em color-mix(in srgb, var(--tag) 40%, transparent);
-    }
+  :global(:root[data-theme='dark']) .tag {
+    box-shadow: inset 0 -0.45em color-mix(in srgb, var(--tag) 40%, transparent);
   }
   .rename {
     display: flex;

@@ -120,11 +120,9 @@
     opacity: 0.6;
     transition: width 1s linear;
   }
-  @media (prefers-color-scheme: dark) {
-    .timer {
-      /* The sticky note stays bright at night, just a touch dimmer. */
-      background: color-mix(in srgb, var(--hl) 90%, #1a202c);
-    }
+  :global(:root[data-theme='dark']) .timer {
+    /* The sticky note stays bright at night, just a touch dimmer. */
+    background: color-mix(in srgb, var(--hl) 90%, #1a202c);
   }
   @media (max-width: 720px) {
     .timer {

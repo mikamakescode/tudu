@@ -1,7 +1,7 @@
 <script lang="ts">
   import { store } from '../lib/store.svelte'
   import { logout } from '../lib/api'
-  import { theme, HIGHLIGHTERS } from '../lib/theme.svelte'
+  import { theme, HIGHLIGHTERS, MODES } from '../lib/theme.svelte'
   import { push } from '../lib/push.svelte'
   import { calendar } from '../lib/calendar.svelte'
 
@@ -18,6 +18,27 @@
 <header class="view-head">
   <h1>Settings</h1>
 </header>
+
+<section class="block">
+  <h2>Look</h2>
+  <p class="sub">Auto follows your phone or computer's light or dark mode. Saved on this device.</p>
+  <div class="looks" role="radiogroup" aria-label="Look">
+    {#each MODES as m (m.id)}
+      <button
+        type="button"
+        class="look"
+        class:sel={theme.mode === m.id}
+        role="radio"
+        aria-checked={theme.mode === m.id}
+        onclick={() => theme.setMode(m.id)}
+      >
+        <span class="preview {m.id}"><span></span><span></span></span>
+        <strong>{m.name}</strong>
+        <small>{m.hint}</small>
+      </button>
+    {/each}
+  </div>
+</section>
 
 <section class="block">
   <h2>Highlighter colour</h2>
@@ -104,11 +125,6 @@
 </section>
 
 <section class="block">
-  <h2>Light and dark</h2>
-  <p class="sub">TUDU follows your device. Switch your phone or computer to dark mode and it turns dark too.</p>
-</section>
-
-<section class="block">
   <button class="ghost" onclick={doLogout}>Log out</button>
 </section>
 
@@ -166,5 +182,55 @@
     height: 14px;
     border-radius: 2px;
     transform: rotate(-4deg);
+  }
+  .looks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .look {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 10px;
+    text-align: left;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .look.sel {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .look small {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .preview {
+    display: flex;
+    width: 100%;
+    height: 54px;
+    margin-bottom: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .preview span:first-child {
+    width: 28%;
+  }
+  .preview span:last-child {
+    flex: 1;
+  }
+  .preview.light span:first-child { background: #23324a; }
+  .preview.light span:last-child { background: radial-gradient(#ddd5c3 1px, transparent 1.3px) 0 0 / 8px 8px, #f6f2e9; }
+  .preview.dark span:first-child { background: #0c0f16; }
+  .preview.dark span:last-child { background: radial-gradient(#262d3a 1px, transparent 1.3px) 0 0 / 8px 8px, #12161f; }
+  .preview.auto span:first-child { background: linear-gradient(135deg, #23324a 50%, #0c0f16 50%); }
+  .preview.auto span:last-child { background: linear-gradient(135deg, #f6f2e9 50%, #12161f 50%); }
+  .preview.analogue span:first-child { background: #4a2b18; box-shadow: inset -2px 0 #d8b66c; }
+  .preview.analogue span:last-child {
+    background: repeating-linear-gradient(transparent 0 9px, rgb(95 110 140 / 0.25) 9px 10px),
+      radial-gradient(ellipse, #efe0b8 40%, #cfb27a);
   }
 </style>

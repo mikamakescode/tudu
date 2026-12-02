@@ -343,4 +343,42 @@
       border-radius: 50%;
     }
   }
+  /* Analogue: a leather cover with gilt lettering, and a ruled diary page. */
+  :global(:root[data-theme='analogue']) .side {
+    background-color: var(--side);
+    background-image:
+      radial-gradient(ellipse at 30% 20%, rgb(255 220 160 / 0.1), transparent 60%),
+      var(--paper-grain);
+    box-shadow:
+      inset -5px 0 0 #2e1a0d,
+      inset -7px 0 0 rgb(230 200 130 / 0.45),
+      inset -9px 0 0 #2e1a0d,
+      4px 0 14px rgb(60 35 10 / 0.35);
+  }
+  :global(:root[data-theme='analogue']) .brand {
+    font-weight: 400;
+    font-size: 30px;
+    letter-spacing: 0.22em;
+    text-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+    border-bottom: 1px solid rgb(230 200 130 / 0.35);
+    padding-bottom: 12px;
+  }
+  :global(:root[data-theme='analogue']) .side-projects h3 {
+    font-family: var(--font-head);
+    font-style: italic;
+    font-size: 17px;
+  }
+  :global(:root[data-theme='analogue']) .side a.active {
+    background: linear-gradient(90deg, #d8b66c, #c79c4d);
+    color: #2e1a0d;
+    box-shadow: inset 0 1px 0 rgb(255 240 200 / 0.6), 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+  @media (max-width: 720px) {
+    :global(:root[data-theme='analogue']) .side {
+      box-shadow:
+        inset 0 3px 0 #2e1a0d,
+        inset 0 4px 0 rgb(230 200 130 / 0.45),
+        0 -4px 14px rgb(60 35 10 / 0.35);
+    }
+  }
 </style>

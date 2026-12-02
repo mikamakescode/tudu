@@ -538,9 +538,7 @@
   .spacer {
     flex: 1;
   }
-  @media (prefers-color-scheme: dark) {
-    .tag.on {
-      background: linear-gradient(transparent 35%, color-mix(in srgb, var(--tag) 40%, transparent) 35%);
-    }
+  :global(:root[data-theme='dark']) .tag.on {
+    background: linear-gradient(transparent 35%, color-mix(in srgb, var(--tag) 40%, transparent) 35%);
   }
 </style>

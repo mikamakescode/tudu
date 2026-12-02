@@ -189,10 +189,8 @@
     padding: 0 3px;
     margin: 0 -3px;
   }
-  @media (prefers-color-scheme: dark) {
-    .today .wd {
-      box-shadow: inset 0 -0.45em color-mix(in srgb, var(--hl) 45%, transparent);
-    }
+  :global(:root[data-theme='dark']) .today .wd {
+    box-shadow: inset 0 -0.45em color-mix(in srgb, var(--hl) 45%, transparent);
   }
   .date {
     font-family: var(--font-hand);

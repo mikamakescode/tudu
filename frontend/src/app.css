@@ -1,7 +1,10 @@
 /*
  * TUDU "paper planner" theme.
  * Light: a dotted paper page with navy ink and a highlighter.
- * Dark: the same planner at night, following the device setting.
+ * Dark: the same planner at night.
+ * Analogue: an old leather-bound diary on yellowed paper.
+ * The look is picked in Settings (Auto follows the device) and set as
+ * data-theme on <html>.
  * --hl is the highlighter colour, which the person can change in Settings.
  */
 :root {
@@ -36,32 +39,30 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161f;
-    --surface: #1a202c;
-    --surface-2: #212836;
-    --border: #2c3445;
-    --border-strong: #3d4659;
-    --rule: #262d3b;
-    --dots: #262d3a;
-    --text: #e9e4d8;
-    --muted: #9a9a9a;
-    --accent: #e9e4d8;
-    --accent-strong: #ffffff;
-    --on-accent: #1a202c;
-    --accent-soft: color-mix(in srgb, var(--hl) 22%, transparent);
-    --side: #0c0f16;
-    --side-text: #e9e4d8;
-    --side-muted: #8a909c;
-    --pen: #f0957a;
-    --danger: #f08a7a;
-    --danger-soft: #3a2224;
-    --prio-1: #7ab4ec;
-    --prio-2: #f0b54a;
-    --prio-3: #f07a6a;
-    color-scheme: dark;
-  }
+:root[data-theme='dark'] {
+  --bg: #12161f;
+  --surface: #1a202c;
+  --surface-2: #212836;
+  --border: #2c3445;
+  --border-strong: #3d4659;
+  --rule: #262d3b;
+  --dots: #262d3a;
+  --text: #e9e4d8;
+  --muted: #9a9a9a;
+  --accent: #e9e4d8;
+  --accent-strong: #ffffff;
+  --on-accent: #1a202c;
+  --accent-soft: color-mix(in srgb, var(--hl) 22%, transparent);
+  --side: #0c0f16;
+  --side-text: #e9e4d8;
+  --side-muted: #8a909c;
+  --pen: #f0957a;
+  --danger: #f08a7a;
+  --danger-soft: #3a2224;
+  --prio-1: #7ab4ec;
+  --prio-2: #f0b54a;
+  --prio-3: #f07a6a;
+  color-scheme: dark;
 }
 
 * {
@@ -205,4 +206,103 @@ button.pill {
 button.small {
   padding: 5px 10px;
   font-size: 13px;
+}
+
+/* ------------------------------------------------------------------
+ * Analogue: an old diary. Yellowed paper, iron-gall ink, a leather
+ * cover with gilt lettering. The highlighter becomes a faded ink wash
+ * (see theme.svelte.ts).
+ * ------------------------------------------------------------------ */
+:root[data-theme='analogue'] {
+  --on-hl: #3a2817;
+  --bg: #e6d5ad;
+  --surface: rgb(246 236 208 / 0.72);
+  --surface-2: rgb(222 204 160 / 0.55);
+  --border: #d2bd8e;
+  --border-strong: #b39864;
+  --rule: rgb(150 115 60 / 0.28);
+  --dots: transparent;
+  --text: #36240f;
+  --muted: #7a6040;
+  --accent: #3e2a14;
+  --accent-strong: #24170a;
+  --on-accent: #f3e8c8;
+  --accent-soft: color-mix(in srgb, var(--hl) 50%, transparent);
+  --side: #4a2b18;
+  --side-text: #e6cb87;
+  --side-muted: #b8975f;
+  --pen: #8c2b1b;
+  --danger: #9a2e1d;
+  --danger-soft: #ecd3b3;
+  --prio-1: #3d5a76;
+  --prio-2: #a26f1c;
+  --prio-3: #9a2e1d;
+  --radius: 2px;
+  --font-head: 'IM Fell English', 'Iowan Old Style', Georgia, serif;
+  --font-body: 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
+  --font-hand: 'La Belle Aurore', 'Segoe Script', cursive;
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --paper-fibres: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .012' numOctaves='4' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .38 0 0 0 0 .14 0 0 0 .55 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+
+:root[data-theme='analogue'],
+:root[data-theme='analogue'] body {
+  background-color: var(--bg);
+  background-image: var(--paper-grain), var(--paper-fibres);
+  background-size: 220px 220px, 600px 600px;
+  font-size: 17px;
+}
+
+/* Darker, foxed edges, as if the page has been handled for a century. */
+:root[data-theme='analogue'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 88% 12%, rgb(140 90 30 / 0.1) 0 3%, transparent 9%),
+    radial-gradient(circle at 12% 84%, rgb(140 90 30 / 0.09) 0 2%, transparent 7%),
+    radial-gradient(ellipse at 50% 45%, transparent 50%, rgb(110 70 25 / 0.32) 100%);
+}
+
+:root[data-theme='analogue'] #app {
+  position: relative;
+  z-index: 1;
+}
+
+:root[data-theme='analogue'] h1 {
+  font-weight: 400;
+  font-size: 40px;
+  letter-spacing: 0;
+}
+
+:root[data-theme='analogue'] .hand,
+:root[data-theme='analogue'] .section-head h2 {
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+:root[data-theme='analogue'] .section-head h2 {
+  color: var(--pen);
+}
+
+:root[data-theme='analogue'] button.primary {
+  font-family: var(--font-head);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+/* Project, label and calendar colours fade like old inks. */
+:root[data-theme='analogue'] :is(.event, .dot, .tag, .bar > span) {
+  filter: sepia(0.55) saturate(0.75);
+}
+
+/* The paper sheets get a soft, uneven shadow, like a loose page. */
+:root[data-theme='analogue'] .page {
+  box-shadow:
+    0 1px 1px rgb(90 60 20 / 0.12),
+    0 8px 24px -6px rgb(90 60 20 / 0.3);
 }
