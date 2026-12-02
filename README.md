@@ -21,9 +21,32 @@ echo "TUDU_PASSWORD=pick-something-long" > .env
 docker compose up -d --build
 ```
 
-Open http://localhost:8000 and log in with that password. Your data lives in
-`./data/tudu.db` (SQLite), so back up that folder. Put it behind a reverse proxy
-with HTTPS (Caddy, Traefik, nginx) if you reach it from outside your network.
+Open http://localhost:8636 and log in with that password. Set `TUDU_PORT` in
+`.env` to use another host port. Your data lives in `./data/tudu.db` (SQLite),
+so back up that folder.
+
+### Behind a reverse proxy
+
+TUDU serves plain HTTP and expects HTTPS to be handled by a reverse proxy.
+For Traefik with a file provider, point a router at the host and port:
+
+```yaml
+http:
+  routers:
+    todo:
+      rule: "Host(`todo.example.com`)"
+      entryPoints: [websecure]
+      tls: {}
+      service: todo
+  services:
+    todo:
+      loadBalancer:
+        servers:
+          - url: "http://<docker-host-ip>:8636"
+```
+
+Everything (web app and `/api`) is served from the root of the host, so no path
+rewriting is needed.
 
 ## Develop
 
