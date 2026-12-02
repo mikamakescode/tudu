@@ -8,7 +8,7 @@
   let { id }: { id: number } = $props()
 
   const project = $derived(store.projectById(id))
-  const tasks = $derived(store.tasks.filter((x) => x.project_id === id))
+  const tasks = $derived(store.top.filter((x) => x.project_id === id))
   const open = $derived(tasks.filter((x) => !x.done))
   const done = $derived(tasks.filter((x) => x.done))
   let showDone = $state(false)

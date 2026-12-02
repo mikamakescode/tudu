@@ -1,16 +1,36 @@
 <script lang="ts">
-  import { store } from './store.svelte'
-  import { addDays, today, weekStart } from './dates'
+  import { store, spentSeconds } from './store.svelte'
+  import { addDays, at, durationLabel, toLocalInput, today, weekStart } from './dates'
+  import { REPEATS } from './repeat'
+  import { push } from './push.svelte'
+  import { tick } from './tick.svelte'
+  import { HIGHLIGHTERS } from './theme.svelte'
+  import type { Recurrence } from './types'
 
   const task = $derived(store.tasks.find((t) => t.id === store.editing))
+  const subs = $derived(task ? store.subtasksOf(task.id) : [])
 
   let dialog: HTMLDialogElement | undefined = $state()
   let title = $state('')
   let notes = $state('')
   let due = $state('')
+  let time = $state('')
+  let duration = $state<number | null>(null)
   let priority = $state(0)
   let project = $state('')
+  let repeat = $state<Recurrence | ''>('')
+  let every = $state(1)
+  /** Minutes before the start, 'custom' for a set time, or '' for none. */
+  let remind = $state<string>('')
+  let remindCustom = $state('')
+  let labelIds = $state<number[]>([])
+  let newLabel = $state('')
+  let newSub = $state('')
   let loadedId: number | null = null
+
+  const REMIND_BEFORE = [0, 10, 30, 60, 1440]
+  const DURATIONS = [15, 30, 45, 60, 90, 120]
+  const DEFAULT_TIME = '09:00'
 
   // Copy the task into the form when a new one is opened.
   $effect(() => {
@@ -19,30 +39,66 @@
       title = task.title
       notes = task.notes
       due = task.due_date ?? ''
+      time = task.due_time ?? ''
+      duration = task.duration_min
       priority = task.priority
       project = task.project_id == null ? '' : String(task.project_id)
+      repeat = task.recurrence ?? ''
+      every = task.recur_every
+      labelIds = [...task.label_ids]
+      newLabel = ''
+      newSub = ''
+      remind = ''
+      remindCustom = ''
+      if (task.remind_at) {
+        remindCustom = toLocalInput(task.remind_at)
+        remind = 'custom'
+        if (task.due_date) {
+          const start = at(task.due_date, task.due_time ?? DEFAULT_TIME).getTime()
+          const before = Math.round((start - Date.parse(task.remind_at)) / 60000)
+          if (REMIND_BEFORE.includes(before)) remind = String(before)
+        }
+      }
     }
     if (!task) loadedId = null
     if (task && dialog && !dialog.open) dialog.showModal()
     if (!task && dialog?.open) dialog.close()
   })
 
+  $effect(() => {
+    if (task?.timer_started_at) return tick.use()
+  })
+
   function close() {
     store.editing = null
+  }
+
+  function remindAt(): string | null {
+    if (remind === 'custom') return remindCustom ? new Date(remindCustom).toISOString() : null
+    if (remind === '' || !due) return null
+    const start = at(due, time || DEFAULT_TIME)
+    return new Date(start.getTime() - Number(remind) * 60000).toISOString()
   }
 
   async function save(e: SubmitEvent) {
     e.preventDefault()
     if (!task || !title.trim()) return
     const id = task.id
-    close()
-    await store.updateTask(id, {
+    const changes = {
       title: title.trim(),
       notes,
       due_date: due || null,
+      due_time: time || null,
+      duration_min: duration && duration > 0 ? Math.round(duration) : null,
       priority,
       project_id: project ? Number(project) : null,
-    })
+      recurrence: repeat || null,
+      recur_every: Math.max(1, Math.round(every || 1)),
+      remind_at: remindAt(),
+      label_ids: labelIds,
+    }
+    close()
+    await store.updateTask(id, changes)
   }
 
   async function remove() {
@@ -52,24 +108,150 @@
     await store.deleteTask(id)
   }
 
+  function toggleLabel(id: number) {
+    labelIds = labelIds.includes(id) ? labelIds.filter((x) => x !== id) : [...labelIds, id]
+  }
+
+  async function addLabel() {
+    const name = newLabel.trim().replace(/^#/, '')
+    if (!name) return
+    const existing = store.labels.find((l) => l.name.toLowerCase() === name.toLowerCase())
+    const color = HIGHLIGHTERS[store.labels.length % HIGHLIGHTERS.length].color
+    const label = existing ?? (await store.addLabel(name, color))
+    if (label && !labelIds.includes(label.id)) labelIds = [...labelIds, label.id]
+    newLabel = ''
+  }
+
+  async function addSub() {
+    const t = newSub.trim()
+    if (!t || !task) return
+    newSub = ''
+    const last = subs.at(-1)
+    await store.addTask({ title: t, parent_id: task.id, sort_order: (last?.sort_order ?? 0) + 1 })
+  }
+
+  function renameSub(id: number, value: string) {
+    const v = value.trim()
+    const sub = store.tasks.find((t) => t.id === id)
+    if (sub && v && v !== sub.title) store.updateTask(id, { title: v })
+  }
+
   const nextMonday = $derived(addDays(weekStart(today()), 7))
+  const spent = $derived(task ? (task.timer_started_at ? spentSeconds(task, tick.now) : task.time_spent_sec) : 0)
+  const repeatUnit = $derived(REPEATS.find((r) => r.value === repeat)?.unit ?? '')
 </script>
 
 <dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()}>
   {#if task}
     <form onsubmit={save}>
       <input class="title" bind:value={title} aria-label="Title" maxlength="500" required />
-      <textarea bind:value={notes} rows="4" placeholder="Notes"></textarea>
+      <textarea bind:value={notes} rows="3" placeholder="Notes"></textarea>
 
-      <div class="field">
-        <span class="label">Date</span>
+      <section class="field">
+        <span class="label">Subtasks</span>
+        <ul class="subs">
+          {#each subs as s (s.id)}
+            <li class:done={s.done}>
+              <input
+                type="checkbox"
+                class="check"
+                checked={s.done}
+                aria-label="Done"
+                onchange={() => store.updateTask(s.id, { done: !s.done })}
+              />
+              <input
+                class="sub-title"
+                value={s.title}
+                aria-label="Subtask"
+                onchange={(e) => renameSub(s.id, e.currentTarget.value)}
+                onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
+              />
+              <button type="button" class="x" aria-label="Remove subtask" onclick={() => store.deleteTask(s.id)}>×</button>
+            </li>
+          {/each}
+          <li class="add">
+            <span class="plus" aria-hidden="true">+</span>
+            <input
+              bind:value={newSub}
+              placeholder="Add a step"
+              aria-label="Add a subtask"
+              maxlength="500"
+              onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addSub())}
+              onblur={addSub}
+            />
+          </li>
+        </ul>
+      </section>
+
+      <section class="field">
+        <span class="label">Date and time</span>
         <div class="row">
           <input type="date" bind:value={due} aria-label="Due date" />
-          <button type="button" class="pill" onclick={() => (due = today())}>Today</button>
-          <button type="button" class="pill" onclick={() => (due = addDays(today(), 1))}>Tomorrow</button>
-          <button type="button" class="pill" onclick={() => (due = nextMonday)}>Next week</button>
-          <button type="button" class="pill" onclick={() => (due = '')}>No date</button>
+          <input type="time" bind:value={time} aria-label="Time" class="time" />
+          {#if time}<button type="button" class="pill" onclick={() => (time = '')}>No time</button>{/if}
         </div>
+        <div class="row">
+          <button type="button" class="pill" class:on={due === today()} onclick={() => (due = today())}>Today</button>
+          <button type="button" class="pill" class:on={due === addDays(today(), 1)} onclick={() => (due = addDays(today(), 1))}>Tomorrow</button>
+          <button type="button" class="pill" class:on={due === nextMonday} onclick={() => (due = nextMonday)}>Next week</button>
+          {#if due}<button type="button" class="pill" onclick={() => (due = addDays(due, 1))}>+1 day</button>{/if}
+          <button type="button" class="pill" class:on={!due} onclick={() => (due = '')}>No date</button>
+        </div>
+      </section>
+
+      <section class="field">
+        <span class="label">Takes</span>
+        <div class="row">
+          {#each DURATIONS as d (d)}
+            <button type="button" class="pill" class:on={duration === d} onclick={() => (duration = duration === d ? null : d)}>
+              {durationLabel(d)}
+            </button>
+          {/each}
+          <label class="mins">
+            <input type="number" min="1" max="1440" bind:value={duration} aria-label="Minutes" placeholder="–" />
+            min
+          </label>
+        </div>
+      </section>
+
+      <div class="grid">
+        <label class="field">
+          <span class="label">Repeat</span>
+          <select bind:value={repeat}>
+            <option value="">Doesn't repeat</option>
+            {#each REPEATS as r (r.value)}
+              <option value={r.value}>{r.label}</option>
+            {/each}
+          </select>
+          {#if repeat && repeatUnit}
+            <span class="every">
+              every <input type="number" min="1" max="365" bind:value={every} aria-label="Repeat every" />
+              {repeatUnit}
+            </span>
+          {/if}
+        </label>
+        <label class="field">
+          <span class="label">Reminder</span>
+          <select bind:value={remind}>
+            <option value="">No reminder</option>
+            {#if due}
+              <option value="0">{time ? 'At the time' : 'On the day, 9:00'}</option>
+              {#if time}
+                <option value="10">10 min before</option>
+                <option value="30">30 min before</option>
+                <option value="60">1 hour before</option>
+              {/if}
+              <option value="1440">The day before{time ? '' : ', 9:00'}</option>
+            {/if}
+            <option value="custom">Pick a time…</option>
+          </select>
+          {#if remind === 'custom'}
+            <input type="datetime-local" bind:value={remindCustom} aria-label="Reminder time" />
+          {/if}
+          {#if remind && push.state !== 'on'}
+            <a class="note" href="#/settings" onclick={close}>Turn on reminders for this device in Settings</a>
+          {/if}
+        </label>
       </div>
 
       <div class="grid">
@@ -93,6 +275,52 @@
         </label>
       </div>
 
+      <section class="field">
+        <span class="label">Labels</span>
+        <div class="row">
+          {#each store.labels as l (l.id)}
+            <button
+              type="button"
+              class="tag"
+              class:on={labelIds.includes(l.id)}
+              style:--tag={l.color}
+              aria-pressed={labelIds.includes(l.id)}
+              onclick={() => toggleLabel(l.id)}>#{l.name}</button
+            >
+          {/each}
+          <input
+            class="new-label"
+            bind:value={newLabel}
+            placeholder="+ new label"
+            aria-label="New label"
+            maxlength="60"
+            onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addLabel())}
+            onblur={addLabel}
+          />
+        </div>
+      </section>
+
+      {#if !task.done}
+        <section class="field timer">
+          <span class="label">Timer</span>
+          <div class="row">
+            <span class="spent">
+              {#if spent >= 60}{durationLabel(Math.floor(spent / 60))} spent{:else if task.timer_started_at}Running…{:else}Nothing logged yet{/if}
+            </span>
+            {#if task.timer_started_at}
+              <button type="button" class="pill on" onclick={() => store.stopTimer(task.id)}>■ Stop</button>
+            {:else}
+              <button type="button" class="pill" onclick={() => store.startTimer(task.id)}>
+                ▶ {duration ? `Start ${durationLabel(duration)}` : 'Start'}
+              </button>
+            {/if}
+            {#if task.time_spent_sec > 0 && !task.timer_started_at}
+              <button type="button" class="pill" onclick={() => store.updateTask(task.id, { time_spent_sec: 0 })}>Reset</button>
+            {/if}
+          </div>
+        </section>
+      {/if}
+
       <div class="actions">
         <button type="button" class="danger ghost" onclick={remove}>Delete</button>
         <span class="spacer"></span>
@@ -105,7 +333,8 @@
 
 <style>
   dialog {
-    width: min(520px, calc(100vw - 32px));
+    width: min(560px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 20px;
@@ -119,7 +348,7 @@
   form {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
   }
   .title {
     font-size: 18px;
@@ -136,10 +365,16 @@
     grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
+  @media (max-width: 460px) {
+    .grid {
+      grid-template-columns: 1fr;
+    }
+  }
   .field {
     display: flex;
     flex-direction: column;
     gap: 6px;
+    min-width: 0;
   }
   .label {
     font-size: 12px;
@@ -148,6 +383,153 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
+  .pill.on {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .row input[type='date'] {
+    width: auto;
+    flex: 1 1 10em;
+    max-width: 14em;
+  }
+  .time {
+    width: 8.5em;
+  }
+  .mins {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .mins input {
+    width: 4.5em;
+    padding: 5px 6px;
+  }
+  .every {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .every input {
+    width: 4em;
+    padding: 5px 6px;
+  }
+  .note {
+    font-size: 12px;
+    color: var(--pen);
+  }
+
+  /* Subtasks: a short checklist written under the task. */
+  .subs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .subs li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid var(--rule);
+    padding: 2px 0;
+  }
+  .subs .check {
+    appearance: none;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border-radius: 3px;
+    border: 1.6px solid var(--text);
+    display: grid;
+    place-content: center;
+    cursor: pointer;
+  }
+  .subs .check:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .subs .check:checked::after {
+    content: '';
+    width: 8px;
+    height: 4px;
+    border: 2px solid var(--on-accent);
+    border-top: 0;
+    border-right: 0;
+    transform: translateY(-1px) rotate(-45deg);
+  }
+  .sub-title,
+  .add input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    padding: 7px 0;
+    font: inherit;
+    font-size: 15px;
+    color: inherit;
+    border-radius: 0;
+  }
+  .sub-title:focus,
+  .add input:focus {
+    outline: none;
+    box-shadow: inset 0 -2px var(--accent);
+  }
+  .done .sub-title {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--pen);
+  }
+  .x {
+    all: unset;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 18px;
+    padding: 0 6px;
+  }
+  .x:hover {
+    color: var(--danger);
+  }
+  .add .plus {
+    width: 16px;
+    text-align: center;
+    color: var(--pen);
+    font-size: 20px;
+  }
+  .add {
+    border-bottom-style: dashed !important;
+  }
+
+  .tag {
+    all: unset;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 3px 6px;
+    border-radius: 3px;
+    border: 1px dashed var(--border-strong);
+    color: var(--muted);
+  }
+  .tag.on {
+    border: 1px solid transparent;
+    color: var(--text);
+    font-weight: 600;
+    background: linear-gradient(transparent 35%, color-mix(in srgb, var(--tag) 80%, transparent) 35%);
+  }
+  .tag:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .new-label {
+    width: 9em;
+    padding: 4px 6px;
+    font-size: 14px;
+  }
+  .spent {
+    font-size: 14px;
+    margin-right: 4px;
+  }
   .actions {
     display: flex;
     gap: 8px;
@@ -155,5 +537,10 @@
   }
   .spacer {
     flex: 1;
+  }
+  @media (prefers-color-scheme: dark) {
+    .tag.on {
+      background: linear-gradient(transparent 35%, color-mix(in srgb, var(--tag) 40%, transparent) 35%);
+    }
   }
 </style>

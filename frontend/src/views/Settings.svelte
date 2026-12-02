@@ -2,6 +2,7 @@
   import { store } from '../lib/store.svelte'
   import { logout } from '../lib/api'
   import { theme, HIGHLIGHTERS } from '../lib/theme.svelte'
+  import { push } from '../lib/push.svelte'
 
   async function doLogout() {
     await logout()
@@ -9,6 +10,7 @@
     store.loaded = false
     store.tasks = []
     store.projects = []
+    store.labels = []
   }
 </script>
 
@@ -37,6 +39,42 @@
 </section>
 
 <section class="block">
+  <h2>Reminders on this device</h2>
+  {#if push.state === 'on'}
+    <p class="sub">On. Reminders and "time's up" alerts pop up here, even when TUDU is closed.</p>
+    <div class="row">
+      <button class="ghost small" disabled={push.busy} onclick={() => push.test()}>Send a test</button>
+      <button class="ghost small" disabled={push.busy} onclick={() => push.disable()}>Turn off</button>
+    </div>
+  {:else if push.state === 'off'}
+    <p class="sub">
+      Off. Turn this on for every phone and computer you want reminders on. Your browser will ask for permission.
+    </p>
+    <div class="row">
+      <button class="primary small" disabled={push.busy} onclick={() => push.enable()}>Turn on reminders</button>
+    </div>
+  {:else if push.state === 'denied'}
+    <p class="sub">
+      Notifications are blocked for TUDU in this browser. Allow them in the browser's site settings (the icon next to
+      the address), then reload.
+    </p>
+  {:else if push.state === 'insecure'}
+    <p class="sub">
+      Reminders need a secure (https) address. Open TUDU through its https address, such as tudu.tdgs.org, to turn
+      them on.
+    </p>
+  {:else if push.state === 'unsupported'}
+    <p class="sub">
+      This browser can't receive reminders. On an iPhone or iPad, add TUDU to the home screen first and open it from
+      there.
+    </p>
+  {:else}
+    <p class="sub">Checking…</p>
+  {/if}
+  {#if push.message}<p class="sub msg">{push.message}</p>{/if}
+</section>
+
+<section class="block">
   <h2>Light and dark</h2>
   <p class="sub">TUDU follows your device. Switch your phone or computer to dark mode and it turns dark too.</p>
 </section>
@@ -55,6 +93,14 @@
     font-family: var(--font-head);
     font-size: 19px;
     margin: 0;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .msg {
+    color: var(--pen);
   }
   .pens {
     display: flex;

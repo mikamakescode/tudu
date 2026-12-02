@@ -1,19 +1,20 @@
 <script lang="ts">
   import { store } from '../lib/store.svelte'
-  import { today, relativeLabel, parse } from '../lib/dates'
+  import { today, relativeLabel, parse, localDate, durationLabel } from '../lib/dates'
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
 
   const t = $derived(today())
-  const overdue = $derived(store.tasks.filter((x) => !x.done && x.due_date && x.due_date < t))
-  const todays = $derived(store.tasks.filter((x) => x.due_date === t && !x.done))
+  const overdue = $derived(store.top.filter((x) => !x.done && x.due_date && x.due_date < t))
+  const todays = $derived(store.top.filter((x) => x.due_date === t && !x.done))
   const doneToday = $derived(
-    store.tasks.filter((x) => x.done && (x.due_date === t || (x.done_at && x.done_at.slice(0, 10) === t))),
+    store.top.filter((x) => x.done && (x.due_date === t || (x.done_at && localDate(x.done_at) === t))),
   )
   const weekday = $derived(parse(t).toLocaleDateString(undefined, { weekday: 'long' }))
   const date = $derived(parse(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }))
 
   const total = $derived(todays.length + doneToday.length)
+  const planned = $derived(todays.reduce((sum, x) => sum + (x.duration_min ?? 0), 0))
   const note = $derived.by(() => {
     const d = doneToday.length
     if (!total) return ''
@@ -32,7 +33,7 @@
   <header class="view-head head">
     <div>
       <h1><span class="mark">{weekday}</span></h1>
-      <p class="hand">{date}</p>
+      <p class="hand">{date}{#if planned}<span class="planned">{` · ${durationLabel(planned)} planned`}</span>{/if}</p>
     </div>
     {#if note}
       <div class="progress" aria-label="Progress today">
@@ -119,6 +120,9 @@
   }
   .head .hand {
     margin: 4px 0 0;
+  }
+  .planned {
+    color: var(--muted);
   }
   .progress {
     display: flex;

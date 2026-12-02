@@ -3,7 +3,7 @@
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
 
-  const inbox = $derived(store.tasks.filter((x) => !x.due_date && x.project_id == null))
+  const inbox = $derived(store.top.filter((x) => !x.due_date && x.project_id == null))
   const open = $derived(inbox.filter((x) => !x.done))
   const done = $derived(inbox.filter((x) => x.done))
   let showDone = $state(false)

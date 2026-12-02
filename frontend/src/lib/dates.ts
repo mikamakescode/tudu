@@ -47,3 +47,50 @@ export function relativeLabel(s: string): string {
   if (diff > 1 && diff < 7) return weekdayName(s, 'long')
   return shortDate(s)
 }
+
+/** "14:30" as the device shows times (24h or 12h). */
+export function timeLabel(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number)
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+}
+
+/** 90 -> "1 h 30 min" */
+export function durationLabel(min: number): string {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (h && m) return `${h} h ${m} min`
+  return h ? `${h} h` : `${m} min`
+}
+
+/** Seconds as a clock: 3725 -> "1:02:05", 95 -> "1:35". */
+export function clock(sec: number): string {
+  const s = Math.floor(Math.abs(sec))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const r = String(s % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`
+}
+
+/** The local date of a UTC timestamp. */
+export function localDate(utc: string): string {
+  return iso(new Date(utc))
+}
+
+/** Local date + "HH:MM" as a Date. */
+export function at(date: string, hhmm: string): Date {
+  const d = parse(date)
+  const [h, m] = hhmm.split(':').map(Number)
+  d.setHours(h, m, 0, 0)
+  return d
+}
+
+/** Value for an <input type="datetime-local"> from a UTC timestamp. */
+export function toLocalInput(utc: string): string {
+  const d = new Date(utc)
+  const t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return `${iso(d)}T${t}`
+}
+
+export function daysBetween(a: string, b: string): number {
+  return Math.round((parse(b).getTime() - parse(a).getTime()) / 86400000)
+}

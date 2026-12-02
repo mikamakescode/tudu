@@ -59,6 +59,20 @@
   <p class="empty">No projects yet. Create one above.</p>
 {/if}
 
+<section class="labels">
+  <h2>Labels</h2>
+  {#if store.labels.length}
+    <div class="tags">
+      {#each store.labels as l (l.id)}
+        {@const n = store.top.filter((x) => !x.done && x.label_ids.includes(l.id)).length}
+        <a class="tag" href="#/labels/{l.id}" style:--tag={l.color}>#{l.name}{#if n}<span class="n">{n}</span>{/if}</a>
+      {/each}
+    </div>
+  {:else}
+    <p class="empty">Labels cut across projects, like #errands or #calls. Add them to a task from the task's editor.</p>
+  {/if}
+</section>
+
 <style>
   .new {
     display: flex;
@@ -138,5 +152,39 @@
   }
   .empty {
     color: var(--muted);
+  }
+  .labels {
+    margin-top: 32px;
+  }
+  .labels h2 {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 26px;
+    margin: 0 0 10px;
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+  .tag {
+    color: var(--text);
+    text-decoration: none;
+    font-size: 16px;
+    box-shadow: inset 0 -0.5em color-mix(in srgb, var(--tag) 80%, transparent);
+    padding: 0 3px;
+  }
+  .tag:hover {
+    box-shadow: inset 0 -1.2em color-mix(in srgb, var(--tag) 80%, transparent);
+  }
+  .n {
+    font-size: 12px;
+    color: var(--muted);
+    margin-left: 5px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .tag {
+      box-shadow: inset 0 -0.5em color-mix(in srgb, var(--tag) 40%, transparent);
+    }
   }
 </style>

@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { Task } from './types'
-  import { store } from './store.svelte'
-  import { relativeLabel, today } from './dates'
+  import { store, spentSeconds } from './store.svelte'
+  import { relativeLabel, today, timeLabel, durationLabel } from './dates'
+  import { tick } from './tick.svelte'
+  import { repeatLabel } from './repeat'
 
   let { task, showDate = true, showProject = true, draggable = false }: {
     task: Task
@@ -12,6 +14,23 @@
 
   const project = $derived(store.projectById(task.project_id))
   const overdue = $derived(!task.done && task.due_date !== null && task.due_date < today())
+  const subs = $derived(store.subtasksOf(task.id))
+  const subsDone = $derived(subs.filter((s) => s.done).length)
+  const labels = $derived(task.label_ids.map((id) => store.labelById(id)).filter((l) => !!l))
+  const running = $derived(!!task.timer_started_at)
+  const spent = $derived(running ? spentSeconds(task, tick.now) : task.time_spent_sec)
+  const hasMeta = $derived(
+    (showDate && !!task.due_date) ||
+      (showProject && !!project) ||
+      !!task.notes ||
+      !!task.duration_min ||
+      !!task.recurrence ||
+      !!task.remind_at ||
+      subs.length > 0 ||
+      labels.length > 0 ||
+      spent >= 60 ||
+      running,
+  )
 
   function onDragStart(e: DragEvent) {
     e.dataTransfer?.setData('text/tudu-task', String(task.id))
@@ -28,20 +47,64 @@
     onchange={() => store.updateTask(task.id, { done: !task.done })}
   />
   <button class="body" onclick={() => (store.editing = task.id)}>
-    <span class="title">{task.title}</span>
-    {#if (showDate && task.due_date) || (showProject && project) || task.notes}
+    <span class="title">
+      {#if task.due_time}<span class="time">{timeLabel(task.due_time)}</span>{/if}
+      {task.title}
+    </span>
+    {#if hasMeta}
       <span class="meta">
         {#if showDate && task.due_date}
           <span class="chip" class:overdue>{relativeLabel(task.due_date)}</span>
         {/if}
+        {#if running}
+          <span class="chip timing" title="Timer running">● {durationLabel(Math.max(1, Math.floor(spent / 60)))}</span>
+        {:else if task.duration_min}
+          <span class="chip" title="Takes {durationLabel(task.duration_min)}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
+            {#if spent >= 60}{`${durationLabel(Math.floor(spent / 60))} of `}{/if}{durationLabel(task.duration_min)}
+          </span>
+        {:else if spent >= 60}
+          <span class="chip" title="Time spent">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
+            {durationLabel(Math.floor(spent / 60))} spent
+          </span>
+        {/if}
+        {#if task.recurrence}
+          <span class="chip" title="Repeats">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" /></svg>
+            {repeatLabel(task.recurrence, task.recur_every)}
+          </span>
+        {/if}
+        {#if task.remind_at && !task.done}
+          <span class="chip" title="Reminder set">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" /></svg>
+          </span>
+        {/if}
+        {#if subs.length}
+          <span class="chip" class:all={subsDone === subs.length} title="Subtasks done">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18h2" /></svg>
+            {subsDone}/{subs.length}
+          </span>
+        {/if}
         {#if showProject && project}
           <span class="chip"><span class="dot" style:background={project.color}></span>{project.name}</span>
         {/if}
+        {#each labels as l (l!.id)}
+          <span class="tag" style:--tag={l!.color}>#{l!.name}</span>
+        {/each}
         {#if task.notes}
           <span class="chip notes" title="Has notes">≡</span>
         {/if}
       </span>
     {/if}
+  </button>
+  <button
+    class="more"
+    aria-label="Change date or start timer"
+    title="Change date, start timer"
+    onclick={(e) => (store.menu = { id: task.id, anchor: e.currentTarget })}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /></svg>
   </button>
 </li>
 
@@ -135,5 +198,73 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
+  }
+  .time {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 1.15em;
+    color: var(--pen);
+    margin-right: 4px;
+  }
+  .chip svg {
+    width: 13px;
+    height: 13px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .chip.all {
+    color: var(--text);
+  }
+  .chip.timing {
+    color: var(--pen);
+    font-weight: 600;
+  }
+  /* Labels look like a word underlined with a highlighter. */
+  .tag {
+    font-size: 12px;
+    color: var(--text);
+    box-shadow: inset 0 -0.55em color-mix(in srgb, var(--tag) 75%, transparent);
+    padding: 0 2px;
+  }
+  .more {
+    all: unset;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    margin: -4px -2px -4px 0;
+    border-radius: 50%;
+    color: var(--muted);
+    cursor: pointer;
+    opacity: 0.55;
+  }
+  .more svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .task:hover .more,
+  .more:focus-visible {
+    opacity: 1;
+  }
+  .more:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .more:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  @media (prefers-color-scheme: dark) {
+    .tag {
+      box-shadow: inset 0 -0.55em color-mix(in srgb, var(--tag) 35%, transparent);
+    }
   }
 </style>

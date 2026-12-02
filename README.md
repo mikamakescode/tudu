@@ -12,6 +12,17 @@ app built from the same code will follow, published as GitHub releases for
 - **Week** board: drag tasks between days, or from "No date" onto a day
 - **Projects** that group tasks and show progress
 - Tasks with notes, due date, priority (none, low, medium, high) and project
+- A **time of day** and **how long** a task takes; Today adds up what's planned
+- **Quick date changes**: the calendar button on any task moves it to today,
+  tomorrow, the weekend, next week, one day later or someday (works on phones)
+- **Subtasks**, **labels** (like #errands) and **repeating tasks** (daily,
+  weekdays, weekly, monthly, yearly, or every few of those)
+- A **timer** on any task: counts down from its duration (or up if it has none)
+  and keeps a total of the time spent
+- **Reminders** as push notifications, even when TUDU is closed. Turn them on
+  per device in Settings. They need the https address; on iPhone, add TUDU to
+  the home screen first.
+- Typing shortcuts when adding a task: `Dentist 14:30 45m #health`
 - Syncs across devices through your own server; light and dark mode
 
 ## Run it with Docker
@@ -76,6 +87,17 @@ npm run dev   # http://localhost:5173, proxies /api to the backend
 | `TUDU_DATA_DIR`     | `./data`            | Where the SQLite database is stored.            |
 | `TUDU_STATIC_DIR`   | `../frontend/dist`  | Built web app to serve.                         |
 | `TUDU_CORS_ORIGINS` | (none)              | Extra origins allowed to call the API, comma separated. |
+| `TUDU_PUSH_CONTACT` | project page URL    | Contact (`mailto:` or `https:`) sent to browser push services with reminders. |
+
+The server's key for sending reminders is made on first start and kept in
+`data/push-key.pem`. Keep it with your backups: if it changes, each device has
+to turn reminders on again.
+
+### Upgrading
+
+`git pull && docker compose up -d --build`. When a new version adds database
+columns, TUDU adds them on start without touching your tasks, and first saves a
+copy of the old database as `data/tudu.db.before-upgrade`.
 
 ## How it's built
 

@@ -5,6 +5,10 @@
   import { today } from './lib/dates'
   import Login from './lib/Login.svelte'
   import TaskEditor from './lib/TaskEditor.svelte'
+  import TaskMenu from './lib/TaskMenu.svelte'
+  import TimerBar from './lib/TimerBar.svelte'
+  import { push } from './lib/push.svelte'
+  import LabelView from './views/Label.svelte'
   import Today from './views/Today.svelte'
   import Inbox from './views/Inbox.svelte'
   import Week from './views/Week.svelte'
@@ -16,22 +20,32 @@
 
   onMount(() => {
     store.refresh()
+    push.check()
     // Keep devices in sync: pull on focus and every 30 seconds while visible.
     const onVisible = () => document.visibilityState === 'visible' && store.refresh()
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
     const timer = setInterval(onVisible, SYNC_MS)
+    // Opened from a notification: show that task.
+    const openTask = (id: unknown) => {
+      if (typeof id === 'number') store.refresh().then(() => store.tasks.some((t) => t.id === id) && (store.editing = id))
+    }
+    const fromHash = new URLSearchParams(location.hash.split('?')[1] ?? '').get('task')
+    if (fromHash) openTask(Number(fromHash))
+    const onMessage = (e: MessageEvent) => e.data?.type === 'open-task' && openTask(e.data.task)
+    navigator.serviceWorker?.addEventListener('message', onMessage)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
       clearInterval(timer)
+      navigator.serviceWorker?.removeEventListener('message', onMessage)
     }
   })
 
   const t = $derived(today())
   const counts = $derived({
-    inbox: store.tasks.filter((x) => !x.done && !x.due_date && x.project_id == null).length,
-    today: store.tasks.filter((x) => !x.done && x.due_date && x.due_date <= t).length,
+    inbox: store.top.filter((x) => !x.done && !x.due_date && x.project_id == null).length,
+    today: store.top.filter((x) => !x.done && x.due_date && x.due_date <= t).length,
   })
 
   const nav = [
@@ -41,7 +55,9 @@
     { key: 'projects', href: '#/projects', label: 'Projects', icon: 'M3 7h7l2 2h9v10H3z' },
   ] as const
 
-  const active = $derived(router.route.name === 'project' ? 'projects' : router.route.name)
+  const active = $derived(
+    router.route.name === 'project' || router.route.name === 'label' ? 'projects' : router.route.name,
+  )
   const gear =
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
 </script>
@@ -77,13 +93,24 @@
           {/each}
         </div>
       {/if}
+      {#if store.labels.length}
+        <div class="side-projects">
+          <h3>Labels</h3>
+          {#each store.labels as l (l.id)}
+            <a href="#/labels/{l.id}" class:active={router.route.name === 'label' && router.route.id === l.id}>
+              <span class="hash" style:color={l.color}>#</span>
+              <span class="label">{l.name}</span>
+            </a>
+          {/each}
+        </div>
+      {/if}
       <a href="#/settings" class="settings-link" class:active={active === 'settings'}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={gear} /></svg>
         <span class="label">Settings</span>
       </a>
     </aside>
 
-    <main class="main">
+    <main class="main" class:timing={!!store.timing}>
       <a href="#/settings" class="phone-settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={gear} /></svg>
       </a>
@@ -105,12 +132,16 @@
         <Settings />
       {:else if router.route.name === 'project'}
         {#key router.route.id}<Project id={router.route.id} />{/key}
+      {:else if router.route.name === 'label'}
+        {#key router.route.id}<LabelView id={router.route.id} />{/key}
       {:else}
         <Today />
       {/if}
     </main>
   </div>
   <TaskEditor />
+  <TaskMenu />
+  <TimerBar />
 {/if}
 
 <style>
@@ -197,6 +228,15 @@
     margin: 0 5px;
     flex: none;
   }
+  .hash {
+    width: 20px;
+    text-align: center;
+    font-weight: 700;
+    flex: none;
+  }
+  .side a.active .hash {
+    color: var(--on-hl) !important;
+  }
   .badge {
     font-size: 12px;
     color: var(--side-muted);
@@ -271,6 +311,9 @@
     .main {
       padding: 20px 18px 96px;
       position: relative;
+    }
+    .main.timing {
+      padding-bottom: 170px;
     }
     .phone-settings {
       display: grid;
