@@ -88,9 +88,19 @@
     <p class="sub danger-text">{calendar.error}</p>
   {:else}
     <p class="sub">
-      Connected to {calendar.calendars.length === 1 ? '1 calendar' : `${calendar.calendars.length} calendars`}:
-      {calendar.calendars.map((c) => c.name).join(', ')}.
+      Connected to {calendar.calendars.length === 1 ? '1 calendar' : `${calendar.calendars.length} calendars`}.
+      {#if calendar.calendars.length > 1}Untick a calendar to hide it everywhere in TUDU.{/if}
     </p>
+    {#if calendar.calendars.length > 1}
+      <div class="cals">
+      {#each calendar.calendars as c (c.url)}
+        <label class="toggle">
+          <input type="checkbox" checked={calendar.isShown(c.url)} onchange={() => calendar.toggle(c.url)} />
+          <span class="cal-dot" style:background={c.color}></span>{c.name}
+        </label>
+      {/each}
+      </div>
+    {/if}
   {/if}
   <label class="toggle">
     <input
@@ -100,7 +110,7 @@
     />
     Show appointments in Today and Week
   </label>
-  <p class="sub">They're always in the Calendar view. Saved on this device.</p>
+  <p class="sub">This only affects Today and Week, not the Calendar view. These choices are saved on this device.</p>
 </section>
 
 <section class="block">
@@ -166,5 +176,21 @@
     height: 14px;
     border-radius: 2px;
     transform: rotate(-4deg);
+  }
+  .cals {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--rule);
+  }
+  .cals .toggle {
+    margin-top: 8px;
+  }
+  .cal-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex: none;
   }
 </style>

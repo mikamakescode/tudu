@@ -81,8 +81,8 @@ async def list_events(
     cal: CalDAVClient | None = Depends(get_calendar),
 ):
     cal = _need(cal)
-    if end < start or end - start > timedelta(days=62):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a range of at most two months")
+    if end < start or end - start > timedelta(days=372):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a range of at most a year")
     try:
         return await cal.events(start, end)
     except CalendarError as e:

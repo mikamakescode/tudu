@@ -140,7 +140,7 @@
       {:else if router.route.name === 'week'}
         <Week start={router.route.start} />
       {:else if router.route.name === 'calendar'}
-        <Calendar start={router.route.start} />
+        <Calendar view={router.route.view} date={router.route.date} />
       {:else if router.route.name === 'projects'}
         <Projects />
       {:else if router.route.name === 'settings'}
