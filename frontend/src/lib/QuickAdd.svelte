@@ -28,24 +28,23 @@
 </form>
 
 <style>
+  /* An empty line waiting to be written on. */
   .quick {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 4px 10px;
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--radius);
-    margin-bottom: 10px;
-    background: transparent;
+    gap: 12px;
+    padding: 2px 4px;
+    border-bottom: 1.5px dashed var(--border-strong);
+    margin-bottom: 4px;
   }
   .quick:focus-within {
-    border-style: solid;
-    border-color: var(--accent);
-    background: var(--surface);
+    border-bottom: 2px solid var(--accent);
   }
   .plus {
-    color: var(--accent);
-    font-size: 20px;
+    width: 18px;
+    text-align: center;
+    color: var(--pen);
+    font-size: 22px;
     line-height: 1;
   }
   input {
@@ -53,17 +52,24 @@
     min-width: 0;
     border: 0;
     background: transparent;
-    padding: 8px 0;
+    padding: 9px 0;
     font: inherit;
     color: inherit;
-    outline: none;
+    outline: none !important;
+  }
+  input::placeholder {
+    color: var(--muted);
   }
   .compact {
-    padding: 0 8px;
-    margin-bottom: 6px;
+    padding: 0 2px;
+    gap: 6px;
+  }
+  .compact .plus {
+    width: auto;
+    font-size: 18px;
   }
   .compact input {
-    padding: 6px 0;
-    font-size: 14px;
+    padding: 5px 0;
+    font-size: 13px;
   }
 </style>

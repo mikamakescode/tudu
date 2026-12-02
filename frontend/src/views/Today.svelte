@@ -10,37 +10,149 @@
   const doneToday = $derived(
     store.tasks.filter((x) => x.done && (x.due_date === t || (x.done_at && x.done_at.slice(0, 10) === t))),
   )
-  const heading = $derived(parse(t).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }))
+  const weekday = $derived(parse(t).toLocaleDateString(undefined, { weekday: 'long' }))
+  const date = $derived(parse(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }))
+
+  const total = $derived(todays.length + doneToday.length)
+  const note = $derived.by(() => {
+    const d = doneToday.length
+    if (!total) return ''
+    if (d === total) return 'all done, nice!'
+    if (d === 0) return `${total} to go`
+    if (d * 2 >= total) return `${d} of ${total} done, halfway there!`
+    return `${d} of ${total} done`
+  })
 
   function moveOverdue() {
     for (const task of overdue) store.updateTask(task.id, { due_date: t })
   }
 </script>
 
-<header class="view-head">
-  <h1>Today</h1>
-  <p class="sub">{heading}</p>
-</header>
-
-{#if overdue.length}
-  <section>
-    <div class="section-head">
-      <h2 class="danger-text">Overdue · {overdue.length}</h2>
-      <button class="ghost small" onclick={moveOverdue}>Move all to today</button>
+<article class="page">
+  <header class="view-head head">
+    <div>
+      <h1><span class="mark">{weekday}</span></h1>
+      <p class="hand">{date}</p>
     </div>
-    <TaskList tasks={overdue} />
-  </section>
-{/if}
+    {#if note}
+      <div class="progress" aria-label="Progress today">
+        <span class="hand">{note}</span>
+        <span class="bar"><span style:width="{total ? (doneToday.length / total) * 100 : 0}%"></span></span>
+      </div>
+    {/if}
+  </header>
 
-<section>
-  {#if overdue.length}<div class="section-head"><h2>{relativeLabel(t)}</h2></div>{/if}
-  <QuickAdd due_date={t} placeholder="Add a task for today" />
-  <TaskList tasks={todays} showDate={false} empty={doneToday.length ? 'All done for today. Nice.' : 'Nothing planned for today yet.'} />
-</section>
+  {#if overdue.length}
+    <section>
+      <div class="section-head">
+        <h2 class="danger-text">Overdue · {overdue.length}</h2>
+        <button class="ghost small" onclick={moveOverdue}>Move all to today</button>
+      </div>
+      <TaskList tasks={overdue} />
+    </section>
+  {/if}
 
-{#if doneToday.length}
   <section>
-    <div class="section-head"><h2>Done · {doneToday.length}</h2></div>
-    <TaskList tasks={doneToday} showDate={false} />
+    {#if overdue.length}<div class="section-head"><h2>{relativeLabel(t)}</h2></div>{/if}
+    <QuickAdd due_date={t} placeholder="Write a task for today" />
+    <TaskList
+      tasks={todays}
+      showDate={false}
+      empty={doneToday.length ? 'Everything ticked off for today.' : 'Nothing planned for today yet.'}
+    />
   </section>
-{/if}
+
+  {#if doneToday.length}
+    <section>
+      <div class="section-head"><h2>Done · {doneToday.length}</h2></div>
+      <TaskList tasks={doneToday} showDate={false} />
+    </section>
+  {/if}
+
+  <div class="lines" aria-hidden="true"></div>
+</article>
+
+<style>
+  /* A single diary page. On wide screens it sits on the desk as a sheet. */
+  .page {
+    max-width: 760px;
+  }
+  @media (min-width: 721px) {
+    .page {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      box-shadow: 0 2px 0 var(--border), 0 14px 30px -24px rgb(0 0 0 / 0.5);
+      padding: 34px 40px 20px 56px;
+      position: relative;
+    }
+    /* The red margin line of a notebook page. */
+    .page::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 38px;
+      width: 1.5px;
+      background: color-mix(in srgb, var(--pen) 35%, transparent);
+    }
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px 20px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-size: 40px;
+  }
+  .mark {
+    background: linear-gradient(transparent 58%, var(--hl) 58%, var(--hl) 92%, transparent 92%);
+    padding: 0 4px;
+    margin: 0 -4px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .mark {
+      background: linear-gradient(transparent 62%, color-mix(in srgb, var(--hl) 45%, transparent) 62%, color-mix(in srgb, var(--hl) 45%, transparent) 92%, transparent 92%);
+    }
+  }
+  .head .hand {
+    margin: 4px 0 0;
+  }
+  .progress {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .progress .hand {
+    font-size: 20px;
+    transform: rotate(-2deg);
+  }
+  .bar {
+    width: 150px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--rule);
+    overflow: hidden;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.3s;
+  }
+  .lines {
+    height: 168px;
+    background-image: repeating-linear-gradient(transparent 0 41px, var(--rule) 41px 42px);
+  }
+  @media (max-width: 720px) {
+    .progress {
+      align-items: flex-start;
+    }
+    .lines {
+      height: 126px;
+    }
+  }
+</style>

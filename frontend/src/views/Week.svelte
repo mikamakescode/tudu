@@ -12,7 +12,14 @@
   const days = $derived(Array.from({ length: 7 }, (_, i) => addDays(start, i)))
   const end = $derived(days[6])
   const unscheduled = $derived(store.tasks.filter((x) => !x.done && !x.due_date))
-  const range = $derived(`${shortDate(start)} – ${shortDate(end)}`)
+  const range = $derived(`${shortDate(start)} to ${shortDate(end)}`)
+  /** ISO week number, as printed in paper planners. */
+  const weekNo = $derived.by(() => {
+    const d = new Date(start + 'T00:00:00')
+    d.setDate(d.getDate() + 3) // Thursday of this week decides the year
+    const jan4 = new Date(d.getFullYear(), 0, 4)
+    return 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7)
+  })
 
   let over = $state<string | null>(null)
 
@@ -38,8 +45,8 @@
 
 <header class="view-head row">
   <div>
-    <h1>Week</h1>
-    <p class="sub">{range}</p>
+    <h1>Week {weekNo}</h1>
+    <p class="hand">{range}</p>
   </div>
   <div class="nav">
     <button class="ghost small" aria-label="Previous week" onclick={() => go(`/week/${addDays(start, -7)}`)}>‹</button>
@@ -48,7 +55,7 @@
   </div>
 </header>
 
-<p class="hint">Drag tasks between days, or from "No date" onto a day.</p>
+<p class="hint">Drag tasks between days, or from "Someday" onto a day.</p>
 
 <div class="board">
   {#each days as d (d)}
@@ -65,7 +72,7 @@
       ondrop={(e) => drop(e, d)}
     >
       <h2>
-        <span>{weekdayName(d)}</span>
+        <span class="wd">{weekdayName(d)}</span>
         <span class="date">{shortDate(d)}</span>
         {#if list.length}<span class="count">{list.filter((x) => !x.done).length}</span>{/if}
       </h2>
@@ -78,12 +85,12 @@
     class="day tray"
     class:over={over === 'none'}
     role="list"
-    aria-label="No date"
+    aria-label="Someday"
     ondragover={(e) => allow(e, 'none')}
     ondragleave={() => over === 'none' && (over = null)}
     ondrop={(e) => drop(e, null)}
   >
-    <h2><span>No date</span>{#if unscheduled.length}<span class="count">{unscheduled.length}</span>{/if}</h2>
+    <h2><span class="wd">Someday</span>{#if unscheduled.length}<span class="count">{unscheduled.length}</span>{/if}</h2>
     <TaskList tasks={unscheduled} showDate={false} draggable empty="Everything has a day." />
   </section>
 </div>
@@ -96,6 +103,9 @@
     gap: 12px;
     flex-wrap: wrap;
   }
+  .row .hand {
+    margin: 4px 0 0;
+  }
   .nav {
     display: flex;
     gap: 4px;
@@ -105,11 +115,16 @@
     font-size: 13px;
     margin: 0 0 12px;
   }
+  /* An open planner spread: days are boxes ruled off from each other. */
   .board {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
-    align-items: start;
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 2px 0 var(--border), 0 14px 30px -24px rgb(0 0 0 / 0.5);
   }
   @media (min-width: 1400px) {
     .board {
@@ -125,40 +140,57 @@
     .board {
       grid-template-columns: 1fr;
     }
+    .day {
+      min-height: 0;
+    }
   }
   .day {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px;
-    min-height: 140px;
-    transition: border-color 0.1s, background 0.1s;
+    background: var(--surface);
+    padding: 10px 12px 14px;
+    min-height: 190px;
+    transition: background 0.1s;
   }
   .day.past {
-    opacity: 0.75;
+    background: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
   }
-  .day.today {
-    border-color: var(--accent);
-    box-shadow: inset 0 3px 0 var(--accent);
+  .day.past h2,
+  .day.past :global(.task) {
+    opacity: 0.7;
   }
   .day.over {
-    border-color: var(--accent);
     background: var(--accent-soft);
   }
   .tray {
-    border-style: dashed;
+    background: var(--surface-2);
   }
   h2 {
     display: flex;
     align-items: baseline;
-    gap: 6px;
-    font-size: 14px;
-    margin: 2px 2px 10px;
+    gap: 8px;
+    margin: 0 0 6px;
+    padding-bottom: 4px;
+    border-bottom: 1.5px solid var(--text);
+  }
+  .wd {
+    font-family: var(--font-head);
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .today .wd {
+    box-shadow: inset 0 -0.5em var(--hl);
+    padding: 0 3px;
+    margin: 0 -3px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .today .wd {
+      box-shadow: inset 0 -0.45em color-mix(in srgb, var(--hl) 45%, transparent);
+    }
   }
   .date {
-    color: var(--muted);
-    font-weight: 400;
-    font-size: 13px;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 19px;
+    color: var(--pen);
   }
   .count {
     margin-left: auto;
@@ -168,6 +200,17 @@
   }
   .day :global(.task) {
     font-size: 14px;
-    padding: 6px 8px;
+    padding: 6px 2px;
+    min-height: 34px;
+    gap: 9px;
+  }
+  .day :global(.check) {
+    width: 15px;
+    height: 15px;
+    margin-top: 2px;
+  }
+  .day :global(.check:checked::after) {
+    width: 7px;
+    height: 4px;
   }
 </style>
