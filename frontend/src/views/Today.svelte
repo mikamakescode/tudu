@@ -2,16 +2,27 @@
   import { store } from '../lib/store.svelte'
   import { calendar } from '../lib/calendar.svelte'
   import EventList from '../lib/EventList.svelte'
-  import { today, relativeLabel, parse, localDate, durationLabel } from '../lib/dates'
+  import { today, relativeLabel, parse, localDate, durationLabel, addDays } from '../lib/dates'
+  import { go } from '../lib/router.svelte'
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
 
-  const t = $derived(today())
-  const overdue = $derived(store.top.filter((x) => !x.done && x.due_date && x.due_date < t))
+  let { day }: { day?: string } = $props()
+
+  const real = $derived(today())
+  /** The day on the page: today, unless the arrows or the date picker chose another. */
+  const t = $derived(day ?? real)
+  const isToday = $derived(t === real)
+  const overdue = $derived(isToday ? store.top.filter((x) => !x.done && x.due_date && x.due_date < t) : [])
   const todays = $derived(store.top.filter((x) => x.due_date === t && !x.done))
   const doneToday = $derived(
-    store.top.filter((x) => x.done && (x.due_date === t || (x.done_at && localDate(x.done_at) === t))),
+    store.top.filter((x) => x.done && (x.due_date === t || (isToday && x.done_at && localDate(x.done_at) === t))),
   )
+  const label = $derived(relativeLabel(t))
+
+  function show(d: string) {
+    go(d === real ? '#/today' : `#/today/${d}`)
+  }
   const weekday = $derived(parse(t).toLocaleDateString(undefined, { weekday: 'long' }))
   const date = $derived(parse(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }))
 
@@ -43,6 +54,15 @@
       <h1><span class="mark">{weekday}</span></h1>
       <p class="hand">{date}{#if planned}<span class="planned">{` · ${durationLabel(planned)} planned`}</span>{/if}</p>
     </div>
+    <nav class="days" aria-label="Choose a day">
+      <button class="ghost small arrow" aria-label="Previous day" onclick={() => show(addDays(t, -1))}>‹</button>
+      <button class="ghost small" class:here={isToday} onclick={() => show(real)}>Today</button>
+      <button class="ghost small arrow" aria-label="Next day" onclick={() => show(addDays(t, 1))}>›</button>
+      <label class="pick" title="Pick a day">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /></svg>
+        <input type="date" value={t} aria-label="Pick a day" onchange={(e) => e.currentTarget.value && show(e.currentTarget.value)} />
+      </label>
+    </nav>
     {#if note}
       <div class="progress" aria-label="Progress today">
         <span class="hand">{note}</span>
@@ -69,11 +89,13 @@
 
   <section>
     {#if overdue.length}<div class="section-head"><h2>{relativeLabel(t)}</h2></div>{/if}
-    <QuickAdd due_date={t} placeholder="Write a task for today" />
+    {#key t}<QuickAdd due_date={t} placeholder={isToday ? 'Write a task for today' : `Write a task for ${label === 'Tomorrow' ? 'tomorrow' : label}`} />{/key}
     <TaskList
       tasks={todays}
       showDate={false}
-      empty={doneToday.length ? 'Everything ticked off for today.' : 'Nothing planned for today yet.'}
+      empty={isToday
+        ? doneToday.length ? 'Everything ticked off for today.' : 'Nothing planned for today yet.'
+        : 'Nothing planned for this day yet.'}
     />
   </section>
 
@@ -132,6 +154,67 @@
   }
   .head .hand {
     margin: 4px 0 0;
+  }
+  .days {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    order: -1;
+    width: 100%;
+    margin-bottom: 6px;
+  }
+  .days .arrow {
+    font-size: 20px;
+    line-height: 1;
+    padding: 3px 12px 6px;
+  }
+  .days .here {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .pick {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 32px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .pick:hover,
+  .pick:focus-within {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+  .pick svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* The real date input sits invisibly on top, so a tap opens the phone's own picker. */
+  .pick input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+  }
+  .pick input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
   }
   .planned {
     color: var(--muted);

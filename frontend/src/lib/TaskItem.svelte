@@ -106,6 +106,9 @@
   >
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /></svg>
   </button>
+  <button class="more trash" aria-label="Delete task" title="Delete" onclick={() => store.deleteTask(task.id)}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+  </button>
 </li>
 
 <style>
@@ -261,6 +264,12 @@
   }
   .more:focus-visible {
     outline: 2px solid var(--accent);
+  }
+  .trash {
+    margin-left: -8px;
+  }
+  .trash:hover {
+    color: var(--danger);
   }
   :global(:root[data-theme='dark']) .tag {
     box-shadow: inset 0 -0.55em color-mix(in srgb, var(--tag) 35%, transparent);
