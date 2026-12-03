@@ -126,15 +126,13 @@
     background: var(--hl);
     color: var(--on-hl);
   }
-  @media (prefers-color-scheme: dark) {
-    .d.today {
-      background: color-mix(in srgb, var(--hl) 45%, transparent);
-      color: var(--text);
-    }
-    .current h2 a {
-      box-shadow: inset 0 -0.5em color-mix(in srgb, var(--hl) 45%, transparent);
-      color: var(--text);
-    }
+  :global(:root[data-theme='dark']) .d.today {
+    background: color-mix(in srgb, var(--hl) 45%, transparent);
+    color: var(--text);
+  }
+  :global(:root[data-theme='dark']) .current h2 a {
+    box-shadow: inset 0 -0.5em color-mix(in srgb, var(--hl) 45%, transparent);
+    color: var(--text);
   }
   @media (max-width: 720px) {
     .year {

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" preserveAspectRatio="none">
+  <!-- Worn, bruised edges and a couple of old stains, laid over the whole page. -->
+  <defs>
+    <radialGradient id="v" cx="50%" cy="48%" r="72%">
+      <stop offset="58%" stop-color="#4e2a08" stop-opacity="0"/>
+      <stop offset="82%" stop-color="#4e2a08" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#2e1604" stop-opacity="0.85"/>
+    </radialGradient>
+    <filter id="wear" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="5" seed="8" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="90" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="4" seed="21" result="t2"/>
+      <feColorMatrix in="t2" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 2.2 -0.55" result="m"/>
+      <feComposite in="d" in2="m" operator="arithmetic" k1="1.1" k2="0.35" k3="0" k4="0"/>
+    </filter>
+    <filter id="ring" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3" seed="2" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="22" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.2"/>
+    </filter>
+    <filter id="blot" x="-30%" y="-30%" width="160%" height="160%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="4" seed="17" result="t"/>
+      <feDisplacementMap in="SourceGraphic" in2="t" scale="70" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  <g filter="url(#blot)">
+    <ellipse cx="770" cy="640" rx="120" ry="90" fill="#7a4a14" opacity="0.13"/>
+    <ellipse cx="180" cy="300" rx="70" ry="110" fill="#7a4a14" opacity="0.1"/>
+    <ellipse cx="560" cy="120" rx="60" ry="40" fill="#6a3c10" opacity="0.08"/>
+  </g>
+  <g filter="url(#ring)" fill="none" stroke="#6b3d10">
+    <ellipse cx="880" cy="150" rx="62" ry="58" stroke-width="5" opacity="0.22"/>
+    <ellipse cx="880" cy="150" rx="58" ry="54" stroke-width="16" opacity="0.06"/>
+    <ellipse cx="770" cy="640" rx="118" ry="88" stroke-width="3" opacity="0.18"/>
+  </g>
+  <rect x="-40" y="-40" width="1080" height="1080" fill="url(#v)" filter="url(#wear)"/>
+</svg>

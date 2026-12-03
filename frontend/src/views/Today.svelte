@@ -127,10 +127,8 @@
     padding: 0 4px;
     margin: 0 -4px;
   }
-  @media (prefers-color-scheme: dark) {
-    .mark {
-      background: linear-gradient(transparent 62%, color-mix(in srgb, var(--hl) 45%, transparent) 62%, color-mix(in srgb, var(--hl) 45%, transparent) 92%, transparent 92%);
-    }
+  :global(:root[data-theme='dark']) .mark {
+    background: linear-gradient(transparent 62%, color-mix(in srgb, var(--hl) 45%, transparent) 62%, color-mix(in srgb, var(--hl) 45%, transparent) 92%, transparent 92%);
   }
   .head .hand {
     margin: 4px 0 0;

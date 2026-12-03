@@ -9,6 +9,28 @@ export const HIGHLIGHTERS = [
 ] as const
 
 const KEY = 'tudu-highlighter'
+const MODE_KEY = 'tudu-theme'
+
+/** Page styles. Auto follows the device's light or dark setting. */
+export const MODES = [
+  { id: 'auto', name: 'Auto', hint: 'Light or dark, like your device' },
+  { id: 'light', name: 'Light', hint: 'Dotted planner paper' },
+  { id: 'dark', name: 'Dark', hint: 'The planner at night' },
+  { id: 'analogue', name: 'Analogue', hint: 'An old leather-bound diary' },
+] as const
+export type Mode = (typeof MODES)[number]['id']
+
+function loadMode(): Mode {
+  try {
+    const saved = localStorage.getItem(MODE_KEY)
+    if (saved && MODES.some((m) => m.id === saved)) return saved as Mode
+  } catch {
+    /* storage unavailable: use the default */
+  }
+  return 'auto'
+}
+
+const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
 
 function load(): string {
   try {
@@ -22,9 +44,31 @@ function load(): string {
 
 class Theme {
   highlighter = $state(load())
+  mode = $state<Mode>(loadMode())
+
+  /** The look in use right now: light, dark or analogue. */
+  get resolved(): 'light' | 'dark' | 'analogue' {
+    if (this.mode === 'auto') return darkQuery?.matches ? 'dark' : 'light'
+    return this.mode
+  }
 
   apply() {
-    document.documentElement.style.setProperty('--hl', this.highlighter)
+    const root = document.documentElement
+    // An old diary has no highlighter pens, so Analogue leaves marks out.
+    root.style.setProperty('--hl', this.resolved === 'analogue' ? 'transparent' : this.highlighter)
+    root.dataset.theme = this.resolved
+    const bar = { light: '#23324a', dark: '#0c0f16', analogue: '#3a2416' }[this.resolved]
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar)
+  }
+
+  setMode(mode: Mode) {
+    this.mode = mode
+    this.apply()
+    try {
+      localStorage.setItem(MODE_KEY, mode)
+    } catch {
+      /* ignore */
+    }
   }
 
   set(color: string) {
@@ -39,3 +83,7 @@ class Theme {
 }
 
 export const theme = new Theme()
+
+darkQuery?.addEventListener('change', () => {
+  if (theme.mode === 'auto') theme.apply()
+})

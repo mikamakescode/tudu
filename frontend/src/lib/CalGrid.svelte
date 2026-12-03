@@ -176,16 +176,14 @@
     padding: 0 4px;
     color: var(--on-hl);
   }
-  @media (prefers-color-scheme: dark) {
-    .today .num span {
-      background: linear-gradient(
-        transparent 45%,
-        color-mix(in srgb, var(--hl) 45%, transparent) 45%,
-        color-mix(in srgb, var(--hl) 45%, transparent) 92%,
-        transparent 92%
-      );
-      color: var(--text);
-    }
+  :global(:root[data-theme='dark']) .today .num span {
+    background: linear-gradient(
+      transparent 45%,
+      color-mix(in srgb, var(--hl) 45%, transparent) 45%,
+      color-mix(in srgb, var(--hl) 45%, transparent) 92%,
+      transparent 92%
+    );
+    color: var(--text);
   }
   .chips {
     list-style: none;
