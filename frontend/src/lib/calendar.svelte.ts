@@ -9,8 +9,6 @@ const VIEW_KEY = 'tudu-calendar-view'
 export type CalView = 'week' | 'month' | 'year'
 export interface ViewPrefs {
   view: CalView
-  /** How many weeks the Week view shows (1 to 4). */
-  weeks: number
 }
 
 function loadHidden(): string[] {
@@ -26,10 +24,9 @@ function loadView(): ViewPrefs {
   try {
     const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}')
     const view: CalView = ['week', 'month', 'year'].includes(v.view) ? v.view : 'week'
-    const weeks = [1, 2, 3, 4].includes(v.weeks) ? v.weeks : 1
-    return { view, weeks }
+    return { view }
   } catch {
-    return { view: 'week', weeks: 1 }
+    return { view: 'week' }
   }
 }
 
@@ -88,7 +85,7 @@ class CalendarStore {
   showInPlanner = $state(loadShow())
   /** Calendars the person has switched off (by url). Saved on this device. */
   hidden = $state<string[]>(loadHidden())
-  /** Last used Calendar view and number of weeks. Saved on this device. */
+  /** Last used Calendar view. Saved on this device. */
   prefs = $state<ViewPrefs>(loadView())
   private ranges: [string, string][] = []
 
