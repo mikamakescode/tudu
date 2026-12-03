@@ -94,3 +94,27 @@ export function toLocalInput(utc: string): string {
 export function daysBetween(a: string, b: string): number {
   return Math.round((parse(b).getTime() - parse(a).getTime()) / 86400000)
 }
+
+/** ISO week number of the week containing the date, as printed in paper planners. */
+export function weekNumber(s: string): number {
+  const d = parse(weekStart(s))
+  d.setDate(d.getDate() + 3) // Thursday of this week decides the year
+  const jan4 = new Date(d.getFullYear(), 0, 4)
+  return 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7)
+}
+
+/** First day of the month containing the date. */
+export function monthStart(s: string): string {
+  return s.slice(0, 8) + '01'
+}
+
+/** First day of the month n months after the one containing the date. */
+export function addMonths(s: string, n: number): string {
+  const d = parse(monthStart(s))
+  d.setMonth(d.getMonth() + n)
+  return iso(d)
+}
+
+export function monthName(s: string, style: 'long' | 'short' = 'long', withYear = false): string {
+  return parse(s).toLocaleDateString(undefined, withYear ? { month: style, year: 'numeric' } : { month: style })
+}

@@ -3,6 +3,43 @@ import { addDays } from './dates'
 import type { CalEvent, CalEventInput, CalendarInfo } from './types'
 
 const SHOW_KEY = 'tudu-show-appointments'
+const HIDDEN_KEY = 'tudu-hidden-calendars'
+const VIEW_KEY = 'tudu-calendar-view'
+
+export type CalView = 'week' | 'month' | 'year'
+export interface ViewPrefs {
+  view: CalView
+  /** How many weeks the Week view shows (1 to 4). */
+  weeks: number
+}
+
+function loadHidden(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function loadView(): ViewPrefs {
+  try {
+    const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}')
+    const view: CalView = ['week', 'month', 'year'].includes(v.view) ? v.view : 'week'
+    const weeks = [1, 2, 3, 4].includes(v.weeks) ? v.weeks : 1
+    return { view, weeks }
+  } catch {
+    return { view: 'week', weeks: 1 }
+  }
+}
+
+function save(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    /* ignore */
+  }
+}
 
 function loadShow(): boolean {
   try {
@@ -24,15 +61,15 @@ export function timeOf(value: string): string {
   return new Date(value).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
 }
 
-/** Does this appointment take place (at least partly) on the given day? */
-function touches(e: CalEvent, day: string): boolean {
+/** The first and last day an appointment takes place on. */
+function span(e: CalEvent): [string, string] {
   const first = dayOf(e.start, e.all_day)
   let last = dayOf(e.end, e.all_day)
   if (e.all_day) last = addDays(last, -1)
   else if (e.end !== e.start && new Date(e.end).getHours() === 0 && new Date(e.end).getMinutes() === 0)
     last = addDays(last, -1) // ends at midnight: not on the next day
   if (last < first) last = first
-  return first <= day && day <= last
+  return [first, last]
 }
 
 /** What the appointment editor has open: an existing appointment, or a new one on a day. */
@@ -49,6 +86,10 @@ class CalendarStore {
   editing = $state<Editing>(null)
   /** Show appointments next to tasks in Today and Week. Saved on this device. */
   showInPlanner = $state(loadShow())
+  /** Calendars the person has switched off (by url). Saved on this device. */
+  hidden = $state<string[]>(loadHidden())
+  /** Last used Calendar view and number of weeks. Saved on this device. */
+  prefs = $state<ViewPrefs>(loadView())
   private ranges: [string, string][] = []
 
   setShowInPlanner(on: boolean) {
@@ -60,12 +101,28 @@ class CalendarStore {
     }
   }
 
+  setPrefs(p: Partial<ViewPrefs>) {
+    this.prefs = { ...this.prefs, ...p }
+    save(VIEW_KEY, this.prefs)
+  }
+
+  isShown(url: string): boolean {
+    return !this.hidden.includes(url)
+  }
+
+  toggle(url: string) {
+    this.hidden = this.isShown(url) ? [...this.hidden, url] : this.hidden.filter((u) => u !== url)
+    save(HIDDEN_KEY, this.hidden)
+  }
+
   get writable(): CalendarInfo[] {
     return this.calendars.filter((c) => c.writable)
   }
 
+  /** Appointments on a day, leaving out calendars that are switched off. */
   eventsOn(day: string): CalEvent[] {
-    return this.byDay[day] ?? []
+    const list = this.byDay[day] ?? []
+    return this.hidden.length ? list.filter((e) => !this.hidden.includes(e.calendar_url)) : list
   }
 
   async checkStatus() {
@@ -93,8 +150,10 @@ class CalendarStore {
     try {
       const events = await api.events(start, end)
       const next = { ...this.byDay }
-      for (let d = start; d <= end; d = addDays(d, 1)) {
-        next[d] = events.filter((e) => touches(e, d))
+      for (let d = start; d <= end; d = addDays(d, 1)) next[d] = []
+      for (const e of events) {
+        const [first, last] = span(e)
+        for (let d = first < start ? start : first; d <= last && d <= end; d = addDays(d, 1)) next[d].push(e)
       }
       this.byDay = next
       this.error = ''

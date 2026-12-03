@@ -327,3 +327,11 @@ button.small {
   background-image: var(--paper-grain);
   color: var(--text);
 }
+
+/* Today in the year view is circled in red ink. */
+:root[data-theme='analogue'] .d.today {
+  color: var(--pen);
+  font-weight: 700;
+  box-shadow: 0 0 0 1.5px var(--pen);
+  border-radius: 50%;
+}

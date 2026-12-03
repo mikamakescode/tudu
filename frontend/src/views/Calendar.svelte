@@ -1,39 +1,128 @@
 <script lang="ts">
-  import { calendar } from '../lib/calendar.svelte'
-  import { addDays, today, weekStart, weekdayName, shortDate } from '../lib/dates'
+  import { calendar, type CalView } from '../lib/calendar.svelte'
+  import {
+    addDays,
+    addMonths,
+    today,
+    weekStart,
+    weekdayName,
+    shortDate,
+    weekNumber,
+    monthStart,
+    monthName,
+  } from '../lib/dates'
   import { go } from '../lib/router.svelte'
   import EventList from '../lib/EventList.svelte'
+  import CalGrid from '../lib/CalGrid.svelte'
+  import YearGrid from '../lib/YearGrid.svelte'
 
-  let { start: startParam }: { start?: string } = $props()
+  let { view: viewParam, date }: { view?: CalView; date?: string } = $props()
 
   const t = $derived(today())
-  const start = $derived(weekStart(startParam ?? t))
-  const days = $derived(Array.from({ length: 7 }, (_, i) => addDays(start, i)))
-  const end = $derived(days[6])
-  const month = $derived(
-    new Date(start + 'T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+  const view = $derived<CalView>(viewParam ?? calendar.prefs.view)
+  const weeks = $derived(calendar.prefs.weeks)
+  const anchor = $derived(date ?? t)
+
+  // Remember the last view used, so the Calendar tab opens on it.
+  $effect(() => {
+    if (viewParam && viewParam !== calendar.prefs.view) calendar.setPrefs({ view: viewParam })
+  })
+
+  /** First and last day shown, and the days in the grid or list. */
+  const period = $derived.by(() => {
+    if (view === 'year') {
+      const y = anchor.slice(0, 4)
+      return { start: `${y}-01-01`, end: `${y}-12-31`, days: [] as string[] }
+    }
+    let start: string, count: number
+    if (view === 'month') {
+      start = weekStart(monthStart(anchor))
+      const last = addDays(addMonths(anchor, 1), -1)
+      count = Math.round((new Date(addDays(weekStart(last), 7)).getTime() - new Date(start).getTime()) / 86400000)
+    } else {
+      start = weekStart(anchor)
+      count = 7 * weeks
+    }
+    const days = Array.from({ length: count }, (_, i) => addDays(start, i))
+    return { start, end: days[days.length - 1], days }
+  })
+
+  const title = $derived.by(() => {
+    if (view === 'year') return anchor.slice(0, 4)
+    if (view === 'month') return monthName(anchor, 'long', true)
+    const a = weekNumber(period.start)
+    const b = weekNumber(period.end)
+    return weeks === 1 ? `Week ${a}` : `Weeks ${a}–${b}`
+  })
+  const subtitle = $derived(
+    view === 'week' ? `${shortDate(period.start)} to ${shortDate(period.end)}` : view === 'month' ? 'Month' : 'Year',
   )
 
   $effect(() => {
-    calendar.load(start, end)
+    calendar.load(period.start, period.end)
   })
 
+  /** The day picked in the grid, whose appointments show underneath. */
+  let picked = $state<string | null>(null)
+  const selected = $derived.by(() => {
+    const inside = (d: string) => period.days.includes(d) && (view !== 'month' || d.startsWith(anchor.slice(0, 7)))
+    if (picked && inside(picked)) return picked
+    if (date && inside(date)) return date
+    return inside(t) ? t : view === 'month' ? monthStart(anchor) : period.start
+  })
+
+  function link(v: CalView, d?: string) {
+    return d ? `/calendar/${v}/${d}` : `/calendar/${v}`
+  }
+  function step(n: number) {
+    picked = null
+    if (view === 'year') go(link('year', `${Number(anchor.slice(0, 4)) + n}-01-01`))
+    else if (view === 'month') go(link('month', addMonths(anchor, n)))
+    else go(link('week', addDays(period.start, 7 * weeks * n)))
+  }
+  function switchTo(v: CalView) {
+    picked = null
+    calendar.setPrefs({ view: v })
+    // Keep roughly the same place: the picked day, or what's on screen.
+    const keep = view === 'year' ? (date ?? (t.startsWith(anchor.slice(0, 4)) ? t : anchor)) : selected
+    go(link(v, keep === t ? undefined : keep))
+  }
+  const thisLabel = $derived(view === 'year' ? 'This year' : view === 'month' ? 'This month' : 'This week')
+  const unit = $derived(view === 'year' ? 'year' : view === 'month' ? 'month' : weeks === 1 ? 'week' : `${weeks} weeks`)
+
   const canAdd = $derived(calendar.writable.length > 0)
+  const newDay = $derived(view === 'week' && weeks === 1 ? (period.days.includes(t) ? t : period.start) : selected)
 </script>
+
+{#snippet dayBlock(d: string)}
+  {@const list = calendar.eventsOn(d)}
+  <section class="day" class:today={d === t} class:past={d < t}>
+    <h2>
+      <span class="wd">{weekdayName(d, 'long')}</span>
+      <span class="date">{shortDate(d)}</span>
+      {#if canAdd}
+        <button class="ghost small add" aria-label="Add appointment on {weekdayName(d, 'long')}" onclick={() => (calendar.editing = { day: d })}>+</button>
+      {/if}
+    </h2>
+    {#if list.length}
+      <EventList events={list} day={d} />
+    {:else}
+      <p class="free">{calendar.loading && !(d in calendar.byDay) ? 'Loading…' : 'Free'}</p>
+    {/if}
+  </section>
+{/snippet}
 
 <header class="view-head row">
   <div>
-    <h1>Calendar</h1>
-    <p class="hand">{month} · {shortDate(start)} to {shortDate(end)}</p>
+    <h1>{title}</h1>
+    <p class="hand">{subtitle}</p>
   </div>
   <div class="nav">
-    <button class="ghost small" aria-label="Previous week" onclick={() => go(`/calendar/${addDays(start, -7)}`)}>‹</button>
-    <button class="ghost small" onclick={() => go('/calendar')}>This week</button>
-    <button class="ghost small" aria-label="Next week" onclick={() => go(`/calendar/${addDays(start, 7)}`)}>›</button>
+    <button class="ghost small" aria-label="Previous {unit}" onclick={() => step(-1)}>‹</button>
+    <button class="ghost small" onclick={() => { picked = null; go(link(view)) }}>{thisLabel}</button>
+    <button class="ghost small" aria-label="Next {unit}" onclick={() => step(1)}>›</button>
     {#if canAdd}
-      <button class="primary small" onclick={() => (calendar.editing = { day: start <= t && t <= end ? t : start })}>
-        New appointment
-      </button>
+      <button class="primary small" onclick={() => (calendar.editing = { day: newDay })}>New appointment</button>
     {/if}
   </div>
 </header>
@@ -48,40 +137,64 @@
     </p>
   </section>
 {:else}
+  <div class="bar">
+    <div class="seg" role="group" aria-label="View">
+      {#each ['week', 'month', 'year'] as const as v (v)}
+        <button aria-pressed={view === v} onclick={() => switchTo(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
+      {/each}
+    </div>
+    {#if view === 'week'}
+      <div class="seg weeks" role="group" aria-label="Weeks shown">
+        {#each [1, 2, 3, 4] as n (n)}
+          <button aria-pressed={weeks === n} aria-label="{n} {n === 1 ? 'week' : 'weeks'}" onclick={() => calendar.setPrefs({ weeks: n })}>{n}</button>
+        {/each}
+        <span class="unit">{weeks === 1 ? 'week' : 'weeks'}</span>
+      </div>
+    {/if}
+  </div>
+
   {#if calendar.error}
     <div class="error-bar" role="alert">
       {calendar.error}
-      <button class="ghost small" onclick={() => calendar.load(start, end)}>Retry</button>
+      <button class="ghost small" onclick={() => calendar.load(period.start, period.end)}>Retry</button>
     </div>
   {/if}
 
   {#if calendar.calendars.length > 1}
-    <ul class="legend" aria-label="Calendars">
+    <ul class="legend" aria-label="Calendars to show">
       {#each calendar.calendars as c (c.url)}
-        <li><span class="dot" style:background={c.color}></span>{c.name}</li>
+        {@const on = calendar.isShown(c.url)}
+        <li>
+          <button class="cal" class:off={!on} aria-pressed={on} title={on ? `Hide ${c.name}` : `Show ${c.name}`} onclick={() => calendar.toggle(c.url)}>
+            <span class="dot" style:--c={c.color}></span>{c.name}
+          </button>
+        </li>
       {/each}
     </ul>
   {/if}
 
-  <div class="agenda">
-    {#each days as d (d)}
-      {@const list = calendar.eventsOn(d)}
-      <section class="day" class:today={d === t} class:past={d < t}>
-        <h2>
-          <span class="wd">{weekdayName(d, 'long')}</span>
-          <span class="date">{shortDate(d)}</span>
-          {#if canAdd}
-            <button class="ghost small add" aria-label="Add appointment on {weekdayName(d, 'long')}" onclick={() => (calendar.editing = { day: d })}>+</button>
-          {/if}
-        </h2>
-        {#if list.length}
-          <EventList events={list} day={d} />
-        {:else}
-          <p class="free">{calendar.loading && !(d in calendar.byDay) ? 'Loading…' : 'Free'}</p>
-        {/if}
-      </section>
-    {/each}
-  </div>
+  {#if view === 'year'}
+    <YearGrid year={Number(anchor.slice(0, 4))} />
+  {:else if view === 'week' && weeks === 1}
+    <div class="agenda">
+      {#each period.days as d (d)}
+        {@render dayBlock(d)}
+      {/each}
+    </div>
+  {:else}
+    <div class="split">
+      <CalGrid
+        days={period.days}
+        month={view === 'month' ? anchor.slice(0, 7) : ''}
+        max={view === 'month' ? 3 : weeks === 2 ? 6 : 4}
+        {selected}
+        onselect={(d) => (picked = d)}
+      />
+      <div class="agenda picked">
+        {@render dayBlock(selected)}
+      </div>
+    </div>
+  {/if}
 {/if}
 
 <style>
@@ -110,15 +223,93 @@
     font-size: 13px;
     color: var(--muted);
   }
-  .legend li {
+  .cal {
+    all: unset;
+    cursor: pointer;
     display: flex;
     align-items: center;
     gap: 6px;
+    padding: 3px 10px 3px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .cal:hover {
+    border-color: var(--border-strong);
+  }
+  .cal:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .cal.off {
+    color: var(--muted);
+    background: transparent;
+    border-style: dashed;
+    text-decoration: line-through;
   }
   .dot {
     width: 10px;
     height: 10px;
     border-radius: 50%;
+    background: var(--c);
+    border: 2px solid var(--c);
+  }
+  .off .dot {
+    background: transparent;
+  }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+    margin: -6px 0 12px;
+  }
+  .seg {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 6px 14px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .seg button + button {
+    border-left: 1px solid var(--border);
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .seg.weeks button {
+    padding: 6px 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .unit {
+    padding: 0 12px 0 10px;
+    font-size: 14px;
+    color: var(--muted);
+    border-left: 1px solid var(--border);
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 16px;
+    align-items: start;
+  }
+  .picked {
+    position: sticky;
+    top: 12px;
   }
   .agenda {
     max-width: 760px;
@@ -193,9 +384,21 @@
     background: var(--danger-soft);
     color: var(--danger);
   }
+  @media (max-width: 1100px) {
+    .split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .picked {
+      position: static;
+      max-width: none;
+    }
+  }
   @media (max-width: 720px) {
     .agenda {
       padding: 4px 14px 10px;
+    }
+    .bar {
+      margin-top: -10px;
     }
   }
 </style>
