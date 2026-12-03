@@ -2,7 +2,7 @@ export type Route =
   | { name: 'inbox' }
   | { name: 'today' }
   | { name: 'week'; start?: string }
-  | { name: 'calendar'; start?: string }
+  | { name: 'calendar'; view?: 'week' | 'month' | 'year'; date?: string }
   | { name: 'projects' }
   | { name: 'project'; id: number }
   | { name: 'label'; id: number }
@@ -16,7 +16,9 @@ function parseHash(): Route {
     case 'week':
       return { name: 'week', start: parts[1] || undefined }
     case 'calendar':
-      return { name: 'calendar', start: parts[1] || undefined }
+      if (parts[1] === 'week' || parts[1] === 'month' || parts[1] === 'year')
+        return { name: 'calendar', view: parts[1], date: parts[2] || undefined }
+      return { name: 'calendar', date: parts[1] || undefined } // older links: #/calendar/<monday>
     case 'projects':
       return parts[1] ? { name: 'project', id: Number(parts[1]) } : { name: 'projects' }
     case 'labels':
