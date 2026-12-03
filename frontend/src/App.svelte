@@ -380,59 +380,6 @@
   :global(:root[data-theme='analogue']) .side a.active .hash {
     color: #f0d68f !important;
   }
-  /* Witchy: a velvet night cover with a crescent moon over the name. */
-  :global(:root[data-theme='witchy']) .side {
-    background:
-      radial-gradient(ellipse 120% 40% at 50% 0%, rgb(140 90 200 / 0.25), transparent 70%),
-      var(--stars) 0 0 / 420px 420px,
-      var(--side);
-    box-shadow: inset -1px 0 0 rgb(200 160 240 / 0.25), 4px 0 24px rgb(0 0 0 / 0.5);
-  }
-  :global(:root[data-theme='witchy']) .brand {
-    font-weight: 700;
-    font-size: 36px;
-    letter-spacing: 0.08em;
-    text-shadow: 0 0 14px rgb(200 150 255 / 0.5);
-    padding-bottom: 10px;
-    border-bottom: 1px solid rgb(200 160 240 / 0.2);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  :global(:root[data-theme='witchy']) .brand::after {
-    content: '';
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    box-shadow: inset -6px 3px 0 0 #efe0b0;
-    filter: drop-shadow(0 0 6px rgb(240 220 160 / 0.6));
-    transform: rotate(-20deg);
-  }
-  :global(:root[data-theme='witchy']) .side-projects h3 {
-    font-family: var(--font-hand);
-    font-size: 16px;
-  }
-  :global(:root[data-theme='witchy']) .side a.active {
-    background: linear-gradient(90deg, rgb(170 110 230 / 0.32), rgb(170 110 230 / 0.08));
-    color: #f6ecff;
-    box-shadow: inset 3px 0 0 #c99af0;
-  }
-  :global(:root[data-theme='witchy']) .side a.active .badge,
-  :global(:root[data-theme='witchy']) .side a.active .hash {
-    color: #f6ecff !important;
-  }
-  @media (max-width: 720px) {
-    :global(:root[data-theme='witchy']) .side {
-      box-shadow: inset 0 1px 0 rgb(200 160 240 / 0.3), 0 -4px 20px rgb(0 0 0 / 0.5);
-    }
-    :global(:root[data-theme='witchy']) .brand {
-      display: none;
-    }
-    :global(:root[data-theme='witchy']) .side a.active {
-      background: rgb(170 110 230 / 0.25);
-      box-shadow: inset 0 -2px 0 #c99af0;
-    }
-  }
   @media (max-width: 720px) {
     :global(:root[data-theme='analogue']) .side {
       box-shadow:
