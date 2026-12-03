@@ -12,6 +12,9 @@
     monthName,
   } from '../lib/dates'
   import { go } from '../lib/router.svelte'
+  import { store } from '../lib/store.svelte'
+  import TaskList from '../lib/TaskList.svelte'
+  import QuickAdd from '../lib/QuickAdd.svelte'
   import EventList from '../lib/EventList.svelte'
   import CalGrid from '../lib/CalGrid.svelte'
   import YearGrid from '../lib/YearGrid.svelte'
@@ -20,7 +23,6 @@
 
   const t = $derived(today())
   const view = $derived<CalView>(viewParam ?? calendar.prefs.view)
-  const weeks = $derived(calendar.prefs.weeks)
   const anchor = $derived(date ?? t)
 
   // Remember the last view used, so the Calendar tab opens on it.
@@ -41,7 +43,7 @@
       count = Math.round((new Date(addDays(weekStart(last), 7)).getTime() - new Date(start).getTime()) / 86400000)
     } else {
       start = weekStart(anchor)
-      count = 7 * weeks
+      count = 7
     }
     const days = Array.from({ length: count }, (_, i) => addDays(start, i))
     return { start, end: days[days.length - 1], days }
@@ -49,13 +51,11 @@
 
   const title = $derived.by(() => {
     if (view === 'year') return anchor.slice(0, 4)
-    if (view === 'month') return monthName(anchor, 'long', true)
-    const a = weekNumber(period.start)
-    const b = weekNumber(period.end)
-    return weeks === 1 ? `Week ${a}` : `Weeks ${a}–${b}`
+    if (view === 'month') return monthName(anchor, 'long')
+    return `Week ${weekNumber(period.start)}`
   })
   const subtitle = $derived(
-    view === 'week' ? `${shortDate(period.start)} to ${shortDate(period.end)}` : view === 'month' ? 'Month' : 'Year',
+    view === 'week' ? `${shortDate(period.start)} to ${shortDate(period.end)}` : view === 'month' ? anchor.slice(0, 4) : 'Year',
   )
 
   $effect(() => {
@@ -78,7 +78,7 @@
     picked = null
     if (view === 'year') go(link('year', `${Number(anchor.slice(0, 4)) + n}-01-01`))
     else if (view === 'month') go(link('month', addMonths(anchor, n)))
-    else go(link('week', addDays(period.start, 7 * weeks * n)))
+    else go(link('week', addDays(period.start, 7 * n)))
   }
   function switchTo(v: CalView) {
     picked = null
@@ -88,10 +88,10 @@
     go(link(v, keep === t ? undefined : keep))
   }
   const thisLabel = $derived(view === 'year' ? 'This year' : view === 'month' ? 'This month' : 'This week')
-  const unit = $derived(view === 'year' ? 'year' : view === 'month' ? 'month' : weeks === 1 ? 'week' : `${weeks} weeks`)
+  const unit = $derived(view === 'year' ? 'year' : view === 'month' ? 'month' : 'week')
 
   const canAdd = $derived(calendar.writable.length > 0)
-  const newDay = $derived(view === 'week' && weeks === 1 ? (period.days.includes(t) ? t : period.start) : selected)
+  const newDay = $derived(view === 'week' ? (period.days.includes(t) ? t : period.start) : selected)
 </script>
 
 {#snippet dayBlock(d: string)}
@@ -112,9 +112,34 @@
   </section>
 {/snippet}
 
+<article class="cal-view" class:page={view === 'month'}>
+{#snippet pickedDay(d: string)}
+  {@const list = calendar.eventsOn(d)}
+  {@const tasks = store.top.filter((x) => x.due_date === d)}
+  <section class="picked" class:past={d < t} aria-label="{weekdayName(d, 'long')} {shortDate(d)}">
+    <div class="picked-head">
+      <h2><span class="mark">{weekdayName(d, 'long')}</span></h2>
+      <span class="hand">{d === t ? 'Today, ' : ''}{shortDate(d)}</span>
+      {#if canAdd}
+        <button class="ghost small add" onclick={() => (calendar.editing = { day: d })}>+ Appointment</button>
+      {/if}
+    </div>
+    {#if list.length}
+      <EventList events={list} day={d} />
+    {:else if calendar.loading && !(d in calendar.byDay)}
+      <p class="free">Loading…</p>
+    {/if}
+    {#key d}
+      <QuickAdd due_date={d} placeholder="Write a task for this day" />
+    {/key}
+    <TaskList {tasks} showDate={false} empty={list.length ? '' : 'Nothing planned yet.'} />
+    <div class="lines" aria-hidden="true"></div>
+  </section>
+{/snippet}
+
 <header class="view-head row">
   <div>
-    <h1>{title}</h1>
+    <h1>{#if view === 'month'}<span class="mark">{title}</span>{:else}{title}{/if}</h1>
     <p class="hand">{subtitle}</p>
   </div>
   <div class="nav">
@@ -143,14 +168,6 @@
         <button aria-pressed={view === v} onclick={() => switchTo(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
       {/each}
     </div>
-    {#if view === 'week'}
-      <div class="seg weeks" role="group" aria-label="Weeks shown">
-        {#each [1, 2, 3, 4] as n (n)}
-          <button aria-pressed={weeks === n} aria-label="{n} {n === 1 ? 'week' : 'weeks'}" onclick={() => calendar.setPrefs({ weeks: n })}>{n}</button>
-        {/each}
-        <span class="unit">{weeks === 1 ? 'week' : 'weeks'}</span>
-      </div>
-    {/if}
   </div>
 
   {#if calendar.error}
@@ -175,27 +192,18 @@
 
   {#if view === 'year'}
     <YearGrid year={Number(anchor.slice(0, 4))} />
-  {:else if view === 'week' && weeks === 1}
+  {:else if view === 'week'}
     <div class="agenda">
       {#each period.days as d (d)}
         {@render dayBlock(d)}
       {/each}
     </div>
   {:else}
-    <div class="split">
-      <CalGrid
-        days={period.days}
-        month={view === 'month' ? anchor.slice(0, 7) : ''}
-        max={view === 'month' ? 3 : weeks === 2 ? 6 : 4}
-        {selected}
-        onselect={(d) => (picked = d)}
-      />
-      <div class="agenda picked">
-        {@render dayBlock(selected)}
-      </div>
-    </div>
+    <CalGrid days={period.days} month={anchor.slice(0, 7)} {selected} onselect={(d) => (picked = d)} />
+    {@render pickedDay(selected)}
   {/if}
 {/if}
+</article>
 
 <style>
   .row {
@@ -288,29 +296,6 @@
     color: var(--on-accent);
     font-weight: 600;
   }
-  .seg.weeks button {
-    padding: 6px 11px;
-    font-variant-numeric: tabular-nums;
-  }
-  .unit {
-    padding: 0 12px 0 10px;
-    font-size: 14px;
-    color: var(--muted);
-    border-left: 1px solid var(--border);
-    align-self: stretch;
-    display: flex;
-    align-items: center;
-  }
-  .split {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: 16px;
-    align-items: start;
-  }
-  .picked {
-    position: sticky;
-    top: 12px;
-  }
   .agenda {
     max-width: 760px;
     background: var(--surface);
@@ -384,14 +369,71 @@
     background: var(--danger-soft);
     color: var(--danger);
   }
-  @media (max-width: 1100px) {
-    .split {
-      grid-template-columns: minmax(0, 1fr);
+  /* Month: one big diary page, like Today, filling the desk. */
+  @media (min-width: 721px) {
+    .page {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      box-shadow: 0 2px 0 var(--border), 0 14px 30px -24px rgb(0 0 0 / 0.5);
+      padding: 34px 40px 20px 56px;
+      position: relative;
     }
-    .picked {
-      position: static;
-      max-width: none;
+    /* The red margin line of a notebook page. */
+    .page::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 38px;
+      width: 1.5px;
+      background: color-mix(in srgb, var(--pen) 35%, transparent);
     }
+  }
+  /* The grid is ruled straight onto the page rather than being a card of its own. */
+  .page :global(.grid.grid) {
+    box-shadow: none;
+    background: transparent;
+  }
+  .page h1 {
+    font-size: 40px;
+  }
+  .mark {
+    background: linear-gradient(transparent 58%, var(--hl) 58%, var(--hl) 92%, transparent 92%);
+    padding: 0 4px;
+    margin: 0 -4px;
+  }
+  :global(:root[data-theme='dark']) .mark {
+    background: linear-gradient(transparent 62%, color-mix(in srgb, var(--hl) 45%, transparent) 62%, color-mix(in srgb, var(--hl) 45%, transparent) 92%, transparent 92%);
+  }
+  .picked {
+    margin-top: 28px;
+  }
+  .picked.past .picked-head {
+    opacity: 0.75;
+  }
+  .picked-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin-bottom: 10px;
+  }
+  .picked-head h2 {
+    margin: 0;
+    font-family: var(--font-head);
+    font-size: 28px;
+  }
+  .picked-head .hand {
+    margin: 0;
+  }
+  .picked-head .add {
+    margin-left: auto;
+    font-size: 14px;
+  }
+  .lines {
+    height: 126px;
+    background-image: repeating-linear-gradient(transparent 0 41px, var(--rule) 41px 42px);
   }
   @media (max-width: 720px) {
     .agenda {
