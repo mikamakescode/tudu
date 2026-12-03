@@ -54,11 +54,8 @@ class Theme {
 
   apply() {
     const root = document.documentElement
-    // On old paper a bright highlighter looks wrong, so it fades to an ink wash.
-    root.style.setProperty(
-      '--hl',
-      this.resolved === 'analogue' ? `color-mix(in srgb, ${this.highlighter} 40%, #caa25e)` : this.highlighter,
-    )
+    // An old diary has no highlighter pens, so Analogue leaves marks out.
+    root.style.setProperty('--hl', this.resolved === 'analogue' ? 'transparent' : this.highlighter)
     root.dataset.theme = this.resolved
     const bar = { light: '#23324a', dark: '#0c0f16', analogue: '#3a2416' }[this.resolved]
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar)

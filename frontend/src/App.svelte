@@ -346,11 +346,9 @@
   /* Analogue: a leather cover with gilt lettering, and a ruled diary page. */
   :global(:root[data-theme='analogue']) .side {
     background-color: var(--side);
-    /* Worn lighter where hands rub the cover, darker along the spine. */
+    /* Darker along the spine. */
     background-image:
-      linear-gradient(90deg, rgb(0 0 0 / 0.35), transparent 18%, transparent 82%, rgb(0 0 0 / 0.25)),
-      radial-gradient(ellipse 80% 40% at 40% 30%, rgb(190 130 70 / 0.1), transparent 70%),
-      radial-gradient(ellipse 70% 30% at 60% 85%, rgb(190 130 70 / 0.06), transparent 70%),
+      linear-gradient(90deg, rgb(0 0 0 / 0.4), transparent 18%, transparent 82%, rgb(0 0 0 / 0.3)),
       var(--leather);
     box-shadow:
       inset -5px 0 0 #2e1a0d,
@@ -371,10 +369,16 @@
     font-style: italic;
     font-size: 17px;
   }
+  /* The page you're on is picked out in gilt, with a gold rule beside it. */
   :global(:root[data-theme='analogue']) .side a.active {
-    background: linear-gradient(90deg, #d8b66c, #c79c4d);
-    color: #2e1a0d;
-    box-shadow: inset 0 1px 0 rgb(255 240 200 / 0.6), 0 1px 2px rgb(0 0 0 / 0.4);
+    background: none;
+    color: #f0d68f;
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 #c99d4e;
+  }
+  :global(:root[data-theme='analogue']) .side a.active .badge,
+  :global(:root[data-theme='analogue']) .side a.active .hash {
+    color: #f0d68f !important;
   }
   @media (max-width: 720px) {
     :global(:root[data-theme='analogue']) .side {
@@ -382,6 +386,9 @@
         inset 0 3px 0 #2e1a0d,
         inset 0 4px 0 rgb(230 200 130 / 0.45),
         0 -4px 14px rgb(60 35 10 / 0.35);
+    }
+    :global(:root[data-theme='analogue']) .side a.active {
+      box-shadow: inset 0 -2px 0 #c99d4e;
     }
   }
 </style>

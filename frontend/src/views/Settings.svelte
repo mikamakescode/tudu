@@ -40,6 +40,7 @@
   </div>
 </section>
 
+{#if theme.resolved !== 'analogue'}
 <section class="block">
   <h2>Highlighter colour</h2>
   <p class="sub">Used to mark today and the page you're on. Saved on this device.</p>
@@ -59,6 +60,7 @@
     {/each}
   </div>
 </section>
+{/if}
 
 <section class="block">
   <h2>Reminders on this device</h2>
