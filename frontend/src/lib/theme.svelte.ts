@@ -17,6 +17,7 @@ export const MODES = [
   { id: 'light', name: 'Light', hint: 'Dotted planner paper' },
   { id: 'dark', name: 'Dark', hint: 'The planner at night' },
   { id: 'analogue', name: 'Analogue', hint: 'An old leather-bound diary' },
+  { id: 'witchy', name: 'Witchy', hint: 'A night garden of roses and vines' },
 ] as const
 export type Mode = (typeof MODES)[number]['id']
 
@@ -46,18 +47,19 @@ class Theme {
   highlighter = $state(load())
   mode = $state<Mode>(loadMode())
 
-  /** The look in use right now: light, dark or analogue. */
-  get resolved(): 'light' | 'dark' | 'analogue' {
+  /** The look in use right now (Auto resolved to light or dark). */
+  get resolved(): Exclude<Mode, 'auto'> {
     if (this.mode === 'auto') return darkQuery?.matches ? 'dark' : 'light'
     return this.mode
   }
 
   apply() {
     const root = document.documentElement
-    // An old diary has no highlighter pens, so Analogue leaves marks out.
-    root.style.setProperty('--hl', this.resolved === 'analogue' ? 'transparent' : this.highlighter)
+    // An old diary has no highlighter pens, so Analogue leaves marks out; Witchy marks with a violet glow.
+    const hl = { analogue: 'transparent', witchy: 'rgb(170 110 230 / 0.42)' } as Record<string, string>
+    root.style.setProperty('--hl', hl[this.resolved] ?? this.highlighter)
     root.dataset.theme = this.resolved
-    const bar = { light: '#23324a', dark: '#0c0f16', analogue: '#3a2416' }[this.resolved]
+    const bar = { light: '#23324a', dark: '#0c0f16', analogue: '#1c0e06', witchy: '#120819' }[this.resolved]
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar)
   }
 

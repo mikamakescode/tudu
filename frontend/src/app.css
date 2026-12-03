@@ -327,3 +327,150 @@ button.small {
   background-image: var(--paper-grain);
   color: var(--text);
 }
+
+/* ------------------------------------------------------------------
+ * Witchy: a night garden. Deep purple sky with faint stars, gothic
+ * lettering, and roses and vines growing up the sides and along the
+ * bottom of the page. The vines are drawn by scripts/vines.py.
+ * ------------------------------------------------------------------ */
+:root[data-theme='witchy'] {
+  --on-hl: #f3e8ff;
+  --bg: #1b0d26;
+  --surface: rgb(44 22 62 / 0.78);
+  --surface-2: rgb(110 60 150 / 0.22);
+  --border: rgb(190 150 230 / 0.18);
+  --border-strong: rgb(200 160 240 / 0.38);
+  --rule: rgb(190 150 230 / 0.16);
+  --dots: transparent;
+  --text: #eee2f8;
+  --muted: #ab94c2;
+  --accent: #cfaef0;
+  --accent-strong: #ecd9ff;
+  --on-accent: #1b0d26;
+  --accent-soft: rgb(190 140 240 / 0.16);
+  --side: #10071a;
+  --side-text: #e6d2f8;
+  --side-muted: #9a82b3;
+  --pen: #ec95b6;
+  --danger: #f2879b;
+  --danger-soft: rgb(240 100 130 / 0.15);
+  --prio-1: #8fb3f0;
+  --prio-2: #e8c06a;
+  --prio-3: #f27a90;
+  --radius: 4px;
+  --font-head: 'Grenze Gotisch Variable', 'Old English Text MT', serif;
+  --font-body: 'Almendra', 'Palatino Linotype', Georgia, serif;
+  --font-hand: 'Uncial Antiqua', 'Papyrus', serif;
+  --stars: url('./assets/witchy/stars.svg');
+  --vine-left: url('./assets/witchy/left.svg');
+  --vine-right: url('./assets/witchy/right.svg');
+  --vine-bottom: url('./assets/witchy/bottom.svg');
+  color-scheme: dark;
+}
+
+:root[data-theme='witchy'],
+:root[data-theme='witchy'] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 50% 40% at 85% 0%, rgb(150 100 210 / 0.22), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 20% 100%, rgb(60 120 80 / 0.12), transparent 70%),
+    var(--stars);
+  background-size: auto, auto, 420px 420px;
+  background-attachment: fixed;
+  font-size: 17px;
+}
+
+/* The garden: vines up both sides behind the page, and plants along the
+   bottom in front of it. Taps pass straight through them. */
+:root[data-theme='witchy'] body::before,
+:root[data-theme='witchy'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0 0 0 240px;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    var(--vine-left) left bottom / auto 82% no-repeat,
+    var(--vine-right) right bottom / auto 82% no-repeat;
+}
+
+:root[data-theme='witchy'] body::after {
+  top: auto;
+  height: 170px;
+  z-index: 5;
+  background: var(--vine-bottom) center bottom / auto 170px repeat-x;
+}
+
+:root[data-theme='witchy'] #app {
+  position: relative;
+  z-index: 1;
+}
+
+:root[data-theme='witchy'] .main {
+  padding-bottom: 190px;
+}
+
+@media (max-width: 720px) {
+  :root[data-theme='witchy'] body::before,
+  :root[data-theme='witchy'] body::after {
+    inset: 0 0 calc(62px + env(safe-area-inset-bottom)) 0;
+    background:
+      var(--vine-left) left bottom / auto 55% no-repeat,
+      var(--vine-right) right bottom / auto 55% no-repeat;
+  }
+  :root[data-theme='witchy'] body::after {
+    top: auto;
+    height: 100px;
+    background: var(--vine-bottom) center bottom / auto 100px repeat-x;
+  }
+  :root[data-theme='witchy'] .main {
+    padding-bottom: 200px;
+  }
+}
+
+:root[data-theme='witchy'] h1 {
+  font-weight: 600;
+  font-size: 44px;
+  letter-spacing: 0.01em;
+  color: #f3e6ff;
+  text-shadow: 0 0 18px rgb(190 130 255 / 0.35);
+}
+
+:root[data-theme='witchy'] .hand,
+:root[data-theme='witchy'] .section-head h2 {
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+:root[data-theme='witchy'] .section-head h2 {
+  color: var(--pen);
+}
+
+:root[data-theme='witchy'] button.primary {
+  font-family: var(--font-head);
+  font-size: 17px;
+  letter-spacing: 0.04em;
+}
+
+:root[data-theme='witchy'] .page {
+  box-shadow:
+    0 0 0 1px rgb(200 160 240 / 0.12),
+    0 18px 40px -14px rgb(0 0 0 / 0.8),
+    0 0 60px -20px rgb(150 90 220 / 0.35);
+  backdrop-filter: blur(2px);
+}
+
+:root[data-theme='witchy'] .tag {
+  box-shadow: inset 0 -0.5em color-mix(in srgb, var(--tag) 40%, transparent);
+}
+
+:root[data-theme='witchy'] .tag.on {
+  background: linear-gradient(transparent 35%, color-mix(in srgb, var(--tag) 40%, transparent) 35%);
+}
+
+:root[data-theme='witchy'] .timer {
+  background: #2c1640;
+  color: var(--text);
+  box-shadow: 0 0 0 1px rgb(200 160 240 / 0.3), 0 14px 28px -10px rgb(0 0 0 / 0.8);
+}

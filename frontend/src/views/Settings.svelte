@@ -40,7 +40,7 @@
   </div>
 </section>
 
-{#if theme.resolved !== 'analogue'}
+{#if theme.resolved !== 'analogue' && theme.resolved !== 'witchy'}
 <section class="block">
   <h2>Highlighter colour</h2>
   <p class="sub">Used to mark today and the page you're on. Saved on this device.</p>
@@ -231,6 +231,12 @@
   .preview.auto span:first-child { background: linear-gradient(135deg, #23324a 50%, #0c0f16 50%); }
   .preview.auto span:last-child { background: linear-gradient(135deg, #f6f2e9 50%, #12161f 50%); }
   .preview.analogue span:first-child { background: #4a2b18; box-shadow: inset -2px 0 #d8b66c; }
+  .preview.witchy span:first-child { background: #120819; box-shadow: inset -2px 0 #6b4a8a; }
+  .preview.witchy span:last-child {
+    background: radial-gradient(circle at 20% 100%, #8e1d3b 0 4px, transparent 5px),
+      radial-gradient(circle at 70% 100%, #6c2a86 0 4px, transparent 5px),
+      linear-gradient(transparent 70%, #2e4a2c 70% 78%, transparent 78%), #1b0d26;
+  }
   .preview.analogue span:last-child {
     background: repeating-linear-gradient(transparent 0 9px, rgb(95 110 140 / 0.25) 9px 10px),
       radial-gradient(ellipse, #efe0b8 40%, #cfb27a);
