@@ -43,6 +43,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    // Lets a delete still reach the server if the app is closed right after.
+    keepalive: method === 'DELETE',
   })
   if (res.status === 401) {
     write(TOKEN_KEY, '')

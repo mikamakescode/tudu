@@ -2,6 +2,8 @@ import { api, AuthError, getToken } from './api'
 import { daysBetween } from './dates'
 import type { Label, Project, Task, TaskInput } from './types'
 
+const UNDO_MS = 6000
+
 class Store {
   tasks = $state<Task[]>([])
   projects = $state<Project[]>([])
@@ -13,6 +15,10 @@ class Store {
   editing = $state<number | null>(null)
   /** The quick-actions menu: which task, and the button it opened from. */
   menu = $state<{ id: number; anchor: HTMLElement } | null>(null)
+  /** A short message at the bottom of the screen, often with an Undo button. */
+  toast = $state<{ text: string; undo?: () => void; key: number } | null>(null)
+  /** Deletes waiting out the undo window before they reach the server. */
+  private pending = new Map<number, { timer: ReturnType<typeof setTimeout>; tasks: Task[] }>()
 
   /** Tasks that aren't subtasks. Every list view shows these. */
   top = $derived(this.tasks.filter((t) => t.parent_id == null))
@@ -46,7 +52,8 @@ class Store {
     if (!this.loggedIn) return
     try {
       const [tasks, projects, labels] = await Promise.all([api.tasks(), api.projects(), api.labels()])
-      this.tasks = tasks
+      // Leave out tasks deleted a moment ago that can still be undone.
+      this.tasks = tasks.filter((t) => !this.pending.has(t.id) && !this.pending.has(t.parent_id ?? -1))
       this.projects = projects
       this.labels = labels
       this.loaded = true
@@ -107,7 +114,57 @@ class Store {
     }
   }
 
-  async deleteTask(id: number) {
+  /**
+   * Delete a task and its subtasks. With undo (the default) it disappears at once
+   * but only reaches the server after a few seconds, so "Undo" can bring it back.
+   */
+  async deleteTask(id: number, undo = true) {
+    if (!undo) return this.deleteNow(id)
+    const gone = this.tasks.filter((t) => t.id === id || t.parent_id === id)
+    const main = gone.find((t) => t.id === id)
+    if (!main) return
+    this.tasks = this.tasks.filter((t) => !gone.includes(t))
+    const timer = setTimeout(() => this.commitDelete(id), UNDO_MS)
+    this.pending.set(id, { timer, tasks: gone })
+    this.say(`Deleted “${short(main.title)}”`, () => this.undoDelete(id))
+  }
+
+  private undoDelete(id: number) {
+    const p = this.pending.get(id)
+    if (!p) return
+    clearTimeout(p.timer)
+    this.pending.delete(id)
+    this.tasks = [...this.tasks, ...p.tasks]
+  }
+
+  /** Show a message for a few seconds. With undo, it gets an Undo button. */
+  say(text: string, undo?: () => void) {
+    const key = Date.now() + Math.random()
+    this.toast = { text, undo, key }
+    setTimeout(() => this.toast?.key === key && (this.toast = null), UNDO_MS)
+  }
+
+  /** Send every waiting delete now, e.g. when the app goes to the background. */
+  flushDeletes() {
+    if (this.pending.size && this.toast?.undo) this.toast = null
+    for (const id of [...this.pending.keys()]) this.commitDelete(id)
+  }
+
+  private async commitDelete(id: number) {
+    const p = this.pending.get(id)
+    if (!p) return
+    clearTimeout(p.timer)
+    this.pending.delete(id)
+    try {
+      await api.deleteTask(id)
+      this.refreshProjects()
+    } catch (e) {
+      this.tasks = [...this.tasks, ...p.tasks]
+      this.fail(e)
+    }
+  }
+
+  async deleteNow(id: number) {
     const prev = this.tasks
     this.tasks = this.tasks.filter((t) => t.id !== id && t.parent_id !== id)
     try {
@@ -117,6 +174,16 @@ class Store {
       this.tasks = prev
       this.fail(e)
     }
+  }
+
+  /** Change how long a task takes and start its timer, so it counts down from that. */
+  async startTimerFor(id: number, minutes: number) {
+    const t = this.tasks.find((x) => x.id === id)
+    if (!t) return
+    // Time already logged counts toward the countdown, so add it on top.
+    const logged = Math.floor(spentSeconds(t) / 60)
+    await this.updateTask(id, { duration_min: logged + minutes })
+    if (!t.timer_started_at) await this.startTimer(id)
   }
 
   private merge(saved: Task[]) {
@@ -201,6 +268,10 @@ class Store {
 }
 
 export const store = new Store()
+
+function short(title: string): string {
+  return title.length > 40 ? title.slice(0, 38) + '…' : title
+}
 
 /**
  * Sort for display: open tasks first, then tasks with a time in time order,

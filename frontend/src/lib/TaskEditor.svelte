@@ -1,6 +1,7 @@
 <script lang="ts">
   import { store, spentSeconds } from './store.svelte'
-  import { addDays, at, durationLabel, toLocalInput, today, weekStart } from './dates'
+  import { addDays, at, durationLabel, shortDuration, toLocalInput, today, weekStart } from './dates'
+  import { splitLines } from './quickparse'
   import { REPEATS } from './repeat'
   import { push } from './push.svelte'
   import { tick } from './tick.svelte'
@@ -29,7 +30,8 @@
   let loadedId: number | null = null
 
   const REMIND_BEFORE = [0, 10, 30, 60, 1440]
-  const DURATIONS = [15, 30, 45, 60, 90, 120]
+  const DURATIONS = [5, 10, 15, 30, 45, 60, 90, 120, 180]
+  const TIMERS = [5, 15, 25, 45, 60]
   const DEFAULT_TIME = '09:00'
 
   // Copy the task into the form when a new one is opened.
@@ -108,6 +110,70 @@
     await store.deleteTask(id)
   }
 
+  /** Nudge how long it takes: 5 minutes at a time up to an hour, then 15. */
+  function step(dir: 1 | -1) {
+    const d = duration ?? 0
+    const size = d + (dir > 0 ? 0 : -1) < 60 ? 5 : 15
+    const next = Math.round((d + dir * size) / size) * size
+    duration = next > 0 ? Math.min(1440, next) : null
+  }
+
+  /** Start the timer. With minutes, it counts down from that many. */
+  async function startTimer(minutes?: number) {
+    if (!task) return
+    if (minutes) {
+      duration = Math.floor(spent / 60) + minutes
+      await store.startTimerFor(task.id, minutes)
+      return
+    }
+    const d = duration && duration > 0 ? Math.round(duration) : null
+    if (d !== task.duration_min) await store.updateTask(task.id, { duration_min: d })
+    await store.startTimer(task.id)
+  }
+
+  /** Give a running timer more time. */
+  function extend(minutes: number) {
+    if (!task) return
+    duration = Math.max(duration ?? 0, Math.ceil(spent / 60)) + minutes
+    store.updateTask(task.id, { duration_min: duration })
+  }
+
+  /** Turning the reminder on picks a sensible time: at the start, or one you choose. */
+  function toggleRemind(on: boolean) {
+    if (!on) {
+      remind = ''
+      return
+    }
+    if (due) {
+      remind = '0'
+      return
+    }
+    const soon = new Date()
+    soon.setHours(soon.getHours() + 1, 0, 0, 0)
+    remindCustom = remindCustom || toLocalInput(soon.toISOString())
+    remind = 'custom'
+  }
+
+  // Without a date, "before the start" means nothing: switch to a set time.
+  $effect(() => {
+    if (!due && remind !== '' && remind !== 'custom') toggleRemind(true)
+  })
+
+  const remindOptions = $derived.by(() => {
+    const list: { value: string; label: string }[] = []
+    if (due) {
+      list.push({ value: '0', label: time ? 'At the time' : 'On the day, 9:00' })
+      if (time) {
+        list.push({ value: '10', label: '10 min before' })
+        list.push({ value: '30', label: '30 min before' })
+        list.push({ value: '60', label: '1 h before' })
+      }
+      list.push({ value: '1440', label: time ? 'The day before' : 'The day before, 9:00' })
+    }
+    list.push({ value: 'custom', label: 'Pick a time' })
+    return list
+  })
+
   function toggleLabel(id: number) {
     labelIds = labelIds.includes(id) ? labelIds.filter((x) => x !== id) : [...labelIds, id]
   }
@@ -122,12 +188,22 @@
     newLabel = ''
   }
 
-  async function addSub() {
-    const t = newSub.trim()
-    if (!t || !task) return
+  async function addSub(lines = [newSub.trim()]) {
+    if (!task) return
     newSub = ''
-    const last = subs.at(-1)
-    await store.addTask({ title: t, parent_id: task.id, sort_order: (last?.sort_order ?? 0) + 1 })
+    const parent = task.id
+    for (const t of lines.filter(Boolean)) {
+      const last = store.subtasksOf(parent).at(-1)
+      await store.addTask({ title: t, parent_id: parent, sort_order: (last?.sort_order ?? 0) + 1 })
+    }
+  }
+
+  /** Pasting several lines adds one step per line. */
+  function pasteSubs(e: ClipboardEvent) {
+    const lines = splitLines(e.clipboardData?.getData('text/plain') ?? '')
+    if (lines.length < 2) return
+    e.preventDefault()
+    addSub(lines)
   }
 
   function renameSub(id: number, value: string) {
@@ -166,7 +242,7 @@
                 onchange={(e) => renameSub(s.id, e.currentTarget.value)}
                 onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
               />
-              <button type="button" class="x" aria-label="Remove subtask" onclick={() => store.deleteTask(s.id)}>×</button>
+              <button type="button" class="x" aria-label="Remove subtask" onclick={() => store.deleteNow(s.id)}>×</button>
             </li>
           {/each}
           <li class="add">
@@ -177,7 +253,8 @@
               aria-label="Add a subtask"
               maxlength="500"
               onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addSub())}
-              onblur={addSub}
+              onblur={() => addSub()}
+              onpaste={pasteSubs}
             />
           </li>
         </ul>
@@ -200,21 +277,58 @@
       </section>
 
       <section class="field">
+        <span class="label">Reminder</span>
+        <label class="switch-row">
+          <input
+            type="checkbox"
+            role="switch"
+            class="switch"
+            checked={remind !== ''}
+            onchange={(e) => toggleRemind(e.currentTarget.checked)}
+          />
+          <span>{remind ? 'Remind me' : 'No reminder'}</span>
+        </label>
+        {#if remind}
+          <div class="row">
+            {#each remindOptions as o (o.value)}
+              <button type="button" class="pill" class:on={remind === o.value} onclick={() => (remind = o.value)}>
+                {o.label}
+              </button>
+            {/each}
+          </div>
+          {#if remind === 'custom'}
+            <input type="datetime-local" class="when" bind:value={remindCustom} aria-label="Reminder time" />
+          {/if}
+          {#if push.state !== 'on'}
+            <a class="note" href="#/settings" onclick={close}>Turn on reminders for this device in Settings</a>
+          {/if}
+        {/if}
+      </section>
+
+      <section class="field">
         <span class="label">Takes</span>
         <div class="row">
           {#each DURATIONS as d (d)}
             <button type="button" class="pill" class:on={duration === d} onclick={() => (duration = duration === d ? null : d)}>
-              {durationLabel(d)}
+              {shortDuration(d)}
             </button>
           {/each}
-          <label class="mins">
+        </div>
+        <div class="row">
+          <span class="stepper">
+            <button type="button" class="step" aria-label="Shorter" onclick={() => step(-1)} disabled={!duration}>−</button>
             <input type="number" min="1" max="1440" bind:value={duration} aria-label="Minutes" placeholder="–" />
-            min
-          </label>
+            <span class="unit">min</span>
+            <button type="button" class="step" aria-label="Longer" onclick={() => step(1)}>+</button>
+          </span>
+          {#if duration}
+            {#if duration >= 60}<span class="hint">{durationLabel(Math.round(duration))}</span>{/if}
+            <button type="button" class="pill" onclick={() => (duration = null)}>Clear</button>
+          {/if}
         </div>
       </section>
 
-      <div class="grid">
+      <div class="grid three">
         <label class="field">
           <span class="label">Repeat</span>
           <select bind:value={repeat}>
@@ -230,31 +344,6 @@
             </span>
           {/if}
         </label>
-        <label class="field">
-          <span class="label">Reminder</span>
-          <select bind:value={remind}>
-            <option value="">No reminder</option>
-            {#if due}
-              <option value="0">{time ? 'At the time' : 'On the day, 9:00'}</option>
-              {#if time}
-                <option value="10">10 min before</option>
-                <option value="30">30 min before</option>
-                <option value="60">1 hour before</option>
-              {/if}
-              <option value="1440">The day before{time ? '' : ', 9:00'}</option>
-            {/if}
-            <option value="custom">Pick a time…</option>
-          </select>
-          {#if remind === 'custom'}
-            <input type="datetime-local" bind:value={remindCustom} aria-label="Reminder time" />
-          {/if}
-          {#if remind && push.state !== 'on'}
-            <a class="note" href="#/settings" onclick={close}>Turn on reminders for this device in Settings</a>
-          {/if}
-        </label>
-      </div>
-
-      <div class="grid">
         <label class="field">
           <span class="label">Priority</span>
           <select bind:value={priority}>
@@ -309,20 +398,33 @@
             </span>
             {#if task.timer_started_at}
               <button type="button" class="pill on" onclick={() => store.stopTimer(task.id)}>■ Stop</button>
+              <button type="button" class="pill" onclick={() => extend(5)}>+5 min</button>
+              <button type="button" class="pill" onclick={() => extend(15)}>+15 min</button>
             {:else}
-              <button type="button" class="pill" onclick={() => store.startTimer(task.id)}>
-                ▶ {duration ? `Start ${durationLabel(duration)}` : 'Start'}
+              <button type="button" class="pill on" onclick={() => startTimer()}>
+                ▶ {duration ? `Start ${durationLabel(Math.round(duration))}` : 'Start'}
               </button>
             {/if}
             {#if task.time_spent_sec > 0 && !task.timer_started_at}
               <button type="button" class="pill" onclick={() => store.updateTask(task.id, { time_spent_sec: 0 })}>Reset</button>
             {/if}
           </div>
+          {#if !task.timer_started_at}
+            <div class="row">
+              <span class="hint">Or count down:</span>
+              {#each TIMERS as m (m)}
+                <button type="button" class="pill" onclick={() => startTimer(m)}>▶ {shortDuration(m)}</button>
+              {/each}
+            </div>
+          {/if}
         </section>
       {/if}
 
       <div class="actions">
-        <button type="button" class="danger ghost" onclick={remove}>Delete</button>
+        <button type="button" class="danger ghost delete" onclick={remove}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+          Delete task
+        </button>
         <span class="spacer"></span>
         <button type="button" class="ghost" onclick={close}>Cancel</button>
         <button type="submit" class="primary">Save</button>
@@ -396,16 +498,123 @@
   .time {
     width: 8.5em;
   }
-  .mins {
+  .grid.three {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+  @media (max-width: 460px) {
+    .grid.three {
+      grid-template-columns: 1fr 1fr;
+    }
+    .grid.three > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+  .stepper {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .stepper input {
+    width: 3.6em;
+    padding: 5px 2px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    text-align: right;
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  .stepper input::-webkit-inner-spin-button,
+  .stepper input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .stepper .unit {
+    font-size: 13px;
+    color: var(--muted);
+    padding: 0 4px 0 3px;
+  }
+  .step {
+    border: 0;
+    border-radius: 0;
+    padding: 4px 13px;
+    font-size: 18px;
+    line-height: 1;
+    background: var(--surface-2);
+  }
+  .hint {
     font-size: 13px;
     color: var(--muted);
   }
-  .mins input {
-    width: 4.5em;
-    padding: 5px 6px;
+  .switch-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    font-size: 15px;
+    align-self: flex-start;
+  }
+  .switch {
+    appearance: none;
+    flex: none;
+    width: 40px;
+    height: 22px;
+    margin: 0;
+    padding: 0;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface-2);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.15s;
+  }
+  .switch:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .switch:checked::after {
+    transform: translateX(18px);
+    background: var(--on-accent);
+  }
+  .switch:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .when {
+    align-self: flex-start;
+    width: auto;
+  }
+  .delete {
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-left: 8px;
+  }
+  .delete svg {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .delete:hover {
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
   }
   .every {
     display: flex;

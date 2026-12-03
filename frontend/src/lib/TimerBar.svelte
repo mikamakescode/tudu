@@ -51,6 +51,12 @@
       </span>
     </button>
     <span class="clock">{planned && !over ? clock(left) : clock(spent)}</span>
+    <button
+      class="ghost small"
+      title="5 more minutes"
+      onclick={() => store.updateTask(task.id, { duration_min: Math.max(task.duration_min ?? 0, Math.ceil(spent / 60)) + 5 })}
+      >+5</button
+    >
     <button class="ghost small" onclick={() => store.stopTimer(task.id)} aria-label="Stop timer">■</button>
     <button class="ghost small" onclick={() => store.updateTask(task.id, { done: true })}>Done</button>
     {#if planned}<span class="bar" style:width="{progress * 100}%"></span>{/if}
