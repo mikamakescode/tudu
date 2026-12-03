@@ -346,9 +346,12 @@
   /* Analogue: a leather cover with gilt lettering, and a ruled diary page. */
   :global(:root[data-theme='analogue']) .side {
     background-color: var(--side);
+    /* Worn lighter where hands rub the cover, darker along the spine. */
     background-image:
-      radial-gradient(ellipse at 30% 20%, rgb(255 220 160 / 0.1), transparent 60%),
-      var(--paper-grain);
+      linear-gradient(90deg, rgb(0 0 0 / 0.35), transparent 18%, transparent 82%, rgb(0 0 0 / 0.25)),
+      radial-gradient(ellipse 80% 40% at 40% 30%, rgb(190 130 70 / 0.1), transparent 70%),
+      radial-gradient(ellipse 70% 30% at 60% 85%, rgb(190 130 70 / 0.06), transparent 70%),
+      var(--leather);
     box-shadow:
       inset -5px 0 0 #2e1a0d,
       inset -7px 0 0 rgb(230 200 130 / 0.45),
