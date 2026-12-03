@@ -56,3 +56,20 @@ export function parseQuick(input: string): Parsed {
   if (!out.title) return { title: input.trim(), labels: [] }
   return out
 }
+
+/**
+ * Pasted text as a list of task titles: one per line, blank lines dropped,
+ * and list markers such as "- ", "* ", "• ", "1. " or "[ ] " taken off.
+ */
+export function splitLines(text: string, max = 200): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) =>
+      l
+        .replace(/^\s*(?:[-*•–+]\s+|\d{1,3}[.)]\s+)?(?:\[[ xX]?\]\s*)?/, '')
+        .trim()
+        .slice(0, 500),
+    )
+    .filter(Boolean)
+    .slice(0, max)
+}

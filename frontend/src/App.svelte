@@ -8,6 +8,7 @@
   import TaskEditor from './lib/TaskEditor.svelte'
   import TaskMenu from './lib/TaskMenu.svelte'
   import TimerBar from './lib/TimerBar.svelte'
+  import Toast from './lib/Toast.svelte'
   import { push } from './lib/push.svelte'
   import LabelView from './views/Label.svelte'
   import EventEditor from './lib/EventEditor.svelte'
@@ -26,12 +27,15 @@
     push.check()
     // Keep devices in sync: pull on focus and every 30 seconds while visible.
     const onVisible = () => {
-      if (document.visibilityState !== 'visible') return
+      // Leaving the app: send deletes that are still waiting for Undo.
+      if (document.visibilityState !== 'visible') return store.flushDeletes()
       store.refresh()
       calendar.refresh()
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
+    const onHide = () => store.flushDeletes()
+    window.addEventListener('pagehide', onHide)
     const timer = setInterval(onVisible, SYNC_MS)
     // Opened from a notification: show that task.
     const openTask = (id: unknown) => {
@@ -44,6 +48,7 @@
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       window.removeEventListener('focus', onVisible)
+      window.removeEventListener('pagehide', onHide)
       clearInterval(timer)
       navigator.serviceWorker?.removeEventListener('message', onMessage)
     }
@@ -157,6 +162,7 @@
   <TaskEditor />
   <TaskMenu />
   <TimerBar />
+  <Toast />
   <EventEditor />
 {/if}
 

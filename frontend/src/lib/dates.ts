@@ -118,3 +118,11 @@ export function addMonths(s: string, n: number): string {
 export function monthName(s: string, style: 'long' | 'short' = 'long', withYear = false): string {
   return parse(s).toLocaleDateString(undefined, withYear ? { month: style, year: 'numeric' } : { month: style })
 }
+
+/** A compact length for buttons: 45 -> "45m", 90 -> "1h 30m", 120 -> "2h". */
+export function shortDuration(min: number): string {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (!h) return `${m}m`
+  return m ? `${h}h ${m}m` : `${h}h`
+}

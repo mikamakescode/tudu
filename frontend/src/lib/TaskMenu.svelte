@@ -1,6 +1,6 @@
 <script lang="ts">
   import { store } from './store.svelte'
-  import { addDays, relativeLabel, today, weekStart, parse } from './dates'
+  import { addDays, relativeLabel, today, weekStart, parse, shortDuration } from './dates'
 
   const task = $derived(store.menu ? store.tasks.find((t) => t.id === store.menu!.id) : undefined)
 
@@ -16,7 +16,7 @@
       time = task.due_time ?? ''
       const r = m.anchor.getBoundingClientRect()
       const w = 280
-      const h = 360
+      const h = 500
       pos = {
         left: Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)),
         top: r.bottom + h + 8 > window.innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4,
@@ -70,6 +70,27 @@
     else store.startTimer(id)
   }
 
+  const DURATIONS = [15, 30, 45, 60, 120]
+  const TIMERS = [5, 15, 25, 45]
+
+  function setDuration(min: number) {
+    if (task) store.updateTask(task.id, { duration_min: task.duration_min === min ? null : min })
+  }
+
+  function countdown(min: number) {
+    if (!task) return
+    const id = task.id
+    close()
+    store.startTimerFor(id, min)
+  }
+
+  function remove() {
+    if (!task) return
+    const id = task.id
+    close()
+    store.deleteTask(id)
+  }
+
   function edit() {
     if (!task) return
     const id = task.id
@@ -105,12 +126,36 @@
         <input type="time" bind:value={time} onchange={setTime} />
       </label>
     </div>
+    <div class="mini block">
+      <span>Takes</span>
+      <div class="chips">
+        {#each DURATIONS as d (d)}
+          <button class="chip" class:sel={task.duration_min === d} aria-pressed={task.duration_min === d} onclick={() => setDuration(d)}>
+            {shortDuration(d)}
+          </button>
+        {/each}
+      </div>
+    </div>
+    {#if !task.done}
+      <div class="mini block">
+        <span>Timer</span>
+        <div class="chips">
+          {#if task.timer_started_at}
+            <button class="chip sel" onclick={timer}>■ Stop</button>
+          {:else}
+            <button class="chip sel" onclick={timer}>▶ {task.duration_min ? shortDuration(task.duration_min) : 'Start'}</button>
+            {#each TIMERS as m (m)}
+              <button class="chip" onclick={() => countdown(m)}>▶ {shortDuration(m)}</button>
+            {/each}
+          {/if}
+        </div>
+      </div>
+    {/if}
     <div class="actions">
-      {#if !task.done}
-        <button class="ghost small" onclick={timer}>
-          {task.timer_started_at ? '■ Stop timer' : '▶ Start timer'}
-        </button>
-      {/if}
+      <button class="ghost small danger" onclick={remove}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+        Delete
+      </button>
       <span class="spacer"></span>
       <button class="ghost small" onclick={edit}>Edit…</button>
     </div>
@@ -190,6 +235,52 @@
     padding: 6px;
     min-width: 0;
     width: 100%;
+  }
+  .block {
+    margin-top: 10px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .chip {
+    all: unset;
+    cursor: pointer;
+    padding: 4px 9px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--text);
+  }
+  .chip:hover,
+  .chip:focus-visible {
+    background: var(--accent-soft);
+  }
+  .chip.sel {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .danger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--danger);
+    border-color: transparent;
+    padding-left: 6px;
+  }
+  .danger svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .actions {
     display: flex;
