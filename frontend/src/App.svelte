@@ -155,7 +155,7 @@
       {:else if router.route.name === 'label'}
         {#key router.route.id}<LabelView id={router.route.id} />{/key}
       {:else}
-        <Today />
+        <Today day={router.route.name === 'today' ? router.route.date : undefined} />
       {/if}
     </main>
   </div>

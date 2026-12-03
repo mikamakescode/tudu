@@ -85,7 +85,7 @@
       </h2>
       {#if showEvents}<EventList events={calendar.eventsOn(d)} day={d} compact />{/if}
       <QuickAdd due_date={d} placeholder="Add" compact />
-      <TaskList tasks={list} showDate={false} draggable />
+      <TaskList tasks={list} showDate={false} draggable compact />
     </section>
   {/each}
 
@@ -99,7 +99,7 @@
     ondrop={(e) => drop(e, null)}
   >
     <h2><span class="wd">Someday</span>{#if unscheduled.length}<span class="count">{unscheduled.length}</span>{/if}</h2>
-    <TaskList tasks={unscheduled} showDate={false} draggable empty="Everything has a day." />
+    <TaskList tasks={unscheduled} showDate={false} draggable compact empty="Everything has a day." />
   </section>
 </div>
 
@@ -134,11 +134,6 @@
     overflow: hidden;
     box-shadow: 0 2px 0 var(--border), 0 14px 30px -24px rgb(0 0 0 / 0.5);
   }
-  @media (min-width: 1400px) {
-    .board {
-      grid-template-columns: repeat(8, minmax(0, 1fr));
-    }
-  }
   @media (max-width: 900px) {
     .board {
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -148,28 +143,36 @@
     .board {
       grid-template-columns: 1fr;
     }
-    .day {
-      min-height: 0;
-    }
   }
   .day {
-    background: var(--surface);
+    --row-bg: var(--surface);
+    background: var(--row-bg);
     padding: 10px 12px 14px;
     min-height: 190px;
     transition: background 0.1s;
   }
+  /* One column on a phone: empty days stay short so the week fits on fewer screens. */
+  @media (max-width: 560px) {
+    .day {
+      min-height: 0;
+      padding-bottom: 8px;
+    }
+  }
   .day.past {
-    background: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+    --row-bg: color-mix(in srgb, var(--surface) 55%, var(--surface-2));
+    background: var(--row-bg);
   }
   .day.past h2,
   .day.past :global(.task) {
     opacity: 0.7;
   }
   .day.over {
-    background: var(--accent-soft);
+    --row-bg: var(--accent-soft);
+    background: var(--row-bg);
   }
   .tray {
-    background: var(--surface-2);
+    --row-bg: var(--surface-2);
+    background: var(--row-bg);
   }
   h2 {
     display: flex;

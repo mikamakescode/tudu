@@ -9,7 +9,16 @@
     showProject = true,
     draggable = false,
     empty = '',
-  }: { tasks: Task[]; showDate?: boolean; showProject?: boolean; draggable?: boolean; empty?: string } = $props()
+    compact = false,
+  }: {
+    tasks: Task[]
+    showDate?: boolean
+    showProject?: boolean
+    draggable?: boolean
+    empty?: string
+    /** Narrow columns (the Week view): smaller text, buttons that stay out of the way. */
+    compact?: boolean
+  } = $props()
 
   const sorted = $derived(sortTasks(tasks))
 </script>
@@ -17,7 +26,7 @@
 {#if sorted.length}
   <ul class="list">
     {#each sorted as task (task.id)}
-      <TaskItem {task} {showDate} {showProject} {draggable} />
+      <TaskItem {task} {showDate} {showProject} {draggable} {compact} />
     {/each}
   </ul>
 {:else if empty}

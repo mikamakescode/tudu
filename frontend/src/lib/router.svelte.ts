@@ -1,6 +1,6 @@
 export type Route =
   | { name: 'inbox' }
-  | { name: 'today' }
+  | { name: 'today'; date?: string }
   | { name: 'week'; start?: string }
   | { name: 'calendar'; view?: 'week' | 'month' | 'year'; date?: string }
   | { name: 'projects' }
@@ -25,6 +25,8 @@ function parseHash(): Route {
       return parts[1] ? { name: 'label', id: Number(parts[1]) } : { name: 'projects' }
     case 'settings':
       return { name: 'settings' }
+    case 'today':
+      return { name: 'today', date: /^\d{4}-\d{2}-\d{2}$/.test(parts[1] ?? '') ? parts[1] : undefined }
     default:
       return { name: 'today' }
   }

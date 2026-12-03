@@ -5,11 +5,12 @@
   import { tick } from './tick.svelte'
   import { repeatLabel } from './repeat'
 
-  let { task, showDate = true, showProject = true, draggable = false }: {
+  let { task, showDate = true, showProject = true, draggable = false, compact = false }: {
     task: Task
     showDate?: boolean
     showProject?: boolean
     draggable?: boolean
+    compact?: boolean
   } = $props()
 
   const project = $derived(store.projectById(task.project_id))
@@ -38,7 +39,7 @@
   }
 </script>
 
-<li class="task" class:done={task.done} {draggable} ondragstart={onDragStart}>
+<li class="task" class:done={task.done} class:compact {draggable} ondragstart={onDragStart}>
   <input
     type="checkbox"
     class="check prio-{task.priority}"
@@ -98,6 +99,7 @@
       </span>
     {/if}
   </button>
+  <span class="actions">
   <button
     class="more"
     aria-label="Change date or start timer"
@@ -106,6 +108,10 @@
   >
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /></svg>
   </button>
+  <button class="more trash" aria-label="Delete task" title="Delete" onclick={() => store.deleteTask(task.id)}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+  </button>
+  </span>
 </li>
 
 <style>
@@ -261,6 +267,73 @@
   }
   .more:focus-visible {
     outline: 2px solid var(--accent);
+  }
+  .actions {
+    flex: none;
+    display: flex;
+    gap: 2px;
+    margin: -4px -2px -4px 0;
+  }
+  .actions .more {
+    margin: 0;
+  }
+
+  /* Week columns are narrow: smaller writing, and the buttons stay out of the way. */
+  .compact {
+    position: relative;
+    gap: 8px;
+    padding: 7px 2px;
+    min-height: 0;
+    font-size: 14px;
+  }
+  .compact .check {
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+  }
+  .compact .meta {
+    gap: 2px 8px;
+  }
+  .compact .time {
+    display: block;
+    font-size: 1.1em;
+    line-height: 1.1;
+  }
+  /* With a mouse: the buttons appear over the end of the line on hover. */
+  @media (hover: hover) {
+    .compact .actions {
+      position: absolute;
+      top: 4px;
+      right: 0;
+      margin: 0;
+      padding-left: 18px;
+      background: linear-gradient(to right, transparent, var(--row-bg, var(--surface)) 16px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.12s;
+    }
+    .compact:hover .actions,
+    .compact:focus-within .actions {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .compact .more {
+      opacity: 1;
+    }
+  }
+  /* On a touch screen with narrow columns: the two buttons stack, taking one slim column. */
+  @media (hover: none) and (min-width: 561px) {
+    .compact .actions {
+      flex-direction: column;
+      margin: -5px -4px -5px 0;
+    }
+    .compact .more {
+      width: 26px;
+      height: 26px;
+    }
+  }
+  .trash:hover {
+    color: var(--danger);
   }
   :global(:root[data-theme='dark']) .tag {
     box-shadow: inset 0 -0.55em color-mix(in srgb, var(--tag) 35%, transparent);
