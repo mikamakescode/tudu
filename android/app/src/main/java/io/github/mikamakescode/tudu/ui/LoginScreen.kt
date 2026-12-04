@@ -100,7 +100,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Image(painterResource(R.drawable.ic_app_badge), null, Modifier.size(72.dp))
+            Image(painterResource(R.drawable.ic_app_badge), null, Modifier.size(80.dp))
             Highlighted("TUDU")
             Text("Plan your days, weeks and projects.", style = Type.hand, color = paper.muted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
