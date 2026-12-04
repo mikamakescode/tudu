@@ -253,7 +253,7 @@ fun TodayContent(list: TodayList, loggedIn: Boolean) {
             items(list.events, itemId = { (it.id.hashCode().toLong() and 0xFFFFFFFFL) or (1L shl 40) }) { e -> EventLine(e, list.day) }
             items(list.overdue + list.todo, itemId = { it.id }) { t -> TaskLine(t, overdue = t in list.overdue) }
             if (list.done.isNotEmpty()) {
-                item(itemId = Long.MIN_VALUE + 1) {
+                item(itemId = 1L shl 42) {
                     Text(
                         "Done",
                         style = TextStyle(color = W.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold),
