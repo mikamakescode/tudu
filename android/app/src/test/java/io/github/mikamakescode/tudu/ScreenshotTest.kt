@@ -10,6 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
@@ -134,6 +137,8 @@ class ScreenshotTest {
         compose.setContent {
             TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Week, 0) }
         }
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Buy wood screws"))
         compose.waitForIdle()
         compose.onNodeWithText("Buy wood screws").performTouchInput {
             down(center)
