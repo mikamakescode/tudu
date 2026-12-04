@@ -1,4 +1,10 @@
 <resources>
     <color name="paper">#F6F2E9</color>
     <color name="ink">#23324A</color>
+    <!-- Home-screen widget -->
+    <color name="widget_paper">#FFFDF8</color>
+    <color name="widget_ink">#23324A</color>
+    <color name="widget_muted">#7D7766</color>
+    <color name="widget_pen">#B0553A</color>
+    <color name="widget_border">#E6DFCF</color>
 </resources>

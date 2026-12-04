@@ -78,6 +78,12 @@ import io.github.mikamakescode.tudu.ui.parseColor
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        /** Open on this tab ("Calendar", ...), e.g. from the widget. */
+        const val EXTRA_TAB = "tab"
+        val requestedTab = kotlinx.coroutines.flow.MutableStateFlow<Tab?>(null)
+    }
+
     /** A task to open, from a tapped reminder. */
     private var openTask = mutableLongStateOf(0L)
 
@@ -104,6 +110,7 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         val id = intent.getLongExtra(Reminders.EXTRA_TASK, 0)
         if (id != 0L) openTask.longValue = id
+        intent.getStringExtra(EXTRA_TAB)?.let { name -> Tab.entries.find { it.name == name } }?.let { requestedTab.value = it }
         // Text shared from another app: each line becomes a task in the Inbox.
         if (intent.action == Intent.ACTION_SEND && Tudu.loggedIn) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
@@ -137,6 +144,10 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     var tab by rememberSaveable { mutableStateOf(startTab) }
+    val asked by MainActivity.requestedTab.collectAsState()
+    LaunchedEffect(asked) {
+        asked?.let { tab = it; MainActivity.requestedTab.value = null }
+    }
     var settings by rememberSaveable { mutableStateOf(false) }
     var projectId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }

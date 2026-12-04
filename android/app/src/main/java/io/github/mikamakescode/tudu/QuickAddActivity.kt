@@ -1,0 +1,170 @@
+package io.github.mikamakescode.tudu
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.service.quicksettings.TileService
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.splitLines
+import io.github.mikamakescode.tudu.ui.Actions
+import io.github.mikamakescode.tudu.ui.LocalPaper
+import io.github.mikamakescode.tudu.ui.PaperButton
+import io.github.mikamakescode.tudu.ui.TuduTheme
+import io.github.mikamakescode.tudu.ui.Type
+
+/**
+ * A small sheet over whatever is on screen for jotting down a task, opened from the
+ * widget's +, a long press on the app icon, or the quick settings tile.
+ */
+class QuickAddActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Tudu.init(this)
+        if (!Tudu.loggedIn) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            finish()
+            return
+        }
+        setContent {
+            val mode by Tudu.prefs.theme.collectAsState()
+            val hl by Tudu.prefs.highlighter.collectAsState()
+            TuduTheme(mode, hl) {
+                QuickAddSheet(
+                    onAdd = { text, day ->
+                        val actions = Actions(this)
+                        val lines = splitLines(text)
+                        lines.forEach { actions.quickAdd(it, day) }
+                        Toast.makeText(this, if (lines.size == 1) "Added" else "Added ${lines.size} tasks", Toast.LENGTH_SHORT).show()
+                        finish()
+                    },
+                    onClose = ::finish,
+                )
+            }
+        }
+    }
+}
+
+enum class AddTo(val label: String) { Today("Today"), Tomorrow("Tomorrow"), Inbox("Inbox") }
+
+@Composable
+fun QuickAddSheet(onAdd: (String, java.time.LocalDate?) -> Unit, onClose: () -> Unit, autoFocus: Boolean = true) {
+    val paper = LocalPaper.current
+    var text by rememberSaveable { mutableStateOf("") }
+    var to by rememberSaveable { mutableStateOf(AddTo.Today) }
+    val focus = remember { FocusRequester() }
+    if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    fun submit() {
+        if (text.isBlank()) return
+        val day = when (to) {
+            AddTo.Today -> Dates.today()
+            AddTo.Tomorrow -> Dates.today().plusDays(1)
+            AddTo.Inbox -> null
+        }
+        onAdd(text, day)
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.35f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(paper.surface, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                // Taps on the sheet itself shouldn't close it.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Text("Add a task", style = Type.heading, color = paper.text)
+            Spacer(Modifier.height(10.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .background(paper.bg, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+            ) {
+                if (text.isEmpty()) Text("Dentist 14:30 45m", style = Type.body, color = paper.muted)
+                BasicTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    textStyle = Type.body.copy(color = paper.text),
+                    cursorBrush = SolidColor(paper.pen),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AddTo.entries.forEach { PaperButton(it.label, selected = to == it) { to = it } }
+                Spacer(Modifier.weight(1f))
+                PaperButton("Add", icon = Icons.Outlined.Add, selected = text.isNotBlank()) { submit() }
+            }
+            Spacer(Modifier.width(1.dp))
+        }
+    }
+}
+
+/** The "Add task" tile in the phone's quick settings. */
+class QuickAddTile : TileService() {
+    override fun onClick() {
+        super.onClick()
+        val intent = Intent(this, QuickAddActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+        } else {
+            @Suppress("DEPRECATION", "StartActivityAndCollapseDeprecated")
+            startActivityAndCollapse(intent)
+        }
+    }
+}
