@@ -279,6 +279,17 @@ private fun DoneHead() {
     )
 }
 
+/** Just the start ("9:00", "All day", "until 11:00") so it fits beside the title. */
+private fun shortTime(e: CalEvent, day: LocalDate): String {
+    if (e.all_day) return "All day"
+    val (first, last) = e.days()
+    return when {
+        first < day && last > day -> "All day"
+        first < day -> "until " + Dates.time(e.endLocal.toLocalTime().toString().take(5))
+        else -> Dates.time(e.startLocal.toLocalTime().toString().take(5)) ?: ""
+    }
+}
+
 @Composable
 private fun EventLine(e: CalEvent, day: LocalDate) {
     val context = LocalContext.current
@@ -291,9 +302,9 @@ private fun EventLine(e: CalEvent, day: LocalDate) {
         Box(GlanceModifier.width(4.dp).height(20.dp).cornerRadius(2.dp).background(ColorProvider(color, color))) {}
         Spacer(GlanceModifier.width(8.dp))
         Text(
-            io.github.mikamakescode.tudu.ui.eventTime(e, day),
+            shortTime(e, day),
             style = TextStyle(color = W.pen, fontSize = 13.sp),
-            modifier = GlanceModifier.width(72.dp),
+            modifier = GlanceModifier.width(70.dp),
             maxLines = 1,
         )
         Text(
@@ -310,7 +321,7 @@ private fun TaskLine(t: Task, overdue: Boolean) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
-            GlanceModifier.size(40.dp).cornerRadius(8.dp)
+            GlanceModifier.size(width = 34.dp, height = 40.dp).cornerRadius(8.dp)
                 .clickable(actionRunCallback<TickAction>(actionParametersOf(TickAction.TASK to t.id, TickAction.DONE to !t.done))),
             contentAlignment = Alignment.CenterStart,
         ) {
