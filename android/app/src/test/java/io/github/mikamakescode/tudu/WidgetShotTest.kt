@@ -7,7 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.glance.ExperimentalGlanceApi
+import androidx.glance.appwidget.compose
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.ui.TuduTheme
@@ -32,7 +32,6 @@ class WidgetShotTest {
 
     private fun seed() = ScreenshotTest().seed()
 
-    @OptIn(ExperimentalGlanceApi::class)
     private fun shootWidget(name: String) = runBlocking {
         seed()
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
@@ -46,7 +45,8 @@ class WidgetShotTest {
         val host = FrameLayout(activity)
         wall.addView(host, FrameLayout.LayoutParams((340 * d).toInt(), (380 * d).toInt()))
         activity.setContentView(wall, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        host.addView(views.apply(activity, host))
+        val view: android.view.View = views.apply(activity, host)
+        host.addView(view)
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
         wall.captureRoboImage("$dir/$name.png")
     }
