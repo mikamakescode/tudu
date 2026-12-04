@@ -18,6 +18,13 @@ talks to the same JSON API as the web app.
   right there; tap the + to add one.
 - **Quick add** from the widget, a long press on the app icon ("Add task"), or
   the "Add task" tile in the quick settings panel.
+- **Week**: hold a task and drag it to another day, or up and down to reorder.
+- **Timer** on any task (in its editor): a running clock on Today and in a
+  notification, counting down the planned time, with a ring when it's up.
+- **Morning summary**: a notification with the day's appointments and tasks,
+  at a time you pick in Settings (or off).
+- **Analogue** look: an old leather diary on yellowed paper, besides Light,
+  Dark and Auto.
 - Share text from another app to TUDU: each line becomes a task in the Inbox.
 - Typing shortcuts work like on the web: `Dentist 14:30 45m #health`.
 
