@@ -17,13 +17,12 @@ jobs:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Version from the release tag
         if: github.event_name == 'release'
@@ -69,12 +68,12 @@ jobs:
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk "../out/tudu-${TUDU_VERSION_NAME:-dev}.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: tudu-apk
           path: out/*.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: screenshots
@@ -100,4 +99,4 @@ jobs:
           git checkout -q --orphan ci-output-tmp
           git rm -rfq --cached . && git clean -fdxq -e build.log
           cp -r /tmp/share/. .
-          git add -A && git commit -qm "Build output for ${GITHUB_SHA}" && git push -qf origin ci-output-tmp
+          git add -A && git commit -q --allow-empty -m "Build output for ${GITHUB_SHA}" && git push -qf origin ci-output-tmp
