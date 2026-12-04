@@ -103,34 +103,46 @@ fun eventTime(e: CalEvent, day: LocalDate? = null): String {
     }
 }
 
-/** One appointment line: a coloured bar like a sticky tab, the time, the title. */
+/** One appointment line: a coloured tab, the time in pencil, then what and where. */
 @Composable
 fun EventRow(e: CalEvent, day: LocalDate?, onOpen: () -> Unit) {
     val paper = LocalPaper.current
     val color = parseColor(e.color, paper.prio[1])
+    val (first, last) = e.days()
+    val startT = Dates.time(e.startLocal.toLocalTime().toString().take(5))!!
+    val endT = Dates.time(e.endLocal.toLocalTime().toString().take(5))!!
+    val (top, bottom) = when {
+        e.all_day || (day != null && first < day && last > day) -> "All day" to null
+        day != null && first < day -> "until" to endT
+        day != null && last > day -> startT to "…"
+        else -> startT to endT
+    }
     Row(
         Modifier
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .padding(vertical = 3.dp)
             .clip(RoundedCornerShape(6.dp))
-            .background(color.copy(alpha = if (paper.dark) 0.16f else 0.12f))
+            .background(color.copy(alpha = if (paper.dark) 0.16f else 0.11f))
             .clickable(onClick = onOpen),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(5.dp).fillMaxHeight().background(color))
-        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 9.dp)) {
+        Column(Modifier.width(84.dp).padding(start = 10.dp, top = 7.dp, bottom = 7.dp)) {
+            Text(top, style = Type.handSmall.copy(fontSize = 18.sp, lineHeight = 19.sp), color = paper.pen, maxLines = 1)
+            if (bottom != null) Text(bottom, style = Type.handSmall.copy(fontSize = 16.sp, lineHeight = 17.sp), color = paper.muted, maxLines = 1)
+        }
+        Column(Modifier.weight(1f).padding(end = 12.dp, top = 7.dp, bottom = 7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(eventTime(e, day), style = Type.handSmall, color = paper.pen)
+                Text(e.title.ifBlank { "(no title)" }, style = Type.body, color = paper.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (e.recurring) {
                     Spacer(Modifier.width(6.dp))
                     Icon(Icons.Outlined.Repeat, "Repeats", tint = paper.muted, modifier = Modifier.size(14.dp))
                 }
             }
-            Text(e.title.ifBlank { "(no title)" }, style = Type.body, color = paper.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (e.location.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.LocationOn, null, tint = paper.muted, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Outlined.LocationOn, null, tint = paper.muted, modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(3.dp))
                     Text(e.location, style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -162,6 +174,7 @@ fun CalendarScreen(
     var monthText by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     val month = YearMonth.parse(monthText)
 
+    var agenda by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(monthText) { Tudu.calendar.ensure(month.atDay(15)) }
 
     val visible = cal.events.filter { it.calendar_url !in hidden }
@@ -205,6 +218,42 @@ fun CalendarScreen(
                     )
                 }
             }
+            return@Page
+        }
+        item("mode") {
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PaperButton("Month", selected = !agenda) { agenda = false }
+                PaperButton("Agenda", selected = agenda) { agenda = true }
+                Spacer(Modifier.weight(1f))
+                if (cal.writable.isNotEmpty()) PaperButton("New", icon = Icons.Outlined.Add) { onEvent(EventEdit.New(day)) }
+            }
+        }
+        if (agenda) {
+            // Everything coming up, day by day, from the first day of the shown month (or today).
+            val from = maxOf(month.atDay(1), if (YearMonth.from(today) == month) today else month.atDay(1))
+            val until = from.plusDays(60)
+            var d = from
+            var any = false
+            while (d <= until) {
+                val dd = d
+                val evs = visible.filter { it.on(dd) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
+                val tks = sortTasks(data.tasks.filter { it.parent_id == null && !it.done && it.due_date == dd.toString() })
+                if (evs.isNotEmpty() || tks.isNotEmpty()) {
+                    any = true
+                    item("ah$dd") {
+                        Row(Modifier.padding(top = 18.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
+                            Text("${Dates.shortDay(dd)} ${dd.dayOfMonth}", style = Type.heading, color = paper.text,
+                                modifier = if (dd == today) Modifier.background(paper.hlSoft, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp) else Modifier)
+                            Spacer(Modifier.width(10.dp))
+                            Text(Dates.relative(dd).let { if (it.first().isDigit() || it.length > 9) Dates.shortMonthDay(dd) else it }, style = Type.handSmall, color = paper.pen)
+                        }
+                    }
+                    eventItems(evs, dd, "a$dd") { onEvent(EventEdit.Existing(it)) }
+                    taskItems(tks, data, h, keyPrefix = "at$dd")
+                }
+                d = d.plusDays(1)
+            }
+            if (!any) item("empty") { Text("Nothing coming up", style = Type.hand, color = paper.muted, modifier = Modifier.padding(vertical = 12.dp)) }
             return@Page
         }
         item("grid") { MonthGrid(month, day, today, visible, data) { dayText = it.toString() } }
