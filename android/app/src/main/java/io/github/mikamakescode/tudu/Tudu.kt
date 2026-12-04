@@ -1,0 +1,97 @@
+package io.github.mikamakescode.tudu
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import io.github.mikamakescode.tudu.data.Api
+import io.github.mikamakescode.tudu.data.Prefs
+import io.github.mikamakescode.tudu.data.Store
+import io.github.mikamakescode.tudu.data.SyncWork
+import io.github.mikamakescode.tudu.reminders.Reminders
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import java.io.File
+
+/** The app's shared pieces, made once when Android starts TUDU. */
+object Tudu {
+    lateinit var prefs: Prefs
+    lateinit var api: Api
+    lateinit var store: Store
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var pendingSync: Job? = null
+    private var started = false
+
+    fun init(context: Context, fresh: Boolean = false) {
+        if (started && !fresh) return
+        started = true
+        prefs = Prefs(context)
+        api = Api({ prefs.server }, { prefs.token })
+        store = Store(File(context.filesDir, "tudu.json"), api)
+    }
+
+    val loggedIn get() = prefs.token.isNotEmpty()
+
+    /** Sync soon, so several quick changes go together. */
+    fun syncSoon(context: Context, delayMs: Long = 800) {
+        if (!loggedIn) return
+        pendingSync?.cancel()
+        pendingSync = scope.launch {
+            delay(delayMs)
+            syncNow(context)
+        }
+    }
+
+    suspend fun syncNow(context: Context): Store.Result {
+        if (!loggedIn) return Store.Result.LoggedOut
+        val result = store.sync()
+        when (result) {
+            is Store.Result.Later -> syncSoon(context, result.ms + 200)
+            // No connection: Android runs the sync again once there is one.
+            Store.Result.Offline -> SyncWork.whenOnline(context)
+            Store.Result.LoggedOut -> prefs.token = ""
+            Store.Result.Done -> {}
+        }
+        return result
+    }
+}
+
+class TuduApp : Application() {
+    @OptIn(FlowPreview::class)
+    override fun onCreate() {
+        super.onCreate()
+        Tudu.init(this)
+        Reminders.createChannel(this)
+        if (Tudu.loggedIn) SyncWork.schedulePeriodic(this)
+
+        // Keep Android's reminder alarms in step with the tasks.
+        Tudu.scope.launch {
+            Tudu.store.data
+                .map { s -> s.tasks.filter { !it.done && it.remind_at != null }.map { Triple(it.id, it.remind_at, it.title) } }
+                .distinctUntilChanged()
+                .debounce(500)
+                .collect { Reminders.reschedule(this@TuduApp, Tudu.store.data.value.tasks) }
+        }
+
+        // Sync each time the app comes to the front.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) {
+                Tudu.syncSoon(this@TuduApp, 0)
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                // Leaving the app: send what's waiting without the undo pause for anything else.
+                if (Tudu.store.hasPending()) SyncWork.whenOnline(this@TuduApp)
+            }
+        })
+    }
+}

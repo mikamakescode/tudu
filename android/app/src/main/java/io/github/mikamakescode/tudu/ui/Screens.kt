@@ -1,0 +1,368 @@
+package io.github.mikamakescode.tudu.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Project
+import io.github.mikamakescode.tudu.data.Snapshot
+import io.github.mikamakescode.tudu.data.SyncStatus
+import io.github.mikamakescode.tudu.data.Task
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** What a list row needs to call back into the app. */
+class RowHandlers(
+    val toggle: (Task) -> Unit,
+    val open: (Task) -> Unit,
+    val date: (Task) -> Unit,
+    val delete: (Task) -> Unit,
+)
+
+fun sortTasks(list: List<Task>) = list.sortedWith(
+    compareBy<Task>({ it.done }, { it.due_time == null }, { it.due_time }, { -it.priority }, { it.sort_order }, { it.id }),
+)
+
+fun LazyListScope.taskItems(
+    tasks: List<Task>,
+    data: Snapshot,
+    h: RowHandlers,
+    showDate: Boolean = false,
+    showProject: Boolean = true,
+    keyPrefix: String = "",
+) {
+    items(tasks, key = { keyPrefix + it.id }) { t ->
+        val subs = data.tasks.filter { it.parent_id == t.id }
+        TaskRow(
+            task = t,
+            project = data.projects.find { it.id == t.project_id },
+            subtasks = if (subs.isEmpty()) null else subs.count { it.done } to subs.size,
+            showDate = showDate,
+            showProject = showProject,
+            onToggle = { h.toggle(t) },
+            onOpen = { h.open(t) },
+            onDate = { h.date(t) },
+            onDelete = { h.delete(t) },
+        )
+    }
+}
+
+/** Pull down to sync, with a dotted page behind. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun Page(status: SyncStatus, pending: Int, content: LazyListScope.() -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            scope.launch {
+                Tudu.syncNow(context)
+                refreshing = false
+            }
+        },
+        modifier = Modifier.fillMaxSize().dottedPaper(paper),
+    ) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 96.dp)) {
+            if (status.offline || status.error != null) {
+                item("status") {
+                    Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.CloudOff, null, tint = paper.muted, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        val waiting = if (pending > 0) " · $pending ${if (pending == 1) "change" else "changes"} waiting" else ""
+                        Text(
+                            if (status.offline) "Offline$waiting" else status.error ?: "",
+                            style = Type.small, color = paper.muted,
+                        )
+                    }
+                }
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+fun TopButtons(left: @Composable () -> Unit = {}, onSettings: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) { left() }
+        IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings", tint = LocalPaper.current.text) }
+    }
+}
+
+// ---------- Today ----------
+
+@Composable
+fun TodayScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onSettings: () -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val today = Dates.today()
+    var dayText by rememberSaveable { mutableStateOf(today.toString()) }
+    val day = LocalDate.parse(dayText)
+    val isToday = day == today
+    val top = data.tasks.filter { it.parent_id == null }
+    val overdue = if (isToday) sortTasks(top.filter { !it.done && Dates.parse(it.due_date)?.let { d -> d < today } == true }) else emptyList()
+    val todo = sortTasks(top.filter { !it.done && it.due_date == day.toString() })
+    val done = top.filter { it.done && (it.due_date == day.toString() || (isToday && it.done_at?.let { d -> Dates.localDateTime(d)?.toLocalDate() == today } == true)) }
+        .sortedByDescending { it.done_at }
+    val planned = (overdue + todo).sumOf { it.duration_min ?: 0 }
+    val left = overdue.size + todo.size
+
+    Page(status, data.outbox.size) {
+        item("top") {
+            TopButtons(left = {
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Day before") { dayText = day.minusDays(1).toString() }
+                PaperButton("Today", selected = isToday) { dayText = today.toString() }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day") { dayText = day.plusDays(1).toString() }
+                PaperButton(icon = Icons.Outlined.CalendarMonth, contentDescription = "Pick a day") { pickDate(context, day) { dayText = it.toString() } }
+            }, onSettings = onSettings)
+        }
+        item("head") {
+            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
+                Highlighted(Dates.dayName(day))
+                Spacer(Modifier.height(6.dp))
+                Row {
+                    Text(Dates.monthDay(day), style = Type.hand, color = paper.pen)
+                    Dates.duration(planned.takeIf { it > 0 })?.let {
+                        Text(" · $it planned", style = Type.hand, color = paper.muted)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(if (left == 0 && done.isNotEmpty()) "All done!" else "$left to go", style = Type.handSmall, color = paper.pen)
+                Spacer(Modifier.height(6.dp))
+                val total = left + done.size
+                LinearProgressIndicator(
+                    progress = { if (total == 0) 0f else done.size.toFloat() / total },
+                    modifier = Modifier.width(150.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    color = paper.hl, trackColor = paper.border, drawStopIndicator = {},
+                )
+            }
+        }
+        item("add") { QuickAdd(if (isToday) "Write a task for today" else "Write a task for ${Dates.dayName(day)}") { actions.quickAdd(it, date = day) } }
+        if (overdue.isNotEmpty()) {
+            item("overdue-head") { SectionHead("Overdue") }
+            taskItems(overdue, data, h, showDate = true, keyPrefix = "o")
+        }
+        if (overdue.isNotEmpty() && todo.isNotEmpty()) item("today-head") { SectionHead(if (isToday) "Today" else Dates.dayName(day)) }
+        taskItems(todo, data, h, keyPrefix = "t")
+        if (done.isNotEmpty()) {
+            item("done-head") { SectionHead("Done") }
+            taskItems(done, data, h, keyPrefix = "d")
+        }
+        item("lines") { RuledLines(if (left + done.size < 6) 4 else 1) }
+    }
+}
+
+// ---------- Inbox ----------
+
+@Composable
+fun InboxScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onSettings: () -> Unit) {
+    val paper = LocalPaper.current
+    val inbox = sortTasks(data.tasks.filter { it.parent_id == null && !it.done && it.due_date == null && it.project_id == null })
+    Page(status, data.outbox.size) {
+        item("top") { TopButtons(onSettings = onSettings) }
+        item("head") {
+            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
+                Highlighted("Inbox")
+                Spacer(Modifier.height(6.dp))
+                Text("Jot it down now, sort it out later", style = Type.hand, color = paper.muted)
+            }
+        }
+        item("add") { QuickAdd("Write something down") { actions.quickAdd(it) } }
+        taskItems(inbox, data, h)
+        item("lines") { RuledLines() }
+    }
+}
+
+// ---------- Week ----------
+
+@Composable
+fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onSettings: () -> Unit) {
+    val paper = LocalPaper.current
+    val today = Dates.today()
+    var startText by rememberSaveable { mutableStateOf(Dates.weekStart(today).toString()) }
+    val start = LocalDate.parse(startText)
+    val end = start.plusDays(6)
+    val top = data.tasks.filter { it.parent_id == null }
+    Page(status, data.outbox.size) {
+        item("top") {
+            TopButtons(left = {
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Week before") { startText = start.minusWeeks(1).toString() }
+                PaperButton("This week", selected = start == Dates.weekStart(today)) { startText = Dates.weekStart(today).toString() }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next week") { startText = start.plusWeeks(1).toString() }
+            }, onSettings = onSettings)
+        }
+        item("head") {
+            Column(Modifier.padding(top = 18.dp, bottom = 4.dp)) {
+                Highlighted("Week")
+                Spacer(Modifier.height(6.dp))
+                Text("${Dates.shortMonthDay(start)} – ${Dates.shortMonthDay(end)}", style = Type.hand, color = paper.pen)
+            }
+        }
+        for (i in 0..6) {
+            val d = start.plusDays(i.toLong())
+            val list = sortTasks(top.filter { it.due_date == d.toString() })
+            item("day$d") {
+                Row(Modifier.padding(top = 22.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
+                    val isToday = d == today
+                    Text(
+                        "${Dates.shortDay(d)} ${d.dayOfMonth}",
+                        style = Type.heading,
+                        color = paper.text,
+                        modifier = if (isToday) Modifier.background(paper.hlSoft, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp) else Modifier,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    val mins = list.filter { !it.done }.sumOf { it.duration_min ?: 0 }
+                    Text(
+                        listOfNotNull(if (isToday) "today" else null, Dates.duration(mins.takeIf { it > 0 })).joinToString(" · "),
+                        style = Type.handSmall, color = paper.pen,
+                    )
+                }
+            }
+            taskItems(list, data, h, keyPrefix = "w$d")
+            item("add$d") { QuickAdd("Add to ${Dates.dayName(d)}") { actions.quickAdd(it, date = d) } }
+        }
+        val undated = sortTasks(top.filter { !it.done && it.due_date == null })
+        if (undated.isNotEmpty()) {
+            item("nodate") { SectionHead("No date — tap the calendar to plan it") }
+            taskItems(undated, data, h, keyPrefix = "n")
+        }
+    }
+}
+
+// ---------- Projects ----------
+
+val PROJECT_COLORS = listOf("#6366f1", "#3b7fc4", "#2e9e6a", "#d08a12", "#c0392b", "#b0553a", "#8e5cc4", "#7d7766")
+
+@Composable
+fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen: (Project) -> Unit, onSettings: () -> Unit) {
+    val paper = LocalPaper.current
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    val list = data.projects.filter { showArchived || !it.archived }.sortedBy { it.name.lowercase() }
+    Page(status, data.outbox.size) {
+        item("top") { TopButtons(onSettings = onSettings) }
+        item("head") {
+            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
+                Highlighted("Projects")
+            }
+        }
+        item("add") { QuickAdd("New project") { actions.addProject(it.trim(), PROJECT_COLORS[data.projects.size % PROJECT_COLORS.size]) } }
+        items(list, key = { "p" + it.id }) { p ->
+            val tasks = data.tasks.filter { it.project_id == p.id && it.parent_id == null }
+            val done = tasks.count { it.done }
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpen(p) }.padding(vertical = 14.dp, horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(14.dp).clip(CircleShape).background(parseColor(p.color)))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(p.name + if (p.archived) " (archived)" else "", style = Type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = paper.text)
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size },
+                        modifier = Modifier.fillMaxWidth(0.6f).height(5.dp).clip(RoundedCornerShape(3.dp)),
+                        color = parseColor(p.color), trackColor = paper.border, drawStopIndicator = {},
+                    )
+                }
+                Text("${tasks.size - done} to go", style = Type.handSmall, color = paper.muted)
+            }
+        }
+        if (data.projects.any { it.archived }) {
+            item("arch") {
+                Text(
+                    if (showArchived) "Hide archived" else "Show archived",
+                    style = Type.handSmall, color = paper.muted,
+                    modifier = Modifier.clickable { showArchived = !showArchived }.padding(12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onBack: () -> Unit, onEdit: () -> Unit) {
+    val paper = LocalPaper.current
+    val tasks = data.tasks.filter { it.project_id == project.id && it.parent_id == null }
+    val open = sortTasks(tasks.filter { !it.done }).sortedBy { it.due_date ?: "9999" }
+    val done = tasks.filter { it.done }.sortedByDescending { it.done_at }
+    var menu by remember { mutableStateOf(false) }
+    Page(status, data.outbox.size) {
+        item("top") {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                Spacer(Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Rename or recolour") }, onClick = { menu = false; onEdit() })
+                        DropdownMenuItem(text = { Text(if (project.archived) "Bring back" else "Archive") }, onClick = { menu = false; actions.archiveProject(project.id, !project.archived) })
+                        DropdownMenuItem(text = { Text("Delete project", color = paper.danger) }, onClick = { menu = false; actions.deleteProject(project.id); onBack() })
+                    }
+                }
+            }
+        }
+        item("head") {
+            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
+                Highlighted(project.name, Type.title.copy(fontSize = Type.title.fontSize * 0.85f))
+                Spacer(Modifier.height(6.dp))
+                Text("${open.size} to go · ${done.size} done", style = Type.hand, color = paper.pen)
+            }
+        }
+        item("add") { QuickAdd("Add to ${project.name}") { actions.quickAdd(it, projectId = project.id) } }
+        taskItems(open, data, h, showDate = true, showProject = false, keyPrefix = "o")
+        if (done.isNotEmpty()) {
+            item("done") { SectionHead("Done") }
+            taskItems(done, data, h, showProject = false, keyPrefix = "d")
+        }
+        item("lines") { RuledLines(2) }
+    }
+}

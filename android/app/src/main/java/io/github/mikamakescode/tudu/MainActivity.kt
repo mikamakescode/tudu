@@ -1,0 +1,270 @@
+package io.github.mikamakescode.tudu
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarViewWeek
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import io.github.mikamakescode.tudu.data.Task
+import io.github.mikamakescode.tudu.data.splitLines
+import io.github.mikamakescode.tudu.reminders.Reminders
+import io.github.mikamakescode.tudu.ui.Actions
+import io.github.mikamakescode.tudu.ui.DateSheet
+import io.github.mikamakescode.tudu.ui.InboxScreen
+import io.github.mikamakescode.tudu.ui.LocalPaper
+import io.github.mikamakescode.tudu.ui.LoginScreen
+import io.github.mikamakescode.tudu.ui.PROJECT_COLORS
+import io.github.mikamakescode.tudu.ui.ProjectScreen
+import io.github.mikamakescode.tudu.ui.ProjectsScreen
+import io.github.mikamakescode.tudu.ui.RowHandlers
+import io.github.mikamakescode.tudu.ui.SettingsScreen
+import io.github.mikamakescode.tudu.ui.TaskEditor
+import io.github.mikamakescode.tudu.ui.TodayScreen
+import io.github.mikamakescode.tudu.ui.TuduTheme
+import io.github.mikamakescode.tudu.ui.Type
+import io.github.mikamakescode.tudu.ui.WeekScreen
+import io.github.mikamakescode.tudu.ui.parseColor
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+    /** A task to open, from a tapped reminder. */
+    private var openTask = mutableLongStateOf(0L)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
+        super.onCreate(savedInstanceState)
+        Tudu.init(this)
+        handle(intent)
+        setContent {
+            val mode by Tudu.prefs.theme.collectAsState()
+            val hl by Tudu.prefs.highlighter.collectAsState()
+            TuduTheme(mode, hl) { TuduApp(openTask.longValue) { openTask.longValue = 0 } }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent?) {
+        intent ?: return
+        val id = intent.getLongExtra(Reminders.EXTRA_TASK, 0)
+        if (id != 0L) openTask.longValue = id
+        // Text shared from another app: each line becomes a task in the Inbox.
+        if (intent.action == Intent.ACTION_SEND && Tudu.loggedIn) {
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            val actions = Actions(this)
+            splitLines(text).forEach { actions.quickAdd(it) }
+        }
+    }
+}
+
+enum class Tab { Inbox, Today, Week, Projects }
+
+@Composable
+fun TuduApp(openTask: Long, onOpened: () -> Unit) {
+    val token by Tudu.prefs.tokenFlow.collectAsState()
+    if (token.isEmpty()) LoginScreen(onLoggedIn = {})
+    else MainScreen(Tab.Today, openTask, onOpened)
+}
+
+/** For screenshots: start on [tab], optionally with a task open. */
+@Composable
+fun TuduAppForShots(tab: Tab, editTask: Long) = MainScreen(tab, editTask) {}
+
+@Composable
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit) {
+    val context = LocalContext.current
+    val paper = LocalPaper.current
+    val data by Tudu.store.data.collectAsState()
+    val status by Tudu.store.status.collectAsState()
+    val actions = remember { Actions(context) }
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    var tab by rememberSaveable { mutableStateOf(startTab) }
+    var settings by rememberSaveable { mutableStateOf(false) }
+    var projectId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var dating by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editProject by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(openTask) {
+        if (openTask != 0L) {
+            editing = openTask
+            onOpened()
+        }
+    }
+
+    fun delete(t: Task) {
+        val gone = actions.delete(t.id)
+        scope.launch {
+            snack.currentSnackbarData?.dismiss()
+            val r = snack.showSnackbar("Deleted “${t.title.take(40)}”", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) actions.undoDelete(gone)
+        }
+    }
+
+    val h = RowHandlers(
+        toggle = { actions.toggle(it) },
+        open = { editing = it.id },
+        date = { dating = it.id },
+        delete = ::delete,
+    )
+
+    BackHandler(enabled = settings || projectId != null) {
+        if (settings) settings = false else projectId = null
+    }
+
+    val todayCount = data.tasks.count {
+        it.parent_id == null && !it.done && it.due_date != null && it.due_date <= java.time.LocalDate.now().toString()
+    }
+
+    Scaffold(
+        containerColor = paper.bg,
+        snackbarHost = { SnackbarHost(snack) },
+        bottomBar = {
+            if (!settings) {
+                NavigationBar(containerColor = paper.side, tonalElevation = 0.dp) {
+                    Tab.entries.forEach { t ->
+                        val icon = when (t) {
+                            Tab.Inbox -> Icons.Outlined.Inbox
+                            Tab.Today -> Icons.Outlined.WbSunny
+                            Tab.Week -> Icons.Outlined.CalendarViewWeek
+                            Tab.Projects -> Icons.Outlined.Folder
+                        }
+                        NavigationBarItem(
+                            selected = tab == t && projectId == null,
+                            onClick = { tab = t; projectId = null },
+                            icon = {
+                                BadgedBox(badge = {
+                                    if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
+                                }) { Icon(icon, null) }
+                            },
+                            label = { Text(t.name, style = Type.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = paper.onHl, selectedTextColor = paper.sideText,
+                                indicatorColor = paper.hl, unselectedIconColor = paper.sideMuted, unselectedTextColor = paper.sideMuted,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).background(paper.bg)) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+                val project = data.projects.find { it.id == projectId }
+                when {
+                    settings -> SettingsScreen(data, status, onBack = { settings = false }, onLoggedOut = { settings = false })
+                    project != null -> ProjectScreen(project, data, status, actions, h, onBack = { projectId = null }, onEdit = { editProject = project.id })
+                    tab == Tab.Today -> TodayScreen(data, status, actions, h) { settings = true }
+                    tab == Tab.Inbox -> InboxScreen(data, status, actions, h) { settings = true }
+                    tab == Tab.Week -> WeekScreen(data, status, actions, h) { settings = true }
+                    tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
+                }
+            }
+        }
+    }
+
+    editing?.let { id ->
+        val t = data.tasks.find { it.id == id }
+        if (t == null) editing = null
+        else TaskEditor(
+            task = t,
+            projects = data.projects,
+            subtasks = data.tasks.filter { it.parent_id == t.id }.sortedWith(compareBy({ it.sort_order }, { it.id })),
+            actions = actions,
+            onDelete = { delete(t) },
+            onDismiss = { editing = null },
+        )
+    }
+    dating?.let { id ->
+        val t = data.tasks.find { it.id == id }
+        if (t == null) dating = null
+        else DateSheet(t, onMove = { actions.move(t.id, it) }, onDismiss = { dating = null })
+    }
+    editProject?.let { id ->
+        val p = data.projects.find { it.id == id }
+        if (p == null) editProject = null
+        else {
+            var name by remember(id) { mutableStateOf(p.name) }
+            var color by remember(id) { mutableStateOf(p.color) }
+            AlertDialog(
+                onDismissRequest = { editProject = null },
+                title = { Text("Project") },
+                text = {
+                    Column {
+                        OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") })
+                        androidx.compose.foundation.layout.Row(Modifier.padding(top = 16.dp)) {
+                            PROJECT_COLORS.forEach { c ->
+                                Box(
+                                    Modifier.padding(4.dp).weight(1f).height(28.dp)
+                                        .background(parseColor(c), RoundedCornerShape(if (c == color) 14.dp else 4.dp))
+                                        .clickable { color = c },
+                                )
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (name.isNotBlank()) actions.renameProject(id, name.trim(), color)
+                        editProject = null
+                    }) { Text("Save") }
+                },
+                dismissButton = { TextButton(onClick = { editProject = null }) { Text("Cancel") } },
+            )
+        }
+    }
+}

@@ -1,0 +1,54 @@
+package io.github.mikamakescode.tudu.data
+
+import android.content.Context
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import io.github.mikamakescode.tudu.Tudu
+import java.util.concurrent.TimeUnit
+
+/** Background syncing through Android's WorkManager. */
+class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        Tudu.init(applicationContext)
+        return when (val r = Tudu.store.sync()) {
+            Store.Result.Done -> Result.success()
+            Store.Result.Offline -> Result.retry()
+            Store.Result.LoggedOut -> Result.success()
+            is Store.Result.Later -> {
+                SyncWork.whenOnline(applicationContext, r.ms)
+                Result.success()
+            }
+        }
+    }
+}
+
+object SyncWork {
+    private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+    /** About every 15 minutes (Android's shortest), only with a connection. */
+    fun schedulePeriodic(context: Context) {
+        val req = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES).setConstraints(online).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork("sync", ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+
+    /** Once, as soon as there's a connection (and not before [delayMs]). */
+    fun whenOnline(context: Context, delayMs: Long = 0) {
+        val req = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(online)
+            .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork("sync-once", ExistingWorkPolicy.REPLACE, req)
+    }
+
+    fun cancelAll(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork("sync")
+        WorkManager.getInstance(context).cancelUniqueWork("sync-once")
+    }
+}

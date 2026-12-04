@@ -1,0 +1,118 @@
+package io.github.mikamakescode.tudu.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.time.LocalDate
+import java.util.concurrent.TimeUnit
+
+/** The server said the login is no longer valid. */
+class AuthException(message: String = "Please log in again") : Exception(message)
+
+/** The server understood the request but refused it (4xx/5xx). */
+class ServerException(val code: Int, message: String) : Exception(message)
+
+val json = Json {
+    ignoreUnknownKeys = true
+    explicitNulls = true
+    encodeDefaults = true
+}
+
+/** Talks to the TUDU server's JSON API, the same one the web app uses. */
+class Api(private val server: () -> String, private val token: () -> String) {
+
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    private val jsonType = "application/json".toMediaType()
+
+    private suspend fun call(method: String, path: String, body: JsonObject? = null, auth: Boolean = true): String =
+        withContext(Dispatchers.IO) {
+            val base = normalizeServer(server())
+            if (base.isEmpty()) throw IOException("No server address")
+            val req = Request.Builder()
+                .url("$base/api$path")
+                // The person's own date, so repeating tasks roll over on their calendar.
+                .header("X-Local-Date", LocalDate.now().toString())
+                .apply {
+                    val t = token()
+                    if (auth && t.isNotEmpty()) header("Authorization", "Bearer $t")
+                }
+                .method(method, body?.toString()?.toRequestBody(jsonType) ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody(jsonType))
+                .build()
+            http.newCall(req).execute().use { res ->
+                val text = res.body?.string().orEmpty()
+                when {
+                    res.code == 401 && auth -> throw AuthException()
+                    !res.isSuccessful -> throw ServerException(res.code, detail(text) ?: "Server error ${res.code}")
+                    else -> text
+                }
+            }
+        }
+
+    private fun detail(text: String): String? = try {
+        (json.parseToJsonElement(text) as? JsonObject)?.get("detail")?.let {
+            runCatching { it.jsonPrimitive.content }.getOrElse { _ -> it.toString() }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    suspend fun login(password: String): String {
+        val body = buildJsonObject { put("password", password) }
+        val text = try {
+            call("POST", "/login", body, auth = false)
+        } catch (e: ServerException) {
+            if (e.code == 401) throw AuthException("Wrong password") else throw e
+        }
+        return json.decodeFromString<JsonObject>(text)["token"]!!.jsonPrimitive.content
+    }
+
+    suspend fun logout() {
+        call("POST", "/logout")
+    }
+
+    suspend fun tasks(): List<Task> = json.decodeFromString(call("GET", "/tasks"))
+    suspend fun projects(): List<Project> = json.decodeFromString(call("GET", "/projects"))
+    suspend fun labels(): List<Label> = json.decodeFromString(call("GET", "/labels"))
+
+    suspend fun createTask(fields: JsonObject): Task = json.decodeFromString(call("POST", "/tasks", fields))
+    suspend fun updateTask(id: Long, fields: JsonObject): Task = json.decodeFromString(call("PATCH", "/tasks/$id", fields))
+    suspend fun deleteTask(id: Long) {
+        call("DELETE", "/tasks/$id")
+    }
+
+    suspend fun createProject(name: String, color: String): Project =
+        json.decodeFromString(call("POST", "/projects", buildJsonObject { put("name", name); put("color", color) }))
+
+    suspend fun updateProject(id: Long, fields: JsonObject): Project =
+        json.decodeFromString(call("PATCH", "/projects/$id", fields))
+
+    suspend fun deleteProject(id: Long) {
+        call("DELETE", "/projects/$id")
+    }
+
+    suspend fun createLabel(name: String): Label =
+        json.decodeFromString(call("POST", "/labels", buildJsonObject { put("name", name) }))
+
+    companion object {
+        /** "tudu.example.com/" -> "https://tudu.example.com". Plain http only when typed. */
+        fun normalizeServer(raw: String): String {
+            var s = raw.trim().trimEnd('/')
+            if (s.isEmpty()) return ""
+            if (!s.startsWith("http://") && !s.startsWith("https://")) s = "https://$s"
+            return s
+        }
+    }
+}

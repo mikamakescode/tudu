@@ -1,0 +1,278 @@
+package io.github.mikamakescode.tudu.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Notes
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Project
+import io.github.mikamakescode.tudu.data.Task
+
+fun parseColor(hex: String, fallback: Color = Color(0xFF6366F1)): Color = try {
+    Color(android.graphics.Color.parseColor(hex))
+} catch (_: Exception) {
+    fallback
+}
+
+/** A big day or page name with a highlighter stroke under its lower half. */
+@Composable
+fun Highlighted(text: String, style: TextStyle = Type.title) {
+    val paper = LocalPaper.current
+    Text(
+        text,
+        style = style,
+        color = paper.text,
+        modifier = Modifier.drawBehind {
+            val top = size.height * 0.48f
+            drawRect(paper.hl.copy(alpha = if (paper.dark) 0.32f else 1f), Offset(-6.dp.toPx(), top), size.copy(width = size.width + 12.dp.toPx(), height = size.height * 0.42f))
+        },
+    )
+}
+
+@Composable
+fun SectionHead(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = Type.hand, color = LocalPaper.current.muted, modifier = modifier.padding(top = 18.dp, bottom = 4.dp))
+}
+
+/** The square tick box from the paper planner. */
+@Composable
+fun TickBox(done: Boolean, priority: Int, onToggle: () -> Unit) {
+    val paper = LocalPaper.current
+    val edge = if (priority > 0) paper.prio[priority] else paper.text.copy(alpha = 0.75f)
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Checkbox, onClickLabel = if (done) "Not done" else "Done", onClick = onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(22.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(if (done) paper.text else if (priority > 0) edge.copy(alpha = 0.10f) else Color.Transparent)
+                .border(BorderStroke(1.6.dp, edge), RoundedCornerShape(4.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(Icons.Outlined.Check, null, tint = paper.bg, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun Meta(icon: ImageVector?, text: String, color: Color = LocalPaper.current.muted) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) Icon(icon, null, tint = color, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(text, style = Type.small, color = color)
+    }
+}
+
+/** One line on the page: tick box, time, title and little notes under it. */
+@Composable
+fun TaskRow(
+    task: Task,
+    project: Project?,
+    subtasks: Pair<Int, Int>? = null,
+    showDate: Boolean = false,
+    showProject: Boolean = true,
+    onToggle: () -> Unit,
+    onOpen: () -> Unit,
+    onDate: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val paper = LocalPaper.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .drawBehind {
+                drawLine(paper.rule, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        TickBox(task.done, task.priority, onToggle)
+        Column(Modifier.weight(1f).padding(top = 10.dp, bottom = 8.dp, start = 2.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                val time = Dates.time(task.due_time)
+                if (time != null && !task.done) {
+                    Text(time, style = Type.handSmall, color = paper.pen)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    task.title,
+                    style = Type.body,
+                    color = if (task.done) paper.muted else paper.text,
+                    textDecoration = if (task.done) TextDecoration.LineThrough else null,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val due = Dates.parse(task.due_date)
+            val overdue = due != null && !task.done && due < Dates.today()
+            val metas = buildList<@Composable () -> Unit> {
+                if (showDate && due != null) add { Meta(Icons.Outlined.CalendarToday, Dates.relative(due), if (overdue) paper.danger else paper.muted) }
+                Dates.duration(task.duration_min)?.let { add { Meta(Icons.Outlined.Schedule, it) } }
+                if (task.remind_at != null && !task.done) add { Meta(Icons.Outlined.NotificationsNone, Dates.localDateTime(task.remind_at)?.let { Dates.time("%02d:%02d".format(it.hour, it.minute)) } ?: "") }
+                if (task.recurrence != null) add { Meta(Icons.Outlined.Repeat, task.recurrence.replaceFirstChar { it.uppercase() }) }
+                if (task.notes.isNotBlank()) add { Meta(Icons.Outlined.Notes, "Notes") }
+                subtasks?.let { (done, all) -> if (all > 0) add { Meta(Icons.Outlined.Check, "$done/$all") } }
+                if (showProject && project != null) add {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(9.dp).clip(CircleShape).background(parseColor(project.color)))
+                        Spacer(Modifier.width(5.dp))
+                        Text(project.name, style = Type.small, color = paper.muted)
+                    }
+                }
+            }
+            if (metas.isNotEmpty()) {
+                FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    metas.forEach { it() }
+                }
+            }
+        }
+        if (!task.done) {
+            IconButton(onClick = onDate) { Icon(Icons.Outlined.CalendarToday, "Change date", tint = paper.muted.copy(alpha = 0.7f), modifier = Modifier.size(20.dp)) }
+        }
+        IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, "Delete", tint = paper.muted.copy(alpha = 0.7f), modifier = Modifier.size(21.dp)) }
+    }
+}
+
+/** "+ Write a task" line at the top of a list. */
+@Composable
+fun QuickAdd(placeholder: String, onAdd: (String) -> Unit) {
+    val paper = LocalPaper.current
+    var text by remember { mutableStateOf("") }
+    fun submit() {
+        if (text.isNotBlank()) onAdd(text)
+        text = ""
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                drawLine(
+                    paper.borderStrong, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                )
+            }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = ::submit) { Icon(Icons.Outlined.Add, "Add", tint = paper.pen) }
+        BasicTextField(
+            value = text,
+            onValueChange = { v ->
+                // Several lines pasted at once become several tasks.
+                if (v.contains('\n')) {
+                    v.lines().filter { it.isNotBlank() }.forEach(onAdd)
+                    text = ""
+                } else text = v
+            },
+            textStyle = Type.body.copy(color = paper.text),
+            cursorBrush = SolidColor(paper.pen),
+            singleLine = false,
+            maxLines = 3,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { submit() }),
+            modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (text.isEmpty()) Text(placeholder, style = Type.body, color = paper.muted)
+                    inner()
+                }
+            },
+        )
+    }
+}
+
+/** A rounded outlined button like the web app's paper buttons. */
+@Composable
+fun PaperButton(
+    text: String? = null,
+    icon: ImageVector? = null,
+    contentDescription: String? = null,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val paper = LocalPaper.current
+    Row(
+        modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) paper.hlSoft else Color.Transparent)
+            .border(BorderStroke(1.5.dp, if (selected) paper.text else paper.borderStrong), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (text != null) 16.dp else 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) Icon(icon, contentDescription, tint = paper.text, modifier = Modifier.size(20.dp))
+        if (icon != null && text != null) Spacer(Modifier.width(6.dp))
+        if (text != null) Text(text, style = Type.label.copy(fontSize = Type.body.fontSize), color = paper.text)
+    }
+}
+
+/** Empty ruled lines under a short list, so the page still looks like a planner. */
+@Composable
+fun RuledLines(count: Int = 4) {
+    val paper = LocalPaper.current
+    repeat(count) {
+        Box(
+            Modifier.fillMaxWidth().height(56.dp).drawBehind {
+                drawLine(paper.rule, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            },
+        )
+    }
+}

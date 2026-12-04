@@ -1,0 +1,82 @@
+package io.github.mikamakescode.tudu.ui
+
+import android.content.Context
+import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.Fields
+import io.github.mikamakescode.tudu.data.Task
+import io.github.mikamakescode.tudu.data.parseQuick
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.LocalDate
+
+fun jsonOf(v: Any?): JsonElement = when (v) {
+    null -> JsonNull
+    is String -> JsonPrimitive(v)
+    is Number -> JsonPrimitive(v)
+    is Boolean -> JsonPrimitive(v)
+    is LocalDate -> JsonPrimitive(v.toString())
+    is List<*> -> JsonArray(v.map { jsonOf(it) })
+    else -> JsonPrimitive(v.toString())
+}
+
+fun fields(vararg pairs: Pair<String, Any?>): Fields = pairs.associate { (k, v) -> k to jsonOf(v) }
+
+/** What the screens can do. Each change is saved on the phone, then synced. */
+class Actions(private val context: Context) {
+    private val store get() = Tudu.store
+
+    /** Add from the quick-add line, understanding "Dentist 14:30 45m #health". */
+    fun quickAdd(text: String, date: LocalDate? = null, projectId: Long? = null, parentId: Long? = null) {
+        val p = parseQuick(text)
+        val labels = store.data.value.labels
+        val labelIds = p.labels.mapNotNull { name -> labels.find { it.name.equals(name, true) }?.id }
+        // Labels the server doesn't know yet stay in the title as written.
+        val unknown = p.labels.filter { name -> labels.none { it.name.equals(name, true) } }
+        val title = (listOf(p.title) + unknown.map { "#$it" }).joinToString(" ")
+        val f = buildMap {
+            put("title", jsonOf(title))
+            date?.let { put("due_date", jsonOf(it)) }
+            projectId?.let { put("project_id", jsonOf(it)) }
+            parentId?.let { put("parent_id", jsonOf(it)) }
+            p.dueTime?.let { put("due_time", jsonOf(it)) }
+            p.durationMin?.let { put("duration_min", jsonOf(it)) }
+            if (labelIds.isNotEmpty()) put("label_ids", jsonOf(labelIds))
+        }
+        store.addTask(f)
+        Tudu.syncSoon(context)
+    }
+
+    fun add(f: Fields): Long = store.addTask(f).also { Tudu.syncSoon(context) }
+
+    fun toggle(t: Task) {
+        store.setDone(t.id, !t.done)
+        Tudu.syncSoon(context)
+    }
+
+    fun update(id: Long, f: Fields) {
+        store.updateTask(id, f)
+        Tudu.syncSoon(context)
+    }
+
+    fun move(id: Long, date: LocalDate?) = update(id, fields("due_date" to date))
+
+    fun delete(id: Long): List<Task> = store.deleteTask(id).also { Tudu.syncSoon(context, 0) }
+
+    fun undoDelete(tasks: List<Task>) {
+        store.restore(tasks)
+        Tudu.syncSoon(context)
+    }
+
+    fun addProject(name: String, color: String) = store.addProject(name, color).also { Tudu.syncSoon(context) }
+    fun renameProject(id: Long, name: String, color: String) {
+        store.updateProject(id, name = name, color = color); Tudu.syncSoon(context)
+    }
+    fun archiveProject(id: Long, archived: Boolean) {
+        store.updateProject(id, archived = archived); Tudu.syncSoon(context)
+    }
+    fun deleteProject(id: Long) {
+        store.deleteProject(id); Tudu.syncSoon(context)
+    }
+}

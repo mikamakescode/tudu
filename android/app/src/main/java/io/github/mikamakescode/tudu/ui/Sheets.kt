@@ -1,0 +1,334 @@
+package io.github.mikamakescode.tudu.ui
+
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Context
+import android.text.format.DateFormat
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.NextPlan
+import androidx.compose.material.icons.outlined.Today
+import androidx.compose.material.icons.outlined.Weekend
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.Redo
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Project
+import io.github.mikamakescode.tudu.data.Task
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+fun pickDate(context: Context, start: LocalDate?, onPick: (LocalDate) -> Unit) {
+    val d = start ?: Dates.today()
+    DatePickerDialog(context, { _, y, m, day -> onPick(LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+}
+
+fun pickTime(context: Context, start: LocalTime?, onPick: (LocalTime) -> Unit) {
+    val t = start ?: LocalTime.of(9, 0)
+    TimePickerDialog(context, { _, h, m -> onPick(LocalTime.of(h, m)) }, t.hour, t.minute, DateFormat.is24HourFormat(context)).show()
+}
+
+@Composable
+private fun MenuLine(icon: ImageVector, text: String, hint: String? = null, onClick: () -> Unit) {
+    val paper = LocalPaper.current
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = paper.text)
+        Spacer(Modifier.width(16.dp))
+        Text(text, style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+        if (hint != null) Text(hint, style = Type.small, color = paper.muted)
+    }
+}
+
+/** Quick date changes: today, tomorrow, the weekend, next week, a day later, someday. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateSheet(task: Task, onMove: (LocalDate?) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val today = Dates.today()
+    val due = Dates.parse(task.due_date)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalPaper.current.surface) {
+        Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
+            Text(task.title, style = Type.heading, color = LocalPaper.current.text, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), maxLines = 2)
+            fun go(d: LocalDate?) { onMove(d); onDismiss() }
+            MenuLine(Icons.Outlined.Today, "Today", Dates.shortDay(today)) { go(today) }
+            MenuLine(Icons.Outlined.WbSunny, "Tomorrow", Dates.shortDay(today.plusDays(1))) { go(today.plusDays(1)) }
+            MenuLine(Icons.Outlined.Weekend, "This weekend", Dates.shortMonthDay(Dates.nextSaturday(today))) { go(Dates.nextSaturday(today)) }
+            MenuLine(Icons.Outlined.NextPlan, "Next week", Dates.shortMonthDay(Dates.nextMonday(today))) { go(Dates.nextMonday(today)) }
+            if (due != null) MenuLine(Icons.Outlined.Redo, "One day later", Dates.shortMonthDay(due.plusDays(1))) { go(due.plusDays(1)) }
+            MenuLine(Icons.Outlined.Inbox, "Someday", "No date") { go(null) }
+            MenuLine(Icons.Outlined.CalendarMonth, "Pick a date…") { pickDate(context, due) { go(it) } }
+        }
+    }
+}
+
+@Composable
+private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val paper = LocalPaper.current
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(text, style = Type.label) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = paper.hlSoft,
+            selectedLabelColor = paper.text,
+            labelColor = paper.text,
+            containerColor = paper.surface,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true, selected = selected,
+            borderColor = paper.borderStrong, selectedBorderColor = paper.text,
+        ),
+    )
+}
+
+@Composable
+private fun Field(label: String, content: @Composable () -> Unit) {
+    Column(Modifier.padding(top = 14.dp)) {
+        Text(label, style = Type.handSmall, color = LocalPaper.current.muted)
+        Spacer(Modifier.height(4.dp))
+        content()
+    }
+}
+
+private fun isoReminder(date: LocalDate, time: LocalTime): String =
+    LocalDateTime.of(date, time).atZone(ZoneId.systemDefault()).toInstant().toString()
+
+/**
+ * Everything about a task on one sheet. Changes are saved when the sheet closes.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TaskEditor(
+    task: Task,
+    projects: List<Project>,
+    subtasks: List<Task>,
+    actions: Actions,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val paper = LocalPaper.current
+    var title by remember { mutableStateOf(task.title) }
+    var notes by remember { mutableStateOf(task.notes) }
+    var date by remember { mutableStateOf(Dates.parse(task.due_date)) }
+    var time by remember { mutableStateOf(task.due_time?.let { runCatching { LocalTime.parse(it) }.getOrNull() }) }
+    var duration by remember { mutableStateOf(task.duration_min) }
+    var priority by remember { mutableStateOf(task.priority) }
+    var project by remember { mutableStateOf(task.project_id) }
+    var repeat by remember { mutableStateOf(task.recurrence) }
+    var remind by remember { mutableStateOf(task.remind_at) }
+    var newSub by remember { mutableStateOf("") }
+
+    fun save() {
+        val f = buildMap {
+            if (title.isNotBlank() && title.trim() != task.title) put("title", jsonOf(title.trim()))
+            if (notes != task.notes) put("notes", jsonOf(notes))
+            if (date?.toString() != task.due_date) put("due_date", jsonOf(date))
+            val t = time?.format(DateTimeFormatter.ofPattern("HH:mm"))
+            if (t != task.due_time) put("due_time", jsonOf(t))
+            if (duration != task.duration_min) put("duration_min", jsonOf(duration))
+            if (priority != task.priority) put("priority", jsonOf(priority))
+            if (project != task.project_id) put("project_id", jsonOf(project))
+            if (repeat != task.recurrence) put("recurrence", jsonOf(repeat))
+            if (remind != task.remind_at) put("remind_at", jsonOf(remind))
+        }
+        if (f.isNotEmpty()) actions.update(task.id, f)
+    }
+
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(onDismissRequest = { save(); onDismiss() }, sheetState = sheet, containerColor = paper.surface) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    value = title,
+                    onValueChange = { title = it.replace("\n", " ") },
+                    textStyle = Type.heading.copy(color = paper.text),
+                    cursorBrush = SolidColor(paper.pen),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { save(); onDismiss() }) { Icon(Icons.Outlined.Close, "Close", tint = paper.muted) }
+            }
+
+            Field("When") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val today = Dates.today()
+                    Chip("No date", date == null) { date = null; time = null }
+                    Chip("Today", date == today) { date = today }
+                    Chip("Tomorrow", date == today.plusDays(1)) { date = today.plusDays(1) }
+                    val other = date != null && date != today && date != today.plusDays(1)
+                    Chip(if (other) Dates.relative(date!!) else "Pick a date…", other) { pickDate(context, date) { date = it } }
+                }
+            }
+            if (date != null) {
+                Field("Time") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Chip("Any time", time == null) { time = null }
+                        Chip(time?.let { Dates.time(it.toString().take(5)) } ?: "Set a time…", time != null) { pickTime(context, time) { time = it } }
+                    }
+                }
+            }
+            Field("How long") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("—", duration == null) { duration = null }
+                    listOf(15, 30, 45, 60, 90, 120).forEach { m -> Chip(Dates.duration(m)!!, duration == m) { duration = m } }
+                    duration?.takeIf { it !in listOf(15, 30, 45, 60, 90, 120) }?.let { Chip(Dates.duration(it)!!, true) {} }
+                }
+            }
+            Field("Reminder") {
+                val at = Dates.localDateTime(remind)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("None", remind == null) { remind = null }
+                    val d = date
+                    val t = time
+                    if (d != null && t != null) {
+                        listOf(0L to "At the time", 10L to "10 min before", 30L to "30 min before", 60L to "1 h before").forEach { (before, label) ->
+                            val iso = isoReminder(d, t.minusMinutes(before))
+                            Chip(label, remind != null && Instant.parse(remind).toString() == iso) { remind = iso }
+                        }
+                    }
+                    Chip(
+                        at?.let { "${Dates.relative(it.toLocalDate())} ${Dates.time(it.toLocalTime().toString().take(5))}" } ?: "Pick a time…",
+                        remind != null && (d == null || t == null),
+                    ) {
+                        pickDate(context, at?.toLocalDate() ?: d) { day -> pickTime(context, at?.toLocalTime() ?: t) { tm -> remind = isoReminder(day, tm) } }
+                    }
+                }
+            }
+            Field("Priority") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("None", "Low", "Medium", "High").forEachIndexed { i, label -> Chip(label, priority == i) { priority = i } }
+                }
+            }
+            Field("Project") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("None", project == null) { project = null }
+                    projects.filter { !it.archived || it.id == project }.forEach { p ->
+                        Chip(p.name, project == p.id) { project = p.id }
+                    }
+                }
+            }
+            Field("Repeat") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(null to "Never", "daily" to "Daily", "weekdays" to "Weekdays", "weekly" to "Weekly", "monthly" to "Monthly", "yearly" to "Yearly")
+                        .forEach { (v, label) -> Chip(label, repeat == v) { repeat = v } }
+                }
+            }
+            Field("Notes") {
+                BasicTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    textStyle = Type.body.copy(color = paper.text),
+                    cursorBrush = SolidColor(paper.pen),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(paper.surface2)
+                        .padding(12.dp)
+                        .height(96.dp),
+                )
+            }
+            if (task.parent_id == null) {
+                Field("Steps") {
+                    Column {
+                        subtasks.forEach { s ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TickBox(s.done, 0) { actions.toggle(s) }
+                                Text(s.title, style = Type.body, color = if (s.done) paper.muted else paper.text, modifier = Modifier.weight(1f))
+                                IconButton(onClick = { actions.delete(s.id) }) { Icon(Icons.Outlined.Close, "Remove step", tint = paper.muted, modifier = Modifier.size(18.dp)) }
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.padding(horizontal = 15.dp).size(14.dp).clip(CircleShape).background(paper.border))
+                            BasicTextField(
+                                value = newSub,
+                                onValueChange = {
+                                    if (it.endsWith("\n")) {
+                                        if (newSub.isNotBlank()) actions.quickAdd(newSub, parentId = task.id)
+                                        newSub = ""
+                                    } else newSub = it
+                                },
+                                textStyle = Type.body.copy(color = paper.text),
+                                cursorBrush = SolidColor(paper.pen),
+                                modifier = Modifier.weight(1f).padding(vertical = 12.dp),
+                                decorationBox = { inner -> Box { if (newSub.isEmpty()) Text("Add a step", style = Type.body, color = paper.muted); inner() } },
+                            )
+                            if (newSub.isNotBlank()) TextButton(onClick = { actions.quickAdd(newSub, parentId = task.id); newSub = "" }) { Text("Add") }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(Modifier.padding(top = 20.dp), color = paper.border)
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = { onDelete(); onDismiss() }) {
+                    Icon(Icons.Outlined.DeleteOutline, null, tint = paper.danger)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Delete", color = paper.danger, style = Type.label)
+                }
+                TextButton(onClick = { save(); onDismiss() }) { Text("Done", style = Type.label, color = paper.text) }
+            }
+        }
+    }
+}
