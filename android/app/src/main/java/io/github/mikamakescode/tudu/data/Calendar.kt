@@ -144,6 +144,11 @@ class CalendarRepo(private val file: File, private val api: Api) {
         }
     }
 
+    /** Replace everything; for tests and screenshots. */
+    fun seed(s: CalendarState) {
+        _state.value = s
+    }
+
     fun clear() {
         _state.value = CalendarState()
         file.delete()

@@ -86,3 +86,17 @@ jobs:
         working-directory: .
         run: gh release upload "$GITHUB_REF_NAME" out/*.apk --clobber
 
+
+      # TEMPORARY while the app is being built: share logs and screenshots on a branch.
+      - name: Share build output (temporary)
+        if: always() && startsWith(github.ref_name, 'claude/')
+        working-directory: .
+        run: |
+          mkdir -p /tmp/share && cp build.log /tmp/share/ 2>/dev/null || true
+          cp android/app/build/screenshots/*.png /tmp/share/ 2>/dev/null || true
+          git config user.name "TUDU CI"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -q --orphan ci-output-tmp
+          git rm -rfq --cached . && git clean -fdxq -e build.log
+          cp -r /tmp/share/. .
+          git add -A && git commit -q --allow-empty -m "Build output for ${GITHUB_SHA}" && git push -qf origin ci-output-tmp
