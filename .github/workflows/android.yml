@@ -85,5 +85,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         working-directory: .
         run: gh release upload "$GITHUB_REF_NAME" out/*.apk --clobber
-
-

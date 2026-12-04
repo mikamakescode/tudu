@@ -2,6 +2,11 @@ package io.github.mikamakescode.tudu
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
+import io.github.mikamakescode.tudu.widget.TodayWidget
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -69,6 +74,17 @@ object Tudu {
 }
 
 class TuduApp : Application() {
+    /** "Add task" when the app icon is long-pressed. */
+    private fun addQuickAddShortcut() = runCatching {
+        val shortcut = ShortcutInfoCompat.Builder(this, "add")
+            .setShortLabel(getString(R.string.quick_add_short))
+            .setLongLabel(getString(R.string.quick_add))
+            .setIcon(IconCompat.createWithResource(this, R.drawable.shortcut_add))
+            .setIntent(Intent(this, QuickAddActivity::class.java).setAction(Intent.ACTION_VIEW))
+            .build()
+        ShortcutManagerCompat.pushDynamicShortcut(this, shortcut)
+    }
+
     @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
@@ -90,6 +106,18 @@ class TuduApp : Application() {
                 .debounce(500)
                 .collect { Reminders.reschedule(this@TuduApp, Tudu.store.data.value.tasks) }
         }
+
+        // Keep the home-screen widget in step with tasks and appointments.
+        Tudu.scope.launch {
+            kotlinx.coroutines.flow.combine(
+                Tudu.store.data.map { it.tasks }, Tudu.calendar.state.map { it.events },
+                Tudu.prefs.showAppointments, Tudu.prefs.hiddenCalendars, Tudu.prefs.tokenFlow,
+            ) { a, b, c, d, e -> listOf(a, b, c, d, e) }
+                .distinctUntilChanged()
+                .debounce(700)
+                .collect { TodayWidget.refresh(this@TuduApp) }
+        }
+        addQuickAddShortcut()
 
         // Sync each time the app comes to the front.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
