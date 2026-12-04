@@ -12,6 +12,20 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
+import android.app.Activity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -46,10 +60,29 @@ data class Paper(
     val prio: List<Color>,
     val hl: Color,
     val onHl: Color = Color(0xFF1F2B40),
+    /** The old diary look: textured paper, leather, no highlighter marks. */
+    val analogue: Boolean = false,
+    val paperTexture: ImageBitmap? = null,
+    val edgeTexture: ImageBitmap? = null,
+    val leatherTexture: ImageBitmap? = null,
 ) {
     /** Highlighter as a soft wash behind selected things. */
-    val hlSoft get() = hl.copy(alpha = if (dark) 0.22f else 0.45f)
+    val hlSoft get() = if (analogue) Color(0x2E5A370F) else hl.copy(alpha = if (dark) 0.22f else 0.45f)
 }
+
+fun analoguePaper() = Paper(
+    dark = false,
+    bg = Color(0xFFC9A86F), surface = Color(0xFFD7BA85), surface2 = Color(0xFFC3A067),
+    border = Color(0xFFAF8D57), borderStrong = Color(0xFF926F3F), rule = Color(0xFFAB8954),
+    dots = Color.Transparent, text = Color(0xFF2B1A08), muted = Color(0xFF634A2A),
+    accent = Color(0xFF3E2A14), onAccent = Color(0xFFECD9AE),
+    side = Color(0xFF1C0E06), sideText = Color(0xFFE6CB87), sideMuted = Color(0xFFB8975F),
+    pen = Color(0xFF7E2214), danger = Color(0xFF9A2E1D),
+    prio = listOf(Color.Transparent, Color(0xFF3D5A76), Color(0xFFA26F1C), Color(0xFF9A2E1D)),
+    // Gold, for the tab under your thumb on the leather.
+    hl = Color(0xFFE6CB87), onHl = Color(0xFF3A2817),
+    analogue = true,
+)
 
 fun lightPaper(hl: Color) = Paper(
     dark = false,
@@ -87,25 +120,74 @@ object Fonts {
     )
 }
 
+/** The three typefaces of a look, and how heavy its headings and handwriting are. */
+@Immutable
+data class FontSet(
+    val head: FontFamily,
+    val body: FontFamily,
+    val hand: FontFamily,
+    val headWeight: FontWeight,
+    val handWeight: FontWeight,
+    val bodySize: Float,
+)
+
+val PlannerFonts = FontSet(Fonts.head, Fonts.body, Fonts.hand, FontWeight.Bold, FontWeight.SemiBold, 17f)
+
+@OptIn(ExperimentalTextApi::class)
+val DiaryFonts by lazy {
+    fun garamond(w: Int) = Font(R.font.eb_garamond, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w)))
+    FontSet(
+        head = FontFamily(Font(R.font.im_fell_english, FontWeight.Normal)),
+        body = FontFamily(garamond(400), garamond(500), garamond(600)),
+        hand = FontFamily(Font(R.font.la_belle_aurore, FontWeight.Normal)),
+        headWeight = FontWeight.Normal,
+        handWeight = FontWeight.Normal,
+        bodySize = 18f,
+    )
+}
+
+val LocalFonts = staticCompositionLocalOf { PlannerFonts }
+
 object Type {
-    val title = TextStyle(fontFamily = Fonts.head, fontWeight = FontWeight.Bold, fontSize = 40.sp, lineHeight = 44.sp)
-    val heading = TextStyle(fontFamily = Fonts.head, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp)
-    val hand = TextStyle(fontFamily = Fonts.hand, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 26.sp)
-    val handSmall = TextStyle(fontFamily = Fonts.hand, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 22.sp)
-    val body = TextStyle(fontFamily = Fonts.body, fontSize = 17.sp, lineHeight = 23.sp)
-    val small = TextStyle(fontFamily = Fonts.body, fontSize = 14.sp, lineHeight = 18.sp)
-    val label = TextStyle(fontFamily = Fonts.body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp)
+    private val f: FontSet @Composable @ReadOnlyComposable get() = LocalFonts.current
+    val title: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.head, fontWeight = f.headWeight, fontSize = 40.sp, lineHeight = 44.sp)
+    val heading: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.head, fontWeight = f.headWeight, fontSize = 24.sp, lineHeight = 28.sp)
+    val hand: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.hand, fontWeight = f.handWeight, fontSize = 24.sp, lineHeight = 28.sp)
+    val handSmall: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.hand, fontWeight = f.handWeight, fontSize = 20.sp, lineHeight = 24.sp)
+    val body: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.body, fontSize = f.bodySize.sp, lineHeight = 23.sp)
+    val small: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.body, fontSize = (f.bodySize - 3).sp, lineHeight = 18.sp)
+    val label: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.body, fontWeight = FontWeight.SemiBold, fontSize = (f.bodySize - 3).sp, lineHeight = 18.sp)
 }
 
 @Composable
 fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.Auto -> isSystemInDarkTheme()
-        ThemeMode.Light -> false
+        ThemeMode.Light, ThemeMode.Analogue -> false
         ThemeMode.Dark -> true
     }
     val hl = Color(highlighter)
-    val paper = if (dark) darkPaper(hl) else lightPaper(hl)
+    val paper = when {
+        mode == ThemeMode.Analogue -> analoguePaper().copy(
+            paperTexture = ImageBitmap.imageResource(R.drawable.analogue_paper),
+            edgeTexture = ImageBitmap.imageResource(R.drawable.analogue_edges),
+            leatherTexture = ImageBitmap.imageResource(R.drawable.analogue_leather),
+        )
+        dark -> darkPaper(hl)
+        else -> lightPaper(hl)
+    }
+    val fonts = if (paper.analogue) DiaryFonts else PlannerFonts
+    // Dark status bar icons on light paper, light ones at night.
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
     val scheme = if (dark) {
         darkColorScheme(
             primary = paper.accent, onPrimary = paper.onAccent, background = paper.bg, onBackground = paper.text,
@@ -127,28 +209,51 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
     }
     val typography = Typography().let { t ->
         Typography(
-            displayLarge = t.displayLarge.copy(fontFamily = Fonts.head),
-            headlineLarge = t.headlineLarge.copy(fontFamily = Fonts.head, fontWeight = FontWeight.Bold),
-            headlineMedium = t.headlineMedium.copy(fontFamily = Fonts.head, fontWeight = FontWeight.Bold),
-            headlineSmall = t.headlineSmall.copy(fontFamily = Fonts.head, fontWeight = FontWeight.Bold),
-            titleLarge = t.titleLarge.copy(fontFamily = Fonts.head, fontWeight = FontWeight.Bold),
-            titleMedium = t.titleMedium.copy(fontFamily = Fonts.body, fontWeight = FontWeight.SemiBold),
-            titleSmall = t.titleSmall.copy(fontFamily = Fonts.body),
-            bodyLarge = t.bodyLarge.copy(fontFamily = Fonts.body),
-            bodyMedium = t.bodyMedium.copy(fontFamily = Fonts.body),
-            bodySmall = t.bodySmall.copy(fontFamily = Fonts.body),
-            labelLarge = t.labelLarge.copy(fontFamily = Fonts.body, fontWeight = FontWeight.SemiBold),
-            labelMedium = t.labelMedium.copy(fontFamily = Fonts.body),
-            labelSmall = t.labelSmall.copy(fontFamily = Fonts.body),
+            displayLarge = t.displayLarge.copy(fontFamily = fonts.head),
+            headlineLarge = t.headlineLarge.copy(fontFamily = fonts.head, fontWeight = FontWeight.Bold),
+            headlineMedium = t.headlineMedium.copy(fontFamily = fonts.head, fontWeight = FontWeight.Bold),
+            headlineSmall = t.headlineSmall.copy(fontFamily = fonts.head, fontWeight = FontWeight.Bold),
+            titleLarge = t.titleLarge.copy(fontFamily = fonts.head, fontWeight = FontWeight.Bold),
+            titleMedium = t.titleMedium.copy(fontFamily = fonts.body, fontWeight = FontWeight.SemiBold),
+            titleSmall = t.titleSmall.copy(fontFamily = fonts.body),
+            bodyLarge = t.bodyLarge.copy(fontFamily = fonts.body),
+            bodyMedium = t.bodyMedium.copy(fontFamily = fonts.body),
+            bodySmall = t.bodySmall.copy(fontFamily = fonts.body),
+            labelLarge = t.labelLarge.copy(fontFamily = fonts.body, fontWeight = FontWeight.SemiBold),
+            labelMedium = t.labelMedium.copy(fontFamily = fonts.body),
+            labelSmall = t.labelSmall.copy(fontFamily = fonts.body),
         )
     }
-    CompositionLocalProvider(LocalPaper provides paper) {
+    CompositionLocalProvider(LocalPaper provides paper, LocalFonts provides fonts) {
         MaterialTheme(colorScheme = scheme, typography = typography, content = content)
     }
 }
 
-/** Dotted planner paper, every 18dp like the web app. */
-fun Modifier.dottedPaper(paper: Paper): Modifier = this
+/** Dotted planner paper, every 18dp like the web app; or the old diary's yellowed page. */
+fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.paperTexture != null) {
+    this.background(paper.bg).drawWithCache {
+        val shader = ImageShader(paper.paperTexture, TileMode.Repeated, TileMode.Repeated).apply {
+            setLocalMatrix(android.graphics.Matrix().apply { setScale(density / 1.5f, density / 1.5f) })
+        }
+        val brush = ShaderBrush(shader)
+        onDrawBehind {
+            drawRect(brush)
+            paper.edgeTexture?.let { drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt())) }
+        }
+    }
+} else paperDots(paper)
+
+/** A strip of the diary's dark leather, e.g. behind the tabs. */
+fun Modifier.leather(paper: Paper): Modifier = if (paper.leatherTexture == null) this.background(paper.side) else
+    this.background(paper.side).drawWithCache {
+        val shader = ImageShader(paper.leatherTexture, TileMode.Repeated, TileMode.Repeated).apply {
+            setLocalMatrix(android.graphics.Matrix().apply { setScale(density / 1.5f, density / 1.5f) })
+        }
+        val brush = ShaderBrush(shader)
+        onDrawBehind { drawRect(brush) }
+    }
+
+private fun Modifier.paperDots(paper: Paper): Modifier = this
     .background(paper.bg)
     .drawBehind {
         val step = 18.dp.toPx()

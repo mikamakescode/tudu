@@ -89,6 +89,10 @@ class Api(private val server: () -> String, private val token: () -> String) {
 
     suspend fun createTask(fields: JsonObject): Task = json.decodeFromString(call("POST", "/tasks", fields))
     suspend fun updateTask(id: Long, fields: JsonObject): Task = json.decodeFromString(call("PATCH", "/tasks/$id", fields))
+    suspend fun timer(id: Long, start: Boolean) {
+        call("POST", "/tasks/$id/timer/" + if (start) "start" else "stop")
+    }
+
     suspend fun deleteTask(id: Long) {
         call("DELETE", "/tasks/$id")
     }

@@ -60,6 +60,11 @@ class Actions(private val context: Context) {
         Tudu.syncSoon(context)
     }
 
+    fun timer(id: Long, start: Boolean) {
+        store.setTimer(id, start)
+        Tudu.syncSoon(context, 0)
+    }
+
     fun move(id: Long, date: LocalDate?) = update(id, fields("due_date" to date))
 
     fun delete(id: Long): List<Task> = store.deleteTask(id).also { Tudu.syncSoon(context, 0) }

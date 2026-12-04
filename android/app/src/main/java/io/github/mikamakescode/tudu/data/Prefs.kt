@@ -9,6 +9,7 @@ enum class ThemeMode(val label: String, val hint: String) {
     Auto("Auto", "Light or dark, like your phone"),
     Light("Light", "Dotted planner paper"),
     Dark("Dark", "The planner at night"),
+    Analogue("Analogue", "An old leather diary on yellowed paper"),
 }
 
 /** Highlighter pens, the same ones the web app offers. */
@@ -77,6 +78,14 @@ class Prefs(context: Context) {
     fun setEventRemind(min: Int) {
         sp.edit().putInt("eventRemind", min).apply()
         _eventRemind.value = min
+    }
+
+    private val _morning = MutableStateFlow(sp.getString("morning", "07:30") ?: "07:30")
+    /** Time of the morning summary ("07:30"), or "" for none. */
+    val morning: StateFlow<String> = _morning.asStateFlow()
+    fun setMorning(hhmm: String) {
+        sp.edit().putString("morning", hhmm).apply()
+        _morning.value = hhmm
     }
 
     /** Request codes of the reminders set with Android, so old ones can be cancelled. */

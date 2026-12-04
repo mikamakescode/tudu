@@ -122,6 +122,24 @@ class Store(private val file: File, private val api: Api) {
 
     fun setDone(id: Long, done: Boolean) = updateTask(id, mapOf("done" to JsonPrimitive(done)))
 
+    /** Start a task's timer (stopping any other) or stop it. */
+    fun setTimer(id: Long, start: Boolean) {
+        val now = Instant.now()
+        edit { s ->
+            fun stopped(t: Task) = t.copy(time_spent_sec = t.spentSec(now).toInt(), timer_started_at = null)
+            s.copy(
+                tasks = s.tasks.map {
+                    when {
+                        it.id == id && start -> if (it.timer_started_at == null) it.copy(timer_started_at = now.toString()) else it
+                        it.timer_started_at != null -> stopped(it)
+                        else -> it
+                    }
+                },
+                outbox = s.outbox + Change.Timer(id, start),
+            )
+        }
+    }
+
     /**
      * Delete a task and its subtasks. The server only hears about it after a few
      * seconds, so [restore] can still bring it back.
@@ -283,6 +301,14 @@ class Store(private val file: File, private val api: Api) {
                     )
                 }
             }
+            is Change.Timer -> {
+                try {
+                    api.timer(change.id, change.start)
+                } catch (e: ServerException) {
+                    if (e.code != 404) throw e
+                }
+                edit { s -> s.copy(outbox = s.outbox.drop(1)) }
+            }
             is Change.DeleteTask -> {
                 try {
                     api.deleteTask(change.id)
@@ -393,6 +419,7 @@ class Store(private val file: File, private val api: Api) {
                         is Change.CreateTask -> it.copy(fields = fix(it.fields))
                         is Change.UpdateTask -> if (it.id == tempId) it.copy(id = real, fields = fix(it.fields)) else it.copy(fields = fix(it.fields))
                         is Change.DeleteTask -> if (it.id == tempId) it.copy(id = real) else it
+                        is Change.Timer -> if (it.id == tempId) it.copy(id = real) else it
                         else -> it
                     }
                 },
@@ -425,6 +452,7 @@ fun Change.touchesTask(id: Long): Boolean = when (this) {
     is Change.CreateTask -> tempId == id
     is Change.UpdateTask -> this.id == id
     is Change.DeleteTask -> this.id == id
+    is Change.Timer -> this.id == id
     else -> false
 }
 

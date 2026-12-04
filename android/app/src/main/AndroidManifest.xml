@@ -77,6 +77,14 @@
             android:exported="false" />
 
         <receiver
+            android:name=".reminders.TimerReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".reminders.MorningReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".reminders.BootReceiver"
             android:exported="false">
             <intent-filter>

@@ -15,7 +15,9 @@ import io.github.mikamakescode.tudu.data.CalendarRepo
 import io.github.mikamakescode.tudu.data.Prefs
 import io.github.mikamakescode.tudu.data.Store
 import io.github.mikamakescode.tudu.data.SyncWork
+import io.github.mikamakescode.tudu.reminders.Morning
 import io.github.mikamakescode.tudu.reminders.Reminders
+import io.github.mikamakescode.tudu.reminders.TimerNotice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -90,6 +92,8 @@ class TuduApp : Application() {
         super.onCreate()
         Tudu.init(this)
         Reminders.createChannel(this)
+        TimerNotice.createChannel(this)
+        Morning.createChannel(this)
         if (Tudu.loggedIn) SyncWork.schedulePeriodic(this)
 
         // Keep Android's reminder alarms in step with the tasks.
@@ -118,6 +122,20 @@ class TuduApp : Application() {
                 .collect { TodayWidget.refresh(this@TuduApp) }
         }
         addQuickAddShortcut()
+
+        // The running timer's notification follows the task.
+        Tudu.scope.launch {
+            Tudu.store.data
+                .map { s -> TimerNotice.running(s.tasks)?.let { listOf(it.id, it.timer_started_at, it.time_spent_sec, it.duration_min, it.title) } }
+                .distinctUntilChanged()
+                .collect { TimerNotice.update(this@TuduApp, Tudu.store.data.value.tasks) }
+        }
+        // The morning summary alarm follows its setting.
+        Tudu.scope.launch {
+            kotlinx.coroutines.flow.combine(Tudu.prefs.morning, Tudu.prefs.tokenFlow) { m, t -> m to t.isNotEmpty() }
+                .distinctUntilChanged()
+                .collect { Morning.schedule(this@TuduApp) }
+        }
 
         // Sync each time the app comes to the front.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
