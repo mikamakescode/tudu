@@ -267,8 +267,8 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
                     )
                 }
             }
-            item("add$d") { QuickAdd("Add to ${Dates.dayName(d)}") { actions.quickAdd(it, date = d) } }
             taskItems(list, data, h, keyPrefix = "w$d")
+            item("add$d") { QuickAdd("Add to ${Dates.dayName(d)}") { actions.quickAdd(it, date = d) } }
         }
         val undated = sortTasks(top.filter { !it.done && it.due_date == null })
         if (undated.isNotEmpty()) {
