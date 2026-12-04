@@ -6,3 +6,5 @@ httpx==0.29.0
 icalendar==7.3.2
 recurring-ical-events==3.8.2
 tzdata==2026.6
+# 1.46.0 changed get_logger() and breaks fastapi 0.165 telemetry
+opentelemetry-api==1.45.0
