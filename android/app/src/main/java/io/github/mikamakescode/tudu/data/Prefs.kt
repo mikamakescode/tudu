@@ -1,0 +1,61 @@
+package io.github.mikamakescode.tudu.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class ThemeMode(val label: String, val hint: String) {
+    Auto("Auto", "Light or dark, like your phone"),
+    Light("Light", "Dotted planner paper"),
+    Dark("Dark", "The planner at night"),
+}
+
+/** Highlighter pens, the same ones the web app offers. */
+val HIGHLIGHTERS = listOf(
+    "Yellow" to 0xFFFFE36E,
+    "Green" to 0xFFB9EC9C,
+    "Pink" to 0xFFFFB8D2,
+    "Blue" to 0xFFA9D6FF,
+    "Orange" to 0xFFFFC58F,
+    "Lilac" to 0xFFD6C6FF,
+)
+
+/** Small settings kept on this phone: where the server is, the login, and the look. */
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("tudu", Context.MODE_PRIVATE)
+
+    var server: String
+        get() = sp.getString("server", "") ?: ""
+        set(v) = sp.edit().putString("server", v).apply()
+
+    private val _token = MutableStateFlow(sp.getString("token", "") ?: "")
+    val tokenFlow: StateFlow<String> = _token.asStateFlow()
+    var token: String
+        get() = _token.value
+        set(v) {
+            sp.edit().putString("token", v).apply()
+            _token.value = v
+        }
+
+    private val _theme = MutableStateFlow(
+        runCatching { ThemeMode.valueOf(sp.getString("theme", "Auto")!!) }.getOrDefault(ThemeMode.Auto)
+    )
+    val theme: StateFlow<ThemeMode> = _theme.asStateFlow()
+    fun setTheme(mode: ThemeMode) {
+        sp.edit().putString("theme", mode.name).apply()
+        _theme.value = mode
+    }
+
+    private val _highlighter = MutableStateFlow(sp.getLong("highlighter", HIGHLIGHTERS[0].second))
+    val highlighter: StateFlow<Long> = _highlighter.asStateFlow()
+    fun setHighlighter(color: Long) {
+        sp.edit().putLong("highlighter", color).apply()
+        _highlighter.value = color
+    }
+
+    /** Request codes of the reminders set with Android, so old ones can be cancelled. */
+    var scheduledReminders: Set<String>
+        get() = sp.getStringSet("reminders", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("reminders", v).apply()
+}

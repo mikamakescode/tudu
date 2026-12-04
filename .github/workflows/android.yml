@@ -1,0 +1,103 @@
+name: Android
+
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  release:
+    types: [published]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version from the release tag
+        if: github.event_name == 'release'
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          IFS=. read -r major minor patch <<< "${tag%%-*}"
+          echo "TUDU_VERSION_NAME=$tag" >> "$GITHUB_ENV"
+          echo "TUDU_VERSION_CODE=$(( ${major:-0} * 10000 + ${minor:-0} * 100 + ${patch:-0} ))" >> "$GITHUB_ENV"
+
+      - name: Signing key
+        if: github.event_name == 'release'
+        env:
+          KEYSTORE: ${{ secrets.TUDU_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::The TUDU_KEYSTORE_BASE64 secret is missing, so the APK can't be signed. See android/README.md."
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/tudu.jks"
+          echo "TUDU_KEYSTORE_FILE=$RUNNER_TEMP/tudu.jks" >> "$GITHUB_ENV"
+
+      - name: Tests and screenshots
+        run: ./gradlew --no-daemon :app:testDebugUnitTest 2>&1 | tee ../build.log; exit ${PIPESTATUS[0]}
+
+      - name: Build the APK
+        env:
+          TUDU_KEYSTORE_PASSWORD: ${{ secrets.TUDU_KEYSTORE_PASSWORD }}
+          TUDU_KEY_ALIAS: ${{ secrets.TUDU_KEY_ALIAS }}
+          TUDU_KEY_PASSWORD: ${{ secrets.TUDU_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee -a ../build.log; exit ${PIPESTATUS[0]}
+
+      - name: Show build errors
+        if: failure()
+        working-directory: .
+        run: |
+          grep -E "^e: |error:|FAILED|What went wrong|Exception" build.log | head -40 | while IFS= read -r line; do
+            echo "::error::${line//$'\n'/ }"
+          done
+          tail -60 build.log
+
+      - name: Rename the APK
+        run: |
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk "../out/tudu-${TUDU_VERSION_NAME:-dev}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tudu-apk
+          path: out/*.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: android/app/build/screenshots/
+
+      - name: Attach the APK to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: .
+        run: gh release upload "$GITHUB_REF_NAME" out/*.apk --clobber
+
+      # TEMPORARY while the app is being built: share logs and screenshots on a branch.
+      - name: Share build output (temporary)
+        if: always() && startsWith(github.ref_name, 'claude/')
+        working-directory: .
+        run: |
+          mkdir -p /tmp/share && cp build.log /tmp/share/ 2>/dev/null || true
+          cp android/app/build/screenshots/*.png /tmp/share/ 2>/dev/null || true
+          cp -r android/app/build/reports/tests /tmp/share/tests 2>/dev/null || true
+          git config user.name "TUDU CI"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -q --orphan ci-output-tmp
+          git rm -rfq --cached . && git clean -fdxq -e build.log
+          cp -r /tmp/share/. .
+          git add -A && git commit -qm "Build output for ${GITHUB_SHA}" && git push -qf origin ci-output-tmp

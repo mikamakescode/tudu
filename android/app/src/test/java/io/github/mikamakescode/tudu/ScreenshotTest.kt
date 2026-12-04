@@ -1,0 +1,105 @@
+package io.github.mikamakescode.tudu
+
+import android.app.Application
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Project
+import io.github.mikamakescode.tudu.data.Snapshot
+import io.github.mikamakescode.tudu.data.Task
+import io.github.mikamakescode.tudu.data.ThemeMode
+import io.github.mikamakescode.tudu.ui.LoginScreen
+import io.github.mikamakescode.tudu.ui.TuduTheme
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/**
+ * Pictures of the main screens with sample tasks, saved to app/build/screenshots.
+ * Run with: ./gradlew :app:testDebugUnitTest --tests '*ScreenshotTest*'
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class, sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi")
+@OptIn(ExperimentalRoborazziApi::class)
+class ScreenshotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val dir = "build/screenshots"
+
+    @Before fun seed() {
+        Tudu.init(ApplicationProvider.getApplicationContext(), fresh = true)
+        Tudu.prefs.server = "https://tudu.example.com"
+        Tudu.prefs.token = "screenshot"
+        val today = Dates.today()
+        val remind = LocalDateTime.of(today, java.time.LocalTime.of(10, 50)).atZone(ZoneId.systemDefault()).toInstant().toString()
+        Tudu.store.seed(
+            Snapshot(
+                projects = listOf(
+                    Project(1, "Garden shed", "#2e9e6a"),
+                    Project(2, "Work", "#3b7fc4"),
+                    Project(3, "Trip to Aarhus", "#d08a12"),
+                ),
+                tasks = listOf(
+                    Task(1, "Morning run", due_date = "$today", due_time = "07:30", duration_min = 30),
+                    Task(2, "Call the plumber", due_date = "$today", due_time = "11:00", remind_at = remind, priority = 3),
+                    Task(3, "Write the quarterly report", due_date = "$today", duration_min = 90, project_id = 2),
+                    Task(4, "Water the plants", due_date = "$today", recurrence = "weekly", done = true, done_at = Instant.now().toString()),
+                    Task(5, "Order paint samples", due_date = "${today.minusDays(1)}", project_id = 1),
+                    Task(6, "Buy wood screws", due_date = "${today.plusDays(1)}", project_id = 1, duration_min = 20),
+                    Task(7, "Book train tickets", due_date = "${today.plusDays(2)}", project_id = 3, priority = 2),
+                    Task(8, "Dentist", due_date = "${today.plusDays(3)}", due_time = "14:30", duration_min = 45),
+                    Task(9, "Ideas for the birthday", notes = "Something handmade?"),
+                    Task(10, "Sand the door", project_id = 1),
+                    Task(11, "Measure the walls", project_id = 1, done = true),
+                    Task(12, "Pick a colour", parent_id = 3),
+                ),
+                lastSync = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Light, tab: Tab = Tab.Today, editTask: Long = 0) {
+        Tudu.prefs.setTheme(mode)
+        compose.setContent {
+            TuduTheme(mode, Tudu.prefs.highlighter.value) {
+                TuduAppForShots(tab, editTask)
+            }
+        }
+        compose.waitForIdle()
+        if (editTask != 0L) captureScreenRoboImage("$dir/$name.png") else compose.onRoot().captureRoboImage("$dir/$name.png")
+    }
+
+    @Test fun today() = shoot("today")
+    @Test fun todayDark() = shoot("today-dark", ThemeMode.Dark)
+    @Test fun week() = shoot("week", tab = Tab.Week)
+    @Test fun inbox() = shoot("inbox", tab = Tab.Inbox)
+    @Test fun projects() = shoot("projects", tab = Tab.Projects)
+    @Test fun editor() = shoot("editor", editTask = 2)
+
+    @Test fun login() {
+        compose.setContent {
+            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+                Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) { LoginScreen {} }
+            }
+        }
+        compose.onRoot().captureRoboImage("$dir/login.png")
+    }
+}
