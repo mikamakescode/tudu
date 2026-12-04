@@ -54,6 +54,31 @@ class Prefs(context: Context) {
         _highlighter.value = color
     }
 
+    private val _showAppointments = MutableStateFlow(sp.getBoolean("showAppointments", true))
+    /** Show calendar appointments in Today and Week too. */
+    val showAppointments: StateFlow<Boolean> = _showAppointments.asStateFlow()
+    fun setShowAppointments(v: Boolean) {
+        sp.edit().putBoolean("showAppointments", v).apply()
+        _showAppointments.value = v
+    }
+
+    private val _hidden = MutableStateFlow(sp.getStringSet("hiddenCalendars", emptySet())?.toSet() ?: emptySet())
+    /** Calendars (by address) the person chose not to see. */
+    val hiddenCalendars: StateFlow<Set<String>> = _hidden.asStateFlow()
+    fun setHidden(url: String, hidden: Boolean) {
+        val next = if (hidden) _hidden.value + url else _hidden.value - url
+        sp.edit().putStringSet("hiddenCalendars", next).apply()
+        _hidden.value = next
+    }
+
+    private val _eventRemind = MutableStateFlow(sp.getInt("eventRemind", 15))
+    /** Minutes before an appointment to remind; -1 means no reminders. */
+    val eventRemind: StateFlow<Int> = _eventRemind.asStateFlow()
+    fun setEventRemind(min: Int) {
+        sp.edit().putInt("eventRemind", min).apply()
+        _eventRemind.value = min
+    }
+
     /** Request codes of the reminders set with Android, so old ones can be cancelled. */
     var scheduledReminders: Set<String>
         get() = sp.getStringSet("reminders", emptySet()) ?: emptySet()

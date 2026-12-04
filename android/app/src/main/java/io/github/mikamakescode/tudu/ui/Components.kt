@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -153,7 +152,6 @@ fun TaskRow(
                     task.title,
                     style = Type.body,
                     color = if (task.done) paper.muted else paper.text,
-                    textDecoration = if (task.done) TextDecoration.LineThrough else null,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )

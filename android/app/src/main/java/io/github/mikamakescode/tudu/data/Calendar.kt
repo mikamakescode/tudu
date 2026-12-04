@@ -1,0 +1,215 @@
+package io.github.mikamakescode.tudu.data
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import java.io.File
+import java.io.IOException
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+@Serializable
+data class CalendarInfo(
+    val name: String,
+    val url: String,
+    val color: String = "#3b7fc4",
+    val writable: Boolean = true,
+)
+
+@Serializable
+data class CalendarStatus(
+    val configured: Boolean = false,
+    val calendars: List<CalendarInfo> = emptyList(),
+    val error: String = "",
+)
+
+/** An appointment from Nextcloud (or any CalDAV server), as TUDU's server sends it. */
+@Serializable
+data class CalEvent(
+    val id: String,
+    val href: String,
+    val etag: String = "",
+    val uid: String = "",
+    val recurring: Boolean = false,
+    val occurrence: String? = null,
+    val calendar: String = "",
+    val calendar_url: String = "",
+    val writable: Boolean = true,
+    val color: String = "#3b7fc4",
+    val title: String = "",
+    val start: String,
+    val end: String,
+    val all_day: Boolean = false,
+    val location: String = "",
+    val description: String = "",
+) {
+    /** Start in the phone's own time zone (all-day: midnight of the day). */
+    val startLocal: LocalDateTime get() = parseMoment(start, all_day)
+    val endLocal: LocalDateTime get() = parseMoment(end, all_day)
+
+    /** The first and last day it takes place on. All-day ends are exclusive. */
+    fun days(): Pair<LocalDate, LocalDate> {
+        val first = startLocal.toLocalDate()
+        var last = endLocal.toLocalDate()
+        if (all_day) last = last.minusDays(1)
+        else if (end != start && endLocal.toLocalTime() == LocalTime.MIDNIGHT) last = last.minusDays(1)
+        if (last < first) last = first
+        return first to last
+    }
+
+    fun on(day: LocalDate): Boolean = days().let { (a, b) -> day >= a && day <= b }
+
+    companion object {
+        fun parseMoment(v: String, allDay: Boolean): LocalDateTime {
+            if (allDay || v.length <= 10) return LocalDate.parse(v.take(10)).atStartOfDay()
+            return runCatching {
+                OffsetDateTime.parse(v).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime()
+            }.getOrElse {
+                // No zone given ("floating" time): it means local time.
+                LocalDateTime.parse(v.take(19))
+            }
+        }
+
+        /** "2026-12-04T14:30:00+01:00" for a local date and time, the way the server wants it. */
+        fun withOffset(date: LocalDate, time: LocalTime): String =
+            ZonedDateTime.of(date, time, ZoneId.systemDefault()).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+    }
+}
+
+/** What the appointment editor sends. */
+data class EventInput(
+    val title: String,
+    val start: String,
+    val end: String,
+    val allDay: Boolean,
+    val location: String,
+    val description: String,
+)
+
+@Serializable
+private data class CalendarCache(
+    val status: CalendarStatus = CalendarStatus(),
+    val events: List<CalEvent> = emptyList(),
+    val from: String? = null,
+    val to: String? = null,
+)
+
+data class CalendarState(
+    val status: CalendarStatus = CalendarStatus(),
+    val checked: Boolean = false,
+    val events: List<CalEvent> = emptyList(),
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val loading: Boolean = false,
+    val error: String? = null,
+) {
+    val writable get() = status.calendars.filter { it.writable }
+}
+
+/**
+ * Appointments come straight from the calendar server through TUDU, like on the web.
+ * The last ones loaded are kept on the phone so they still show without a connection;
+ * adding or changing them needs a connection.
+ */
+class CalendarRepo(private val file: File, private val api: Api) {
+    private val _state = MutableStateFlow(load())
+    val state: StateFlow<CalendarState> = _state.asStateFlow()
+    private val lock = Mutex()
+
+    private fun load(): CalendarState = try {
+        if (!file.exists()) CalendarState()
+        else json.decodeFromString<CalendarCache>(file.readText()).let {
+            CalendarState(
+                status = it.status, events = it.events, checked = it.status.configured,
+                from = it.from?.let(LocalDate::parse), to = it.to?.let(LocalDate::parse),
+            )
+        }
+    } catch (_: Exception) {
+        CalendarState()
+    }
+
+    private fun save() {
+        val s = _state.value
+        runCatching {
+            file.writeText(json.encodeToString(CalendarCache.serializer(), CalendarCache(s.status, s.events, s.from?.toString(), s.to?.toString())))
+        }
+    }
+
+    /** Replace everything; for tests and screenshots. */
+    fun seed(s: CalendarState) {
+        _state.value = s
+    }
+
+    fun clear() {
+        _state.value = CalendarState()
+        file.delete()
+    }
+
+    fun eventsOn(day: LocalDate, hidden: Set<String>): List<CalEvent> =
+        _state.value.events.filter { it.calendar_url !in hidden && it.on(day) }
+            .sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
+
+    suspend fun checkStatus() {
+        try {
+            val s = api.calendarStatus()
+            _state.update { it.copy(status = s, checked = true, error = s.error.ifEmpty { null }) }
+            save()
+        } catch (e: IOException) {
+            _state.update { it.copy(checked = true) }
+        } catch (e: Exception) {
+            _state.update { it.copy(checked = true, error = e.message) }
+        }
+    }
+
+    /** Make sure the appointments around [day] are loaded: two weeks before to six after. */
+    suspend fun ensure(day: LocalDate, force: Boolean = false) {
+        val s = _state.value
+        if (!s.status.configured) return
+        val need = Dates.weekStart(day).minusWeeks(2) to Dates.weekStart(day).plusWeeks(6)
+        if (!force && s.from != null && s.to != null && need.first >= s.from && need.second <= s.to) return
+        loadRange(need.first, need.second)
+    }
+
+    suspend fun refresh() {
+        checkStatus()
+        val s = _state.value
+        if (s.from != null && s.to != null) loadRange(s.from, s.to) else ensure(Dates.today(), true)
+    }
+
+    private suspend fun loadRange(from: LocalDate, to: LocalDate) = lock.withLock {
+        _state.update { it.copy(loading = true) }
+        try {
+            val events = api.events(from, to)
+            _state.update { it.copy(events = events, from = from, to = to, loading = false, error = null) }
+            save()
+        } catch (e: IOException) {
+            _state.update { it.copy(loading = false) }
+        } catch (e: Exception) {
+            _state.update { it.copy(loading = false, error = e.message) }
+        }
+    }
+
+    /** Run a change, then reload. Returns an error message, or null when it worked. */
+    private suspend fun change(block: suspend () -> Unit): String? = try {
+        block()
+        _state.value.let { s -> if (s.from != null && s.to != null) loadRange(s.from, s.to) }
+        null
+    } catch (e: IOException) {
+        "No connection. Appointments can only be changed online."
+    } catch (e: Exception) {
+        e.message ?: "Something went wrong"
+    }
+
+    suspend fun create(calendarUrl: String, input: EventInput) = change { api.createEvent(calendarUrl, input) }
+    suspend fun update(e: CalEvent, input: EventInput, onlyThis: Boolean) = change { api.updateEvent(e, input, onlyThis) }
+    suspend fun delete(e: CalEvent, onlyThis: Boolean) = change { api.deleteEvent(e, onlyThis) }
+}

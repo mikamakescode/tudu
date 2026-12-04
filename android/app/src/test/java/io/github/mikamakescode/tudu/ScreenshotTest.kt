@@ -13,6 +13,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.mikamakescode.tudu.data.CalEvent
+import io.github.mikamakescode.tudu.data.CalendarInfo
+import io.github.mikamakescode.tudu.data.CalendarState
+import io.github.mikamakescode.tudu.data.CalendarStatus
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Snapshot
@@ -74,6 +78,26 @@ class ScreenshotTest {
                 lastSync = System.currentTimeMillis(),
             ),
         )
+        fun at(d: java.time.LocalDate, h: Int, m: Int = 0) = CalEvent.withOffset(d, java.time.LocalTime.of(h, m))
+        val cals = listOf(CalendarInfo("Personal", "p", "#0082c9"), CalendarInfo("Family", "f", "#c0392b"))
+        fun ev(id: String, title: String, start: String, end: String, cal: Int = 0, allDay: Boolean = false, loc: String = "") =
+            CalEvent(id = id, href = id, title = title, start = start, end = end, all_day = allDay, location = loc,
+                calendar = cals[cal].name, calendar_url = cals[cal].url, color = cals[cal].color)
+        Tudu.calendar.seed(
+            CalendarState(
+                status = CalendarStatus(configured = true, calendars = cals),
+                checked = true,
+                from = today.minusWeeks(4), to = today.plusWeeks(8),
+                events = listOf(
+                    ev("1", "Team stand-up", at(today, 9), at(today, 9, 30), loc = "Video call"),
+                    ev("2", "Lunch with Ida", at(today, 12), at(today, 13), cal = 1, loc = "Café Europa"),
+                    ev("3", "Mum's birthday", "${today.plusDays(2)}", "${today.plusDays(3)}", cal = 1, allDay = true),
+                    ev("4", "Dentist", at(today.plusDays(3), 14, 30), at(today.plusDays(3), 15, 15)),
+                    ev("5", "Climbing", at(today.plusDays(1), 18), at(today.plusDays(1), 20)),
+                    ev("6", "Weekend in Aarhus", "${today.plusDays(8)}", "${today.plusDays(10)}", cal = 1, allDay = true),
+                ),
+            ),
+        )
     }
 
     private fun shoot(name: String, mode: ThemeMode = ThemeMode.Light, tab: Tab = Tab.Today, editTask: Long = 0) {
@@ -93,6 +117,8 @@ class ScreenshotTest {
     @Test fun inbox() = shoot("inbox", tab = Tab.Inbox)
     @Test fun projects() = shoot("projects", tab = Tab.Projects)
     @Test fun editor() = shoot("editor", editTask = 2)
+    @Test fun calendar() = shoot("calendar", tab = Tab.Calendar)
+    @Test fun calendarDark() = shoot("calendar-dark", ThemeMode.Dark, tab = Tab.Calendar)
 
     @Test fun login() {
         compose.setContent {

@@ -1,0 +1,517 @@
+package io.github.mikamakescode.tudu.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.EventBusy
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.CalEvent
+import io.github.mikamakescode.tudu.data.CalendarState
+import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.EventInput
+import io.github.mikamakescode.tudu.data.Snapshot
+import io.github.mikamakescode.tudu.data.SyncStatus
+import kotlinx.coroutines.launch
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** What the appointment editor has open: an appointment, or a new one on a day. */
+sealed interface EventEdit {
+    data class Existing(val event: CalEvent) : EventEdit
+    data class New(val day: LocalDate) : EventEdit
+}
+
+fun eventTime(e: CalEvent, day: LocalDate? = null): String {
+    if (e.all_day) return "All day"
+    val (first, last) = e.days()
+    val s = Dates.time(e.startLocal.toLocalTime().toString().take(5))
+    val en = Dates.time(e.endLocal.toLocalTime().toString().take(5))
+    return when {
+        day != null && first < day && last > day -> "All day"
+        day != null && first < day -> "until $en"
+        day != null && last > day -> "from $s"
+        else -> "$s – $en"
+    }
+}
+
+/** One appointment line: a coloured tab, the time in pencil, then what and where. */
+@Composable
+fun EventRow(e: CalEvent, day: LocalDate?, onOpen: () -> Unit) {
+    val paper = LocalPaper.current
+    val color = parseColor(e.color, paper.prio[1])
+    val (first, last) = e.days()
+    val startT = Dates.time(e.startLocal.toLocalTime().toString().take(5))!!
+    val endT = Dates.time(e.endLocal.toLocalTime().toString().take(5))!!
+    val (top, bottom) = when {
+        e.all_day || (day != null && first < day && last > day) -> "All day" to null
+        day != null && first < day -> "until" to endT
+        day != null && last > day -> startT to "…"
+        else -> startT to endT
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = if (paper.dark) 0.16f else 0.11f))
+            .clickable(onClick = onOpen),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(5.dp).fillMaxHeight().background(color))
+        Column(Modifier.width(84.dp).padding(start = 10.dp, top = 7.dp, bottom = 7.dp)) {
+            Text(top, style = Type.handSmall.copy(fontSize = 18.sp, lineHeight = 19.sp), color = paper.pen, maxLines = 1)
+            if (bottom != null) Text(bottom, style = Type.handSmall.copy(fontSize = 16.sp, lineHeight = 17.sp), color = paper.muted, maxLines = 1)
+        }
+        Column(Modifier.weight(1f).padding(end = 12.dp, top = 7.dp, bottom = 7.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(e.title.ifBlank { "(no title)" }, style = Type.body, color = paper.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (e.recurring) {
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.Outlined.Repeat, "Repeats", tint = paper.muted, modifier = Modifier.size(14.dp))
+                }
+            }
+            if (e.location.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.LocationOn, null, tint = paper.muted, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text(e.location, style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+fun LazyListScope.eventItems(events: List<CalEvent>, day: LocalDate, keyPrefix: String, onOpen: (CalEvent) -> Unit) {
+    items(events, key = { keyPrefix + it.id }) { e -> EventRow(e, day) { onOpen(e) } }
+}
+
+// ---------- Calendar tab ----------
+
+@Composable
+fun CalendarScreen(
+    data: Snapshot,
+    status: SyncStatus,
+    cal: CalendarState,
+    h: RowHandlers,
+    onEvent: (EventEdit) -> Unit,
+    onSettings: () -> Unit,
+) {
+    val paper = LocalPaper.current
+    val today = Dates.today()
+    val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
+    var dayText by rememberSaveable { mutableStateOf(today.toString()) }
+    val day = LocalDate.parse(dayText)
+    var monthText by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
+    val month = YearMonth.parse(monthText)
+
+    var agenda by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(monthText) { Tudu.calendar.ensure(month.atDay(15)) }
+
+    val visible = cal.events.filter { it.calendar_url !in hidden }
+    val dayEvents = visible.filter { it.on(day) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
+    val dayTasks = sortTasks(data.tasks.filter { it.parent_id == null && it.due_date == day.toString() })
+
+    Page(status, data.outbox.size) {
+        item("top") {
+            TopButtons(left = {
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Month before") { monthText = month.minusMonths(1).toString() }
+                PaperButton("Today", selected = month == YearMonth.from(today) && day == today) {
+                    monthText = YearMonth.from(today).toString(); dayText = today.toString()
+                }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next month") { monthText = month.plusMonths(1).toString() }
+            }, onSettings = onSettings)
+        }
+        item("head") {
+            Column(Modifier.padding(top = 18.dp, bottom = 10.dp)) {
+                Highlighted(month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()).replaceFirstChar { it.uppercase() })
+                Spacer(Modifier.height(6.dp))
+                Text("${month.year}", style = Type.hand, color = paper.pen)
+            }
+        }
+        if (!cal.status.configured) {
+            item("setup") {
+                Column(
+                    Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface)
+                        .border(BorderStroke(1.dp, paper.border), RoundedCornerShape(8.dp)).padding(18.dp),
+                ) {
+                    Icon(Icons.Outlined.EventBusy, null, tint = paper.muted)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (cal.checked) "No calendar is connected yet." else "Checking for your calendar…",
+                        style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text,
+                    )
+                    if (cal.checked) Text(
+                        "Your Nextcloud calendar is connected on the TUDU server, in its .env file. " +
+                            "The steps are under \"Connect your Nextcloud calendar\" in TUDU's README on GitHub. " +
+                            "Once it's set up there, it shows here by itself.",
+                        style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+            return@Page
+        }
+        item("mode") {
+            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PaperButton("Month", selected = !agenda) { agenda = false }
+                PaperButton("Agenda", selected = agenda) { agenda = true }
+                Spacer(Modifier.weight(1f))
+                if (cal.writable.isNotEmpty()) PaperButton("New", icon = Icons.Outlined.Add) { onEvent(EventEdit.New(day)) }
+            }
+        }
+        if (agenda) {
+            // Everything coming up, day by day, from the first day of the shown month (or today).
+            val from = maxOf(month.atDay(1), if (YearMonth.from(today) == month) today else month.atDay(1))
+            val until = from.plusDays(60)
+            var d = from
+            var any = false
+            while (d <= until) {
+                val dd = d
+                val evs = visible.filter { it.on(dd) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
+                val tks = sortTasks(data.tasks.filter { it.parent_id == null && !it.done && it.due_date == dd.toString() })
+                if (evs.isNotEmpty() || tks.isNotEmpty()) {
+                    any = true
+                    item("ah$dd") {
+                        Row(Modifier.padding(top = 18.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
+                            Text("${Dates.shortDay(dd)} ${dd.dayOfMonth}", style = Type.heading, color = paper.text,
+                                modifier = if (dd == today) Modifier.background(paper.hlSoft, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp) else Modifier)
+                            Spacer(Modifier.width(10.dp))
+                            Text(Dates.relative(dd).let { if (it.first().isDigit() || it.length > 9) Dates.shortMonthDay(dd) else it }, style = Type.handSmall, color = paper.pen)
+                        }
+                    }
+                    eventItems(evs, dd, "a$dd") { onEvent(EventEdit.Existing(it)) }
+                    taskItems(tks, data, h, keyPrefix = "at$dd")
+                }
+                d = d.plusDays(1)
+            }
+            if (!any) item("empty") { Text("Nothing coming up", style = Type.hand, color = paper.muted, modifier = Modifier.padding(vertical = 12.dp)) }
+            return@Page
+        }
+        item("grid") { MonthGrid(month, day, today, visible, data) { dayText = it.toString() } }
+        if (cal.error != null) item("err") { Text(cal.error, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
+        item("dayhead") {
+            Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${Dates.dayName(day)}, ${Dates.monthDay(day)}", style = Type.heading, color = paper.text, modifier = Modifier.weight(1f))
+                if (cal.writable.isNotEmpty()) {
+                    IconButton(onClick = { onEvent(EventEdit.New(day)) }) { Icon(Icons.Outlined.Add, "New appointment", tint = paper.pen) }
+                }
+            }
+        }
+        if (dayEvents.isEmpty() && dayTasks.isEmpty()) {
+            item("free") { Text("Nothing planned", style = Type.hand, color = paper.muted, modifier = Modifier.padding(vertical = 8.dp)) }
+        }
+        eventItems(dayEvents, day, "e") { onEvent(EventEdit.Existing(it)) }
+        if (dayTasks.isNotEmpty()) {
+            item("tasks") { SectionHead("Tasks") }
+            taskItems(dayTasks, data, h, keyPrefix = "t")
+        }
+    }
+}
+
+@Composable
+private fun MonthGrid(month: YearMonth, selected: LocalDate, today: LocalDate, events: List<CalEvent>, data: Snapshot, onPick: (LocalDate) -> Unit) {
+    val paper = LocalPaper.current
+    val first = Dates.weekStart(month.atDay(1))
+    val weeks = ((month.atEndOfMonth().toEpochDay() - first.toEpochDay()) / 7 + 1).toInt()
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface)
+            .border(BorderStroke(1.dp, paper.border), RoundedCornerShape(8.dp)).padding(6.dp),
+    ) {
+        Row {
+            for (i in 0..6) {
+                val dow = DayOfWeek.MONDAY.plus(i.toLong())
+                Text(
+                    dow.getDisplayName(TextStyle.NARROW_STANDALONE, Locale.getDefault()),
+                    style = Type.label, color = paper.muted, textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+                )
+            }
+        }
+        for (w in 0 until weeks) {
+            Row {
+                for (i in 0..6) {
+                    val d = first.plusDays((w * 7 + i).toLong())
+                    val inMonth = YearMonth.from(d) == month
+                    val dots = events.filter { it.on(d) }.map { parseColor(it.color, paper.prio[1]) }.distinct().take(3)
+                    val tasks = data.tasks.count { it.parent_id == null && !it.done && it.due_date == d.toString() }
+                    val isSel = d == selected
+                    Column(
+                        Modifier.weight(1f).aspectRatio(0.9f).padding(2.dp).clip(RoundedCornerShape(6.dp))
+                            .background(if (isSel) paper.hlSoft else Color.Transparent)
+                            .border(BorderStroke(if (isSel) 1.5.dp else 0.dp, if (isSel) paper.text else Color.Transparent), RoundedCornerShape(6.dp))
+                            .clickable { onPick(d) }
+                            .padding(top = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.size(26.dp).clip(CircleShape).background(if (d == today) paper.pen else Color.Transparent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "${d.dayOfMonth}",
+                                style = Type.label.copy(fontSize = 15.sp),
+                                color = when {
+                                    d == today -> Color.White
+                                    inMonth -> paper.text
+                                    else -> paper.muted.copy(alpha = 0.5f)
+                                },
+                            )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            dots.forEach { c -> Box(Modifier.size(6.dp).clip(CircleShape).background(c)) }
+                        }
+                        if (tasks > 0) Text("$tasks", style = Type.small.copy(fontSize = 11.sp), color = paper.muted)
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- Appointment editor ----------
+
+@Composable
+private fun EvField(label: String, content: @Composable () -> Unit) {
+    Column(Modifier.padding(top = 14.dp)) {
+        Text(label, style = Type.handSmall, color = LocalPaper.current.muted)
+        Spacer(Modifier.height(4.dp))
+        content()
+    }
+}
+
+@Composable
+private fun SmallChip(text: String, selected: Boolean = false, onClick: () -> Unit) {
+    PaperButton(text, selected = selected, onClick = onClick)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EventEditor(edit: EventEdit, cal: CalendarState, onDismiss: () -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val existing = (edit as? EventEdit.Existing)?.event
+    val readOnly = existing != null && !existing.writable
+
+    val startInit = existing?.startLocal ?: (edit as EventEdit.New).day.atTime(
+        LocalTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0).let { if (it.hour == 0) LocalTime.of(9, 0) else it },
+    )
+    val endInit = existing?.endLocal?.let { if (existing.all_day) it.minusDays(1) else it } ?: startInit.plusHours(1)
+
+    var title by remember { mutableStateOf(existing?.title ?: "") }
+    var allDay by remember { mutableStateOf(existing?.all_day ?: false) }
+    var startDate by remember { mutableStateOf(startInit.toLocalDate()) }
+    var startTime by remember { mutableStateOf(startInit.toLocalTime()) }
+    var endDate by remember { mutableStateOf(endInit.toLocalDate().let { if (it < startInit.toLocalDate()) startInit.toLocalDate() else it }) }
+    var endTime by remember { mutableStateOf(endInit.toLocalTime()) }
+    var location by remember { mutableStateOf(existing?.location ?: "") }
+    var notes by remember { mutableStateOf(existing?.description ?: "") }
+    val defaultCal = cal.writable.find { it.name.equals("personal", true) } ?: cal.writable.firstOrNull()
+    var calendarUrl by remember { mutableStateOf(existing?.calendar_url ?: defaultCal?.url ?: "") }
+    var onlyThis by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    fun input(): EventInput = EventInput(
+        title = title.trim(),
+        start = if (allDay) startDate.toString() else CalEvent.withOffset(startDate, startTime),
+        end = if (allDay) endDate.plusDays(1).toString() else CalEvent.withOffset(endDate, endTime),
+        allDay = allDay,
+        location = location.trim(),
+        description = notes,
+    )
+
+    fun run(block: suspend () -> String?) {
+        busy = true
+        error = null
+        scope.launch {
+            val err = block()
+            busy = false
+            if (err == null) onDismiss() else error = err
+        }
+    }
+
+    fun save() {
+        if (title.isBlank()) { error = "Give it a title."; return }
+        if (!allDay && !endDate.atTime(endTime).isAfter(startDate.atTime(startTime))) { error = "The appointment must end after it starts."; return }
+        run {
+            if (existing != null) Tudu.calendar.update(existing, input(), existing.recurring && onlyThis)
+            else Tudu.calendar.create(calendarUrl, input())
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = paper.surface) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
+                .padding(horizontal = 20.dp).padding(bottom = 24.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicTextField(
+                    value = title,
+                    onValueChange = { title = it.replace("\n", " ") },
+                    readOnly = readOnly,
+                    textStyle = Type.heading.copy(color = paper.text),
+                    cursorBrush = SolidColor(paper.pen),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.weight(1f),
+                    decorationBox = { inner -> Box { if (title.isEmpty()) Text("New appointment", style = Type.heading, color = paper.muted); inner() } },
+                )
+                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close", tint = paper.muted) }
+            }
+            if (readOnly) Text("This calendar can't be changed from TUDU.", style = Type.small, color = paper.muted)
+
+            if (existing == null && cal.writable.size > 1) {
+                EvField("Calendar") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        cal.writable.forEach { c -> SmallChip(c.name, calendarUrl == c.url) { calendarUrl = c.url } }
+                    }
+                }
+            } else if (existing != null) {
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(parseColor(existing.color)))
+                    Spacer(Modifier.width(6.dp))
+                    Text(existing.calendar, style = Type.small, color = paper.muted)
+                }
+            }
+
+            Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("All day", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                Switch(
+                    checked = allDay, onCheckedChange = { if (!readOnly) allDay = it },
+                    colors = SwitchDefaults.colors(checkedTrackColor = paper.accent, checkedThumbColor = paper.onAccent),
+                )
+            }
+            EvField("Starts") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallChip(Dates.relative(startDate)) {
+                        if (!readOnly) pickDate(context, startDate) {
+                            val len = endDate.toEpochDay() - startDate.toEpochDay()
+                            startDate = it; endDate = it.plusDays(len)
+                        }
+                    }
+                    if (!allDay) SmallChip(Dates.time(startTime.toString().take(5))!!) {
+                        if (!readOnly) pickTime(context, startTime) {
+                            val mins = java.time.Duration.between(startDate.atTime(startTime), endDate.atTime(endTime)).toMinutes()
+                            startTime = it
+                            val end = startDate.atTime(it).plusMinutes(mins.coerceAtLeast(15))
+                            endDate = end.toLocalDate(); endTime = end.toLocalTime()
+                        }
+                    }
+                }
+            }
+            EvField("Ends") {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallChip(Dates.relative(endDate)) { if (!readOnly) pickDate(context, endDate) { endDate = if (it < startDate) startDate else it } }
+                    if (!allDay) SmallChip(Dates.time(endTime.toString().take(5))!!) { if (!readOnly) pickTime(context, endTime) { endTime = it } }
+                }
+            }
+            EvField("Where") {
+                BasicTextField(
+                    value = location, onValueChange = { location = it }, readOnly = readOnly, singleLine = true,
+                    textStyle = Type.body.copy(color = paper.text), cursorBrush = SolidColor(paper.pen),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(12.dp),
+                )
+            }
+            EvField("Notes") {
+                BasicTextField(
+                    value = notes, onValueChange = { notes = it }, readOnly = readOnly,
+                    textStyle = Type.body.copy(color = paper.text), cursorBrush = SolidColor(paper.pen),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(12.dp).height(80.dp),
+                )
+            }
+            if (existing?.recurring == true && !readOnly) {
+                EvField("This appointment repeats") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallChip("Only this one", onlyThis) { onlyThis = true }
+                        SmallChip("All of them", !onlyThis) { onlyThis = false }
+                    }
+                }
+            }
+            if (error != null) Text(error!!, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 12.dp))
+            if (!readOnly) {
+                HorizontalDivider(Modifier.padding(top = 20.dp), color = paper.border)
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    if (existing != null) {
+                        TextButton(onClick = { run { Tudu.calendar.delete(existing, existing.recurring && onlyThis) } }, enabled = !busy) {
+                            Icon(Icons.Outlined.DeleteOutline, null, tint = paper.danger)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Delete", color = paper.danger, style = Type.label)
+                        }
+                    } else Spacer(Modifier.width(1.dp))
+                    TextButton(onClick = ::save, enabled = !busy) { Text(if (busy) "Saving…" else "Save", style = Type.label, color = paper.text) }
+                }
+            }
+        }
+    }
+}

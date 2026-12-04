@@ -69,9 +69,11 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                 val token = Tudu.api.login(password)
                 // A different server or a fresh start: begin with a clean copy.
                 Tudu.store.clear()
+                Tudu.calendar.clear()
                 Tudu.prefs.token = token
                 SyncWork.schedulePeriodic(context)
                 Tudu.syncNow(context)
+                Tudu.calendar.refresh()
                 onLoggedIn()
             } catch (e: AuthException) {
                 error = "That password didn't work."
@@ -98,7 +100,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Image(painterResource(R.drawable.ic_app_badge), null, Modifier.size(64.dp))
+            Image(painterResource(R.drawable.ic_app_badge), null, Modifier.size(80.dp))
             Highlighted("TUDU")
             Text("Plan your days, weeks and projects.", style = Type.hand, color = paper.muted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))

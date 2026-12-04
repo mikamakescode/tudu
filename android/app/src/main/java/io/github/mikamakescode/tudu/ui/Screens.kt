@@ -36,6 +36,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,6 +110,7 @@ fun Page(status: SyncStatus, pending: Int, content: LazyListScope.() -> Unit) {
             refreshing = true
             scope.launch {
                 Tudu.syncNow(context)
+                Tudu.calendar.refresh()
                 refreshing = false
             }
         },
@@ -140,14 +145,44 @@ fun TopButtons(left: @Composable () -> Unit = {}, onSettings: () -> Unit) {
 
 // ---------- Today ----------
 
+private const val PAGES = 20000
+private const val CENTER = PAGES / 2
+
+/** Today, with the days before and after a swipe away. */
 @Composable
-fun TodayScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onSettings: () -> Unit) {
+fun TodayScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onEvent: (EventEdit) -> Unit, onSettings: () -> Unit) {
+    val today = Dates.today()
+    val pager = rememberPagerState(initialPage = CENTER) { PAGES }
+    val scope = rememberCoroutineScope()
+    fun go(d: LocalDate) {
+        scope.launch { pager.animateScrollToPage((CENTER + (d.toEpochDay() - today.toEpochDay())).toInt().coerceIn(0, PAGES - 1)) }
+    }
+    HorizontalPager(state = pager, beyondViewportPageCount = 0, key = { it }) { page ->
+        val day = today.plusDays((page - CENTER).toLong())
+        DayPage(day, data, status, actions, h, onEvent, onSettings, ::go)
+    }
+}
+
+@Composable
+private fun DayPage(
+    day: LocalDate,
+    data: Snapshot,
+    status: SyncStatus,
+    actions: Actions,
+    h: RowHandlers,
+    onEvent: (EventEdit) -> Unit,
+    onSettings: () -> Unit,
+    go: (LocalDate) -> Unit,
+) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     val today = Dates.today()
-    var dayText by rememberSaveable { mutableStateOf(today.toString()) }
-    val day = LocalDate.parse(dayText)
     val isToday = day == today
+    val cal by Tudu.calendar.state.collectAsState()
+    val showEvents by Tudu.prefs.showAppointments.collectAsState()
+    val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
+    LaunchedEffect(day) { Tudu.calendar.ensure(day) }
+    val events = if (showEvents) cal.events.filter { it.calendar_url !in hidden && it.on(day) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal })) else emptyList()
     val top = data.tasks.filter { it.parent_id == null }
     val overdue = if (isToday) sortTasks(top.filter { !it.done && Dates.parse(it.due_date)?.let { d -> d < today } == true }) else emptyList()
     val todo = sortTasks(top.filter { !it.done && it.due_date == day.toString() })
@@ -159,10 +194,10 @@ fun TodayScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHand
     Page(status, data.outbox.size) {
         item("top") {
             TopButtons(left = {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Day before") { dayText = day.minusDays(1).toString() }
-                PaperButton("Today", selected = isToday) { dayText = today.toString() }
-                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day") { dayText = day.plusDays(1).toString() }
-                PaperButton(icon = Icons.Outlined.CalendarMonth, contentDescription = "Pick a day") { pickDate(context, day) { dayText = it.toString() } }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Day before") { go(day.minusDays(1)) }
+                PaperButton("Today", selected = isToday) { go(today) }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day") { go(day.plusDays(1)) }
+                PaperButton(icon = Icons.Outlined.CalendarMonth, contentDescription = "Pick a day") { pickDate(context, day) { go(it) } }
             }, onSettings = onSettings)
         }
         item("head") {
@@ -185,6 +220,10 @@ fun TodayScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHand
                     color = paper.hl, trackColor = paper.border, drawStopIndicator = {},
                 )
             }
+        }
+        if (events.isNotEmpty()) {
+            item("ev-head") { SectionHead("Appointments") }
+            eventItems(events, day, "e") { onEvent(EventEdit.Existing(it)) }
         }
         item("add") { QuickAdd(if (isToday) "Write a task for today" else "Write a task for ${Dates.dayName(day)}") { actions.quickAdd(it, date = day) } }
         if (overdue.isNotEmpty()) {
@@ -225,13 +264,17 @@ fun InboxScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHand
 // ---------- Week ----------
 
 @Composable
-fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onSettings: () -> Unit) {
+fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onEvent: (EventEdit) -> Unit, onSettings: () -> Unit) {
     val paper = LocalPaper.current
     val today = Dates.today()
     var startText by rememberSaveable { mutableStateOf(Dates.weekStart(today).toString()) }
     val start = LocalDate.parse(startText)
     val end = start.plusDays(6)
     val top = data.tasks.filter { it.parent_id == null }
+    val cal by Tudu.calendar.state.collectAsState()
+    val showEvents by Tudu.prefs.showAppointments.collectAsState()
+    val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
+    LaunchedEffect(startText) { Tudu.calendar.ensure(start) }
     Page(status, data.outbox.size) {
         item("top") {
             TopButtons(left = {
@@ -266,6 +309,10 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
                         style = Type.handSmall, color = paper.pen,
                     )
                 }
+            }
+            if (showEvents) {
+                val evs = cal.events.filter { it.calendar_url !in hidden && it.on(d) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
+                eventItems(evs, d, "we$d") { onEvent(EventEdit.Existing(it)) }
             }
             taskItems(list, data, h, keyPrefix = "w$d")
             item("add$d") { QuickAdd("Add to ${Dates.dayName(d)}") { actions.quickAdd(it, date = d) } }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarViewWeek
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.WbSunny
@@ -57,6 +58,9 @@ import io.github.mikamakescode.tudu.data.splitLines
 import io.github.mikamakescode.tudu.reminders.Reminders
 import io.github.mikamakescode.tudu.ui.Actions
 import io.github.mikamakescode.tudu.ui.DateSheet
+import io.github.mikamakescode.tudu.ui.CalendarScreen
+import io.github.mikamakescode.tudu.ui.EventEdit
+import io.github.mikamakescode.tudu.ui.EventEditor
 import io.github.mikamakescode.tudu.ui.InboxScreen
 import io.github.mikamakescode.tudu.ui.LocalPaper
 import io.github.mikamakescode.tudu.ui.LoginScreen
@@ -109,7 +113,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Tab { Inbox, Today, Week, Projects }
+enum class Tab { Inbox, Today, Week, Calendar, Projects }
 
 @Composable
 fun TuduApp(openTask: Long, onOpened: () -> Unit) {
@@ -138,6 +142,9 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit) {
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var dating by rememberSaveable { mutableStateOf<Long?>(null) }
     var editProject by rememberSaveable { mutableStateOf<Long?>(null) }
+    var eventEdit by remember { mutableStateOf<EventEdit?>(null) }
+    val cal by Tudu.calendar.state.collectAsState()
+    val onEvent: (EventEdit) -> Unit = { eventEdit = it }
 
     LaunchedEffect(openTask) {
         if (openTask != 0L) {
@@ -181,6 +188,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit) {
                             Tab.Inbox -> Icons.Outlined.Inbox
                             Tab.Today -> Icons.Outlined.WbSunny
                             Tab.Week -> Icons.Outlined.CalendarViewWeek
+                            Tab.Calendar -> Icons.Outlined.CalendarMonth
                             Tab.Projects -> Icons.Outlined.Folder
                         }
                         NavigationBarItem(
@@ -191,7 +199,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit) {
                                     if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
                                 }) { Icon(icon, null) }
                             },
-                            label = { Text(t.name, style = Type.label) },
+                            label = { Text(t.name, style = Type.label, maxLines = 1, softWrap = false) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = paper.onHl, selectedTextColor = paper.sideText,
                                 indicatorColor = paper.hl, unselectedIconColor = paper.sideMuted, unselectedTextColor = paper.sideMuted,
@@ -208,9 +216,10 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit) {
                 when {
                     settings -> SettingsScreen(data, status, onBack = { settings = false }, onLoggedOut = { settings = false })
                     project != null -> ProjectScreen(project, data, status, actions, h, onBack = { projectId = null }, onEdit = { editProject = project.id })
-                    tab == Tab.Today -> TodayScreen(data, status, actions, h) { settings = true }
+                    tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Inbox -> InboxScreen(data, status, actions, h) { settings = true }
-                    tab == Tab.Week -> WeekScreen(data, status, actions, h) { settings = true }
+                    tab == Tab.Week -> WeekScreen(data, status, actions, h, onEvent) { settings = true }
+                    tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent) { settings = true }
                     tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
                 }
             }
@@ -229,6 +238,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit) {
             onDismiss = { editing = null },
         )
     }
+    eventEdit?.let { e -> EventEditor(e, cal) { eventEdit = null } }
     dating?.let { id ->
         val t = data.tasks.find { it.id == id }
         if (t == null) dating = null
