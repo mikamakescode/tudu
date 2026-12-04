@@ -14,6 +14,10 @@ talks to the same JSON API as the web app.
 - **Today** (step through days), **Inbox**, **Week**, **Projects**, a task
   editor (date, time, how long, reminder, priority, project, repeat, notes,
   steps) and **Settings** (light, dark or follow the phone; highlighter colour).
+- **Home-screen widget** with today's appointments and tasks. Tick tasks off
+  right there; tap the + to add one.
+- **Quick add** from the widget, a long press on the app icon ("Add task"), or
+  the "Add task" tile in the quick settings panel.
 - Share text from another app to TUDU: each line becomes a task in the Inbox.
 - Typing shortcuts work like on the web: `Dentist 14:30 45m #health`.
 
