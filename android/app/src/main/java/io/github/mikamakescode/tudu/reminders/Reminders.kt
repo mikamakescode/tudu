@@ -95,7 +95,7 @@ object Reminders {
         ).joinToString(" · ").ifEmpty { "Reminder" }
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setColor(0xFF23324A.toInt())
+            .setColor(0xFF6E4126.toInt())
             .setContentTitle(task.title)
             .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
