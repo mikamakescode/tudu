@@ -6,6 +6,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.github.mikamakescode.tudu.data.Api
+import io.github.mikamakescode.tudu.data.CalendarRepo
 import io.github.mikamakescode.tudu.data.Prefs
 import io.github.mikamakescode.tudu.data.Store
 import io.github.mikamakescode.tudu.data.SyncWork
@@ -27,6 +28,7 @@ object Tudu {
     lateinit var prefs: Prefs
     lateinit var api: Api
     lateinit var store: Store
+    lateinit var calendar: CalendarRepo
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var pendingSync: Job? = null
     private var started = false
@@ -37,6 +39,7 @@ object Tudu {
         prefs = Prefs(context)
         api = Api({ prefs.server }, { prefs.token })
         store = Store(File(context.filesDir, "tudu.json"), api)
+        calendar = CalendarRepo(File(context.filesDir, "calendar.json"), api)
     }
 
     val loggedIn get() = prefs.token.isNotEmpty()
@@ -81,11 +84,18 @@ class TuduApp : Application() {
                 .debounce(500)
                 .collect { Reminders.reschedule(this@TuduApp, Tudu.store.data.value.tasks) }
         }
+        Tudu.scope.launch {
+            kotlinx.coroutines.flow.combine(Tudu.calendar.state.map { it.events }, Tudu.prefs.eventRemind, Tudu.prefs.hiddenCalendars) { e, r, h -> Triple(e, r, h) }
+                .distinctUntilChanged()
+                .debounce(500)
+                .collect { Reminders.reschedule(this@TuduApp, Tudu.store.data.value.tasks) }
+        }
 
         // Sync each time the app comes to the front.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) {
                 Tudu.syncSoon(this@TuduApp, 0)
+                if (Tudu.loggedIn) Tudu.scope.launch { Tudu.calendar.refresh() }
             }
 
             override fun onStop(owner: LifecycleOwner) {

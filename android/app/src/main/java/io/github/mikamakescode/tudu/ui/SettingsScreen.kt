@@ -25,6 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -118,6 +123,39 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                 }
             }
         }
+        item("calendar") {
+            val cal by Tudu.calendar.state.collectAsState()
+            val show by Tudu.prefs.showAppointments.collectAsState()
+            val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
+            val remind by Tudu.prefs.eventRemind.collectAsState()
+            Group("Calendar") {
+                if (!cal.status.configured) {
+                    Text("No calendar is connected on the server yet.", style = Type.body, color = paper.text)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Show appointments in Today and Week", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                        Switch(checked = show, onCheckedChange = { Tudu.prefs.setShowAppointments(it) },
+                            colors = SwitchDefaults.colors(checkedTrackColor = paper.accent, checkedThumbColor = paper.onAccent))
+                    }
+                    Text("Calendars to show", style = Type.label, color = paper.text)
+                    cal.status.calendars.forEach { c ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(c.color)))
+                            Spacer(Modifier.width(10.dp))
+                            Text(c.name, style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                            Checkbox(checked = c.url !in hidden, onCheckedChange = { Tudu.prefs.setHidden(c.url, !it) },
+                                colors = CheckboxDefaults.colors(checkedColor = paper.accent, checkmarkColor = paper.onAccent))
+                        }
+                    }
+                    Text("Remind me before appointments", style = Type.label, color = paper.text)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(-1 to "Never", 0 to "At the start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 hour").forEach { (m, label) ->
+                            PaperButton(label, selected = remind == m) { Tudu.prefs.setEventRemind(m) }
+                        }
+                    }
+                }
+            }
+        }
         item("sync") {
             Group("Sync") {
                 val last = if (data.lastSync == 0L) "Not yet" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(data.lastSync))
@@ -138,6 +176,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         runCatching { Tudu.api.logout() }
                         Tudu.prefs.token = ""
                         Tudu.store.clear()
+                        Tudu.calendar.clear()
                         SyncWork.cancelAll(context)
                         Reminders.reschedule(context, emptyList())
                         onLoggedOut()

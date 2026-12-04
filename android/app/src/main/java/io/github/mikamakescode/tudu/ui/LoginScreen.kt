@@ -69,9 +69,11 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                 val token = Tudu.api.login(password)
                 // A different server or a fresh start: begin with a clean copy.
                 Tudu.store.clear()
+                Tudu.calendar.clear()
                 Tudu.prefs.token = token
                 SyncWork.schedulePeriodic(context)
                 Tudu.syncNow(context)
+                Tudu.calendar.refresh()
                 onLoggedIn()
             } catch (e: AuthException) {
                 error = "That password didn't work."

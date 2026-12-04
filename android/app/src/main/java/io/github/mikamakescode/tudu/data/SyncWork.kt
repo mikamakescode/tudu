@@ -17,6 +17,9 @@ import java.util.concurrent.TimeUnit
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         Tudu.init(applicationContext)
+        if (!Tudu.loggedIn) return Result.success()
+        // New appointments made elsewhere get their reminders set too.
+        Tudu.calendar.refresh()
         return when (val r = Tudu.store.sync()) {
             Store.Result.Done -> Result.success()
             Store.Result.Offline -> Result.retry()

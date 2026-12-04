@@ -106,6 +106,40 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun createLabel(name: String): Label =
         json.decodeFromString(call("POST", "/labels", buildJsonObject { put("name", name) }))
 
+    // ---------- Calendar ----------
+
+    suspend fun calendarStatus(): CalendarStatus = json.decodeFromString(call("GET", "/calendar"))
+
+    suspend fun events(start: LocalDate, end: LocalDate): List<CalEvent> =
+        json.decodeFromString(call("GET", "/calendar/events?start=$start&end=$end"))
+
+    private fun eventBody(input: EventInput, extra: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) = buildJsonObject {
+        put("title", input.title)
+        put("start", input.start)
+        put("end", input.end)
+        put("all_day", input.allDay)
+        put("location", input.location)
+        put("description", input.description)
+        put("timezone", java.time.ZoneId.systemDefault().id)
+        extra()
+    }
+
+    suspend fun createEvent(calendarUrl: String, input: EventInput) {
+        call("POST", "/calendar/events", eventBody(input) { put("calendar_url", calendarUrl) })
+    }
+
+    suspend fun updateEvent(e: CalEvent, input: EventInput, onlyThis: Boolean) {
+        call("POST", "/calendar/events/update", eventBody(input) {
+            put("href", e.href); put("etag", e.etag); put("occurrence", e.occurrence); put("only_this", onlyThis)
+        })
+    }
+
+    suspend fun deleteEvent(e: CalEvent, onlyThis: Boolean) {
+        call("POST", "/calendar/events/delete", buildJsonObject {
+            put("href", e.href); put("etag", e.etag); put("occurrence", e.occurrence); put("only_this", onlyThis)
+        })
+    }
+
     companion object {
         /** "tudu.example.com/" -> "https://tudu.example.com". Plain http only when typed. */
         fun normalizeServer(raw: String): String {
