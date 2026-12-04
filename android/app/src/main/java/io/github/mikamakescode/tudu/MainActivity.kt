@@ -75,6 +75,7 @@ import io.github.mikamakescode.tudu.ui.TuduTheme
 import io.github.mikamakescode.tudu.ui.Type
 import io.github.mikamakescode.tudu.ui.WeekScreen
 import io.github.mikamakescode.tudu.ui.parseColor
+import io.github.mikamakescode.tudu.ui.leather
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -193,7 +194,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit) {
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             if (!settings) {
-                NavigationBar(containerColor = paper.side, tonalElevation = 0.dp) {
+                NavigationBar(containerColor = if (paper.analogue) Color.Transparent else paper.side, tonalElevation = 0.dp, modifier = Modifier.leather(paper)) {
                     Tab.entries.forEach { t ->
                         val icon = when (t) {
                             Tab.Inbox -> Icons.Outlined.Inbox

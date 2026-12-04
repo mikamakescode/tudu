@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -64,7 +67,8 @@ class ScreenshotTest {
                 tasks = listOf(
                     Task(1, "Morning run", due_date = "$today", due_time = "07:30", duration_min = 30),
                     Task(2, "Call the plumber", due_date = "$today", due_time = "11:00", remind_at = remind, priority = 3),
-                    Task(3, "Write the quarterly report", due_date = "$today", duration_min = 90, project_id = 2),
+                    Task(3, "Write the quarterly report", due_date = "$today", duration_min = 90, project_id = 2,
+                        time_spent_sec = 1200, timer_started_at = Instant.now().minusSeconds(1500).toString()),
                     Task(4, "Water the plants", due_date = "$today", recurrence = "weekly", done = true, done_at = Instant.now().toString()),
                     Task(5, "Order paint samples", due_date = "${today.minusDays(1)}", project_id = 1),
                     Task(6, "Buy wood screws", due_date = "${today.plusDays(1)}", project_id = 1, duration_min = 20),
@@ -119,6 +123,37 @@ class ScreenshotTest {
     @Test fun editor() = shoot("editor", editTask = 2)
     @Test fun calendar() = shoot("calendar", tab = Tab.Calendar)
     @Test fun calendarDark() = shoot("calendar-dark", ThemeMode.Dark, tab = Tab.Calendar)
+
+    @Test fun todayAnalogue() = shoot("today-analogue", ThemeMode.Analogue)
+    @Test fun weekAnalogue() = shoot("week-analogue", ThemeMode.Analogue, tab = Tab.Week)
+    @Test fun calendarAnalogue() = shoot("calendar-analogue", ThemeMode.Analogue, tab = Tab.Calendar)
+
+    /** Holding "Buy wood screws" and dragging it up to today. */
+    @Test fun weekDrag() {
+        Tudu.prefs.setTheme(ThemeMode.Light)
+        compose.setContent {
+            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Week, 0) }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Buy wood screws").performTouchInput {
+            down(center)
+            advanceEventTime(1000)
+            moveBy(Offset(0f, -40f))
+            advanceEventTime(50)
+            moveBy(Offset(0f, -260f))
+            advanceEventTime(50)
+        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().captureRoboImage("$dir/week-drag.png")
+    }
+
+    @Test fun morningSummaryText() {
+        val list = io.github.mikamakescode.tudu.widget.TodayList.of(Tudu.store.data.value, Tudu.calendar.state.value, true, emptySet())
+        val (title, lines) = io.github.mikamakescode.tudu.reminders.Morning.content(list)
+        org.junit.Assert.assertEquals(Dates.dayName(Dates.today()) + ": 2 appointments and 4 tasks", title)
+        org.junit.Assert.assertEquals(6, lines.size)
+        java.io.File("$dir/morning-summary.txt").apply { parentFile?.mkdirs() }.writeText((listOf(title) + lines).joinToString("\n"))
+    }
 
     @Test fun login() {
         compose.setContent {

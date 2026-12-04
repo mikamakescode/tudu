@@ -59,6 +59,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.mikamakescode.tudu.data.Dates
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import io.github.mikamakescode.tudu.data.spentSec
+import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Task
 import java.time.Instant
@@ -150,6 +154,14 @@ private fun isoReminder(date: LocalDate, time: LocalTime): String =
  * Everything about a task on one sheet. Changes are saved when the sheet closes.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+/** "4:05" or "1:02:30". */
+fun clock(sec: Long): String {
+    val h = sec / 3600
+    val m = sec % 3600 / 60
+    val s = sec % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
+}
+
 @Composable
 fun TaskEditor(
     task: Task,
@@ -234,6 +246,30 @@ fun TaskEditor(
                     Chip("—", duration == null) { duration = null }
                     listOf(15, 30, 45, 60, 90, 120).forEach { m -> Chip(Dates.duration(m)!!, duration == m) { duration = m } }
                     duration?.takeIf { it !in listOf(15, 30, 45, 60, 90, 120) }?.let { Chip(Dates.duration(it)!!, true) {} }
+                }
+            }
+            Field("Timer") {
+                val all by Tudu.store.data.collectAsState()
+                val live = all.tasks.find { it.id == task.id } ?: task
+                val running = live.timer_started_at != null
+                var now by remember { mutableStateOf(java.time.Instant.now()) }
+                if (running) LaunchedEffect(live.timer_started_at) {
+                    while (true) {
+                        now = java.time.Instant.now()
+                        kotlinx.coroutines.delay(1000)
+                    }
+                }
+                val spent = live.spentSec(now)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (running) Chip("Stop timer", true) { actions.timer(task.id, false) }
+                    else Chip(if (spent > 0) "Start again" else "Start timer", false) { actions.timer(task.id, true) }
+                    if (spent > 0 || running) {
+                        Text(
+                            clock(spent) + (live.duration_min?.let { " of ${Dates.duration(it)}" } ?: ""),
+                            style = Type.handSmall, color = paper.pen,
+                            modifier = Modifier.align(Alignment.CenterVertically),
+                        )
+                    }
                 }
             }
             Field("Reminder") {

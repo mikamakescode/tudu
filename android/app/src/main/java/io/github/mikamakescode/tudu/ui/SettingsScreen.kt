@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.mikamakescode.tudu.BuildConfig
 import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.HIGHLIGHTERS
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
@@ -90,12 +91,12 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
         item("head") { Column(Modifier.padding(top = 18.dp)) { Highlighted("Settings") } }
         item("look") {
             Group("Look") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeMode.entries.forEach { m -> PaperButton(m.label, selected = mode == m) { Tudu.prefs.setTheme(m) } }
                 }
                 Text(mode.hint, style = Type.small, color = paper.muted)
-                Text("Highlighter", style = Type.label, color = paper.text)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (mode != ThemeMode.Analogue) Text("Highlighter", style = Type.label, color = paper.text)
+                if (mode != ThemeMode.Analogue) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HIGHLIGHTERS.forEach { (name, color) ->
                         Box(
                             Modifier.size(38.dp).clip(CircleShape).background(Color(color))
@@ -120,6 +121,24 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         if (android.os.Build.VERSION.SDK_INT >= 33) askNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                     }) { Text("Turn on reminders", color = paper.text) }
+                }
+            }
+        }
+        item("morning") {
+            val morning by Tudu.prefs.morning.collectAsState()
+            Group("Morning summary") {
+                Text("A note each morning with the day's appointments and tasks.", style = Type.body, color = paper.text)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PaperButton("Off", selected = morning.isEmpty()) { Tudu.prefs.setMorning("") }
+                    listOf("06:30", "07:00", "07:30", "08:00").forEach { t ->
+                        PaperButton(Dates.time(t)!!, selected = morning == t) { Tudu.prefs.setMorning(t) }
+                    }
+                    val other = morning.isNotEmpty() && morning !in listOf("06:30", "07:00", "07:30", "08:00")
+                    PaperButton(if (other) Dates.time(morning)!! else "Other…", selected = other) {
+                        pickTime(context, runCatching { java.time.LocalTime.parse(morning) }.getOrNull() ?: java.time.LocalTime.of(7, 30)) {
+                            Tudu.prefs.setMorning(it.toString().take(5))
+                        }
+                    }
                 }
             }
         }

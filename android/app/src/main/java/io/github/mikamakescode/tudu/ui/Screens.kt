@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +30,10 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.foundation.border
+import io.github.mikamakescode.tudu.data.spentSec
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,9 +86,11 @@ fun LazyListScope.taskItems(
     showDate: Boolean = false,
     showProject: Boolean = true,
     keyPrefix: String = "",
+    rowModifier: @Composable (Task) -> Modifier = { Modifier },
 ) {
     items(tasks, key = { keyPrefix + it.id }) { t ->
         val subs = data.tasks.filter { it.parent_id == t.id }
+        Box(rowModifier(t)) {
         TaskRow(
             task = t,
             project = data.projects.find { it.id == t.project_id },
@@ -93,13 +102,20 @@ fun LazyListScope.taskItems(
             onDate = { h.date(t) },
             onDelete = { h.delete(t) },
         )
+        }
     }
 }
 
 /** Pull down to sync, with a dotted page behind. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Page(status: SyncStatus, pending: Int, content: LazyListScope.() -> Unit) {
+fun Page(
+    status: SyncStatus,
+    pending: Int,
+    state: LazyListState = rememberLazyListState(),
+    overlay: @Composable BoxScope.() -> Unit = {},
+    content: LazyListScope.() -> Unit,
+) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -116,7 +132,7 @@ fun Page(status: SyncStatus, pending: Int, content: LazyListScope.() -> Unit) {
         },
         modifier = Modifier.fillMaxSize().dottedPaper(paper),
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 96.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 96.dp)) {
             if (status.offline || status.error != null) {
                 item("status") {
                     Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -132,6 +148,7 @@ fun Page(status: SyncStatus, pending: Int, content: LazyListScope.() -> Unit) {
             }
             content()
         }
+        overlay()
     }
 }
 
@@ -221,6 +238,8 @@ private fun DayPage(
                 )
             }
         }
+        val timing = if (isToday) data.tasks.firstOrNull { it.timer_started_at != null && !it.done } else null
+        if (timing != null) item("timer") { TimerBar(timing, actions) { h.open(timing) } }
         if (events.isNotEmpty()) {
             item("ev-head") { SectionHead("Appointments") }
             eventItems(events, day, "e") { onEvent(EventEdit.Existing(it)) }
@@ -237,6 +256,48 @@ private fun DayPage(
             taskItems(done, data, h, keyPrefix = "d")
         }
         item("lines") { RuledLines(if (left + done.size < 6) 4 else 1) }
+    }
+}
+
+/** The running timer: what, how long (counting down the planned time, then up), and Stop. */
+@Composable
+fun TimerBar(t: Task, actions: Actions, onOpen: () -> Unit) {
+    val paper = LocalPaper.current
+    var now by remember { mutableStateOf(java.time.Instant.now()) }
+    LaunchedEffect(t.timer_started_at) {
+        while (true) {
+            now = java.time.Instant.now()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    val spent = t.spentSec(now)
+    val planned = (t.duration_min ?: 0) * 60L
+    val over = planned > 0 && spent > planned
+    Row(
+        Modifier
+            .padding(top = 12.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(paper.surface)
+            .border(1.dp, if (over) paper.pen else paper.borderStrong, RoundedCornerShape(10.dp))
+            .clickable(onClick = onOpen)
+            .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Timer, null, tint = paper.pen, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(t.title, style = Type.label, color = paper.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(
+                when {
+                    planned == 0L -> clock(spent)
+                    over -> "+" + clock(spent - planned) + " over"
+                    else -> clock(planned - spent) + " left"
+                },
+                style = Type.handSmall, color = paper.pen,
+            )
+        }
+        PaperButton("Stop", icon = Icons.Outlined.Stop) { actions.timer(t.id, false) }
     }
 }
 
@@ -275,7 +336,15 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
     val showEvents by Tudu.prefs.showAppointments.collectAsState()
     val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
     LaunchedEffect(startText) { Tudu.calendar.ensure(start) }
-    Page(status, data.outbox.size) {
+    val listState = rememberLazyListState()
+    val drag = remember(listState) { WeekDrag(listState) }
+    drag.onEnd = {
+        val t = drag.task
+        drag.drop(data.tasks)?.let { (day, order) ->
+            if (t != null) actions.update(t.id, fields("due_date" to day, "sort_order" to order))
+        }
+    }
+    Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
         item("top") {
             TopButtons(left = {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Week before") { startText = start.minusWeeks(1).toString() }
@@ -314,13 +383,13 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
                 val evs = cal.events.filter { it.calendar_url !in hidden && it.on(d) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
                 eventItems(evs, d, "we$d") { onEvent(EventEdit.Existing(it)) }
             }
-            taskItems(list, data, h, keyPrefix = "w$d")
+            taskItems(list, data, h, keyPrefix = "w$d", rowModifier = { Modifier.draggableTask(drag, it, "w$d${it.id}") })
             item("add$d") { QuickAdd("Add to ${Dates.dayName(d)}") { actions.quickAdd(it, date = d) } }
         }
         val undated = sortTasks(top.filter { !it.done && it.due_date == null })
-        if (undated.isNotEmpty()) {
-            item("nodate") { SectionHead("No date — tap the calendar to plan it") }
-            taskItems(undated, data, h, keyPrefix = "n")
+        if (undated.isNotEmpty() || drag.active) {
+            item("nodate") { SectionHead("No date — hold and drag a task onto a day") }
+            taskItems(undated, data, h, keyPrefix = "n", rowModifier = { Modifier.draggableTask(drag, it, "n${it.id}") })
         }
     }
 }

@@ -30,6 +30,10 @@ data class Task(
     val updated_at: String? = null,
 )
 
+/** Seconds logged on a task, counting a timer that's running now. */
+fun Task.spentSec(now: java.time.Instant = java.time.Instant.now()): Long =
+    time_spent_sec + (timer_started_at?.let { runCatching { java.time.Duration.between(java.time.Instant.parse(it), now).seconds }.getOrNull() } ?: 0L).coerceAtLeast(0)
+
 @Serializable
 data class Project(
     val id: Long,
@@ -62,6 +66,10 @@ sealed interface Change {
 
     @Serializable
     data class DeleteTask(val id: Long, val after: Long = 0) : Change
+
+    /** Start or stop the task's timer (the server keeps one running at a time). */
+    @Serializable
+    data class Timer(val id: Long, val start: Boolean) : Change
 
     @Serializable
     data class CreateProject(val tempId: Long, val name: String, val color: String) : Change

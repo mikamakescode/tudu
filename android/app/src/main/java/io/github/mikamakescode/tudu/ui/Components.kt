@@ -70,7 +70,7 @@ fun Highlighted(text: String, style: TextStyle = Type.title) {
         text,
         style = style,
         color = paper.text,
-        modifier = Modifier.drawBehind {
+        modifier = if (paper.analogue) Modifier else Modifier.drawBehind {
             val top = size.height * 0.48f
             drawRect(paper.hl.copy(alpha = if (paper.dark) 0.32f else 1f), Offset(-6.dp.toPx(), top), size.copy(width = size.width + 12.dp.toPx(), height = size.height * 0.42f))
         },
