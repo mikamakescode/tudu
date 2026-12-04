@@ -126,9 +126,10 @@ fun QuickAddSheet(onAdd: (String, java.time.LocalDate?) -> Unit, onClose: () -> 
         ) {
             Text("Add a task", style = Type.heading, color = paper.text)
             Spacer(Modifier.height(10.dp))
-            Box(
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
                 Modifier
-                    .fillMaxWidth()
+                    .weight(1f)
                     .heightIn(min = 48.dp)
                     .background(paper.bg, RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -144,11 +145,12 @@ fun QuickAddSheet(onAdd: (String, java.time.LocalDate?) -> Unit, onClose: () -> 
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
+                Spacer(Modifier.width(8.dp))
+                PaperButton(icon = Icons.Outlined.Add, contentDescription = "Add", selected = text.isNotBlank()) { submit() }
+            }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AddTo.entries.forEach { PaperButton(it.label, selected = to == it) { to = it } }
-                Spacer(Modifier.weight(1f))
-                PaperButton("Add", icon = Icons.Outlined.Add, selected = text.isNotBlank()) { submit() }
             }
             Spacer(Modifier.width(1.dp))
         }

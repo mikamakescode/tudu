@@ -190,7 +190,7 @@ object Midnight {
 }
 
 @Composable
-fun TodayContent(list: TodayList, loggedIn: Boolean) {
+fun TodayContent(list: TodayList, loggedIn: Boolean, scrolling: Boolean = true) {
     val context = LocalContext.current
     val open = actionStartActivity(Intent(context, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     val bg = if (Build.VERSION.SDK_INT >= 31) {
@@ -249,21 +249,34 @@ fun TodayContent(list: TodayList, loggedIn: Boolean) {
             return@Column
         }
 
+        if (!scrolling) {
+            // Screenshots can't draw Android's scrolling lists, so they get a plain column.
+            Column(GlanceModifier.fillMaxSize()) {
+                list.events.forEach { EventLine(it, list.day) }
+                (list.overdue + list.todo).forEach { TaskLine(it, overdue = it in list.overdue) }
+                if (list.done.isNotEmpty()) DoneHead()
+                list.done.forEach { TaskLine(it, overdue = false) }
+            }
+            return@Column
+        }
         LazyColumn(GlanceModifier.fillMaxSize()) {
             items(list.events, itemId = { (it.id.hashCode().toLong() and 0xFFFFFFFFL) or (1L shl 40) }) { e -> EventLine(e, list.day) }
             items(list.overdue + list.todo, itemId = { it.id }) { t -> TaskLine(t, overdue = t in list.overdue) }
             if (list.done.isNotEmpty()) {
-                item(itemId = 1L shl 42) {
-                    Text(
-                        "Done",
-                        style = TextStyle(color = W.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                        modifier = GlanceModifier.padding(top = 8.dp, bottom = 2.dp),
-                    )
-                }
+                item(itemId = 1L shl 42) { DoneHead() }
                 items(list.done, itemId = { it.id + (1L shl 41) }) { t -> TaskLine(t, overdue = false) }
             }
         }
     }
+}
+
+@Composable
+private fun DoneHead() {
+    Text(
+        "Done",
+        style = TextStyle(color = W.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold),
+        modifier = GlanceModifier.padding(top = 8.dp, bottom = 2.dp),
+    )
 }
 
 @Composable

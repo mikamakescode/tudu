@@ -11,7 +11,11 @@ import androidx.glance.appwidget.compose
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.ui.TuduTheme
-import io.github.mikamakescode.tudu.widget.TodayWidget
+import androidx.glance.GlanceId
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.provideContent
+import io.github.mikamakescode.tudu.widget.TodayContent
+import io.github.mikamakescode.tudu.widget.TodayList
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +24,14 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+/** The real widget's content, with a plain column instead of a scrolling list. */
+class ShotWidget : GlanceAppWidget() {
+    override suspend fun provideGlance(context: android.content.Context, id: GlanceId) {
+        val list = TodayList.of(Tudu.store.data.value, Tudu.calendar.state.value, true, emptySet())
+        provideContent { TodayContent(list, loggedIn = true, scrolling = false) }
+    }
+}
 
 /** Pictures of the home-screen widget and the quick add sheet, with the same sample day. */
 @RunWith(RobolectricTestRunner::class)
@@ -36,7 +48,7 @@ class WidgetShotTest {
         seed()
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val d = activity.resources.displayMetrics.density
-        val views = TodayWidget().compose(activity, size = DpSize(340.dp, 380.dp))
+        val views = ShotWidget().compose(activity, size = DpSize(340.dp, 380.dp))
         // A plain "wallpaper" behind it, like a home screen.
         val wall = FrameLayout(activity).apply {
             setBackgroundColor(if (name.contains("dark")) 0xFF2B3440.toInt() else 0xFF9DB4A0.toInt())
