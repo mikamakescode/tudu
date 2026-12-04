@@ -153,7 +153,6 @@ private fun isoReminder(date: LocalDate, time: LocalTime): String =
 /**
  * Everything about a task on one sheet. Changes are saved when the sheet closes.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 /** "4:05" or "1:02:30". */
 fun clock(sec: Long): String {
     val h = sec / 3600
@@ -162,6 +161,7 @@ fun clock(sec: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskEditor(
     task: Task,
