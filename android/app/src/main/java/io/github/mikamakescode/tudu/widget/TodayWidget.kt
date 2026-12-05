@@ -66,7 +66,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** The paper colours, light and dark, as the widget needs them. */
-private object W {
+internal object W {
     val paper = ColorProvider(Color(0xFFFFFDF8), Color(0xFF1A202C))
     val ink = ColorProvider(Color(0xFF23324A), Color(0xFFE9E4D8))
     val muted = ColorProvider(Color(0xFF7D7766), Color(0xFF9A9A9A))
@@ -127,6 +127,8 @@ class TodayWidget : GlanceAppWidget() {
         /** Redraw every TUDU widget on the home screen. */
         suspend fun refresh(context: Context) {
             runCatching { TodayWidget().updateAll(context) }
+            runCatching { CalendarWidget().updateAll(context) }
+            runCatching { ProjectsWidget().updateAll(context) }
             Midnight.schedule(context)
         }
     }
@@ -162,7 +164,7 @@ class TickAction : ActionCallback {
         // The app may not be running, so let Android send it once there's a connection.
         SyncWork.whenOnline(context, 1500)
         Reminders.reschedule(context, Tudu.store.data.value.tasks)
-        TodayWidget().updateAll(context)
+        TodayWidget.refresh(context)
     }
 
     companion object {
@@ -193,12 +195,8 @@ object Midnight {
 fun TodayContent(list: TodayList, loggedIn: Boolean, scrolling: Boolean = true) {
     val context = LocalContext.current
     val open = actionStartActivity(Intent(context, MainActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    val bg = if (Build.VERSION.SDK_INT >= 31) {
-        GlanceModifier.background(W.paper).cornerRadius(20.dp)
-    } else GlanceModifier.background(ImageProvider(R.drawable.widget_bg))
-
     Column(
-        bg.appWidgetBackground().fillMaxSize().padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 6.dp),
+        cardBackground().fillMaxSize().padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 6.dp),
     ) {
         // Header: "Friday" in the planner's serif, the date and what's left beside it.
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -270,8 +268,13 @@ fun TodayContent(list: TodayList, loggedIn: Boolean, scrolling: Boolean = true) 
     }
 }
 
+/** The paper card every TUDU widget sits on. */
+internal fun cardBackground(): GlanceModifier = (if (Build.VERSION.SDK_INT >= 31) {
+    GlanceModifier.background(W.paper).cornerRadius(20.dp)
+} else GlanceModifier.background(ImageProvider(R.drawable.widget_bg))).appWidgetBackground()
+
 @Composable
-private fun DoneHead() {
+internal fun DoneHead() {
     Text(
         "Done",
         style = TextStyle(color = W.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold),
@@ -280,7 +283,7 @@ private fun DoneHead() {
 }
 
 /** Just the start ("9:00", "All day", "until 11:00") so it fits beside the title. */
-private fun shortTime(e: CalEvent, day: LocalDate): String {
+internal fun shortTime(e: CalEvent, day: LocalDate): String {
     if (e.all_day) return "All day"
     val (first, last) = e.days()
     return when {
@@ -291,7 +294,7 @@ private fun shortTime(e: CalEvent, day: LocalDate): String {
 }
 
 @Composable
-private fun EventLine(e: CalEvent, day: LocalDate) {
+internal fun EventLine(e: CalEvent, day: LocalDate) {
     val context = LocalContext.current
     val color = runCatching { Color(android.graphics.Color.parseColor(e.color)) }.getOrDefault(Color(0xFF3B7FC4))
     Row(
@@ -317,7 +320,15 @@ private fun EventLine(e: CalEvent, day: LocalDate) {
 }
 
 @Composable
-private fun TaskLine(t: Task, overdue: Boolean) {
+internal fun TaskLine(
+    t: Task,
+    overdue: Boolean,
+    side: String? = when {
+        overdue -> Dates.parse(t.due_date)?.let { Dates.relative(it) }
+        !t.done -> Dates.time(t.due_time)
+        else -> null
+    },
+) {
     val context = LocalContext.current
     Row(GlanceModifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -343,11 +354,6 @@ private fun TaskLine(t: Task, overdue: Boolean) {
             modifier = GlanceModifier.defaultWeight().clickable(openTask),
             maxLines = 1,
         )
-        val side = when {
-            overdue -> Dates.parse(t.due_date)?.let { Dates.relative(it) }
-            !t.done -> Dates.time(t.due_time)
-            else -> null
-        }
         if (side != null) {
             Text(
                 side,

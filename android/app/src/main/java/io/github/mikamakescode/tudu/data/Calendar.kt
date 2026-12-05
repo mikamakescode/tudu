@@ -182,7 +182,19 @@ class CalendarRepo(private val file: File, private val api: Api) {
     suspend fun refresh() {
         checkStatus()
         val s = _state.value
-        if (s.from != null && s.to != null) loadRange(s.from, s.to) else ensure(Dates.today(), true)
+        if (s.from == null || s.to == null) {
+            ensure(Dates.today(), true)
+            return
+        }
+        // The widgets look two weeks ahead, so keep that loaded even when the app isn't opened for a while.
+        val today = Dates.today()
+        if (today >= s.from && today.plusWeeks(3) <= s.to) {
+            loadRange(s.from, s.to)
+            return
+        }
+        val from = minOf(s.from, Dates.weekStart(today).minusWeeks(2))
+        val to = maxOf(s.to, Dates.weekStart(today).plusWeeks(6))
+        if (java.time.temporal.ChronoUnit.DAYS.between(from, to) > 200) ensure(today, true) else loadRange(from, to)
     }
 
     private suspend fun loadRange(from: LocalDate, to: LocalDate) = lock.withLock {
