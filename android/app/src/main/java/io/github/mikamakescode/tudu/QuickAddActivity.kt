@@ -69,6 +69,9 @@ class QuickAddActivity : ComponentActivity() {
             finish()
             return
         }
+        // From the Projects widget: the task goes into that project.
+        val projectId = intent.getLongExtra(EXTRA_PROJECT, 0L).takeIf { it != 0L }
+        val project = projectId?.let { id -> Tudu.store.data.value.projects.find { it.id == id } }
         setContent {
             val mode by Tudu.prefs.theme.collectAsState()
             val hl by Tudu.prefs.highlighter.collectAsState()
@@ -77,24 +80,36 @@ class QuickAddActivity : ComponentActivity() {
                     onAdd = { text, day ->
                         val actions = Actions(this)
                         val lines = splitLines(text)
-                        lines.forEach { actions.quickAdd(it, day) }
+                        lines.forEach { actions.quickAdd(it, day, project?.id) }
                         Toast.makeText(this, if (lines.size == 1) "Added" else "Added ${lines.size} tasks", Toast.LENGTH_SHORT).show()
                         finish()
                     },
                     onClose = ::finish,
+                    project = project?.name,
                 )
             }
         }
+    }
+
+    companion object {
+        /** Add the task to this project (from the Projects widget). */
+        const val EXTRA_PROJECT = "project"
     }
 }
 
 enum class AddTo(val label: String) { Today("Today"), Tomorrow("Tomorrow"), Inbox("Inbox") }
 
 @Composable
-fun QuickAddSheet(onAdd: (String, java.time.LocalDate?) -> Unit, onClose: () -> Unit, autoFocus: Boolean = true) {
+fun QuickAddSheet(
+    onAdd: (String, java.time.LocalDate?) -> Unit,
+    onClose: () -> Unit,
+    autoFocus: Boolean = true,
+    /** Adding to a project: no date unless one is picked, and the title says where it goes. */
+    project: String? = null,
+) {
     val paper = LocalPaper.current
     var text by rememberSaveable { mutableStateOf("") }
-    var to by rememberSaveable { mutableStateOf(AddTo.Today) }
+    var to by rememberSaveable { mutableStateOf(if (project != null) AddTo.Inbox else AddTo.Today) }
     val focus = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     fun submit() {
@@ -124,7 +139,7 @@ fun QuickAddSheet(onAdd: (String, java.time.LocalDate?) -> Unit, onClose: () -> 
                 .imePadding()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            Text("Add a task", style = Type.heading, color = paper.text)
+            Text(if (project != null) "Add to $project" else "Add a task", style = Type.heading, color = paper.text)
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -150,7 +165,10 @@ fun QuickAddSheet(onAdd: (String, java.time.LocalDate?) -> Unit, onClose: () -> 
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AddTo.entries.forEach { PaperButton(it.label, selected = to == it) { to = it } }
+                AddTo.entries.forEach {
+                    val label = if (it == AddTo.Inbox && project != null) "No date" else it.label
+                    PaperButton(label, selected = to == it) { to = it }
+                }
             }
             Spacer(Modifier.width(1.dp))
         }

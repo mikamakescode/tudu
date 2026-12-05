@@ -85,6 +85,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-process:2.9.2")
     implementation("androidx.work:work-runtime-ktx:2.10.3")
     implementation("androidx.glance:glance-appwidget:1.2.0")
+    // Which project each Projects widget shows.
+    implementation("androidx.datastore:datastore-preferences:1.1.7")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")

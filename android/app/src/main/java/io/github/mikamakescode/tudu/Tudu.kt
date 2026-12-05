@@ -111,10 +111,10 @@ class TuduApp : Application() {
                 .collect { Reminders.reschedule(this@TuduApp, Tudu.store.data.value.tasks) }
         }
 
-        // Keep the home-screen widget in step with tasks and appointments.
+        // Keep the home-screen widgets in step with tasks and appointments.
         Tudu.scope.launch {
             kotlinx.coroutines.flow.combine(
-                Tudu.store.data.map { it.tasks }, Tudu.calendar.state.map { it.events },
+                Tudu.store.data.map { it.tasks to it.projects }, Tudu.calendar.state.map { it.events to it.status.configured },
                 Tudu.prefs.showAppointments, Tudu.prefs.hiddenCalendars, Tudu.prefs.tokenFlow,
             ) { a, b, c, d, e -> listOf(a, b, c, d, e) }
                 .distinctUntilChanged()

@@ -2,6 +2,10 @@
     <string name="app_name">TUDU</string>
     <string name="widget_today">Today</string>
     <string name="widget_today_description">Today\'s appointments and tasks. Tick tasks off right on your home screen.</string>
+    <string name="widget_calendar">Calendar</string>
+    <string name="widget_calendar_description">This month and your appointments for the next two weeks. Make it taller to see the month.</string>
+    <string name="widget_projects">Projects</string>
+    <string name="widget_projects_description">A project and its tasks, or all of them. Flip between projects with the arrows and tick tasks off.</string>
     <string name="quick_add">Add a task</string>
     <string name="quick_add_short">Add task</string>
     <string name="open_today">Today</string>

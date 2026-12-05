@@ -60,6 +60,32 @@
                 android:resource="@xml/today_widget" />
         </receiver>
 
+        <!-- This month and what's coming up. -->
+        <receiver
+            android:name=".widget.CalendarWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_calendar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/calendar_widget" />
+        </receiver>
+
+        <!-- A project and its tasks. -->
+        <receiver
+            android:name=".widget.ProjectsWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_projects">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/projects_widget" />
+        </receiver>
+
         <!-- "Add task" in the quick settings panel. -->
         <service
             android:name=".QuickAddTile"
