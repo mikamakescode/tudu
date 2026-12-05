@@ -86,12 +86,3 @@ jobs:
         working-directory: .
         run: gh release upload "$GITHUB_REF_NAME" out/*.apk --clobber
 
-      # TEMPORARY while the widgets are being built: print the widget screenshots into the log.
-      - name: Widget screenshots in the log (temporary)
-        if: always() && startsWith(github.ref_name, 'claude/')
-        working-directory: android/app/build/screenshots
-        run: |
-          for f in *widget*.png quick-add-project.png; do
-            [ -f "$f" ] || continue
-            echo "=====BEGIN $f"; base64 -w 0 "$f"; echo; echo "=====END $f"
-          done
