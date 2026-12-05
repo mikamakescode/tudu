@@ -1,4 +1,14 @@
-import type { CalEvent, CalEventInput, CalendarStatus, Label, Project, Task, TaskInput } from './types'
+import type {
+  Account,
+  CalEvent,
+  CalEventInput,
+  CalendarSettings,
+  CalendarStatus,
+  Label,
+  Project,
+  Task,
+  TaskInput,
+} from './types'
 import { today } from './dates'
 
 const TOKEN_KEY = 'tudu.token'
@@ -62,9 +72,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (res.status === 204 ? undefined : await res.json()) as T
 }
 
-export async function login(password: string, server: string): Promise<void> {
+const USERNAME_KEY = 'tudu.username'
+
+/** The user name last used on this device, to fill in the login form. */
+export function lastUsername(): string {
+  return read(USERNAME_KEY)
+}
+
+export async function login(username: string, password: string, server: string): Promise<void> {
   write(SERVER_KEY, server.trim())
-  const { token } = await request<{ token: string }>('POST', '/login', { password })
+  const { token } = await request<{ token: string }>('POST', '/login', { username: username.trim(), password })
+  write(USERNAME_KEY, username.trim())
   write(TOKEN_KEY, token)
 }
 
@@ -96,6 +114,16 @@ export const api = {
   pushSubscribe: (sub: PushSubscriptionJSON) => request<void>('POST', '/push/subscribe', sub),
   pushUnsubscribe: (endpoint: string) => request<void>('POST', '/push/unsubscribe', { endpoint }),
   pushTest: (endpoint: string) => request<void>('POST', '/push/test', { endpoint }),
+  me: () => request<Account>('GET', '/me'),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>('POST', '/me/password', { current_password, new_password }),
+  users: () => request<Account[]>('GET', '/users'),
+  createUser: (u: { username: string; password: string; is_admin: boolean }) => request<Account>('POST', '/users', u),
+  updateUser: (id: number, u: { password?: string; is_admin?: boolean }) => request<Account>('PATCH', `/users/${id}`, u),
+  deleteUser: (id: number) => request<void>('DELETE', `/users/${id}`),
+  calendarSettings: () => request<CalendarSettings>('GET', '/calendar/settings'),
+  saveCalendarSettings: (c: { url: string; username: string; password?: string; calendars: string }) =>
+    request<CalendarSettings>('PUT', '/calendar/settings', c),
   calendarStatus: () => request<CalendarStatus>('GET', '/calendar'),
   events: (start: string, end: string) =>
     request<CalEvent[]>('GET', `/calendar/events?start=${start}&end=${end}`),

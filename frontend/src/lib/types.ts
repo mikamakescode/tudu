@@ -71,6 +71,24 @@ export interface CalendarInfo {
   writable: boolean
 }
 
+export interface Account {
+  id: number
+  username: string
+  is_admin: boolean
+  /** The first account: always an admin, can't be deleted. */
+  is_owner: boolean
+  created_at: string
+}
+
+export interface CalendarSettings {
+  url: string
+  username: string
+  has_password: boolean
+  calendars: string
+  /** The calendar comes from the server's .env file. */
+  from_server: boolean
+}
+
 export interface CalendarStatus {
   configured: boolean
   calendars: CalendarInfo[]
