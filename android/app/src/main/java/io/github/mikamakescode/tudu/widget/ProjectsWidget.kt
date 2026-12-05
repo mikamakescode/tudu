@@ -148,7 +148,7 @@ class ShowProjectAction : ActionCallback {
 
 private fun show(id: Long): Action = actionRunCallback<ShowProjectAction>(actionParametersOf(ShowProjectAction.PROJECT to id))
 
-private fun colorOf(p: Project): ColorProvider {
+private fun colorOf(p: Project) = run {
     val c = runCatching { Color(android.graphics.Color.parseColor(p.color)) }.getOrDefault(Color(0xFF6366F1))
     return ColorProvider(c, c)
 }
