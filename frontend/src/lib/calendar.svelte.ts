@@ -122,6 +122,16 @@ class CalendarStore {
     return this.hidden.length ? list.filter((e) => !this.hidden.includes(e.calendar_url)) : list
   }
 
+  /** Forget everything loaded, after logging out or changing the calendar login. */
+  reset() {
+    this.configured = false
+    this.checked = false
+    this.calendars = []
+    this.error = ''
+    this.byDay = {}
+    this.ranges = []
+  }
+
   async checkStatus() {
     try {
       const s = await api.calendarStatus()

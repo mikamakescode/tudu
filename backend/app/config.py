@@ -7,7 +7,10 @@ class Settings:
 
     def __init__(self) -> None:
         self.data_dir = Path(os.environ.get("TUDU_DATA_DIR", "./data"))
+        # Only used once: the first time TUDU starts with accounts, this password becomes
+        # the first account (an admin). After that, passwords are changed in the app.
         self.password = os.environ.get("TUDU_PASSWORD", "")
+        self.admin_username = os.environ.get("TUDU_ADMIN_USERNAME", "admin")
         self.static_dir = Path(os.environ.get("TUDU_STATIC_DIR", "../frontend/dist"))
         # Contact sent to browser push services with each reminder, as they require one.
         self.push_contact = os.environ.get("TUDU_PUSH_CONTACT", "https://github.com/mikamakescode/tudu")

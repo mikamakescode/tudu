@@ -69,12 +69,15 @@ class Api(private val server: () -> String, private val token: () -> String) {
         null
     }
 
-    suspend fun login(password: String): String {
-        val body = buildJsonObject { put("password", password) }
+    suspend fun login(username: String, password: String): String {
+        val body = buildJsonObject {
+            put("username", username)
+            put("password", password)
+        }
         val text = try {
             call("POST", "/login", body, auth = false)
         } catch (e: ServerException) {
-            if (e.code == 401) throw AuthException("Wrong password") else throw e
+            if (e.code == 401) throw AuthException("Wrong user name or password") else throw e
         }
         return json.decodeFromString<JsonObject>(text)["token"]!!.jsonPrimitive.content
     }

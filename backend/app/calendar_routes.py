@@ -3,26 +3,79 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
+from sqlmodel import Session
+
 from .auth import require_auth
 from .calendar import CalDAVClient, CalendarError, EventInput
 from .config import settings
+from .db import get_session
+from .models import CalendarSettings, CalendarSettingsRead, User
 
 calendar_api = APIRouter(prefix="/api/calendar", dependencies=[Depends(require_auth)])
 
-_client: CalDAVClient | None = None
-_client_key: tuple | None = None
+# One client per calendar login, so their caches are kept between requests.
+_clients: dict[tuple, CalDAVClient] = {}
 
 
-def get_calendar() -> CalDAVClient | None:
-    """The shared CalDAV client, or None when no calendar is set up."""
-    global _client, _client_key
-    if not (settings.caldav_url and settings.caldav_user and settings.caldav_password):
+def _split(names: str) -> list[str]:
+    return [c.strip() for c in names.split(",") if c.strip()]
+
+
+def calendar_config(user: User) -> tuple[str, str, str, list[str], bool] | None:
+    """(address, user, password, calendar names, from .env) for this person, or None."""
+    if user.caldav_url and user.caldav_user and user.caldav_password:
+        return user.caldav_url, user.caldav_user, user.caldav_password, _split(user.caldav_calendars), False
+    if user.is_owner and settings.caldav_url and settings.caldav_user and settings.caldav_password:
+        return settings.caldav_url, settings.caldav_user, settings.caldav_password, settings.caldav_calendars, True
+    return None
+
+
+def get_calendar(user: User = Depends(require_auth)) -> CalDAVClient | None:
+    """This person's CalDAV client, or None when they have no calendar set up."""
+    cfg = calendar_config(user)
+    if cfg is None:
         return None
-    key = (settings.caldav_url, settings.caldav_user, settings.caldav_password, tuple(settings.caldav_calendars))
-    if _client is None or _client_key != key:
-        _client = CalDAVClient(settings.caldav_url, settings.caldav_user, settings.caldav_password, settings.caldav_calendars)
-        _client_key = key
-    return _client
+    url, name, password, names, _ = cfg
+    key = (url, name, password, tuple(names))
+    if key not in _clients:
+        _clients[key] = CalDAVClient(url, name, password, names)
+    return _clients[key]
+
+
+def _settings_read(user: User) -> CalendarSettingsRead:
+    cfg = calendar_config(user)
+    from_server = cfg is not None and cfg[4]
+    if from_server:
+        return CalendarSettingsRead(
+            url=settings.caldav_url, username=settings.caldav_user, has_password=True,
+            calendars=", ".join(settings.caldav_calendars), from_server=True,
+        )
+    return CalendarSettingsRead(
+        url=user.caldav_url, username=user.caldav_user, has_password=bool(user.caldav_password),
+        calendars=user.caldav_calendars, from_server=False,
+    )
+
+
+@calendar_api.get("/settings", response_model=CalendarSettingsRead)
+def get_settings(user: User = Depends(require_auth)):
+    return _settings_read(user)
+
+
+@calendar_api.put("/settings", response_model=CalendarSettingsRead)
+def put_settings(body: CalendarSettings, user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    """Set this person's own calendar. Send an empty address to remove it."""
+    user = session.get(User, user.id)
+    user.caldav_url = body.url.strip()
+    user.caldav_user = body.username.strip()
+    user.caldav_calendars = ", ".join(_split(body.calendars))
+    if body.password is not None:
+        user.caldav_password = body.password
+    if not user.caldav_url:
+        user.caldav_user = user.caldav_password = user.caldav_calendars = ""
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return _settings_read(user)
 
 
 def _need(cal: CalDAVClient | None) -> CalDAVClient:

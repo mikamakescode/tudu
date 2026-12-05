@@ -73,8 +73,10 @@ def send(session: Session, sub: PushSubscription, payload: dict) -> bool:
     return False
 
 
-def send_all(session: Session, payload: dict) -> None:
-    for sub in list(session.exec(select(PushSubscription))):
+def send_to(session: Session, user_id: int | None, payload: dict) -> None:
+    """Send to every device of one person."""
+    subs = session.exec(select(PushSubscription).where(PushSubscription.user_id == user_id))
+    for sub in list(subs):
         send(session, sub, payload)
 
 
@@ -102,7 +104,7 @@ def check_once() -> None:
             if t - as_utc(task.remind_at) > MAX_LATE:
                 continue
             body = f"Due {task.due_time}" if task.due_time else "Reminder"
-            send_all(session, {"title": task.title, "body": body, "tag": f"task-{task.id}", "task": task.id})
+            send_to(session, task.user_id, {"title": task.title, "body": body, "tag": f"task-{task.id}", "task": task.id})
 
         running = session.exec(
             select(Task).where(
@@ -117,8 +119,9 @@ def check_once() -> None:
                 task.timer_alerted = True
                 session.add(task)
                 session.commit()
-                send_all(
+                send_to(
                     session,
+                    task.user_id,
                     {
                         "title": f"Time's up: {task.title}",
                         "body": f"You planned {_fmt(task.duration_min)}. The timer keeps counting.",

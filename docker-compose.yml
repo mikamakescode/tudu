@@ -8,7 +8,9 @@ services:
       - "${TUDU_PORT:-8636}:8000"
     environment:
       # Set this in a .env file next to this one: TUDU_PASSWORD=something-long
+      # It becomes the password of the first account (user name: admin) on the first start.
       TUDU_PASSWORD: ${TUDU_PASSWORD:?Set TUDU_PASSWORD in .env}
+      TUDU_ADMIN_USERNAME: ${TUDU_ADMIN_USERNAME:-admin}
       # Optional: your Nextcloud calendar (see README, "Connect your Nextcloud calendar").
       TUDU_CALDAV_URL: ${TUDU_CALDAV_URL:-}
       TUDU_CALDAV_USER: ${TUDU_CALDAV_USER:-}

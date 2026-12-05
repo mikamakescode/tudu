@@ -29,6 +29,10 @@ def init_engine(url: str | None = None):
         cur.close()
 
     upgrade(engine)
+    from .auth import bootstrap
+
+    with Session(engine) as session:
+        bootstrap(session)
     return engine
 
 
@@ -59,6 +63,11 @@ def upgrade(engine: Engine) -> None:
             log.info("Database upgrade: %s", sql)
             conn.execute(text(sql))
     SQLModel.metadata.create_all(engine)
+    # create_all only indexes new tables; index columns added to old ones too.
+    with engine.begin() as conn:
+        for table_name, col in missing:
+            if col.index:
+                conn.execute(text(f'CREATE INDEX IF NOT EXISTS "ix_{table_name}_{col.name}" ON "{table_name}" ("{col.name}")'))
 
 
 def _default_sql(col) -> str | None:

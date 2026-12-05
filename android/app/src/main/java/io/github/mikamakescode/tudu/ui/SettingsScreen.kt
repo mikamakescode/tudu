@@ -149,7 +149,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
             val remind by Tudu.prefs.eventRemind.collectAsState()
             Group("Calendar") {
                 if (!cal.status.configured) {
-                    Text("No calendar is connected on the server yet.", style = Type.body, color = paper.text)
+                    Text("No calendar is connected yet. Connect your Nextcloud calendar under Settings in TUDU on the web.", style = Type.body, color = paper.text)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Show appointments in Today and Week", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
@@ -187,8 +187,10 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
             }
         }
         item("account") {
-            Group("Server") {
-                Text(Tudu.prefs.server, style = Type.body, color = paper.text)
+            Group("Account") {
+                val who = Tudu.prefs.username
+                Text(if (who.isNotEmpty()) "Logged in as $who" else "Logged in", style = Type.body, color = paper.text)
+                Text(Tudu.prefs.server, style = Type.small, color = paper.muted)
                 if (data.outbox.isNotEmpty()) Text("Logging out now loses the changes that haven't been sent yet.", style = Type.small, color = paper.danger)
                 OutlinedButton(onClick = {
                     scope.launch {

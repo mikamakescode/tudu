@@ -4,9 +4,26 @@
   import { theme, HIGHLIGHTERS, MODES } from '../lib/theme.svelte'
   import { push } from '../lib/push.svelte'
   import { calendar } from '../lib/calendar.svelte'
+  import { api } from '../lib/api'
+  import type { Account as Me } from '../lib/types'
+  import Account from '../lib/settings/Account.svelte'
+  import CalendarSetup from '../lib/settings/CalendarSetup.svelte'
+  import People from '../lib/settings/People.svelte'
+  import { onMount } from 'svelte'
+
+  let me = $state<Me | null>(null)
+  onMount(async () => {
+    try {
+      me = await api.me()
+    } catch {
+      /* offline: the account box just leaves out the name */
+    }
+  })
 
   async function doLogout() {
+    if (push.state === 'on') await push.disable().catch(() => {})
     await logout()
+    calendar.reset()
     store.loggedIn = false
     store.loaded = false
     store.tasks = []
@@ -18,6 +35,12 @@
 <header class="view-head">
   <h1>Settings</h1>
 </header>
+
+<Account {me} onlogout={doLogout} />
+
+{#if me?.is_admin}
+  <People {me} />
+{/if}
 
 <section class="block">
   <h2>Look</h2>
@@ -103,10 +126,7 @@
   {#if !calendar.checked}
     <p class="sub">Checking…</p>
   {:else if !calendar.configured}
-    <p class="sub">
-      Not connected. To see your Nextcloud calendar, add your Nextcloud address, user name and an app password to the
-      server's <code>.env</code> file (see the README).
-    </p>
+    <p class="sub">Not connected. Connect your Nextcloud calendar to see and add appointments in TUDU.</p>
   {:else if calendar.error}
     <p class="sub danger-text">{calendar.error}</p>
   {:else}
@@ -125,6 +145,7 @@
       </div>
     {/if}
   {/if}
+  <CalendarSetup />
   <label class="toggle">
     <input
       type="checkbox"
@@ -136,27 +157,23 @@
   <p class="sub">This only affects Today and Week, not the Calendar view. These choices are saved on this device.</p>
 </section>
 
-<section class="block">
-  <button class="ghost" onclick={doLogout}>Log out</button>
-</section>
-
 <style>
-  .block {
+  :global(.block) {
     max-width: 640px;
     padding: 18px 0;
     border-top: 1px solid var(--rule);
   }
-  h2 {
+  :global(.block h2) {
     font-family: var(--font-head);
     font-size: 19px;
     margin: 0;
   }
-  .row {
+  :global(.block .row) {
     display: flex;
     gap: 8px;
     margin-top: 12px;
   }
-  .msg {
+  :global(.block .msg) {
     color: var(--pen);
   }
   .pens {
@@ -179,10 +196,10 @@
     box-shadow: 0 0 0 1px var(--accent);
     font-weight: 600;
   }
-  .toggle input {
+  :global(.block .toggle input) {
     accent-color: var(--accent);
   }
-  .toggle {
+  :global(.block .toggle) {
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -260,5 +277,19 @@
     height: 10px;
     border-radius: 50%;
     flex: none;
+  }
+  :global(.block .form) {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 420px;
+    margin-top: 12px;
+  }
+  :global(.block .form label:not(.toggle)) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 600;
   }
 </style>

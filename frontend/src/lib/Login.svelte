@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { login, getServer } from './api'
+  import { login, getServer, lastUsername } from './api'
   import { store } from './store.svelte'
 
+  let username = $state(lastUsername())
   let password = $state('')
   let server = $state(getServer())
   let showServer = $state(!!getServer())
@@ -13,7 +14,7 @@
     busy = true
     error = ''
     try {
-      await login(password, showServer ? server : '')
+      await login(username, password, showServer ? server : '')
       store.loggedIn = true
       await store.refresh()
     } catch (err) {
@@ -35,6 +36,17 @@
         <input bind:value={server} placeholder="https://tudu.example.com" inputmode="url" autocomplete="url" />
       </label>
     {/if}
+    <label>
+      <span>User name</span>
+      <input
+        bind:value={username}
+        autocomplete="username"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        required
+      />
+    </label>
     <label>
       <span>Password</span>
       <input type="password" bind:value={password} autocomplete="current-password" required />
