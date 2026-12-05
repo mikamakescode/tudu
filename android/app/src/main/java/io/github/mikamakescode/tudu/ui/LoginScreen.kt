@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var server by rememberSaveable { mutableStateOf(Tudu.prefs.server.ifEmpty { "" }) }
+    var username by rememberSaveable { mutableStateOf(Tudu.prefs.username) }
     var password by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -66,17 +68,18 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
             val address = Api.normalizeServer(server)
             Tudu.prefs.server = address
             try {
-                val token = Tudu.api.login(password)
+                val token = Tudu.api.login(username.trim(), password)
                 // A different server or a fresh start: begin with a clean copy.
                 Tudu.store.clear()
                 Tudu.calendar.clear()
+                Tudu.prefs.username = username.trim()
                 Tudu.prefs.token = token
                 SyncWork.schedulePeriodic(context)
                 Tudu.syncNow(context)
                 Tudu.calendar.refresh()
                 onLoggedIn()
             } catch (e: AuthException) {
-                error = "That password didn't work."
+                error = "That user name or password didn't work."
             } catch (e: ServerException) {
                 error = if (e.code == 404) "TUDU isn't at that address. Check it and try again." else e.message
             } catch (e: IOException) {
@@ -115,6 +118,20 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
+                value = username,
+                onValueChange = { username = it.trim() },
+                label = { Text("User name") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Ascii,
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Next,
+                ),
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
                 label = { Text("Password") },
@@ -128,7 +145,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
             if (error != null) Text(error!!, color = paper.danger, style = Type.small, modifier = Modifier.fillMaxWidth())
             Button(
                 onClick = ::submit,
-                enabled = !busy && server.isNotBlank() && password.isNotEmpty(),
+                enabled = !busy && server.isNotBlank() && username.isNotBlank() && password.isNotEmpty(),
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = paper.accent, contentColor = paper.onAccent),
                 modifier = Modifier.fillMaxWidth().height(50.dp),

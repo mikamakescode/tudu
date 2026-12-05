@@ -26,6 +26,8 @@ app built from the same code will follow, published as GitHub releases for
   the home screen first.
 - Typing shortcuts when adding a task: `Dentist 14:30 45m #health`
 - Syncs across devices through your own server; light and dark mode
+- **Accounts** for everyone in the house: each person has their own tasks,
+  projects, labels, reminders and calendar. Admins add people in Settings.
 
 ## Run it with Docker
 
@@ -34,7 +36,8 @@ echo "TUDU_PASSWORD=pick-something-long" > .env
 docker compose up -d --build
 ```
 
-Open http://localhost:8636 and log in with that password. Set `TUDU_PORT` in
+Open http://localhost:8636 and log in with the user name `admin` and that
+password. Set `TUDU_PORT` in
 `.env` to use another host port. Your data lives in `./data/tudu.db` (SQLite),
 so back up that folder.
 
@@ -61,7 +64,31 @@ http:
 Everything (web app and `/api`) is served from the root of the host, so no path
 rewriting is needed.
 
+## Accounts
+
+The first time TUDU starts, `TUDU_PASSWORD` becomes the first account, called
+`admin` (set `TUDU_ADMIN_USERNAME` before the first start for another name).
+It is an admin. If you used TUDU before accounts existed, everything you had
+moves into this account, and phones and browsers that were logged in stay
+logged in.
+
+After that, passwords live in TUDU, not in `.env`: change yours under
+**Settings → Account**. Admins see **Settings → People**, where they add
+people, set a new password for someone who forgot theirs, make someone an
+admin, or delete an account with everything in it. There is no open sign-up.
+
+Locked out of the admin account? On the server, run:
+
+```sh
+docker compose exec tudu python -m app.reset_password admin
+```
+
 ## Connect your Nextcloud calendar
+
+Everyone connects their own calendar under **Settings → Calendar** in the web
+app: Nextcloud address, Nextcloud user name and an app password (step 1
+below). The steps below set a calendar in `.env` instead; that calendar is used
+by the first (admin) account only, until it connects one in Settings.
 
 TUDU can show your Nextcloud Calendar and save changes back to it. It talks to
 Nextcloud directly; appointments are never copied into TUDU's database.
@@ -120,7 +147,8 @@ npm run dev   # http://localhost:5173, proxies /api to the backend
 
 | Variable            | Default             | Meaning                                         |
 | ------------------- | ------------------- | ----------------------------------------------- |
-| `TUDU_PASSWORD`     | (none, required)    | Password to log in. Login is refused if unset.  |
+| `TUDU_PASSWORD`     | (none, required)    | Password of the first account, made on the first start. Later changes are ignored; change it in Settings. |
+| `TUDU_ADMIN_USERNAME` | `admin`           | User name of the first account.                 |
 | `TUDU_DATA_DIR`     | `./data`            | Where the SQLite database is stored.            |
 | `TUDU_STATIC_DIR`   | `../frontend/dist`  | Built web app to serve.                         |
 | `TUDU_CORS_ORIGINS` | (none)              | Extra origins allowed to call the API, comma separated. |

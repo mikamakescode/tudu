@@ -45,7 +45,7 @@ GitHub releases and tells you when there's an update.
    **Add**.
 4. Tap **Install**. Android asks once more if Obtainium may install apps:
    allow it, then tap **Install** again.
-5. Open TUDU. Type your TUDU address (for example `tudu.tdgs.org`) and your
+5. Open TUDU. Type your TUDU address (for example `tudu.tdgs.org`), your user name and
    password, and tap **Log in**.
 6. To get reminders, open **Settings** (the cog at the top right) and tap
    **Turn on reminders**.

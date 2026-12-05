@@ -30,6 +30,11 @@ class Prefs(context: Context) {
         get() = sp.getString("server", "") ?: ""
         set(v) = sp.edit().putString("server", v).apply()
 
+    /** The user name last logged in with, to fill in the login form and show in Settings. */
+    var username: String
+        get() = sp.getString("username", "") ?: ""
+        set(v) = sp.edit().putString("username", v).apply()
+
     private val _token = MutableStateFlow(sp.getString("token", "") ?: "")
     val tokenFlow: StateFlow<String> = _token.asStateFlow()
     var token: String
