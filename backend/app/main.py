@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import db, push
 from .config import settings
+from .accounts import accounts, admin
 from .calendar_routes import calendar_api
 from .routes import api, public
 
@@ -24,7 +25,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
             with suppress(asyncio.CancelledError):
                 await checker
 
-    app = FastAPI(title="TUDU", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="TUDU", version="1.4.0", lifespan=lifespan)
 
     if settings.cors_origins:
         app.add_middleware(
@@ -37,6 +38,8 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(public)
     app.include_router(api)
     app.include_router(calendar_api)
+    app.include_router(accounts)
+    app.include_router(admin)
 
     # Serve the built frontend (a single-page app) if it exists.
     static = settings.static_dir

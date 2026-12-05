@@ -4,10 +4,11 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, 
 from sqlalchemy import delete, func
 from sqlmodel import Session, col, select
 
-from .auth import check_password, new_token, require_auth
+from .auth import authenticate, new_token, require_auth, require_token
 from .db import get_session
 from .models import (
     AuthToken,
+    User,
     Label,
     LabelCreate,
     LabelRead,
@@ -40,9 +41,10 @@ api = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
 
 @public.post("/login", response_model=LoginResponse)
 def login(body: LoginRequest, session: Session = Depends(get_session)):
-    if not check_password(body.password):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong password")
-    return LoginResponse(token=new_token(session))
+    user = authenticate(session, body.username, body.password)
+    if user is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong user name or password")
+    return LoginResponse(token=new_token(session, user))
 
 
 @public.get("/health")
@@ -51,7 +53,7 @@ def health():
 
 
 @api.post("/logout", status_code=204)
-def logout(token: AuthToken = Depends(require_auth), session: Session = Depends(get_session)):
+def logout(token: AuthToken = Depends(require_token), session: Session = Depends(get_session)):
     row = session.get(AuthToken, token.token)
     if row:
         session.delete(row)
@@ -71,37 +73,37 @@ def _project_read(session: Session, project: Project) -> ProjectRead:
 
 
 @api.get("/projects", response_model=list[ProjectRead])
-def list_projects(include_archived: bool = False, session: Session = Depends(get_session)):
-    q = select(Project).order_by(col(Project.created_at))
+def list_projects(include_archived: bool = False, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    q = select(Project).where(Project.user_id == user.id).order_by(col(Project.created_at))
     if not include_archived:
         q = q.where(Project.archived == False)  # noqa: E712
     return [_project_read(session, p) for p in session.exec(q)]
 
 
 @api.post("/projects", response_model=ProjectRead, status_code=201)
-def create_project(body: ProjectCreate, session: Session = Depends(get_session)):
-    project = Project.model_validate(body)
+def create_project(body: ProjectCreate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    project = Project.model_validate(body, update={"user_id": user.id})
     session.add(project)
     session.commit()
     session.refresh(project)
     return _project_read(session, project)
 
 
-def _get_project(session: Session, project_id: int) -> Project:
+def _get_project(session: Session, user: User, project_id: int) -> Project:
     project = session.get(Project, project_id)
-    if project is None:
+    if project is None or project.user_id != user.id:
         raise HTTPException(404, "Project not found")
     return project
 
 
 @api.get("/projects/{project_id}", response_model=ProjectRead)
-def get_project(project_id: int, session: Session = Depends(get_session)):
-    return _project_read(session, _get_project(session, project_id))
+def get_project(project_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    return _project_read(session, _get_project(session, user, project_id))
 
 
 @api.patch("/projects/{project_id}", response_model=ProjectRead)
-def update_project(project_id: int, body: ProjectUpdate, session: Session = Depends(get_session)):
-    project = _get_project(session, project_id)
+def update_project(project_id: int, body: ProjectUpdate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    project = _get_project(session, user, project_id)
     project.sqlmodel_update(body.model_dump(exclude_unset=True))
     project.updated_at = utcnow()
     session.add(project)
@@ -111,9 +113,9 @@ def update_project(project_id: int, body: ProjectUpdate, session: Session = Depe
 
 
 @api.delete("/projects/{project_id}", status_code=204)
-def delete_project(project_id: int, session: Session = Depends(get_session)):
+def delete_project(project_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Deletes the project. Its tasks are kept and move back to the inbox."""
-    project = _get_project(session, project_id)
+    project = _get_project(session, user, project_id)
     for task in session.exec(select(Task).where(Task.project_id == project_id)):
         task.project_id = None
         task.updated_at = utcnow()
@@ -126,29 +128,29 @@ def delete_project(project_id: int, session: Session = Depends(get_session)):
 # ---------- Labels ----------
 
 @api.get("/labels", response_model=list[LabelRead])
-def list_labels(session: Session = Depends(get_session)):
-    return session.exec(select(Label).order_by(func.lower(Label.name))).all()
+def list_labels(session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    return session.exec(select(Label).where(Label.user_id == user.id).order_by(func.lower(Label.name))).all()
 
 
 @api.post("/labels", response_model=LabelRead, status_code=201)
-def create_label(body: LabelCreate, session: Session = Depends(get_session)):
-    label = Label.model_validate(body)
+def create_label(body: LabelCreate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    label = Label.model_validate(body, update={"user_id": user.id})
     session.add(label)
     session.commit()
     session.refresh(label)
     return label
 
 
-def _get_label(session: Session, label_id: int) -> Label:
+def _get_label(session: Session, user: User, label_id: int) -> Label:
     label = session.get(Label, label_id)
-    if label is None:
+    if label is None or label.user_id != user.id:
         raise HTTPException(404, "Label not found")
     return label
 
 
 @api.patch("/labels/{label_id}", response_model=LabelRead)
-def update_label(label_id: int, body: LabelUpdate, session: Session = Depends(get_session)):
-    label = _get_label(session, label_id)
+def update_label(label_id: int, body: LabelUpdate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    label = _get_label(session, user, label_id)
     label.sqlmodel_update(body.model_dump(exclude_unset=True))
     session.add(label)
     session.commit()
@@ -157,9 +159,9 @@ def update_label(label_id: int, body: LabelUpdate, session: Session = Depends(ge
 
 
 @api.delete("/labels/{label_id}", status_code=204)
-def delete_label(label_id: int, session: Session = Depends(get_session)):
+def delete_label(label_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Deletes the label. Tasks keep everything else."""
-    label = _get_label(session, label_id)
+    label = _get_label(session, user, label_id)
     session.exec(delete(TaskLabel).where(TaskLabel.label_id == label_id))
     session.delete(label)
     session.commit()
@@ -186,10 +188,10 @@ def _read_one(session: Session, task: Task) -> TaskRead:
     return _read(session, [task])[0]
 
 
-def _set_labels(session: Session, task_id: int, label_ids: list[int]) -> None:
+def _set_labels(session: Session, user: User, task_id: int, label_ids: list[int]) -> None:
     wanted = set(label_ids)
     for label_id in wanted:
-        _get_label(session, label_id)
+        _get_label(session, user, label_id)
     for link in session.exec(select(TaskLabel).where(TaskLabel.task_id == task_id)):
         if link.label_id in wanted:
             wanted.discard(link.label_id)
@@ -215,6 +217,7 @@ LocalDate = Header(None, alias="X-Local-Date")
 @api.get("/tasks", response_model=list[TaskRead])
 def list_tasks(
     session: Session = Depends(get_session),
+    user: User = Depends(require_auth),
     inbox: bool = Query(False, description="Only tasks with no date and no project"),
     project_id: int | None = None,
     parent_id: int | None = Query(None, description="Only the subtasks of this task"),
@@ -223,7 +226,7 @@ def list_tasks(
     end: date | None = Query(None, description="Due on or before this date"),
     done: bool | None = None,
 ):
-    q = select(Task)
+    q = select(Task).where(Task.user_id == user.id)
     if inbox:
         q = q.where(Task.due_date == None, Task.project_id == None, Task.parent_id == None)  # noqa: E711
     if project_id is not None:
@@ -249,42 +252,43 @@ def list_tasks(
     return _read(session, list(session.exec(q).all()))
 
 
-def _check_parent(session: Session, parent_id: int | None, task_id: int | None = None) -> None:
+def _check_parent(session: Session, user: User, parent_id: int | None, task_id: int | None = None) -> None:
     if parent_id is None:
         return
     parent = session.get(Task, parent_id)
-    if parent is None:
+    if parent is None or parent.user_id != user.id:
         raise HTTPException(404, "Parent task not found")
     if parent.parent_id is not None or parent_id == task_id:
         raise HTTPException(422, "Subtasks can't have their own subtasks")
 
 
 @api.post("/tasks", response_model=TaskRead, status_code=201)
-def create_task(body: TaskCreate, session: Session = Depends(get_session)):
+def create_task(body: TaskCreate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     if body.project_id is not None:
-        _get_project(session, body.project_id)
-    _check_parent(session, body.parent_id)
+        _get_project(session, user, body.project_id)
+    _check_parent(session, user, body.parent_id)
     data = body.model_dump(exclude={"label_ids"})
+    data["user_id"] = user.id
     data["remind_at"] = as_utc(data.get("remind_at"))
     task = Task.model_validate(data)
     session.add(task)
     session.flush()
-    _set_labels(session, task.id, body.label_ids)
+    _set_labels(session, user, task.id, body.label_ids)
     session.commit()
     session.refresh(task)
     return _read_one(session, task)
 
 
-def _get_task(session: Session, task_id: int) -> Task:
+def _get_task(session: Session, user: User, task_id: int) -> Task:
     task = session.get(Task, task_id)
-    if task is None:
+    if task is None or task.user_id != user.id:
         raise HTTPException(404, "Task not found")
     return task
 
 
 @api.get("/tasks/{task_id}", response_model=TaskRead)
-def get_task(task_id: int, session: Session = Depends(get_session)):
-    return _read_one(session, _get_task(session, task_id))
+def get_task(task_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    return _read_one(session, _get_task(session, user, task_id))
 
 
 def _stop_timer(task: Task) -> None:
@@ -295,7 +299,7 @@ def _stop_timer(task: Task) -> None:
         task.updated_at = utcnow()
 
 
-def _repeat(session: Session, task: Task, today: date) -> Task:
+def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
     """Make the next copy of a repeating task that was just ticked off."""
     base = task.due_date or today
     due = next_due(base, task.recurrence, task.recur_every, today)
@@ -303,7 +307,7 @@ def _repeat(session: Session, task: Task, today: date) -> Task:
         task.model_dump(
             include={
                 "title", "notes", "due_time", "duration_min", "priority", "project_id",
-                "sort_order", "recurrence", "recur_every",
+                "sort_order", "recurrence", "recur_every", "user_id",
             }
         )
     )
@@ -313,9 +317,9 @@ def _repeat(session: Session, task: Task, today: date) -> Task:
     session.add(nxt)
     session.flush()
     labels = _labels_for(session, [task.id])[task.id]
-    _set_labels(session, nxt.id, labels)
+    _set_labels(session, user, nxt.id, labels)
     for sub in session.exec(select(Task).where(Task.parent_id == task.id).order_by(col(Task.sort_order), col(Task.id))):
-        session.add(Task(title=sub.title, notes=sub.notes, parent_id=nxt.id, sort_order=sub.sort_order))
+        session.add(Task(title=sub.title, notes=sub.notes, parent_id=nxt.id, sort_order=sub.sort_order, user_id=task.user_id))
     # The finished one stays in the history but no longer repeats.
     task.recurrence = None
     return nxt
@@ -327,12 +331,13 @@ def update_task(
     body: TaskUpdate,
     session: Session = Depends(get_session),
     x_local_date: str | None = LocalDate,
+    user: User = Depends(require_auth),
 ):
-    task = _get_task(session, task_id)
+    task = _get_task(session, user, task_id)
     changes = body.model_dump(exclude_unset=True)
     label_ids = changes.pop("label_ids", None)
     if changes.get("project_id") is not None:
-        _get_project(session, changes["project_id"])
+        _get_project(session, user, changes["project_id"])
     if "remind_at" in changes:
         changes["remind_at"] = as_utc(changes["remind_at"])
         if changes["remind_at"] != as_utc(task.remind_at):
@@ -346,9 +351,9 @@ def update_task(
     if finishing:
         _stop_timer(task)
         if task.recurrence:
-            _repeat(session, task, _local_today(x_local_date))
+            _repeat(session, user, task, _local_today(x_local_date))
     if label_ids is not None:
-        _set_labels(session, task.id, label_ids)
+        _set_labels(session, user, task.id, label_ids)
     task.updated_at = utcnow()
     session.add(task)
     session.commit()
@@ -357,8 +362,8 @@ def update_task(
 
 
 @api.delete("/tasks/{task_id}", status_code=204)
-def delete_task(task_id: int, session: Session = Depends(get_session)):
-    task = _get_task(session, task_id)
+def delete_task(task_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    task = _get_task(session, user, task_id)
     ids = [task_id, *session.exec(select(Task.id).where(Task.parent_id == task_id))]
     session.exec(delete(TaskLabel).where(col(TaskLabel.task_id).in_(ids)))
     session.exec(delete(Task).where(Task.parent_id == task_id))
@@ -370,14 +375,14 @@ def delete_task(task_id: int, session: Session = Depends(get_session)):
 # ---------- Timers ----------
 
 @api.post("/tasks/{task_id}/timer/start", response_model=list[TaskRead])
-def start_timer(task_id: int, session: Session = Depends(get_session)):
+def start_timer(task_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Start the timer on a task. Only one timer runs at a time, so any other one stops.
 
     Returns every task that changed.
     """
-    task = _get_task(session, task_id)
+    task = _get_task(session, user, task_id)
     changed = []
-    for other in session.exec(select(Task).where(Task.timer_started_at != None, Task.id != task_id)):  # noqa: E711
+    for other in session.exec(select(Task).where(Task.user_id == user.id, Task.timer_started_at != None, Task.id != task_id)):  # noqa: E711
         _stop_timer(other)
         session.add(other)
         changed.append(other)
@@ -394,8 +399,8 @@ def start_timer(task_id: int, session: Session = Depends(get_session)):
 
 
 @api.post("/tasks/{task_id}/timer/stop", response_model=TaskRead)
-def stop_timer(task_id: int, session: Session = Depends(get_session)):
-    task = _get_task(session, task_id)
+def stop_timer(task_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    task = _get_task(session, user, task_id)
     _stop_timer(task)
     session.add(task)
     session.commit()
@@ -412,30 +417,32 @@ def push_key():
 
 
 @api.post("/push/subscribe", status_code=204)
-def push_subscribe(body: PushSubscribe, session: Session = Depends(get_session)):
+def push_subscribe(body: PushSubscribe, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     sub = session.get(PushSubscription, body.endpoint) or PushSubscription(
         endpoint=body.endpoint, p256dh=body.keys.p256dh, auth=body.keys.auth
     )
     sub.p256dh, sub.auth = body.keys.p256dh, body.keys.auth
+    # A device gets the reminders of whoever is logged in on it.
+    sub.user_id = user.id
     session.add(sub)
     session.commit()
     return Response(status_code=204)
 
 
 @api.post("/push/unsubscribe", status_code=204)
-def push_unsubscribe(body: PushUnsubscribe, session: Session = Depends(get_session)):
+def push_unsubscribe(body: PushUnsubscribe, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     sub = session.get(PushSubscription, body.endpoint)
-    if sub:
+    if sub and sub.user_id == user.id:
         session.delete(sub)
         session.commit()
     return Response(status_code=204)
 
 
 @api.post("/push/test", status_code=204)
-def push_test(body: PushUnsubscribe, session: Session = Depends(get_session)):
+def push_test(body: PushUnsubscribe, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Send a test notification to one device."""
     sub = session.get(PushSubscription, body.endpoint)
-    if sub is None:
+    if sub is None or sub.user_id != user.id:
         raise HTTPException(404, "This device isn't signed up for reminders")
     if not push.send(session, sub, {"title": "TUDU", "body": "Reminders are working on this device."}):
         raise HTTPException(502, "The notification couldn't be delivered")

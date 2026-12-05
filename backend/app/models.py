@@ -29,6 +29,7 @@ class ProjectBase(SQLModel):
 
 class Project(ProjectBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -60,6 +61,7 @@ class LabelBase(SQLModel):
 
 class Label(LabelBase, table=True):
     id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -138,6 +140,7 @@ class TaskFields(SQLModel):
 
 class Task(TaskFields, table=True):
     id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
     done: bool = False
     done_at: datetime | None = None
     reminder_sent_at: datetime | None = None
@@ -205,6 +208,7 @@ class TaskRead(TaskFields):
 
 class PushSubscription(SQLModel, table=True):
     endpoint: str = Field(primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
     p256dh: str
     auth: str
     created_at: datetime = Field(default_factory=utcnow)
@@ -226,13 +230,77 @@ class PushUnsubscribe(SQLModel):
 
 # ---------- Auth ----------
 
+class User(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    # Stored in lower case; logins match it whatever the case typed.
+    username: str = Field(max_length=60, unique=True)
+    password_hash: str
+    is_admin: bool = False
+    # The first account, made from TUDU_PASSWORD. Until it sets its own calendar in
+    # Settings, it uses the calendar from the server's .env file.
+    is_owner: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+    # Each person's own Nextcloud (CalDAV) calendar.
+    caldav_url: str = ""
+    caldav_user: str = ""
+    caldav_password: str = ""
+    caldav_calendars: str = ""
+
+
+USERNAME_PATTERN = r"^[A-Za-z0-9._@-]{1,60}$"
+
+
+class UserRead(SQLModel):
+    id: int
+    username: str
+    is_admin: bool
+    is_owner: bool
+    created_at: datetime
+
+
+class UserCreate(SQLModel):
+    username: str = Field(min_length=1, max_length=60, regex=USERNAME_PATTERN)
+    password: str = Field(min_length=6, max_length=200)
+    is_admin: bool = False
+
+
+class UserUpdate(SQLModel):
+    password: str | None = Field(default=None, min_length=6, max_length=200)
+    is_admin: bool | None = None
+
+
+class PasswordChange(SQLModel):
+    current_password: str
+    new_password: str = Field(min_length=6, max_length=200)
+
+
+class CalendarSettings(SQLModel):
+    url: str = Field(default="", max_length=1000)
+    username: str = Field(default="", max_length=200)
+    # Left out (or null) keeps the saved password.
+    password: str | None = Field(default=None, max_length=500)
+    calendars: str = Field(default="", max_length=2000)
+
+
+class CalendarSettingsRead(SQLModel):
+    url: str
+    username: str
+    has_password: bool
+    calendars: str
+    # True when the calendar in use comes from the server's .env file.
+    from_server: bool
+
+
 class AuthToken(SQLModel, table=True):
     token: str = Field(primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
     created_at: datetime = Field(default_factory=utcnow)
     last_used_at: datetime = Field(default_factory=utcnow)
 
 
 class LoginRequest(SQLModel):
+    # Older apps send only the password; that logs in to the first (owner) account.
+    username: str | None = None
     password: str
 
 
