@@ -26,7 +26,7 @@
 
 <main class="login">
   <form onsubmit={submit}>
-    <img src="./icon.svg" alt="" width="56" height="56" />
+    <img src="./icon-192.png" alt="" width="72" height="72" />
     <h1>TUDU</h1>
     <p class="sub">Plan your days, weeks and projects.</p>
     {#if showServer}

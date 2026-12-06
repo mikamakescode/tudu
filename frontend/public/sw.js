@@ -1,6 +1,6 @@
 // Minimal service worker: caches the app shell so TUDU opens offline.
 // API calls always go to the network.
-const CACHE = 'tudu-shell-v3'
+const CACHE = 'tudu-shell-v4'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])))
@@ -42,8 +42,8 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       tag: data.tag,
       renotify: !!data.tag,
-      icon: './icon.svg',
-      badge: './icon.svg',
+      icon: './icon-192.png',
+      badge: './badge-96.png',
       data: { task: data.task },
     }),
   )
