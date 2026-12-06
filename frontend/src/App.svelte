@@ -85,7 +85,7 @@
 {:else}
   <div class="shell">
     <aside class="side">
-      <div class="brand">TUDU</div>
+      <div class="brand"><img src="./icon-192.png" alt="" width="30" height="30" />TUDU</div>
       <nav>
         {#each nav as item (item.key)}
           <a href={item.href} class:active={active === item.key}>
@@ -186,11 +186,19 @@
     gap: 18px;
   }
   .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     font-family: var(--font-head);
     font-weight: 700;
     font-size: 26px;
     letter-spacing: 0.02em;
     padding: 0 10px;
+  }
+  .brand img {
+    flex: none;
+    width: 30px;
+    height: 30px;
   }
   nav,
   .side-projects {
