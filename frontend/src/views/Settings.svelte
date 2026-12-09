@@ -9,6 +9,7 @@
   import Account from '../lib/settings/Account.svelte'
   import CalendarSetup from '../lib/settings/CalendarSetup.svelte'
   import People from '../lib/settings/People.svelte'
+  import ApiKeys from '../lib/settings/ApiKeys.svelte'
   import { onMount } from 'svelte'
 
   let me = $state<Me | null>(null)
@@ -41,6 +42,8 @@
 {#if me?.is_admin}
   <People {me} />
 {/if}
+
+<ApiKeys />
 
 <section class="block">
   <h2>Look</h2>

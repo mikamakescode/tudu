@@ -292,10 +292,38 @@ class CalendarSettingsRead(SQLModel):
 
 
 class AuthToken(SQLModel, table=True):
+    # For logins this is the token itself. For API keys it is a SHA-256 hash of the
+    # key, so a copy of the database can't be used to call the API.
     token: str = Field(primary_key=True)
     user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
     created_at: datetime = Field(default_factory=utcnow)
     last_used_at: datetime = Field(default_factory=utcnow)
+    # "login" (an app or browser that logged in) or "api" (an API key from Settings).
+    kind: str = Field(default="login", max_length=10)
+    # The name the person gave an API key, such as "My assistant".
+    name: str = Field(default="", max_length=100)
+
+
+# ---------- API keys ----------
+
+class ApiKeyCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=100)
+
+
+class ApiKeyRead(SQLModel):
+    id: str
+    name: str
+    created_at: datetime
+    last_used_at: datetime
+
+    @field_serializer("created_at", "last_used_at")
+    def _utc(self, dt: datetime) -> str:
+        return as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+class ApiKeyCreated(ApiKeyRead):
+    # Shown once, right after the key is made.
+    key: str
 
 
 class LoginRequest(SQLModel):

@@ -1,0 +1,509 @@
+"""MCP (Model Context Protocol) endpoint, so AI assistants can use TUDU.
+
+Speaks the "Streamable HTTP" transport in its simplest form: the assistant POSTs
+one JSON-RPC message to /mcp and gets one JSON answer back. No sessions or
+server-sent events are needed, as every tool answers straight away.
+
+Log in with an API key from Settings, sent as "Authorization: Bearer tudu_...".
+Assistants that can't send headers can put it in the address instead:
+/mcp?key=tudu_...
+"""
+
+import inspect
+import json
+import logging
+from datetime import date, timedelta
+from typing import Any, Callable
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from sqlmodel import Session, col, select
+
+from . import calendar_routes, routes
+from .auth import find_token
+from .calendar import CalendarError, EventInput
+from .db import get_session
+from .models import Label, Project, ProjectCreate, Task, TaskCreate, TaskUpdate, User, utcnow
+
+log = logging.getLogger("tudu")
+
+mcp = APIRouter()
+
+PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+
+INSTRUCTIONS = """TUDU is the person's to-do list and planner.
+Tasks can have a due date (and time), a project, labels, a priority (0 none, 1 low, 2 medium, 3 high),
+subtasks and a repeat rule. Tasks with no date and no project are in the Inbox.
+"Today" in TUDU means tasks due today plus anything overdue that isn't done.
+Dates are YYYY-MM-DD and times HH:MM in the person's own time zone.
+Ticking off a repeating task makes its next copy automatically.
+If a calendar is connected, list_calendar_events and create_calendar_event reach it."""
+
+
+class ToolError(Exception):
+    """A problem to tell the assistant about, as the result of the tool call."""
+
+
+# ---------- Helpers ----------
+
+def _today(value: str | None) -> date:
+    if value:
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            raise ToolError(f"'{value}' isn't a date like 2026-12-31")
+    return date.today()
+
+
+def _names(session: Session, user: User) -> tuple[dict[int, str], dict[int, str]]:
+    projects = {p.id: p.name for p in session.exec(select(Project).where(Project.user_id == user.id))}
+    labels = {lb.id: lb.name for lb in session.exec(select(Label).where(Label.user_id == user.id))}
+    return projects, labels
+
+
+def _task_out(task, projects: dict[int, str], labels: dict[int, str]) -> dict[str, Any]:
+    """A task as the assistant sees it: only fields that are set, with names, not just ids."""
+    d = task.model_dump(mode="json")
+    out: dict[str, Any] = {"id": d["id"], "title": d["title"], "done": d["done"]}
+    for key in ("notes", "due_date", "due_time", "duration_min", "recurrence", "remind_at", "done_at", "parent_id"):
+        if d.get(key):
+            out[key] = d[key]
+    if d.get("recurrence") and d.get("recur_every", 1) != 1:
+        out["recur_every"] = d["recur_every"]
+    if d.get("priority"):
+        out["priority"] = ["none", "low", "medium", "high"][d["priority"]]
+    if d.get("project_id"):
+        out["project"] = projects.get(d["project_id"], d["project_id"])
+        out["project_id"] = d["project_id"]
+    if d.get("label_ids"):
+        out["labels"] = [labels.get(i, i) for i in d["label_ids"]]
+    if d.get("time_spent_sec"):
+        out["minutes_spent"] = round(d["time_spent_sec"] / 60)
+    if d.get("timer_started_at"):
+        out["timer_running_since"] = d["timer_started_at"]
+    return out
+
+
+def _tasks_out(session: Session, user: User, tasks) -> list[dict[str, Any]]:
+    projects, labels = _names(session, user)
+    return [_task_out(t, projects, labels) for t in tasks]
+
+
+def _project_id(session: Session, user: User, project: Any) -> int | None:
+    """A project id from an id or a name (any case). Empty means no project."""
+    if project in (None, "", 0):
+        return None
+    if isinstance(project, int) or (isinstance(project, str) and project.isdigit()):
+        return routes._get_project(session, user, int(project)).id
+    name = str(project).strip().lower()
+    for p in session.exec(select(Project).where(Project.user_id == user.id)):
+        if p.name.strip().lower() == name:
+            return p.id
+    raise ToolError(f"There's no project called '{project}'. Use list_projects, or create_project first.")
+
+
+def _label_ids(session: Session, user: User, names: list[Any] | None) -> list[int] | None:
+    """Label ids from names (made if missing) or ids."""
+    if names is None:
+        return None
+    existing = {lb.name.strip().lower(): lb.id for lb in session.exec(select(Label).where(Label.user_id == user.id))}
+    ids = []
+    for n in names:
+        if isinstance(n, int):
+            ids.append(n)
+            continue
+        key = str(n).strip().lower()
+        if not key:
+            continue
+        if key not in existing:
+            lb = Label(name=str(n).strip(), user_id=user.id)
+            session.add(lb)
+            session.commit()
+            session.refresh(lb)
+            existing[key] = lb.id
+        ids.append(existing[key])
+    return ids
+
+
+PRIORITY = {"none": 0, "low": 1, "medium": 2, "high": 3}
+
+
+def _priority(value: Any) -> int | None:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        if value.lower() in PRIORITY:
+            return PRIORITY[value.lower()]
+        raise ToolError("priority must be none, low, medium or high")
+    return int(value)
+
+
+def _task_fields(session: Session, user: User, args: dict[str, Any]) -> dict[str, Any]:
+    """Turn tool arguments into TaskCreate / TaskUpdate fields."""
+    fields: dict[str, Any] = {}
+    for key in ("title", "notes", "due_date", "due_time", "duration_min", "recurrence", "recur_every", "remind_at", "done"):
+        if key in args:
+            fields[key] = args[key] if args[key] != "" or key in ("notes",) else None
+    if "priority" in args:
+        fields["priority"] = _priority(args["priority"])
+    if "project" in args:
+        fields["project_id"] = _project_id(session, user, args["project"])
+    if "labels" in args:
+        fields["label_ids"] = _label_ids(session, user, args["labels"])
+    return fields
+
+
+# ---------- Tools ----------
+
+TOOLS: dict[str, tuple[dict[str, Any], Callable]] = {}
+
+
+def tool(name: str, description: str, properties: dict[str, Any] | None = None, required: list[str] | None = None,
+         read_only: bool = False, destructive: bool = False):
+    def wrap(fn):
+        schema: dict[str, Any] = {"type": "object", "properties": properties or {}}
+        if required:
+            schema["required"] = required
+        TOOLS[name] = (
+            {
+                "name": name,
+                "description": description,
+                "inputSchema": schema,
+                "annotations": {"readOnlyHint": read_only, "destructiveHint": destructive},
+            },
+            fn,
+        )
+        return fn
+
+    return wrap
+
+
+DATE = {"type": "string", "description": "A date, YYYY-MM-DD"}
+TODAY = {"type": "string", "description": "The person's date today, YYYY-MM-DD (so 'today' matches their clock)"}
+
+TASK_PROPS: dict[str, Any] = {
+    "title": {"type": "string"},
+    "notes": {"type": "string", "description": "Longer notes (plain text)"},
+    "due_date": {"type": ["string", "null"], "description": "YYYY-MM-DD; null removes the date"},
+    "due_time": {"type": ["string", "null"], "description": "HH:MM on the due date"},
+    "duration_min": {"type": ["integer", "null"], "description": "How long it takes, in minutes"},
+    "priority": {"type": "string", "enum": ["none", "low", "medium", "high"]},
+    "project": {"type": ["string", "integer", "null"], "description": "Project name or id; null takes it out of its project"},
+    "labels": {"type": "array", "items": {"type": "string"}, "description": "Label names (new ones are made); replaces the task's labels"},
+    "recurrence": {"type": ["string", "null"], "enum": ["daily", "weekdays", "weekly", "monthly", "yearly", None]},
+    "recur_every": {"type": "integer", "description": "Repeat every N days/weeks/months/years (default 1)"},
+    "remind_at": {"type": ["string", "null"], "description": "When to send a reminder: ISO date-time with time zone, e.g. 2026-12-24T08:00:00+01:00"},
+}
+
+
+@tool(
+    "list_tasks",
+    "List tasks. view: 'today' (due today and overdue), 'inbox' (no date, no project), 'upcoming' (the next `days` days, "
+    "default 7), 'range' (start to end), 'project' (one project), 'done' (recently finished) or 'all'. "
+    "`search` filters by words in the title or notes. Subtasks are included with parent_id set.",
+    {
+        "view": {"type": "string", "enum": ["today", "inbox", "upcoming", "range", "project", "done", "all"]},
+        "today": TODAY,
+        "days": {"type": "integer"},
+        "start": DATE,
+        "end": DATE,
+        "project": {"type": ["string", "integer"], "description": "Project name or id, for view 'project'"},
+        "search": {"type": "string"},
+        "include_done": {"type": "boolean", "description": "Also show finished tasks (default false)"},
+    },
+    read_only=True,
+)
+def list_tasks(session: Session, user: User, args: dict[str, Any]):
+    view = args.get("view", "today")
+    today = _today(args.get("today"))
+    include_done = bool(args.get("include_done", False))
+    q = select(Task).where(Task.user_id == user.id)
+    if view == "today":
+        q = q.where(Task.due_date != None, Task.due_date <= today)  # noqa: E711
+        if not include_done:
+            q = q.where(Task.done == False)  # noqa: E712
+        else:
+            q = q.where((Task.done == False) | (Task.due_date == today))  # noqa: E712
+    elif view == "inbox":
+        q = q.where(Task.due_date == None, Task.project_id == None, Task.parent_id == None)  # noqa: E711
+    elif view == "upcoming":
+        q = q.where(Task.due_date >= today, Task.due_date <= today + timedelta(days=int(args.get("days", 7))))
+    elif view == "range":
+        q = q.where(Task.due_date >= _today(args.get("start")), Task.due_date <= _today(args.get("end")))
+    elif view == "project":
+        q = q.where(Task.project_id == _project_id(session, user, args.get("project")))
+    elif view == "done":
+        q = q.where(Task.done == True, Task.done_at >= utcnow() - timedelta(days=int(args.get("days", 7))))  # noqa: E712
+        include_done = True
+    elif view != "all":
+        raise ToolError(f"Unknown view '{view}'")
+    if not include_done:
+        q = q.where(Task.done == False)  # noqa: E712
+    if args.get("search"):
+        words = f"%{args['search']}%"
+        q = q.where(col(Task.title).ilike(words) | col(Task.notes).ilike(words))
+    q = q.order_by(
+        col(Task.done), col(Task.due_date).is_(None), col(Task.due_date), col(Task.due_time).is_(None),
+        col(Task.due_time), col(Task.priority).desc(), col(Task.sort_order), col(Task.id),
+    ).limit(500)
+    tasks = routes._read(session, list(session.exec(q).all()))
+    return {"today": today.isoformat(), "count": len(tasks), "tasks": _tasks_out(session, user, tasks)}
+
+
+@tool("get_task", "One task with all its details and subtasks.", {"task_id": {"type": "integer"}}, ["task_id"], read_only=True)
+def get_task(session: Session, user: User, args: dict[str, Any]):
+    task = routes._read_one(session, routes._get_task(session, user, int(args["task_id"])))
+    subs = routes._read(session, list(session.exec(
+        select(Task).where(Task.parent_id == task.id).order_by(col(Task.sort_order), col(Task.id))
+    ).all()))
+    out = _tasks_out(session, user, [task])[0]
+    out["subtasks"] = _tasks_out(session, user, subs)
+    return out
+
+
+@tool(
+    "create_task",
+    "Add a task. With no due_date and no project it goes to the Inbox. Give parent_id to add a subtask.",
+    {**TASK_PROPS, "parent_id": {"type": "integer", "description": "Make this a subtask of that task"}},
+    ["title"],
+)
+def create_task(session: Session, user: User, args: dict[str, Any]):
+    fields = _task_fields(session, user, args)
+    if args.get("parent_id"):
+        fields["parent_id"] = int(args["parent_id"])
+    fields = {k: v for k, v in fields.items() if v is not None}
+    task = routes.create_task(TaskCreate(**fields), session=session, user=user)
+    return _tasks_out(session, user, [task])[0]
+
+
+@tool(
+    "update_task",
+    "Change a task. Only the fields you give change. Set done true to tick it off (a repeating task then gets its "
+    "next copy), or false to reopen it.",
+    {"task_id": {"type": "integer"}, **TASK_PROPS, "done": {"type": "boolean"}, "today": TODAY},
+    ["task_id"],
+)
+def update_task(session: Session, user: User, args: dict[str, Any]):
+    fields = _task_fields(session, user, args)
+    task = routes.update_task(
+        int(args["task_id"]), TaskUpdate(**fields), session=session, x_local_date=args.get("today"), user=user
+    )
+    return _tasks_out(session, user, [task])[0]
+
+
+@tool(
+    "complete_task",
+    "Tick off a task. A repeating task gets its next copy.",
+    {"task_id": {"type": "integer"}, "today": TODAY},
+    ["task_id"],
+)
+def complete_task(session: Session, user: User, args: dict[str, Any]):
+    return update_task(session, user, {"task_id": args["task_id"], "done": True, "today": args.get("today")})
+
+
+@tool("delete_task", "Delete a task and its subtasks for good.", {"task_id": {"type": "integer"}}, ["task_id"], destructive=True)
+def delete_task(session: Session, user: User, args: dict[str, Any]):
+    task = routes._get_task(session, user, int(args["task_id"]))
+    title = task.title
+    routes.delete_task(task.id, session=session, user=user)
+    return {"deleted": True, "title": title}
+
+
+@tool(
+    "list_projects",
+    "List projects with how many tasks each has and how many are done.",
+    {"include_archived": {"type": "boolean"}},
+    read_only=True,
+)
+def list_projects(session: Session, user: User, args: dict[str, Any]):
+    projects = routes.list_projects(bool(args.get("include_archived", False)), session=session, user=user)
+    return [p.model_dump(mode="json", include={"id", "name", "archived", "task_count", "done_count"}) for p in projects]
+
+
+@tool(
+    "create_project",
+    "Make a new project.",
+    {"name": {"type": "string"}, "color": {"type": "string", "description": "CSS colour such as #6366f1"}},
+    ["name"],
+)
+def create_project(session: Session, user: User, args: dict[str, Any]):
+    body = ProjectCreate(name=args["name"], **({"color": args["color"]} if args.get("color") else {}))
+    p = routes.create_project(body, session=session, user=user)
+    return p.model_dump(mode="json", include={"id", "name"})
+
+
+@tool("list_labels", "List labels (tags) for tasks.", read_only=True)
+def list_labels(session: Session, user: User, args: dict[str, Any]):
+    return [{"id": lb.id, "name": lb.name} for lb in routes.list_labels(session=session, user=user)]
+
+
+@tool(
+    "list_calendar_events",
+    "Appointments in the person's connected calendar (Nextcloud), from start to end (inclusive, at most a year).",
+    {"start": DATE, "end": DATE},
+    ["start", "end"],
+    read_only=True,
+)
+async def list_calendar_events(session: Session, user: User, args: dict[str, Any]):
+    cal = _calendar(user)
+    start, end = _today(args["start"]), _today(args["end"])
+    if end < start or end - start > timedelta(days=372):
+        raise ToolError("Pick a range of at most a year")
+    events = await cal.events(start, end)
+    keep = ("title", "start", "end", "all_day", "location", "description", "calendar")
+    return [{k: e[k] for k in keep if e.get(k) not in (None, "")} for e in events]
+
+
+@tool(
+    "create_calendar_event",
+    "Add an appointment to the person's connected calendar. For all-day events give dates (end is the day after the "
+    "last day). Otherwise give ISO date-times, e.g. 2026-12-24T15:00, plus timezone (e.g. Europe/Copenhagen).",
+    {
+        "title": {"type": "string"},
+        "start": {"type": "string"},
+        "end": {"type": "string"},
+        "all_day": {"type": "boolean"},
+        "timezone": {"type": "string", "description": "IANA time zone, e.g. Europe/Copenhagen"},
+        "location": {"type": "string"},
+        "description": {"type": "string"},
+        "calendar": {"type": "string", "description": "Calendar name (default: the first one that can be written to)"},
+    },
+    ["title", "start", "end"],
+)
+async def create_calendar_event(session: Session, user: User, args: dict[str, Any]):
+    cal = _calendar(user)
+    cals = [c for c in await cal.calendars() if c.writable]
+    if not cals:
+        raise ToolError("None of the connected calendars can be written to")
+    wanted = (args.get("calendar") or "").strip().lower()
+    target = next((c for c in cals if c.name.strip().lower() == wanted), None) if wanted else cals[0]
+    if target is None:
+        raise ToolError(f"No calendar called '{args['calendar']}'. Calendars: {', '.join(c.name for c in cals)}")
+    data = EventInput(
+        title=args["title"], start=args["start"], end=args["end"], all_day=bool(args.get("all_day", False)),
+        location=args.get("location", ""), description=args.get("description", ""), timezone=args.get("timezone"),
+    )
+    await cal.create(target.url, data)
+    return {"created": True, "calendar": target.name, "title": data.title, "start": data.start, "end": data.end}
+
+
+def _calendar(user: User):
+    cal = calendar_routes.get_calendar(user)
+    if cal is None:
+        raise ToolError("No calendar is connected. The person can connect one in TUDU's Settings.")
+    return cal
+
+
+# ---------- JSON-RPC ----------
+
+def _user_for(request: Request, session: Session) -> User | None:
+    auth = request.headers.get("authorization", "")
+    credential = auth[7:].strip() if auth.lower().startswith("bearer ") else request.query_params.get("key", "")
+    if not credential:
+        return None
+    row = find_token(session, credential)
+    if row is None:
+        return None
+    row.last_used_at = utcnow()
+    session.add(row)
+    session.commit()
+    return session.get(User, row.user_id)
+
+
+def _error(msg_id: Any, code: int, message: str) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": message}}
+
+
+def _detail(e: Exception) -> str:
+    if isinstance(e, HTTPException):
+        return str(e.detail)
+    if isinstance(e, ValidationError):
+        return "; ".join(f"{'.'.join(map(str, err['loc'])) or 'input'}: {err['msg']}" for err in e.errors())
+    return str(e)
+
+
+async def _call_tool(session: Session, user: User, params: dict[str, Any]) -> dict[str, Any]:
+    name = params.get("name")
+    if name not in TOOLS:
+        raise KeyError(name)
+    fn = TOOLS[name][1]
+    args = params.get("arguments") or {}
+    try:
+        result = fn(session, user, args)
+        if inspect.isawaitable(result):
+            result = await result
+    except (ToolError, HTTPException, ValidationError, CalendarError, ValueError, KeyError, TypeError) as e:
+        session.rollback()
+        return {"content": [{"type": "text", "text": _detail(e)}], "isError": True}
+    text = json.dumps(result, ensure_ascii=False, indent=1)
+    out: dict[str, Any] = {"content": [{"type": "text", "text": text}], "isError": False}
+    if isinstance(result, dict):
+        out["structuredContent"] = result
+    return out
+
+
+async def _handle(session: Session, user: User, msg: dict[str, Any]) -> dict[str, Any] | None:
+    method = msg.get("method")
+    msg_id = msg.get("id")
+    params = msg.get("params") or {}
+    if "id" not in msg:  # a notification, such as notifications/initialized
+        return None
+    if method == "initialize":
+        asked = params.get("protocolVersion")
+        version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0]
+        result = {
+            "protocolVersion": version,
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "tudu", "title": "TUDU", "version": "1.0.0"},
+            "instructions": INSTRUCTIONS + f"\nYou are acting for TUDU user '{user.username}'.",
+        }
+    elif method == "ping":
+        result = {}
+    elif method == "tools/list":
+        result = {"tools": [spec for spec, _ in TOOLS.values()]}
+    elif method == "tools/call":
+        try:
+            result = await _call_tool(session, user, params)
+        except KeyError:
+            return _error(msg_id, -32602, f"Unknown tool: {params.get('name')}")
+    elif method in ("resources/list", "prompts/list"):
+        result = {method.split("/")[0]: []}
+    else:
+        return _error(msg_id, -32601, f"Method not found: {method}")
+    return {"jsonrpc": "2.0", "id": msg_id, "result": result}
+
+
+@mcp.post("/mcp", include_in_schema=False)
+async def mcp_post(request: Request, session: Session = Depends(get_session)):
+    user = _user_for(request, session)
+    if user is None:
+        return JSONResponse(
+            {"error": "Make an API key in TUDU's Settings and send it as 'Authorization: Bearer tudu_...'"},
+            status_code=401,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        body = json.loads(await request.body())
+    except ValueError:
+        return JSONResponse(_error(None, -32700, "Parse error"), status_code=400)
+    if isinstance(body, list):  # batches, from older clients
+        answers = [a for m in body if isinstance(m, dict) and (a := await _handle(session, user, m)) is not None]
+        return JSONResponse(answers) if answers else Response(status_code=202)
+    if not isinstance(body, dict):
+        return JSONResponse(_error(None, -32600, "Invalid request"), status_code=400)
+    answer = await _handle(session, user, body)
+    if answer is None:
+        return Response(status_code=202)
+    return JSONResponse(answer)
+
+
+@mcp.get("/mcp", include_in_schema=False)
+def mcp_get():
+    # No server-to-client stream: everything comes back in the POST answers.
+    return Response(status_code=405, headers={"Allow": "POST"})
+
+
+@mcp.delete("/mcp", include_in_schema=False)
+def mcp_delete():
+    return Response(status_code=405, headers={"Allow": "POST"})
