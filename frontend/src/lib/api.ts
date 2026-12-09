@@ -1,5 +1,6 @@
 import type {
   Account,
+  ApiKey,
   CalEvent,
   CalEventInput,
   CalendarSettings,
@@ -117,6 +118,9 @@ export const api = {
   me: () => request<Account>('GET', '/me'),
   changePassword: (current_password: string, new_password: string) =>
     request<void>('POST', '/me/password', { current_password, new_password }),
+  apiKeys: () => request<ApiKey[]>('GET', '/me/api-keys'),
+  createApiKey: (name: string) => request<ApiKey & { key: string }>('POST', '/me/api-keys', { name }),
+  deleteApiKey: (id: string) => request<void>('DELETE', `/me/api-keys/${id}`),
   users: () => request<Account[]>('GET', '/users'),
   createUser: (u: { username: string; password: string; is_admin: boolean }) => request<Account>('POST', '/users', u),
   updateUser: (id: number, u: { password?: string; is_admin?: boolean }) => request<Account>('PATCH', `/users/${id}`, u),

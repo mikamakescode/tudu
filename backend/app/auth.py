@@ -66,14 +66,44 @@ def new_token(session: Session, user: User) -> str:
     return token
 
 
+# API keys start with this, so they are easy to spot (and to tell from login tokens).
+API_KEY_PREFIX = "tudu_"
+
+
+def hash_key(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def new_api_key(session: Session, user: User, name: str) -> tuple[str, AuthToken]:
+    key = API_KEY_PREFIX + secrets.token_urlsafe(32)
+    row = AuthToken(token=hash_key(key), user_id=user.id, kind="api", name=name.strip())
+    session.add(row)
+    session.commit()
+    session.refresh(row)
+    return key, row
+
+
+def find_token(session: Session, credential: str) -> AuthToken | None:
+    """The login or API key row for a bearer token, or None."""
+    if credential.startswith(API_KEY_PREFIX):
+        row = session.get(AuthToken, hash_key(credential))
+        kind = "api"
+    else:
+        row = session.get(AuthToken, credential)
+        kind = "login"
+    if row is None or row.user_id is None or row.kind != kind:
+        return None
+    return row
+
+
 def require_token(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer),
     session: Session = Depends(get_session),
 ) -> AuthToken:
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not logged in")
-    row = session.get(AuthToken, creds.credentials)
-    if row is None or row.user_id is None:
+    row = find_token(session, creds.credentials)
+    if row is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
     row.last_used_at = utcnow()
     session.add(row)
@@ -91,7 +121,14 @@ def require_auth(
     return user
 
 
-def require_admin(user: User = Depends(require_auth)) -> User:
+def require_login(token: AuthToken = Depends(require_token)) -> AuthToken:
+    """For account settings: a person who logged in, not an API key."""
+    if token.kind != "login":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "API keys can't change account settings")
+    return token
+
+
+def require_admin(user: User = Depends(require_auth), _login: AuthToken = Depends(require_login)) -> User:
     if not user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an admin can do that")
     return user

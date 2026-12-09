@@ -10,6 +10,7 @@ from . import db, push
 from .config import settings
 from .accounts import accounts, admin
 from .calendar_routes import calendar_api
+from .mcp import mcp
 from .routes import api, public
 
 
@@ -40,6 +41,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(calendar_api)
     app.include_router(accounts)
     app.include_router(admin)
+    app.include_router(mcp)
 
     # Serve the built frontend (a single-page app) if it exists.
     static = settings.static_dir

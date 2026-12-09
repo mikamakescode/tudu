@@ -4,9 +4,20 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import delete, func
 from sqlmodel import Session, col, select
 
-from .auth import clean_username, hash_password, require_admin, require_auth, require_token, verify_password
+from .auth import (
+    clean_username,
+    hash_password,
+    new_api_key,
+    require_admin,
+    require_auth,
+    require_login,
+    verify_password,
+)
 from .db import get_session
 from .models import (
+    ApiKeyCreate,
+    ApiKeyCreated,
+    ApiKeyRead,
     AuthToken,
     Label,
     PasswordChange,
@@ -32,15 +43,63 @@ def me(user: User = Depends(require_auth)):
 def change_password(
     body: PasswordChange,
     user: User = Depends(require_auth),
-    token: AuthToken = Depends(require_token),
+    token: AuthToken = Depends(require_login),
     session: Session = Depends(get_session),
 ):
     if not verify_password(body.current_password, user.password_hash):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Your current password isn't right")
     user.password_hash = hash_password(body.new_password)
     session.add(user)
-    # Log out everywhere else; this device stays logged in.
-    session.exec(delete(AuthToken).where(AuthToken.user_id == user.id, AuthToken.token != token.token))
+    # Log out everywhere else; this device stays logged in. API keys keep working.
+    session.exec(
+        delete(AuthToken).where(
+            AuthToken.user_id == user.id, AuthToken.token != token.token, AuthToken.kind == "login"
+        )
+    )
+    session.commit()
+    return Response(status_code=204)
+
+
+# ---------- Your API keys (for scripts and AI assistants) ----------
+
+def _key_read(row: AuthToken) -> ApiKeyRead:
+    return ApiKeyRead(id=row.token[:16], name=row.name, created_at=row.created_at, last_used_at=row.last_used_at)
+
+
+@accounts.get("/me/api-keys", response_model=list[ApiKeyRead])
+def list_api_keys(
+    user: User = Depends(require_auth), _login: AuthToken = Depends(require_login), session: Session = Depends(get_session)
+):
+    rows = session.exec(
+        select(AuthToken).where(AuthToken.user_id == user.id, AuthToken.kind == "api").order_by(col(AuthToken.created_at))
+    ).all()
+    return [_key_read(r) for r in rows]
+
+
+@accounts.post("/me/api-keys", response_model=ApiKeyCreated, status_code=201)
+def create_api_key(
+    body: ApiKeyCreate,
+    user: User = Depends(require_auth),
+    _login: AuthToken = Depends(require_login),
+    session: Session = Depends(get_session),
+):
+    """Make a key that works like being logged in as you. It is only shown this once."""
+    key, row = new_api_key(session, user, body.name)
+    return ApiKeyCreated(key=key, **_key_read(row).model_dump())
+
+
+@accounts.delete("/me/api-keys/{key_id}", status_code=204)
+def delete_api_key(
+    key_id: str,
+    user: User = Depends(require_auth),
+    _login: AuthToken = Depends(require_login),
+    session: Session = Depends(get_session),
+):
+    rows = session.exec(select(AuthToken).where(AuthToken.user_id == user.id, AuthToken.kind == "api")).all()
+    row = next((r for r in rows if r.token[:16] == key_id), None)
+    if row is None:
+        raise HTTPException(404, "API key not found")
+    session.delete(row)
     session.commit()
     return Response(status_code=204)
 
