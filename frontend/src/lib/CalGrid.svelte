@@ -22,6 +22,7 @@
   } = $props()
 
   const t = $derived(today())
+  const canAdd = $derived(calendar.writable.length > 0)
   const weeks = $derived(Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7)))
 
   function label(d: string): string {
@@ -73,6 +74,18 @@
               onselect(d)
             }}><span>{label(d)}</span></button
           >
+          {#if canAdd}
+            <button
+              type="button"
+              class="add"
+              aria-label="Add appointment on {weekdayName(d, 'long')} {label(d)}"
+              title="Add appointment"
+              onclick={(e) => {
+                e.stopPropagation()
+                calendar.editing = { day: d }
+              }}>+</button
+            >
+          {/if}
           <ul class="chips">
             {#each list.slice(0, room) as e (e.id)}
               <li>
@@ -190,6 +203,35 @@
     );
     color: var(--text);
   }
+  /* A pencilled plus in the corner of each day: add an appointment on that day. */
+  .add {
+    all: unset;
+    box-sizing: border-box;
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--muted);
+    cursor: pointer;
+    opacity: 0.55;
+  }
+  .cell:hover .add,
+  .add:focus-visible {
+    opacity: 1;
+  }
+  .add:hover {
+    background: var(--accent);
+    color: var(--on-accent, #fff);
+  }
+  .add:focus-visible {
+    outline: 2px solid var(--accent);
+  }
   .chips {
     list-style: none;
     margin: 2px 0 0;
@@ -285,8 +327,20 @@
       padding: 0 2px;
       text-align: center;
     }
+    /* Room for the plus: the date sits on the left, the plus in the right corner. */
+    .cell:has(.add) .num {
+      align-self: flex-start;
+      padding-left: 3px;
+    }
     .chips {
       display: none;
+    }
+    .add {
+      top: 1px;
+      right: 1px;
+      width: 18px;
+      height: 20px;
+      font-size: 17px;
     }
     .dots {
       display: flex;
