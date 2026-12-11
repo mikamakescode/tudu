@@ -135,9 +135,11 @@ class Api(private val server: () -> String, private val token: () -> String) {
         call("POST", "/calendar/events", eventBody(input) { put("calendar_url", calendarUrl) })
     }
 
-    suspend fun updateEvent(e: CalEvent, input: EventInput, onlyThis: Boolean) {
+    suspend fun updateEvent(e: CalEvent, input: EventInput, onlyThis: Boolean, calendarUrl: String? = null) {
         call("POST", "/calendar/events/update", eventBody(input) {
             put("href", e.href); put("etag", e.etag); put("occurrence", e.occurrence); put("only_this", onlyThis)
+            // Another calendar's address moves the appointment there.
+            if (calendarUrl != null && calendarUrl != e.calendar_url) put("calendar_url", calendarUrl)
         })
     }
 

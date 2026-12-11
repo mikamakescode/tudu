@@ -222,6 +222,7 @@ class CalendarRepo(private val file: File, private val api: Api) {
     }
 
     suspend fun create(calendarUrl: String, input: EventInput) = change { api.createEvent(calendarUrl, input) }
-    suspend fun update(e: CalEvent, input: EventInput, onlyThis: Boolean) = change { api.updateEvent(e, input, onlyThis) }
+    suspend fun update(e: CalEvent, input: EventInput, onlyThis: Boolean, calendarUrl: String? = null) =
+        change { api.updateEvent(e, input, onlyThis, calendarUrl) }
     suspend fun delete(e: CalEvent, onlyThis: Boolean) = change { api.deleteEvent(e, onlyThis) }
 }

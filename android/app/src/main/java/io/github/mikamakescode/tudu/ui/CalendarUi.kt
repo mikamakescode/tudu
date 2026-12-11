@@ -405,7 +405,7 @@ fun EventEditor(edit: EventEdit, cal: CalendarState, onDismiss: () -> Unit) {
         if (title.isBlank()) { error = "Give it a title."; return }
         if (!allDay && !endDate.atTime(endTime).isAfter(startDate.atTime(startTime))) { error = "The appointment must end after it starts."; return }
         run {
-            if (existing != null) Tudu.calendar.update(existing, input(), existing.recurring && onlyThis)
+            if (existing != null) Tudu.calendar.update(existing, input(), existing.recurring && onlyThis, calendarUrl)
             else Tudu.calendar.create(calendarUrl, input())
         }
     }
@@ -430,10 +430,20 @@ fun EventEditor(edit: EventEdit, cal: CalendarState, onDismiss: () -> Unit) {
             }
             if (readOnly) Text("This calendar can't be changed from TUDU.", style = Type.small, color = paper.muted)
 
-            if (existing == null && cal.writable.size > 1) {
+            if (!readOnly && cal.writable.size > 1) {
                 EvField("Calendar") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         cal.writable.forEach { c -> SmallChip(c.name, calendarUrl == c.url) { calendarUrl = c.url } }
+                    }
+                    if (existing != null && calendarUrl != existing.calendar_url) {
+                        Text(
+                            when {
+                                !existing.recurring -> "It moves to the new calendar when you save."
+                                onlyThis -> "Only this repeat moves to the new calendar."
+                                else -> "Every repeat moves to the new calendar."
+                            },
+                            style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp),
+                        )
                     }
                 }
             } else if (existing != null) {

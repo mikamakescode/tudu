@@ -149,6 +149,85 @@ def test_repeating_series_this_one_and_all(server):
     assert [(e["start"], e["end"]) for e in events] == [("2026-12-21T10:00:00+01:00", "2026-12-21T10:15:00+01:00")]
 
 
+def _add_calendar(server, name, color="#2e7d32"):
+    body = f"""<?xml version="1.0"?>
+<c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">
+ <d:set><d:prop><d:displayname>{name.title()}</d:displayname><a:calendar-color>{color}</a:calendar-color>
+ <c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set></d:prop></d:set>
+</c:mkcalendar>"""
+    r = httpx.request("MKCALENDAR", f"{server}{USER}/{name}/", content=body, auth=(USER, PASSWORD))
+    assert r.status_code == 201, r.text
+
+
+def test_move_to_another_calendar(server):
+    _add_calendar(server, "work")
+    cal = CalDAVClient(server, USER, PASSWORD)
+    cals = {c.name: c.url for c in run(cal.calendars())}
+    run(cal.create(cals["Personal"], EventInput(
+        title="Meeting", start="2026-12-03T14:00:00+01:00", end="2026-12-03T15:00:00+01:00", location="Office",
+    )))
+    ev = run(cal.events(date(2026, 12, 3), date(2026, 12, 3)))[0]
+    assert ev["calendar"] == "Personal"
+
+    # Move it and rename it in one save.
+    run(cal.update(ev["href"], ev["etag"], EventInput(
+        title="Team meeting", start=ev["start"], end=ev["end"], location="Office",
+    ), calendar_url=cals["Work"]))
+    got = run(cal.events(date(2026, 12, 3), date(2026, 12, 3)))
+    assert [(e["calendar"], e["title"], e["location"], e["uid"]) for e in got] == [("Work", "Team meeting", "Office", ev["uid"])]
+
+    # Saving with the same calendar keeps it where it is.
+    moved = got[0]
+    run(cal.update(moved["href"], moved["etag"], EventInput(title="Team meeting", start=moved["start"], end=moved["end"]),
+                   calendar_url=cals["Work"]))
+    assert [e["calendar"] for e in run(cal.events(date(2026, 12, 3), date(2026, 12, 3)))] == ["Work"]
+
+    # A stale ETag must not move (or duplicate) anything.
+    with pytest.raises(CalendarError, match="changed somewhere else"):
+        run(cal.update(moved["href"], moved["etag"], EventInput(title="x", start=moved["start"], end=moved["end"]),
+                       calendar_url=cals["Personal"]))
+    assert [e["calendar"] for e in run(cal.events(date(2026, 12, 3), date(2026, 12, 3)))] == ["Work"]
+
+    with pytest.raises(CalendarError, match="not in one of your calendars"):
+        fresh = run(cal.events(date(2026, 12, 3), date(2026, 12, 3)))[0]
+        run(cal.update(fresh["href"], fresh["etag"], EventInput(title="x", start=fresh["start"], end=fresh["end"]),
+                       calendar_url="http://example.com/evil/"))
+
+
+def test_move_repeating_series_or_one_repeat(server):
+    _add_calendar(server, "work")
+    put_ics(server, "weekly", WEEKLY)
+    cal = CalDAVClient(server, USER, PASSWORD)
+    cals = {c.name: c.url for c in run(cal.calendars())}
+    events = run(cal.events(date(2026, 11, 30), date(2026, 12, 20)))
+
+    # Only the 7 December standup goes to Work; the series skips it.
+    second = events[1]
+    run(cal.update(second["href"], second["etag"], EventInput(
+        title="Standup (work)", start=second["start"], end=second["end"],
+    ), occurrence=second["occurrence"], only_this=True, calendar_url=cals["Work"]))
+    events = run(cal.events(date(2026, 11, 30), date(2026, 12, 20)))
+    assert [(e["start"][:10], e["calendar"], e["title"], e["recurring"]) for e in events] == [
+        ("2026-11-30", "Personal", "Standup", True),
+        ("2026-12-07", "Work", "Standup (work)", False),
+        ("2026-12-14", "Personal", "Standup", True),
+    ]
+
+    # The whole series moves, keeping its repeats and the skipped day.
+    first = events[0]
+    run(cal.update(first["href"], first["etag"], EventInput(
+        title="Standup", start=first["start"], end=first["end"],
+    ), occurrence=first["occurrence"], calendar_url=cals["Work"]))
+    events = run(cal.events(date(2026, 11, 30), date(2026, 12, 20)))
+    assert [(e["start"][:10], e["calendar"], e["title"]) for e in events] == [
+        ("2026-11-30", "Work", "Standup"),
+        ("2026-12-07", "Work", "Standup (work)"),
+        ("2026-12-14", "Work", "Standup"),
+    ]
+    r = httpx.get(f"{server}{USER}/personal/weekly.ics", auth=(USER, PASSWORD))
+    assert r.status_code == 404
+
+
 def test_wrong_password_and_foreign_urls(server):
     bad = CalDAVClient(server, USER, PASSWORD)
     with pytest.raises(CalendarError, match="not in one of your calendars"):

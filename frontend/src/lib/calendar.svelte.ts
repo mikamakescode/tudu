@@ -193,9 +193,10 @@ class CalendarStore {
     return this.after(() => api.createEvent({ ...input, calendar_url }))
   }
 
-  update(e: CalEvent, input: CalEventInput, onlyThis: boolean) {
+  update(e: CalEvent, input: CalEventInput, onlyThis: boolean, calendarUrl?: string) {
+    const calendar_url = calendarUrl && calendarUrl !== e.calendar_url ? calendarUrl : null
     return this.after(() =>
-      api.updateEvent({ ...input, href: e.href, etag: e.etag, occurrence: e.occurrence, only_this: onlyThis }),
+      api.updateEvent({ ...input, href: e.href, etag: e.etag, occurrence: e.occurrence, only_this: onlyThis, calendar_url }),
     )
   }
 
