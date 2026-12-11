@@ -22,6 +22,7 @@
   let saving = $state(false)
   let error = $state('')
   let loaded: unknown = null
+  const moving = $derived(!!event && calendarUrl !== event.calendar_url)
 
   const pad = (n: number) => String(n).padStart(2, '0')
   const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
@@ -116,7 +117,7 @@
     }
     saving = true
     const ok = event
-      ? await calendar.update(event, input(), event.recurring && scope === 'this')
+      ? await calendar.update(event, input(), event.recurring && scope === 'this', calendarUrl)
       : await calendar.create(calendarUrl, input())
     saving = false
     if (ok) close()
@@ -140,8 +141,8 @@
 <dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()}>
   {#if editing}
     <form onsubmit={save}>
-      <p class="kicker" style:--cal={event?.color ?? calendar.writable.find((c) => c.url === calendarUrl)?.color}>
-        {event ? event.calendar : 'New appointment'}
+      <p class="kicker" style:--cal={calendar.writable.find((c) => c.url === calendarUrl)?.color ?? event?.color}>
+        {event ? (calendar.writable.find((c) => c.url === calendarUrl)?.name ?? event.calendar) : 'New appointment'}
         {#if readOnly}<span class="ro">· read-only calendar</span>{/if}
       </p>
       <input class="title" bind:value={title} aria-label="Title" placeholder="What's happening?" maxlength="500" required disabled={readOnly} />
@@ -170,7 +171,7 @@
       <input bind:value={location} placeholder="Location" aria-label="Location" maxlength="1000" disabled={readOnly} />
       <textarea bind:value={description} rows="3" placeholder="Notes" disabled={readOnly}></textarea>
 
-      {#if !event && calendar.writable.length > 1}
+      {#if !readOnly && calendar.writable.length > 1}
         <label class="field">
           <span class="label">Calendar</span>
           <select bind:value={calendarUrl}>
@@ -178,6 +179,15 @@
               <option value={c.url}>{c.name}</option>
             {/each}
           </select>
+          {#if moving}
+            <span class="hint">
+              {event?.recurring
+                ? scope === 'this'
+                  ? 'Only this repeat moves to the new calendar.'
+                  : 'Every repeat moves to the new calendar.'
+                : 'The appointment moves to the new calendar when you save.'}
+            </span>
+          {/if}
         </label>
       {/if}
 
@@ -291,6 +301,10 @@
     width: auto;
     accent-color: var(--accent);
     margin: 0;
+  }
+  .hint {
+    font-size: 13px;
+    color: var(--muted);
   }
   .error {
     margin: 0;

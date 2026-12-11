@@ -113,7 +113,8 @@ class EventRef(BaseModel):
 
 
 class EventChange(EventBody, EventRef):
-    pass
+    # Set to another calendar's address to move the appointment there.
+    calendar_url: str | None = None
 
 
 @calendar_api.get("")
@@ -154,7 +155,7 @@ async def create_event(body: NewEvent, cal: CalDAVClient | None = Depends(get_ca
 @calendar_api.post("/events/update", status_code=204)
 async def update_event(body: EventChange, cal: CalDAVClient | None = Depends(get_calendar)):
     try:
-        await _need(cal).update(body.href, body.etag, body.input(), body.occurrence, body.only_this)
+        await _need(cal).update(body.href, body.etag, body.input(), body.occurrence, body.only_this, body.calendar_url)
     except CalendarError as e:
         raise _fail(e)
     return Response(status_code=204)

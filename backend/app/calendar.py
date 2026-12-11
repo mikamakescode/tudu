@@ -257,25 +257,29 @@ class CalDAVClient:
 
     async def create(self, calendar_url: str, data: "EventInput") -> None:
         async with httpx.AsyncClient(**self._client_args) as client:
-            await self._own(client, calendar_url)
-            uid = str(uuid.uuid4())
-            cal = icalendar.Calendar()
-            cal.add("prodid", "-//TUDU//EN")
-            cal.add("version", "2.0")
-            ev = icalendar.Event()
-            ev.add("uid", uid)
-            ev.add("dtstamp", datetime.now(timezone.utc))
-            ev.add("created", datetime.now(timezone.utc))
-            _apply(ev, data, None)
-            cal.add_component(ev)
-            _add_timezones(cal)
-            url = calendar_url.rstrip("/") + "/" + quote(uid) + ".ics"
-            r = await self._dav(
-                client, "PUT", url, cal.to_ical().decode(),
-                headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"},
-            )
-            _check_write(r)
+            await self._create(client, calendar_url, data)
         self._forget_events()
+
+    async def _create(self, client: httpx.AsyncClient, calendar_url: str, data: "EventInput") -> str:
+        await self._own(client, calendar_url)
+        uid = str(uuid.uuid4())
+        cal = icalendar.Calendar()
+        cal.add("prodid", "-//TUDU//EN")
+        cal.add("version", "2.0")
+        ev = icalendar.Event()
+        ev.add("uid", uid)
+        ev.add("dtstamp", datetime.now(timezone.utc))
+        ev.add("created", datetime.now(timezone.utc))
+        _apply(ev, data, None)
+        cal.add_component(ev)
+        _add_timezones(cal)
+        url = calendar_url.rstrip("/") + "/" + quote(uid) + ".ics"
+        r = await self._dav(
+            client, "PUT", url, cal.to_ical().decode(),
+            headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"},
+        )
+        _check_write(r)
+        return url
 
     async def _load(self, client: httpx.AsyncClient, href: str) -> tuple[icalendar.Calendar, str]:
         await self._own(client, href)
@@ -294,20 +298,58 @@ class CalDAVClient:
         r = await self._dav(client, "PUT", href, cal.to_ical().decode(), headers=headers)
         _check_write(r)
 
+    async def _calendar_of(self, client: httpx.AsyncClient, url: str) -> Calendar:
+        """The calendar an address belongs to (the longest matching one)."""
+        cals = await self.calendars(client)
+        matches = [c for c in cals if url.startswith(c.url)]
+        if not matches:
+            raise CalendarError("That appointment is not in one of your calendars.")
+        return max(matches, key=lambda c: len(c.url))
+
     async def update(
-        self, href: str, etag: str, data: "EventInput", occurrence: str | None = None, only_this: bool = False
+        self,
+        href: str,
+        etag: str,
+        data: "EventInput",
+        occurrence: str | None = None,
+        only_this: bool = False,
+        calendar_url: str | None = None,
     ) -> None:
-        """Change an appointment. For a repeating one, change the whole series unless only_this is set."""
+        """Change an appointment. For a repeating one, change the whole series unless only_this is set.
+
+        With calendar_url set to another calendar, the appointment is moved there too.
+        """
         async with httpx.AsyncClient(**self._client_args) as client:
+            source = await self._calendar_of(client, href)
+            target = None
+            if calendar_url and calendar_url.rstrip("/") != source.url.rstrip("/"):
+                target = await self._calendar_of(client, calendar_url)
+                if target.url.rstrip("/") != calendar_url.rstrip("/"):
+                    raise CalendarError("That calendar was not found. Reload and try again.")
+                if not target.writable:
+                    raise CalendarError(f'You are not allowed to add appointments to "{target.name}".')
             cal, current = await self._load(client, href)
             if etag and current and etag != current:
                 raise CalendarError("This appointment was changed somewhere else. Reload and try again.")
             master = _master(cal)
             if master is None:
                 raise CalendarError("TUDU could not read that appointment.")
+            if target is not None and occurrence and only_this:
+                # Moving one repeat: it becomes its own appointment in the other calendar,
+                # and is skipped in the series it came from.
+                new_href = await self._create(client, target.url, data)
+                try:
+                    _skip(cal, master, occurrence)
+                    await self._save(client, href, cal, etag or current)
+                except CalendarError:
+                    # Don't leave the appointment in both calendars.
+                    await self._dav(client, "DELETE", new_href)
+                    raise
+                self._forget_events()
+                return
             if occurrence and only_this:
-                target = _override(cal, master, occurrence)
-                _apply(target, data, None)
+                changed = _override(cal, master, occurrence)
+                _apply(changed, data, None)
             elif occurrence:
                 # Moving one repeat moves the whole series by the same amount.
                 shift = _parse_dt(data.start, data.all_day, data.timezone) - _parse_dt(occurrence, data.all_day, data.timezone, master)
@@ -315,8 +357,33 @@ class CalDAVClient:
             else:
                 _apply(master, data, None)
             _touch(master)
-            await self._save(client, href, cal, etag or current)
+            if target is None:
+                await self._save(client, href, cal, etag or current)
+            else:
+                await self._move(client, href, etag or current, cal, target)
         self._forget_events()
+
+    async def _move(
+        self, client: httpx.AsyncClient, href: str, etag: str, cal: icalendar.Calendar, target: Calendar
+    ) -> None:
+        """Put a whole appointment (with all its repeats and exceptions) in another calendar, then remove the old one."""
+        _add_timezones(cal)
+        body = cal.to_ical().decode()
+        name = href.rstrip("/").split("/")[-1] or (quote(str(uuid.uuid4())) + ".ics")
+        new_href = target.url.rstrip("/") + "/" + name
+        headers = {"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"}
+        r = await self._dav(client, "PUT", new_href, body, headers=headers)
+        if r.status_code == 412:  # a file with that name is already there
+            new_href = target.url.rstrip("/") + "/" + quote(str(uuid.uuid4())) + ".ics"
+            r = await self._dav(client, "PUT", new_href, body, headers=headers)
+        _check_write(r)
+        r = await self._dav(client, "DELETE", href, headers={"If-Match": etag} if etag else {})
+        if r.status_code not in (200, 204, 404):
+            # Could not remove the original (changed elsewhere, or read-only): undo the copy.
+            await self._dav(client, "DELETE", new_href)
+            if r.status_code == 403:
+                raise CalendarError("TUDU can't remove the appointment from its calendar (it may be shared read-only), so it was not moved.")
+            _check_write(r)
 
     async def delete(self, href: str, etag: str, occurrence: str | None = None, only_this: bool = False) -> None:
         async with httpx.AsyncClient(**self._client_args) as client:
@@ -325,13 +392,7 @@ class CalDAVClient:
                 master = _master(cal)
                 if master is None:
                     raise CalendarError("TUDU could not read that appointment.")
-                when = _in_zone_of(_parse_dt(occurrence, None, None, master), master["DTSTART"].dt)
-                for comp in list(cal.subcomponents):
-                    rid = comp.get("RECURRENCE-ID")
-                    if comp.name == "VEVENT" and rid is not None and _same(rid.dt, when):
-                        cal.subcomponents.remove(comp)
-                master.add("exdate", when)
-                _touch(master)
+                _skip(cal, master, occurrence)
                 await self._save(client, href, cal, etag or current)
             else:
                 await self._own(client, href)
@@ -431,6 +492,17 @@ def _master(cal: icalendar.Calendar) -> icalendar.Event | None:
         if ev.get("RECURRENCE-ID") is None:
             return ev
     return events[0] if events else None
+
+
+def _skip(cal: icalendar.Calendar, master: icalendar.Event, occurrence: str) -> None:
+    """Leave one repeat out of a series."""
+    when = _in_zone_of(_parse_dt(occurrence, None, None, master), master["DTSTART"].dt)
+    for comp in list(cal.subcomponents):
+        rid = comp.get("RECURRENCE-ID")
+        if comp.name == "VEVENT" and rid is not None and _same(rid.dt, when):
+            cal.subcomponents.remove(comp)
+    master.add("exdate", when)
+    _touch(master)
 
 
 def _same(a, b) -> bool:
