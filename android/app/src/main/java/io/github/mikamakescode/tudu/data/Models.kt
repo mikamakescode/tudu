@@ -28,6 +28,9 @@ data class Task(
     val label_ids: List<Long> = emptyList(),
     val created_at: String? = null,
     val updated_at: String? = null,
+    /** Care tasks made for a plant: which plant, and what kind of care (water, feed...). */
+    val plant_id: Long? = null,
+    val plant_care: String? = null,
 )
 
 /** Seconds logged on a task, counting a timer that's running now. */

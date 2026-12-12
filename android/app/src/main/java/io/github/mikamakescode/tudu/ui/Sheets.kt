@@ -97,9 +97,15 @@ private fun MenuLine(icon: ImageVector, text: String, hint: String? = null, onCl
 }
 
 /** Quick date changes: today, tomorrow, the weekend, next week, a day later, someday. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun DateSheet(task: Task, onMove: (LocalDate?) -> Unit, onDismiss: () -> Unit) {
+fun DateSheet(
+    task: Task,
+    onMove: (LocalDate?) -> Unit,
+    onDismiss: () -> Unit,
+    onSnooze: ((Int) -> Unit)? = null,
+    onPlant: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val today = Dates.today()
     val due = Dates.parse(task.due_date)
@@ -114,6 +120,17 @@ fun DateSheet(task: Task, onMove: (LocalDate?) -> Unit, onDismiss: () -> Unit) {
             if (due != null) MenuLine(Icons.Outlined.Redo, "One day later", Dates.shortMonthDay(due.plusDays(1))) { go(due.plusDays(1)) }
             MenuLine(Icons.Outlined.Inbox, "Someday", "No date") { go(null) }
             MenuLine(Icons.Outlined.CalendarMonth, "Pick a date…") { pickDate(context, due) { go(it) } }
+            if (task.plant_id != null && !task.done) {
+                // Plant care: the soil is still wet, so ask again in a few days.
+                Text("Soil still wet?", style = Type.handSmall, color = LocalPaper.current.muted, modifier = Modifier.padding(start = 24.dp, top = 10.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(1, 2, 3, 5).forEach { d -> Chip(if (d == 1) "+1 day" else "+$d days", false) { onSnooze?.invoke(d); onDismiss() } }
+                    if (onPlant != null) Chip("🌱 Plant", false) { onPlant(); onDismiss() }
+                }
+            }
         }
     }
 }

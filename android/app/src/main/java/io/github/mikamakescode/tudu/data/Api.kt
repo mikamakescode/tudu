@@ -37,7 +37,17 @@ class Api(private val server: () -> String, private val token: () -> String) {
 
     private val jsonType = "application/json".toMediaType()
 
-    private suspend fun call(method: String, path: String, body: JsonObject? = null, auth: Boolean = true): String =
+    /** Asking the AI for care advice can take a minute or two on a home server. */
+    private val slowHttp = http.newBuilder().readTimeout(330, TimeUnit.SECONDS).build()
+
+    private suspend fun call(
+        method: String,
+        path: String,
+        body: JsonObject? = null,
+        auth: Boolean = true,
+        slow: Boolean = false,
+        raw: Pair<ByteArray, String>? = null,
+    ): String =
         withContext(Dispatchers.IO) {
             val base = normalizeServer(server())
             if (base.isEmpty()) throw IOException("No server address")
@@ -49,9 +59,14 @@ class Api(private val server: () -> String, private val token: () -> String) {
                     val t = token()
                     if (auth && t.isNotEmpty()) header("Authorization", "Bearer $t")
                 }
-                .method(method, body?.toString()?.toRequestBody(jsonType) ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody(jsonType))
+                .method(
+                    method,
+                    raw?.let { (bytes, type) -> bytes.toRequestBody(type.toMediaType()) }
+                        ?: body?.toString()?.toRequestBody(jsonType)
+                        ?: if (method == "GET" || method == "DELETE") null else "".toRequestBody(jsonType),
+                )
                 .build()
-            http.newCall(req).execute().use { res ->
+            (if (slow) slowHttp else http).newCall(req).execute().use { res ->
                 val text = res.body?.string().orEmpty()
                 when {
                     res.code == 401 && auth -> throw AuthException()
@@ -112,6 +127,38 @@ class Api(private val server: () -> String, private val token: () -> String) {
 
     suspend fun createLabel(name: String): Label =
         json.decodeFromString(call("POST", "/labels", buildJsonObject { put("name", name) }))
+
+    // ---------- Plants ----------
+
+    suspend fun plantAi(): PlantAi = json.decodeFromString(call("GET", "/plants/ai"))
+    suspend fun plants(): List<Plant> = json.decodeFromString(call("GET", "/plants"))
+    suspend fun plant(id: Long): Plant = json.decodeFromString(call("GET", "/plants/$id"))
+    suspend fun createPlant(fields: JsonObject): Plant = json.decodeFromString(call("POST", "/plants", fields))
+    suspend fun updatePlant(id: Long, fields: JsonObject): Plant = json.decodeFromString(call("PATCH", "/plants/$id", fields))
+    suspend fun deletePlant(id: Long) {
+        call("DELETE", "/plants/$id")
+    }
+    suspend fun makeCare(id: Long, basic: Boolean = false): Plant =
+        json.decodeFromString(call("POST", "/plants/$id/care" + if (basic) "?basic=true" else "", slow = true))
+    suspend fun choosePlan(id: Long, plan: String): Plant =
+        json.decodeFromString(call("POST", "/plants/$id/plan", buildJsonObject { put("plan", plan) }))
+    suspend fun stopPlan(id: Long): Plant = json.decodeFromString(call("DELETE", "/plants/$id/plan"))
+    suspend fun plantLog(id: Long): List<PlantLogEntry> = json.decodeFromString(call("GET", "/plants/$id/log"))
+    suspend fun logCare(id: Long, kind: String, note: String = ""): Plant =
+        json.decodeFromString(call("POST", "/plants/$id/log", buildJsonObject { put("kind", kind); put("note", note) }))
+    suspend fun uploadPlantPhoto(id: Long, jpeg: ByteArray): Plant =
+        json.decodeFromString(call("PUT", "/plants/$id/photo", raw = jpeg to "image/jpeg"))
+    suspend fun identifyPlant(jpeg: ByteArray): Identified =
+        json.decodeFromString(call("POST", "/plants/identify", raw = jpeg to "image/jpeg", slow = true))
+    suspend fun snooze(taskId: Long, days: Int, reason: String = "wet"): Task =
+        json.decodeFromString(call("POST", "/tasks/$taskId/snooze", buildJsonObject { put("days", days); put("reason", reason) }))
+
+    /** The plant's photo, or null if it has none. */
+    suspend fun plantPhoto(id: Long): ByteArray? = withContext(Dispatchers.IO) {
+        val base = normalizeServer(server())
+        val req = Request.Builder().url("$base/api/plants/$id/photo").header("Authorization", "Bearer ${token()}").build()
+        http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
+    }
 
     // ---------- Calendar ----------
 

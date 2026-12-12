@@ -399,7 +399,7 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
 val PROJECT_COLORS = listOf("#6366f1", "#3b7fc4", "#2e9e6a", "#d08a12", "#c0392b", "#b0553a", "#8e5cc4", "#7d7766")
 
 @Composable
-fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen: (Project) -> Unit, onSettings: () -> Unit) {
+fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen: (Project) -> Unit, onPlants: () -> Unit = {}, onSettings: () -> Unit) {
     val paper = LocalPaper.current
     var showArchived by rememberSaveable { mutableStateOf(false) }
     val list = data.projects.filter { showArchived || !it.archived }.sortedBy { it.name.lowercase() }
@@ -411,6 +411,24 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
             }
         }
         item("add") { QuickAdd("New project") { actions.addProject(it.trim(), PROJECT_COLORS[data.projects.size % PROJECT_COLORS.size]) } }
+        item("plants") {
+            // Houseplants and their care, with the Plants project's tasks.
+            val thirsty = data.tasks.count { it.plant_care == "water" && !it.done && it.due_date != null && it.due_date <= LocalDate.now().toString() }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp).clip(RoundedCornerShape(12.dp))
+                    .background(androidx.compose.ui.graphics.Color(0xFF4F8A4B).copy(alpha = 0.13f)).clickable(onClick = onPlants)
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("🪴", style = Type.heading)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Plants", style = Type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = paper.text)
+                    Text(if (thirsty > 0) "$thirsty to water today" else "Care plans and watering", style = Type.small, color = paper.muted)
+                }
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = paper.muted)
+            }
+        }
         items(list, key = { "p" + it.id }) { p ->
             val tasks = data.tasks.filter { it.project_id == p.id && it.parent_id == null }
             val done = tasks.count { it.done }
