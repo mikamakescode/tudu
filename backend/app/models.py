@@ -252,6 +252,64 @@ class Plant(PlantFields, table=True):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+class PlantHome(SQLModel, table=True):
+    """A description of the person's home, for plant suggestions and fit checks."""
+
+    user_id: int = Field(foreign_key="user.id", primary_key=True)
+    # JSON: {"pets": "...", "notes": "...", "rounds": true, "rooms": [{"name", "windows", "light", "notes"}]}
+    data_json: str = ""
+    # The last plant suggestions, as JSON.
+    suggestions_json: str = ""
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class HomeRoom(SQLModel):
+    name: str = Field(min_length=1, max_length=100)
+    # Which way the windows face: any of N, NE, E, SE, S, SW, W, NW.
+    windows: list[str] = []
+    light: str = Field(default="", max_length=10)
+    notes: str = Field(default="", max_length=500)
+
+    @field_validator("light")
+    @classmethod
+    def _v_light(cls, v):
+        if v not in LIGHTS:
+            raise ValueError("Light must be low, medium, bright or direct")
+        return v
+
+    @field_validator("windows")
+    @classmethod
+    def _v_windows(cls, v):
+        ok = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}
+        out = []
+        for w in v:
+            w = str(w).strip().upper()
+            if w not in ok:
+                raise ValueError("Windows face N, NE, E, SE, S, SW, W or NW")
+            if w not in out:
+                out.append(w)
+        return out
+
+
+class HomeData(SQLModel):
+    pets: str = Field(default="", max_length=200)
+    notes: str = Field(default="", max_length=2000)
+    # Put care for several plants into one task ("Water the living room plants").
+    rounds: bool = True
+    rooms: list[HomeRoom] = Field(default=[], max_length=40)
+
+
+class HomeRead(HomeData):
+    suggestions: list[dict] = []
+
+
+class SuggestRequest(SQLModel):
+    # Only suggest for this room (empty: the whole home).
+    room: str = Field(default="", max_length=100)
+    # What the person would like, e.g. "something trailing" or "easy".
+    wish: str = Field(default="", max_length=500)
+
+
 class PlantCreate(PlantFields):
     pass
 

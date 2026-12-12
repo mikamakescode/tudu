@@ -144,6 +144,15 @@ def clean_care(raw: Any, source: str, model: str = "") -> dict[str, Any]:
     if not good["tasks"]:
         good = best
     problems = raw.get("problems") or []
+    fit_in = raw.get("fit") if isinstance(raw.get("fit"), dict) else {}
+    verdict = _text(fit_in.get("verdict"), 10).lower()
+    fit = {
+        "verdict": verdict if verdict in ("good", "ok", "poor") else "",
+        "notes": [_text(n, 300) for n in (fit_in.get("notes") or []) if _text(n)][:6]
+        if isinstance(fit_in.get("notes"), list) else [],
+        "better_spot": _text(fit_in.get("better_spot"), 300),
+        "setup": _text(fit_in.get("setup"), 500),
+    }
     return {
         "species": _text(raw.get("species"), 200),
         "common_name": _text(raw.get("common_name"), 200),
@@ -151,6 +160,7 @@ def clean_care(raw: Any, source: str, model: str = "") -> dict[str, Any]:
         "toxicity": _text(raw.get("toxicity"), 300),
         "problems": [_text(p, 300) for p in problems if _text(p)][:8] if isinstance(problems, list) else [],
         "plans": {"best": best, "good": good},
+        "fit": fit if (fit["verdict"] or fit["notes"] or fit["setup"]) else None,
         "source": source,
         "model": model,
     }
@@ -234,6 +244,14 @@ Return this shape:
   "about": "one or two sentences about the plant",
   "toxicity": "is it toxic to cats, dogs or children (short)",
   "problems": ["common problem: what it means and what to do", ...],
+  "fit": {
+    "verdict": "good|ok|poor: how well this spot suits it",
+    "notes": ["short points: the room's light and window direction, humidity, the other plants in the room
+               (shared pests, different needs), and pets (is it safe within their reach)", ...],
+    "better_spot": "if the spot is poor, a better room or spot in this home (else empty)",
+    "setup": "how to set it up here: pot and saucer, hanging basket or shelf, a moss pole, and how to keep pets
+              off it (e.g. a heavy pot with pebbles or pine cones on the soil against digging and scratching)"
+  },
   "plans": {
     "best": {
       "summary": "one sentence: the ideal routine",
@@ -257,10 +275,37 @@ Rules:
   an empty list means all year. start_in_days is how many days from now the first one is due.
 - Only add mist, prune or check if this plant really benefits. Repotting is every 365-730 days, in spring.
 - Base the gaps on the pot size, the light and the room given. Keep advice practical and short (one or two sentences each).
+- If the home has pets, say plainly whether the plant is toxic to them, and in "fit" how to keep it safe.
 """
 
 
-def _plant_text(plant: Any) -> str:
+def home_text(home: dict[str, Any] | None, plants: list[Any] = ()) -> list[str]:
+    """The home, its rooms and the plants already there, for the AI."""
+    lines: list[str] = []
+    if not home:
+        return lines
+    if home.get("pets"):
+        lines.append(f"Pets in the home: {home['pets']}")
+    if home.get("notes"):
+        lines.append(f"About the home: {home['notes']}")
+    for r in home.get("rooms") or []:
+        bits = [r["name"]]
+        if r.get("windows"):
+            bits.append("windows facing " + "/".join(r["windows"]))
+        else:
+            bits.append("no windows")
+        if r.get("light"):
+            bits.append(f"{r['light']} light")
+        if r.get("notes"):
+            bits.append(r["notes"])
+        here = [p.name + (f" ({p.species})" if p.species else "") for p in plants if p.room == r["name"]]
+        if here:
+            bits.append("plants already there: " + ", ".join(here))
+        lines.append("Room: " + "; ".join(bits))
+    return lines
+
+
+def _plant_text(plant: Any, home: dict[str, Any] | None = None, others: list[Any] = ()) -> str:
     lines = [f"Name the person gave it: {plant.name}"]
     if plant.species:
         lines.append(f"Species: {plant.species}")
@@ -272,6 +317,13 @@ def _plant_text(plant: Any) -> str:
         lines.append(f"Pot width: {plant.pot_cm} cm")
     if plant.notes:
         lines.append(f"Notes: {plant.notes}")
+    mates = [o for o in others if o.room and o.room == plant.room and o.id != plant.id]
+    if mates:
+        lines.append("Other plants in the same room: " + ", ".join(o.name + (f" ({o.species})" if o.species else "") for o in mates))
+    home_lines = home_text(home, [o for o in others if o.id != plant.id])
+    if home_lines:
+        lines.append("The home:")
+        lines += ["  " + x for x in home_lines]
     lines.append(f"Region/climate: {settings.plant_region or 'northern hemisphere, temperate'}")
     lines.append(f"Winter (darker, slower growth) months there: {', '.join(map(str, settings.plant_winter_months))}")
     lines.append(f"Today's date: {date.today().isoformat()}")
@@ -328,10 +380,10 @@ async def chat(messages: list[dict[str, Any]], model: str | None = None) -> str:
         raise AIError("The AI server's answer wasn't in the expected format") from None
 
 
-async def ai_care(plant: Any) -> dict[str, Any]:
+async def ai_care(plant: Any, home: dict[str, Any] | None = None, others: list[Any] = ()) -> dict[str, Any]:
     answer = await chat([
         {"role": "system", "content": CARE_PROMPT},
-        {"role": "user", "content": _plant_text(plant)},
+        {"role": "user", "content": _plant_text(plant, home, others)},
     ])
     return clean_care(_parse_json(answer), "ai", await model_name())
 
@@ -365,3 +417,80 @@ async def identify(photo: bytes, mime: str) -> dict[str, Any]:
         "alternatives": [_text(a, 200) for a in alts if _text(a)][:4],
         "light": light if light in ("low", "medium", "bright", "direct") else "",
     }
+
+
+# ---------- Suggestions ----------
+
+SUGGEST_PROMPT = """You are an expert at houseplants and at setting them up in homes. Suggest houseplants that suit
+this home, as JSON only, no other text:
+{"suggestions": [
+  {"name": "common name", "species": "botanical name", "room": "one of the home's room names",
+   "spot": "where exactly, e.g. on the floor 1 m from the south window, or hanging in the east window",
+   "light": "low|medium|bright|direct",
+   "why": "one sentence: why it suits that spot",
+   "pet_safe": true,
+   "difficulty": "easy|medium|hard",
+   "setup": "how to set it up: pot size, hanging basket on a hook, shelf, moss pole, and how to keep pets off it",
+   "companions": "plants already in the home (or other suggestions) it goes well with, and why (short)"}
+]}
+
+Rules:
+- 6 to 10 suggestions, spread over the rooms that have light, unless one room is asked for.
+- Match the light: window direction matters (in the northern hemisphere south is brightest, north is dimmest,
+  east gets gentle morning sun, west gets hot afternoon sun). Rooms with no windows only get very low-light plants.
+- If the home has pets, put pet-safe plants first. A plant that is toxic to them may only be suggested hanging
+  or on a high shelf out of reach, with pet_safe false and the risk said in "why".
+- For cats: no lilies of any kind (deadly). For plants on the floor, say how to protect them from claws and digging
+  (heavy wide pot, pebbles or pine cones on the soil, a cat-grass pot nearby as a decoy).
+- Don't suggest plants the home already has, but do suggest good companions for them.
+- Mix easy plants with a few more special ones, and both floor, shelf and hanging plants.
+"""
+
+
+def clean_suggestion(raw: Any, rooms: list[str]) -> dict[str, Any] | None:
+    if not isinstance(raw, dict) or not _text(raw.get("name")):
+        return None
+    light = _text(raw.get("light"), 10).lower()
+    room = _text(raw.get("room"), 100)
+    match = next((r for r in rooms if r.lower() == room.lower()), room)
+    diff = _text(raw.get("difficulty"), 10).lower()
+    return {
+        "name": _text(raw.get("name"), 100),
+        "species": _text(raw.get("species"), 200),
+        "room": match,
+        "spot": _text(raw.get("spot"), 300),
+        "light": light if light in ("low", "medium", "bright", "direct") else "",
+        "why": _text(raw.get("why"), 400),
+        "pet_safe": raw.get("pet_safe") is not False,
+        "difficulty": diff if diff in ("easy", "medium", "hard") else "",
+        "setup": _text(raw.get("setup"), 600),
+        "companions": _text(raw.get("companions"), 400),
+    }
+
+
+async def suggest(home: dict[str, Any], plants: list[Any], room: str = "", wish: str = "") -> list[dict[str, Any]]:
+    lines = home_text(home, plants) or ["(The person hasn't described their rooms yet.)"]
+    if plants:
+        lines.append("Plants the home already has: " + ", ".join(
+            f"{p.name} ({p.species or 'unknown'}) in {p.room or 'unknown room'}" for p in plants))
+    else:
+        lines.append("The home has no plants yet.")
+    if room:
+        lines.append(f"Only suggest plants for this room: {room}")
+    if wish:
+        lines.append(f"The person would like: {wish}")
+    lines.append(f"Region/climate: {settings.plant_region or 'northern hemisphere, temperate'}")
+    answer = await chat([
+        {"role": "system", "content": SUGGEST_PROMPT},
+        {"role": "user", "content": "\n".join(lines)},
+    ])
+    raw = _parse_json(answer)
+    items = raw.get("suggestions") if isinstance(raw, dict) else raw
+    if not isinstance(items, list):
+        raise AIError("The AI's answer had no suggestions")
+    rooms = [r["name"] for r in home.get("rooms") or []]
+    out = [c for c in (clean_suggestion(x, rooms) for x in items) if c]
+    if not out:
+        raise AIError("The AI's answer had no suggestions")
+    # Pet-safe ones first.
+    return sorted(out, key=lambda x: not x["pet_safe"])[:12]

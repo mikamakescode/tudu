@@ -13,7 +13,11 @@ from .auth import require_auth
 from .config import settings
 from .db import get_session
 from .models import (
+    HomeData,
+    HomeRead,
     Plant,
+    PlantHome,
+    SuggestRequest,
     PlantCreate,
     PlantLog,
     PlantLogCreate,
@@ -107,6 +111,152 @@ def _clear_tasks(session: Session, plant: Plant) -> None:
     """Remove the plant's open care tasks. Finished ones stay as history."""
     for t in session.exec(select(Task).where(Task.plant_id == plant.id, Task.user_id == plant.user_id, Task.done == False)):  # noqa: E712
         session.delete(t)
+    session.flush()
+
+
+# ---------- The home ----------
+
+def home_of(session: Session, user: User) -> dict:
+    row = session.get(PlantHome, user.id)
+    data = HomeData()
+    if row and row.data_json:
+        try:
+            data = HomeData.model_validate_json(row.data_json)
+        except ValueError:
+            pass
+    return data.model_dump()
+
+
+def _suggestions(session: Session, user: User) -> list[dict]:
+    row = session.get(PlantHome, user.id)
+    if row and row.suggestions_json:
+        try:
+            return json.loads(row.suggestions_json)
+        except ValueError:
+            pass
+    return []
+
+
+# ---------- Care rounds ----------
+
+# Which care is grouped, how (per room or for the whole home) and how many days apart
+# tasks can be and still share one round.
+ROUNDS = {
+    "water": ("room", 1),
+    "mist": ("room", 1),
+    "rotate": ("home", 3),
+    "check": ("home", 3),
+    "clean": ("home", 7),
+    "feed": ("home", 7),
+    "prune": ("home", 14),
+    "repot": ("home", 31),
+}
+ROUND_VERBS = {"rotate": "Turn", "clean": "Dust", "check": "Check"}
+
+
+def is_round(task: Task) -> bool:
+    return bool(task.plant_care and task.plant_care.startswith("round-"))
+
+
+def _round_title(kind: str, scope: str) -> str:
+    verb = ROUND_VERBS.get(kind, care.VERBS.get(kind, kind.title()))
+    if scope:
+        # "Living room" reads "the living room plants", but "TV room" stays as it is.
+        name = scope[0].lower() + scope[1:] if scope[1:2].islower() else scope
+        return f"{verb} the {name} plants"
+    return f"{verb} the plants"
+
+
+def regroup(session: Session, user: User) -> None:
+    """Gather care that's due around the same time into rounds.
+
+    A round is a task whose subtasks are the plants' own care tasks, so "Water the
+    living room plants" shows once, and ticking it ticks them all. Run after any change
+    to plant care.
+    """
+    session.flush()
+    rounds = {r.id: r for r in session.exec(
+        select(Task).where(Task.user_id == user.id, Task.done == False, col(Task.plant_care).startswith("round-"))  # noqa: E712
+    )}
+    members = list(session.exec(
+        select(Task).where(Task.user_id == user.id, Task.done == False, Task.plant_id != None, Task.due_date != None)  # noqa: E711, E712
+    ))
+    rooms = {p.id: p.room for p in session.exec(select(Plant).where(Plant.user_id == user.id))}
+    names = {p.id: p.name for p in session.exec(select(Plant).where(Plant.user_id == user.id))}
+
+    wanted: list[tuple[str, str, list[Task]]] = []
+    if home_of(session, user)["rounds"]:
+        groups: dict[tuple[str, str], list[Task]] = {}
+        for t in members:
+            how = ROUNDS.get(t.plant_care or "")
+            if how is None:
+                continue
+            scope = rooms.get(t.plant_id, "") if how[0] == "room" else ""
+            groups.setdefault((t.plant_care, scope), []).append(t)
+        for (kind, scope), tasks in groups.items():
+            tasks.sort(key=lambda t: (t.due_date, t.id))
+            window = ROUNDS[kind][1]
+            cluster: list[Task] = []
+            for t in tasks + [None]:
+                if t is not None and cluster and (t.due_date - cluster[0].due_date).days <= window:
+                    cluster.append(t)
+                    continue
+                if len(cluster) >= 2:
+                    wanted.append((kind, scope, cluster))
+                cluster = [t] if t is not None else []
+
+    used: set[int] = set()
+    in_round: dict[int, int] = {}
+    for kind, scope, tasks in wanted:
+        ids = {t.id for t in tasks}
+        # Keep the round that already holds most of these plants, so its id stays the same.
+        best, overlap = None, 0
+        for r in rounds.values():
+            if r.id in used or r.plant_care != f"round-{kind}":
+                continue
+            n = sum(1 for t in tasks if t.parent_id == r.id)
+            if n > overlap:
+                best, overlap = r, n
+        if best is None:
+            best = Task(title="", user_id=user.id, plant_care=f"round-{kind}")
+            session.add(best)
+            session.flush()
+        used.add(best.id)
+        best.title = _round_title(kind, scope)
+        best.due_date = min(t.due_date for t in tasks)
+        best.project_id = tasks[0].project_id
+        best.notes = ", ".join(names.get(t.plant_id, "?") for t in tasks)
+        best.updated_at = utcnow()
+        session.add(best)
+        for t in tasks:
+            in_round[t.id] = best.id
+    for t in members:
+        target = in_round.get(t.id)
+        if t.parent_id != target and (target is not None or (t.parent_id in rounds)):
+            t.parent_id = target
+            t.updated_at = utcnow()
+            session.add(t)
+    for r in rounds.values():
+        if r.id not in used:
+            # Keep finished plant tasks as history: detach them before the round goes.
+            for child in session.exec(select(Task).where(Task.parent_id == r.id)):
+                child.parent_id = None
+                child.updated_at = utcnow()
+                session.add(child)
+            session.flush()
+            session.delete(r)
+    session.flush()
+
+
+def finish_round(session: Session, user: User, task: Task, today: date) -> None:
+    """A round was ticked off: tick each plant in it (logging it and planning the next)."""
+    for child in session.exec(select(Task).where(Task.parent_id == task.id, Task.done == False)).all():  # noqa: E712
+        child.done = True
+        child.done_at = utcnow()
+        child.updated_at = utcnow()
+        if child.recurrence:
+            routes._repeat(session, user, child, today)
+        session.add(child)
 
 
 def schedule(session: Session, user: User, plant: Plant, plan: str, today: date) -> None:
@@ -132,6 +282,8 @@ def schedule(session: Session, user: User, plant: Plant, plan: str, today: date)
         ))
     plant.updated_at = utcnow()
     session.add(plant)
+    session.flush()
+    regroup(session, user)
 
 
 def plan_task(session: Session, task: Task) -> dict | None:
@@ -159,6 +311,40 @@ def on_done(session: Session, task: Task, today: date) -> tuple[date, int] | Non
         return None
     due = care.next_due(t, today)
     return due, care.interval(t, due)
+
+
+# ---------- Home and suggestions ----------
+
+@plants_api.get("/plants/home", response_model=HomeRead)
+def get_home(session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    return HomeRead(**home_of(session, user), suggestions=_suggestions(session, user))
+
+
+@plants_api.put("/plants/home", response_model=HomeRead)
+def put_home(body: HomeData, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    row = session.get(PlantHome, user.id) or PlantHome(user_id=user.id)
+    row.data_json = body.model_dump_json()
+    row.updated_at = utcnow()
+    session.add(row)
+    regroup(session, user)
+    session.commit()
+    return get_home(session=session, user=user)
+
+
+@plants_api.post("/plants/suggest", response_model=HomeRead)
+async def suggest(body: SuggestRequest, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Ask the AI which plants would suit the home (or one room), and how to set them up."""
+    home = home_of(session, user)
+    plants = list(session.exec(select(Plant).where(Plant.user_id == user.id, Plant.archived == False)))  # noqa: E712
+    try:
+        items = await care.suggest(home, plants, body.room, body.wish)
+    except care.AIError as e:
+        raise HTTPException(502, str(e))
+    row = session.get(PlantHome, user.id) or PlantHome(user_id=user.id, data_json=HomeData().model_dump_json())
+    row.suggestions_json = json.dumps(items)
+    session.add(row)
+    session.commit()
+    return get_home(session=session, user=user)
 
 
 # ---------- Plants ----------
@@ -214,6 +400,7 @@ def update_plant(plant_id: int, body: PlantUpdate, session: Session = Depends(ge
         # A plant that's gone needs no more care.
         _clear_tasks(session, plant)
         plant.plan = ""
+        regroup(session, user)
     elif renamed:
         for t in session.exec(select(Task).where(Task.plant_id == plant.id, Task.done == False)):  # noqa: E712
             t.title = _title(t.plant_care or "check", plant)
@@ -236,6 +423,7 @@ def delete_plant(plant_id: int, session: Session = Depends(get_session), user: U
     session.exec(delete(PlantLog).where(PlantLog.plant_id == plant.id))
     _photo_path(plant).unlink(missing_ok=True)
     session.delete(plant)
+    regroup(session, user)
     session.commit()
     return Response(status_code=204)
 
@@ -259,7 +447,8 @@ async def make_care(
         data = care.basic_care(plant.light, plant.pot_cm)
     else:
         try:
-            data = await care.ai_care(plant)
+            others = list(session.exec(select(Plant).where(Plant.user_id == user.id, Plant.archived == False)))  # noqa: E712
+            data = await care.ai_care(plant, home_of(session, user), others)
         except care.AIError as e:
             raise HTTPException(502, str(e))
     plant.care_json = json.dumps(data)
@@ -321,6 +510,7 @@ def stop_plan(plant_id: int, session: Session = Depends(get_session), user: User
     _clear_tasks(session, plant)
     plant.plan = ""
     session.add(plant)
+    regroup(session, user)
     session.commit()
     session.refresh(plant)
     return _read(session, plant)
@@ -453,6 +643,16 @@ def snooze(
         session.add(PlantLog(user_id=user.id, plant_id=task.plant_id, kind="snooze",
                              day=today, note=f"{note}: {task.plant_care or 'care'} moved {body.days} days on".strip(": ")))
     session.add(task)
+    if task.plant_id or is_round(task):
+        if is_round(task):
+            # Snoozing a round snoozes every plant in it.
+            for child in session.exec(select(Task).where(Task.parent_id == task.id, Task.done == False)):  # noqa: E712
+                child.due_date = task.due_date
+                child.updated_at = utcnow()
+                session.add(child)
+        regroup(session, user)
     session.commit()
+    if session.get(Task, task_id) is None:
+        raise HTTPException(410, "The round was split up")
     session.refresh(task)
     return routes._read_one(session, task)

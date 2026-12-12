@@ -284,3 +284,127 @@ def test_model_found_from_server(monkeypatch):
     monkeypatch.setattr(settings, "ai_model", "")
     monkeypatch.setattr(plants, "_found_model", "")
     assert asyncio.run(plants.model_name()) == "qwen-35b"
+
+
+def _scheduled(client, name, room, plan="good"):
+    p = client.post("/api/plants", json={"name": name, "room": room}).json()
+    client.post(f"/api/plants/{p['id']}/care", headers=SUMMER)
+    return client.post(f"/api/plants/{p['id']}/plan", json={"plan": plan}, headers=SUMMER).json()
+
+
+def _open(client):
+    return [t for t in client.get("/api/tasks").json() if not t["done"]]
+
+
+def test_rounds_group_a_rooms_watering(client, ai):
+    a = _scheduled(client, "Monty", "Living room", "best")
+    b = _scheduled(client, "Fiona", "Living room", "best")
+    c = _scheduled(client, "Basil", "Kitchen", "best")
+    tasks = _open(client)
+    rounds = [t for t in tasks if (t["plant_care"] or "").startswith("round-")]
+    water = [r for r in rounds if r["plant_care"] == "round-water"]
+    assert [r["title"] for r in water] == ["Water the living room plants"]
+    rid = water[0]["id"]
+    kids = [t for t in tasks if t["parent_id"] == rid]
+    assert {t["plant_id"] for t in kids} == {a["id"], b["id"]}
+    # Kitchen's basil waters on its own.
+    basil = [t for t in tasks if t["plant_id"] == c["id"] and t["plant_care"] == "water"]
+    assert basil[0]["parent_id"] is None
+    # Feeding is batched for the whole home.
+    feed = [r for r in rounds if r["plant_care"] == "round-feed"]
+    assert len(feed) == 1 and feed[0]["title"] == "Feed the plants"
+    assert len([t for t in tasks if t["parent_id"] == feed[0]["id"]]) == 3
+
+    # Ticking the round waters both, logs both, and plans a new round.
+    client.patch(f"/api/tasks/{rid}", json={"done": True}, headers=SUMMER)
+    for p in (a, b):
+        assert client.get(f"/api/plants/{p['id']}").json()["last_watered"] == "2026-06-10"
+    tasks = _open(client)
+    water = [t for t in tasks if t["plant_care"] == "round-water"]
+    assert len(water) == 1 and water[0]["id"] != rid
+    assert water[0]["due_date"] == "2026-06-17"
+    assert len([t for t in tasks if t["parent_id"] == water[0]["id"]]) == 2
+
+
+def test_round_snooze_one_plant_splits_it(client, ai):
+    a = _scheduled(client, "Monty", "Living room")
+    _scheduled(client, "Fiona", "Living room")
+    rid = next(t["id"] for t in _open(client) if t["plant_care"] == "round-water")
+    child = next(t for t in _open(client) if t["parent_id"] == rid and t["plant_id"] == a["id"])
+    client.post(f"/api/tasks/{child['id']}/snooze", json={"days": 3, "reason": "wet"}, headers=SUMMER)
+    tasks = _open(client)
+    # Only one plant left due today, so there's no round any more.
+    assert not any(t["plant_care"] == "round-water" for t in tasks)
+    assert all(t["parent_id"] is None for t in tasks if t["plant_care"] == "water")
+
+
+def test_rounds_can_be_turned_off_and_deleting_keeps_plants(client, ai):
+    _scheduled(client, "Monty", "Living room")
+    _scheduled(client, "Fiona", "Living room")
+    home = client.get("/api/plants/home").json()
+    assert home["rounds"] is True
+    rid = next(t["id"] for t in _open(client) if t["plant_care"] == "round-water")
+    client.delete(f"/api/tasks/{rid}")
+    assert len([t for t in _open(client) if t["plant_care"] == "water"]) == 2
+    client.put("/api/plants/home", json={**home, "rounds": False})
+    assert not any((t["plant_care"] or "").startswith("round-") for t in _open(client))
+    assert all(t["parent_id"] is None for t in _open(client))
+
+
+def test_moving_a_round_moves_its_plants(client, ai):
+    _scheduled(client, "Monty", "Living room")
+    _scheduled(client, "Fiona", "Living room")
+    rid = next(t["id"] for t in _open(client) if t["plant_care"] == "round-water")
+    client.patch(f"/api/tasks/{rid}", json={"due_date": "2026-06-12"})
+    kids = [t for t in _open(client) if t["parent_id"] == rid]
+    assert len(kids) == 2 and all(t["due_date"] == "2026-06-12" for t in kids)
+
+
+def test_home_and_suggestions(client, monkeypatch):
+    seen = []
+
+    async def fake_chat(messages, model=None):
+        seen.append(messages[-1]["content"])
+        return json.dumps({"suggestions": [
+            {"name": "Lily", "species": "Lilium", "room": "living room", "pet_safe": False, "light": "bright"},
+            {"name": "Calathea", "species": "Goeppertia", "room": "Bedroom", "spot": "On the dresser", "pet_safe": True,
+             "difficulty": "medium", "setup": "Pebble tray.", "light": "medium"},
+            {"nope": 1},
+        ]})
+
+    monkeypatch.setattr(settings, "ai_url", "http://ai.local/v1")
+    monkeypatch.setattr(plants, "chat", fake_chat)
+    home = {"pets": "One cat", "notes": "Flat, 2nd floor", "rounds": True, "rooms": [
+        {"name": "Living room", "windows": ["s", "W"], "light": "bright", "notes": "Big windows"},
+        {"name": "Bedroom", "windows": ["N"], "light": "low"},
+    ]}
+    r = client.put("/api/plants/home", json=home)
+    assert r.status_code == 200 and r.json()["rooms"][0]["windows"] == ["S", "W"]
+    assert client.put("/api/plants/home", json={**home, "rooms": [{"name": "X", "windows": ["Up"]}]}).status_code == 422
+    out = client.post("/api/plants/suggest", json={"wish": "easy"}).json()
+    names = [s["name"] for s in out["suggestions"]]
+    # Pet-safe first, rooms matched to the home's names, junk dropped.
+    assert names == ["Calathea", "Lily"]
+    assert out["suggestions"][1]["room"] == "Living room" and out["suggestions"][1]["pet_safe"] is False
+    assert "One cat" in seen[0] and "windows facing S/W" in seen[0] and "no plants yet" in seen[0] and "easy" in seen[0]
+    assert client.get("/api/plants/home").json()["suggestions"][0]["name"] == "Calathea"
+
+
+def test_care_prompt_knows_the_room_and_fit_is_kept(client, monkeypatch):
+    seen = []
+
+    async def fake_chat(messages, model=None):
+        seen.append(messages[-1]["content"])
+        answer = dict(AI_ANSWER)
+        answer["fit"] = {"verdict": "ok", "notes": ["Toxic to cats: keep it high."], "setup": "Hang it.", "better_spot": ""}
+        return json.dumps(answer)
+
+    monkeypatch.setattr(settings, "ai_url", "http://ai.local/v1")
+    monkeypatch.setattr(settings, "ai_model", "m")
+    monkeypatch.setattr(plants, "chat", fake_chat)
+    client.put("/api/plants/home", json={"pets": "cat", "rooms": [{"name": "Living room", "windows": ["E"], "light": "medium"}]})
+    _plant(client, name="Fern")
+    p = _plant(client)
+    p = client.post(f"/api/plants/{p['id']}/care").json()
+    assert "Other plants in the same room: Fern" in seen[0] and "Pets in the home: cat" in seen[0]
+    assert p["care"]["fit"]["verdict"] == "ok" and p["care"]["fit"]["setup"] == "Hang it."
