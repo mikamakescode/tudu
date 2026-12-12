@@ -95,6 +95,8 @@ data class Plant(
     val archived: Boolean = false,
     val next: List<PlantNext> = emptyList(),
     val last_watered: String? = null,
+    /** Set when the plant is poisonous to cats. */
+    val pet_warning: PetWarning? = null,
 )
 
 @Serializable
@@ -110,7 +112,16 @@ data class Identified(
     val confidence: String = "",
     val alternatives: List<String> = emptyList(),
     val light: String = "",
+    val pet_warning: PetWarning? = null,
 )
+
+@Serializable
+data class PetWarning(val level: String = "toxic", val why: String = "") {
+    val title get() = if (level == "deadly") "☠️ Deadly to cats" else "⚠️ Poisonous to cats"
+}
+
+@Serializable
+data class PetCheck(val pet_warning: PetWarning? = null)
 
 object PlantText {
     val KINDS = linkedMapOf(

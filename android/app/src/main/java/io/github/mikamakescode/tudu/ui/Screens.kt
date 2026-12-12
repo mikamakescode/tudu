@@ -114,6 +114,8 @@ fun Page(
     pending: Int,
     state: LazyListState = rememberLazyListState(),
     overlay: @Composable BoxScope.() -> Unit = {},
+    /** Drawn behind the list, over the paper (the plant pages' botanical frame). */
+    backdrop: @Composable BoxScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val paper = LocalPaper.current
@@ -132,6 +134,7 @@ fun Page(
         },
         modifier = Modifier.fillMaxSize().dottedPaper(paper),
     ) {
+        backdrop()
         LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 96.dp)) {
             if (status.offline || status.error != null) {
                 item("status") {
