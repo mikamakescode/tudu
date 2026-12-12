@@ -303,15 +303,24 @@ def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
     """Make the next copy of a repeating task that was just ticked off."""
     base = task.due_date or today
     due = next_due(base, task.recurrence, task.recur_every, today)
+    every = task.recur_every
+    if task.plant_id:
+        # Plant care counts from the day it was done, with longer gaps in winter.
+        from .plant_routes import on_done
+
+        plant_next = on_done(session, task, today)
+        if plant_next:
+            due, every = plant_next
     nxt = Task.model_validate(
         task.model_dump(
             include={
                 "title", "notes", "due_time", "duration_min", "priority", "project_id",
-                "sort_order", "recurrence", "recur_every", "user_id",
+                "sort_order", "recurrence", "recur_every", "user_id", "plant_id", "plant_care",
             }
         )
     )
     nxt.due_date = due
+    nxt.recur_every = every
     if task.remind_at is not None:
         nxt.remind_at = as_utc(task.remind_at) + timedelta(days=(due - base).days)
     session.add(nxt)

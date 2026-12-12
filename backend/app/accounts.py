@@ -21,6 +21,8 @@ from .models import (
     AuthToken,
     Label,
     PasswordChange,
+    Plant,
+    PlantLog,
     Project,
     PushSubscription,
     Task,
@@ -171,7 +173,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     # Subtasks first, as they point at their parent.
     session.exec(delete(Task).where(Task.user_id == user.id, Task.parent_id != None))  # noqa: E711
     session.exec(delete(Task).where(Task.user_id == user.id))
-    for model in (Label, Project, PushSubscription, AuthToken):
+    for model in (PlantLog, Plant, Label, Project, PushSubscription, AuthToken):
         session.exec(delete(model).where(model.user_id == user.id))
     session.delete(user)
     session.commit()

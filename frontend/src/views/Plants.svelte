@@ -1,0 +1,501 @@
+<script lang="ts">
+  import { onMount } from 'svelte'
+  import { api } from '../lib/api'
+  import { go } from '../lib/router.svelte'
+  import { store } from '../lib/store.svelte'
+  import { relativeLabel, today } from '../lib/dates'
+  import { plants, LIGHTS, shrinkPhoto, kindIcon } from '../lib/plants.svelte'
+  import type { Identified, Light, Plant } from '../lib/types'
+
+  let error = $state('')
+  let adding = $state(false)
+  let busy = $state('')
+
+  // The new plant form.
+  let name = $state('')
+  let species = $state('')
+  let room = $state('')
+  let light = $state<Light>('')
+  let pot = $state<number | null>(null)
+  let notes = $state('')
+  let photo = $state<Blob | null>(null)
+  let preview = $state('')
+  let guess = $state<Identified | null>(null)
+
+  onMount(() => {
+    plants.load().catch((e) => (error = e.message))
+  })
+
+  const t = $derived(today())
+  const rooms = $derived([...new Set(plants.list.map((p) => p.room).filter(Boolean))].sort())
+  const groups = $derived.by(() => {
+    const by = new Map<string, Plant[]>()
+    for (const p of plants.list) {
+      const key = p.room || 'Other'
+      by.set(key, [...(by.get(key) ?? []), p])
+    }
+    return [...by.entries()].sort(([a], [b]) => (a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b)))
+  })
+  const thirsty = $derived(
+    plants.list.filter((p) => p.next.some((n) => n.kind === 'water' && n.due_date && n.due_date <= t)).length,
+  )
+
+  function reset() {
+    name = species = room = notes = ''
+    light = ''
+    pot = null
+    photo = null
+    if (preview) URL.revokeObjectURL(preview)
+    preview = ''
+    guess = null
+    adding = false
+  }
+
+  async function pick(e: Event) {
+    const file = (e.target as HTMLInputElement).files?.[0]
+    if (!file) return
+    try {
+      photo = await shrinkPhoto(file)
+      if (preview) URL.revokeObjectURL(preview)
+      preview = URL.createObjectURL(photo)
+      guess = null
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err)
+    }
+  }
+
+  async function identify() {
+    if (!photo) return
+    busy = 'Looking at the photo…'
+    error = ''
+    try {
+      guess = await api.identifyPlant(photo)
+      useGuess(guess.species, guess.common_name)
+      if (guess.light && !light) light = guess.light
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e)
+    } finally {
+      busy = ''
+    }
+  }
+
+  function useGuess(sp: string, common = '') {
+    species = sp
+    if (!name.trim()) name = common || sp
+  }
+
+  async function add(e: SubmitEvent) {
+    e.preventDefault()
+    if (!name.trim()) return
+    error = ''
+    busy = 'Saving…'
+    try {
+      let p = await api.createPlant({
+        name: name.trim(),
+        species: species.trim(),
+        room: room.trim(),
+        light,
+        pot_cm: pot || null,
+        notes: notes.trim(),
+      })
+      if (photo) p = await api.uploadPlantPhoto(p.id, photo)
+      plants.put(p)
+      busy = plants.ai?.configured
+        ? `Asking ${plants.ai.model} for care advice… this can take a minute.`
+        : 'Writing a care plan…'
+      try {
+        p = await api.makeCare(p.id)
+        plants.put(p)
+      } catch {
+        /* The plant page explains and offers to try again. */
+      }
+      reset()
+      go(`/plants/${p.id}`)
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err)
+    } finally {
+      busy = ''
+    }
+  }
+
+  async function watered(p: Plant) {
+    try {
+      plants.put(await api.logCare(p.id, 'water'))
+      store.say(`Watered ${p.name}`)
+      store.refresh()
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e)
+    }
+  }
+
+  function waterLabel(p: Plant): { text: string; due: boolean } | null {
+    const w = p.next.find((n) => n.kind === 'water')
+    if (!w?.due_date) return null
+    if (w.due_date < t) return { text: `Water: ${relativeLabel(w.due_date).toLowerCase()}`, due: true }
+    if (w.due_date === t) return { text: 'Water today', due: true }
+    return { text: `Water ${relativeLabel(w.due_date).toLowerCase()}`, due: false }
+  }
+</script>
+
+<header class="view-head">
+  <h1>Plants</h1>
+  <p class="sub">
+    {#if !plants.loaded}
+      Loading…
+    {:else if !plants.list.length}
+      Add a plant and Tudu plans its watering and care.
+    {:else if thirsty}
+      {thirsty} {thirsty === 1 ? 'plant needs' : 'plants need'} water today.
+    {:else}
+      Everyone's watered.
+    {/if}
+  </p>
+</header>
+
+{#if error}<p class="error" role="alert">{error}</p>{/if}
+
+{#if adding}
+  <form class="add" onsubmit={add}>
+    <div class="photo-pick">
+      <label class="drop" class:has={!!preview}>
+        {#if preview}
+          <img src={preview} alt="The new plant" />
+        {:else}
+          <span class="big">📷</span><span>Add a photo</span>
+        {/if}
+        <input type="file" accept="image/*" capture="environment" onchange={pick} />
+      </label>
+      {#if photo && plants.ai?.configured}
+        <button type="button" class="ghost small" onclick={identify} disabled={!!busy}>Which plant is this?</button>
+      {/if}
+    </div>
+    <div class="fields">
+      {#if guess}
+        <div class="guess">
+          <span>Looks like <b>{guess.common_name || guess.species}</b>{#if guess.common_name}{' ('}<i>{guess.species}</i>){/if}, {guess.confidence} confidence.</span>
+          {#if guess.alternatives.length}
+            <span class="alts">Or:
+              {#each guess.alternatives as a (a)}
+                <button type="button" class="pill" onclick={() => useGuess(a)}>{a}</button>
+              {/each}
+            </span>
+          {/if}
+        </div>
+      {/if}
+      <label>
+        <span>Name</span>
+        <input bind:value={name} placeholder="Monty the monstera" maxlength="100" required />
+      </label>
+      <label>
+        <span>Species <small>(if you know it)</small></span>
+        <input bind:value={species} placeholder="Monstera deliciosa" maxlength="200" />
+      </label>
+      <div class="two">
+        <label>
+          <span>Room</span>
+          <input bind:value={room} list="plant-rooms" placeholder="Living room" maxlength="100" />
+          <datalist id="plant-rooms">
+            {#each rooms as r (r)}<option value={r}></option>{/each}
+          </datalist>
+        </label>
+        <label>
+          <span>Pot width (cm)</span>
+          <input type="number" min="1" max="500" bind:value={pot} placeholder="15" />
+        </label>
+      </div>
+      <div class="light">
+        <span>Light where it stands</span>
+        <div class="seg">
+          {#each LIGHTS as l (l.value)}
+            <button type="button" class:sel={light === l.value} title={l.hint} onclick={() => (light = light === l.value ? '' : l.value)}>
+              {l.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+      <label>
+        <span>Notes</span>
+        <textarea bind:value={notes} rows="2" placeholder="From the garden centre. Drafty spot in winter." maxlength="2000"></textarea>
+      </label>
+      <div class="actions">
+        <button type="button" class="ghost" onclick={reset} disabled={!!busy}>Cancel</button>
+        <button class="primary" disabled={!name.trim() || !!busy}>Add plant</button>
+      </div>
+      {#if busy}<p class="busy">{busy}</p>{/if}
+    </div>
+  </form>
+{:else}
+  <button class="primary add-btn" onclick={() => (adding = true)}>+ Add a plant</button>
+{/if}
+
+{#each groups as [roomName, list] (roomName)}
+  <section class="room">
+    <h2>{roomName}</h2>
+    <ul class="cards">
+      {#each list as p (p.id)}
+        {@const w = waterLabel(p)}
+        {@const src = plants.photo(p)}
+        <li class="card">
+          <a class="open" href="#/plants/{p.id}">
+            <span class="pic">
+              {#if src}<img {src} alt="" />{:else}<span class="leaf">🪴</span>{/if}
+            </span>
+            <span class="info">
+              <span class="name">{p.name}</span>
+              {#if p.species && p.species !== p.name}<span class="species">{p.species}</span>{/if}
+              <span class="next">
+                {#if w}
+                  <span class="chip" class:due={w.due}>💧 {w.text}</span>
+                {:else if !p.care}
+                  <span class="chip">No care plan yet</span>
+                {:else if !p.plan}
+                  <span class="chip">Not on the calendar</span>
+                {/if}
+                {#each p.next.filter((n) => n.kind !== 'water' && n.due_date && n.due_date <= t) as n (n.kind)}
+                  <span class="chip due">{kindIcon(n.kind)}</span>
+                {/each}
+              </span>
+            </span>
+          </a>
+          {#if p.plan}
+            <button class="water" title="Watered it just now" aria-label="Watered {p.name}" onclick={() => watered(p)}>💧</button>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/each}
+
+<style>
+  .error {
+    color: var(--danger);
+    background: var(--danger-soft);
+    padding: 10px 14px;
+    border-radius: var(--radius);
+  }
+  .add-btn {
+    margin-bottom: 22px;
+  }
+  .add {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 18px;
+    padding: 18px;
+    margin-bottom: 26px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .photo-pick {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .drop {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    aspect-ratio: 3 / 4;
+    border: 2px dashed var(--border-strong);
+    border-radius: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .drop.has {
+    border-style: solid;
+  }
+  .drop img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .drop input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .big {
+    font-size: 34px;
+  }
+  .fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .fields label,
+  .light {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .fields label small {
+    font-weight: normal;
+  }
+  .two {
+    display: grid;
+    grid-template-columns: 1fr 140px;
+    gap: 12px;
+  }
+  .seg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .seg button {
+    padding: 6px 12px;
+    font-size: 14px;
+    border: 1px solid var(--border-strong);
+    background: transparent;
+  }
+  .seg button.sel {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .busy {
+    margin: 0;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .guess {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, #4f8a4b 14%, transparent);
+    font-size: 14px;
+  }
+  .alts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+  }
+  .room h2 {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 24px;
+    margin: 18px 0 10px;
+    color: var(--muted);
+  }
+  .cards {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    position: relative;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .card:hover {
+    border-color: var(--accent);
+  }
+  .open {
+    display: flex;
+    gap: 12px;
+    padding: 10px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .pic {
+    flex: none;
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--surface-2);
+    display: grid;
+    place-items: center;
+  }
+  .pic img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .leaf {
+    font-size: 30px;
+  }
+  .info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding-right: 40px;
+  }
+  .name {
+    font-weight: 600;
+    font-size: 16px;
+  }
+  .species {
+    font-style: italic;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .next {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .chip {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .chip.due {
+    background: color-mix(in srgb, #3b7fc4 18%, transparent);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .water {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 18px;
+    background: color-mix(in srgb, #3b7fc4 14%, transparent);
+  }
+  .water:hover {
+    background: color-mix(in srgb, #3b7fc4 28%, transparent);
+  }
+  @media (max-width: 720px) {
+    .add {
+      grid-template-columns: 1fr;
+    }
+    .drop {
+      aspect-ratio: 16 / 9;
+    }
+    .two {
+      grid-template-columns: 1fr 110px;
+    }
+  }
+</style>

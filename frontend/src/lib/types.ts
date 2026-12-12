@@ -41,6 +41,9 @@ export interface Task {
   done_at: string | null
   created_at: string
   updated_at: string
+  /** Care tasks made for a plant: which plant, and what kind of care. */
+  plant_id?: number | null
+  plant_care?: string | null
 }
 
 export type TaskInput = Partial<
@@ -130,4 +133,83 @@ export interface ApiKey {
   name: string
   created_at: string
   last_used_at: string
+}
+
+export type Light = '' | 'low' | 'medium' | 'bright' | 'direct'
+
+export interface CareTask {
+  kind: string
+  every_days: number
+  /** The gap in winter months, if different. */
+  winter_every_days: number | null
+  /** Months (1-12) it's done in; empty means all year. */
+  months: number[]
+  start_in_days: number
+  how: string
+}
+
+export interface CarePlan {
+  summary: string
+  advice: Record<string, string>
+  tasks: CareTask[]
+}
+
+export interface Care {
+  species: string
+  common_name: string
+  about: string
+  toxicity: string
+  problems: string[]
+  plans: { best: CarePlan; good: CarePlan }
+  /** "ai", "basic" (no AI server) or "edited". */
+  source: string
+  model: string
+}
+
+export interface PlantInput {
+  name: string
+  species?: string
+  room?: string
+  light?: Light
+  pot_cm?: number | null
+  notes?: string
+  acquired_on?: string | null
+  archived?: boolean
+}
+
+export interface Plant {
+  id: number
+  name: string
+  species: string
+  room: string
+  light: Light
+  pot_cm: number | null
+  notes: string
+  acquired_on: string | null
+  care: Care | null
+  plan: '' | 'best' | 'good'
+  project_id: number | null
+  has_photo: boolean
+  photo_version: number
+  archived: boolean
+  created_at: string
+  updated_at: string
+  next: { kind: string; task_id: number; due_date: string | null }[]
+  last_watered: string | null
+}
+
+export interface PlantLogEntry {
+  id: number
+  plant_id: number
+  kind: string
+  day: string
+  note: string
+}
+
+export interface Identified {
+  species: string
+  common_name: string
+  confidence: string
+  alternatives: string[]
+  light: Light
 }

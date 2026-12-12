@@ -5,7 +5,12 @@ import type {
   CalEventInput,
   CalendarSettings,
   CalendarStatus,
+  Care,
+  Identified,
   Label,
+  Plant,
+  PlantInput,
+  PlantLogEntry,
   Project,
   Task,
   TaskInput,
@@ -49,11 +54,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const headers: Record<string, string> = { 'X-Local-Date': today() }
   const token = getToken()
   if (token) headers['Authorization'] = `Bearer ${token}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const raw = body instanceof Blob
+  if (body !== undefined) headers['Content-Type'] = raw ? body.type : 'application/json'
   const res = await fetch(`${base}/api${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     // Lets a delete still reach the server if the app is closed right after.
     keepalive: method === 'DELETE',
   })
@@ -95,7 +101,35 @@ export async function logout(): Promise<void> {
   }
 }
 
+/** A plant's photo as an object URL (the request needs the login, so <img src> can't fetch it). */
+export async function plantPhoto(id: number): Promise<string> {
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) headers['Authorization'] = `Bearer ${token}`
+  const res = await fetch(`${getServer().replace(/\/+$/, '')}/api/plants/${id}/photo`, { headers })
+  if (!res.ok) throw new Error('No photo')
+  return URL.createObjectURL(await res.blob())
+}
+
 export const api = {
+  plantAi: () => request<{ configured: boolean; model: string; winter_months: number[] }>('GET', '/plants/ai'),
+  plants: (archived = false) => request<Plant[]>('GET', `/plants${archived ? '?include_archived=true' : ''}`),
+  plant: (id: number) => request<Plant>('GET', `/plants/${id}`),
+  createPlant: (p: PlantInput) => request<Plant>('POST', '/plants', p),
+  updatePlant: (id: number, p: Partial<PlantInput>) => request<Plant>('PATCH', `/plants/${id}`, p),
+  deletePlant: (id: number) => request<void>('DELETE', `/plants/${id}`),
+  makeCare: (id: number, basic = false) => request<Plant>('POST', `/plants/${id}/care${basic ? '?basic=true' : ''}`),
+  saveCare: (id: number, care: Care) => request<Plant>('PUT', `/plants/${id}/care`, care),
+  choosePlan: (id: number, plan: 'best' | 'good') => request<Plant>('POST', `/plants/${id}/plan`, { plan }),
+  stopPlan: (id: number) => request<Plant>('DELETE', `/plants/${id}/plan`),
+  uploadPlantPhoto: (id: number, photo: Blob) => request<Plant>('PUT', `/plants/${id}/photo`, photo),
+  identifyPlant: (photo: Blob) => request<Identified>('POST', '/plants/identify', photo),
+  plantLog: (id: number) => request<PlantLogEntry[]>('GET', `/plants/${id}/log`),
+  logCare: (id: number, kind: string, note = '', day?: string) =>
+    request<Plant>('POST', `/plants/${id}/log`, { kind, note, ...(day ? { day } : {}) }),
+  deleteLog: (id: number, logId: number) => request<void>('DELETE', `/plants/${id}/log/${logId}`),
+  snooze: (taskId: number, days: number, reason = '') => request<Task>('POST', `/tasks/${taskId}/snooze`, { days, reason }),
+
   tasks: () => request<Task[]>('GET', '/tasks'),
   createTask: (t: TaskInput & { title: string }) => request<Task>('POST', '/tasks', t),
   updateTask: (id: number, t: TaskInput) => request<Task>('PATCH', `/tasks/${id}`, t),

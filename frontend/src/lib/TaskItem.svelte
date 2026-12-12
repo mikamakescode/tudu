@@ -24,6 +24,7 @@
     (showDate && !!task.due_date) ||
       (showProject && !!project) ||
       !!task.notes ||
+      !!task.plant_id ||
       !!task.duration_min ||
       !!task.recurrence ||
       !!task.remind_at ||
@@ -54,6 +55,9 @@
     </span>
     {#if hasMeta}
       <span class="meta">
+        {#if task.plant_id}
+          <span class="chip" title="Plant care">🌱</span>
+        {/if}
         {#if showDate && task.due_date}
           <span class="chip" class:overdue>{relativeLabel(task.due_date)}</span>
         {/if}

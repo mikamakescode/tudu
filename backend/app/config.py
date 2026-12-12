@@ -28,6 +28,24 @@ class Settings:
             c.strip() for c in os.environ.get("TUDU_CALDAV_CALENDARS", "").split(",") if c.strip()
         ]
 
+        # Your own AI server for plant care advice. Anything that speaks the OpenAI chat
+        # API works: Ollama (http://host:11434/v1), LM Studio (http://host:1234/v1),
+        # LocalAI, Open WebUI (http://host:3000/api), vLLM, llama.cpp ...
+        self.ai_url = os.environ.get("TUDU_AI_URL", "").strip()
+        self.ai_model = os.environ.get("TUDU_AI_MODEL", "").strip()
+        self.ai_key = os.environ.get("TUDU_AI_KEY", "").strip()
+        # A model that can see pictures, to tell a plant's species from a photo.
+        # Empty uses TUDU_AI_MODEL.
+        self.ai_vision_model = os.environ.get("TUDU_AI_VISION_MODEL", "").strip()
+        self.ai_timeout = float(os.environ.get("TUDU_AI_TIMEOUT", "300") or 300)
+        # Where the plants live, so advice fits the climate, and which months are winter
+        # (plants are watered less then).
+        self.plant_region = os.environ.get("TUDU_PLANT_REGION", "").strip()
+        self.plant_winter_months = [
+            int(m) for m in os.environ.get("TUDU_PLANT_WINTER_MONTHS", "11,12,1,2").split(",")
+            if m.strip().isdigit() and 1 <= int(m) <= 12
+        ]
+
     @property
     def database_url(self) -> str:
         return f"sqlite:///{self.data_dir / 'tudu.db'}"

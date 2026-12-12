@@ -1,0 +1,367 @@
+"""Plant care: care plans, seasons, and the person's own AI server.
+
+Each plant has two care plans, "best" and "good" (good enough). A plan is some
+advice (light, water, soil...) and a list of care tasks, each repeating every so
+many days, with a longer gap in winter. The chosen plan becomes repeating tasks
+in a "Plants" project, so they show up in Today, Week and the calendar.
+
+Care advice comes from an AI server that speaks the OpenAI chat API (Ollama,
+LM Studio, LocalAI, Open WebUI, vLLM, llama.cpp ...), set in .env. Without one,
+Tudu uses a simple plan worked out from the plant's light and pot size.
+"""
+
+import base64
+import json
+import logging
+import re
+from datetime import date, timedelta
+from typing import Any
+
+import httpx
+
+from .config import settings
+
+log = logging.getLogger("tudu")
+
+CARE_KINDS = ("water", "feed", "mist", "rotate", "clean", "prune", "repot", "check")
+ADVICE_KEYS = ("light", "water", "humidity", "temperature", "soil", "feeding", "repotting", "pruning")
+
+# The verb for each kind of care, used in task titles.
+VERBS = {
+    "water": "Water",
+    "feed": "Feed",
+    "mist": "Mist",
+    "rotate": "Turn",
+    "clean": "Dust leaves of",
+    "prune": "Prune",
+    "repot": "Repot",
+    "check": "Check",
+}
+
+
+class AIError(Exception):
+    """The AI server couldn't be reached or gave an answer Tudu can't use."""
+
+
+# ---------- Seasons ----------
+
+def is_winter(d: date) -> bool:
+    return d.month in settings.plant_winter_months
+
+
+def interval(task: dict[str, Any], d: date) -> int:
+    """Days between care on date d: the winter gap in winter months."""
+    if is_winter(d) and task.get("winter_every_days"):
+        return int(task["winter_every_days"])
+    return int(task["every_days"])
+
+
+def into_season(d: date, months: list[int]) -> date:
+    """d, or the first day of the next month the task is done in."""
+    if not months or d.month in months:
+        return d
+    for _ in range(12):
+        d = (d.replace(day=1) + timedelta(days=32)).replace(day=1)
+        if d.month in months:
+            return d
+    return d
+
+
+def first_due(task: dict[str, Any], today: date) -> date:
+    return into_season(today + timedelta(days=int(task.get("start_in_days") or 0)), task.get("months") or [])
+
+
+def next_due(task: dict[str, Any], today: date) -> date:
+    """When care is next due, counted from the day it was done."""
+    return into_season(today + timedelta(days=interval(task, today)), task.get("months") or [])
+
+
+# ---------- Cleaning up a care plan ----------
+
+def _int(v: Any, lo: int, hi: int, default: int | None) -> int | None:
+    try:
+        n = int(round(float(v)))
+    except (TypeError, ValueError):
+        return default
+    return max(lo, min(hi, n))
+
+
+def _text(v: Any, limit: int = 600) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, list):
+        v = " ".join(str(x) for x in v)
+    return str(v).strip()[:limit]
+
+
+def clean_task(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    kind = str(raw.get("kind", "")).strip().lower()
+    if kind not in CARE_KINDS:
+        return None
+    every = _int(raw.get("every_days"), 1, 730, None)
+    if every is None:
+        return None
+    winter = _int(raw.get("winter_every_days"), 1, 730, None)
+    months = raw.get("months") or []
+    if not isinstance(months, list):
+        months = []
+    months = sorted({m for m in (_int(x, 1, 12, None) for x in months) if m})
+    if len(months) == 12:
+        months = []
+    return {
+        "kind": kind,
+        "every_days": every,
+        "winter_every_days": winter if winter and winter != every else None,
+        "months": months,
+        "start_in_days": _int(raw.get("start_in_days"), 0, 730, 0),
+        "how": _text(raw.get("how"), 400),
+    }
+
+
+def clean_plan(raw: Any) -> dict[str, Any]:
+    raw = raw if isinstance(raw, dict) else {}
+    advice_in = raw.get("advice") if isinstance(raw.get("advice"), dict) else {}
+    advice = {k: _text(advice_in.get(k)) for k in ADVICE_KEYS if _text(advice_in.get(k))}
+    tasks: list[dict[str, Any]] = []
+    seen = set()
+    for t in raw.get("tasks") or []:
+        c = clean_task(t)
+        if c and c["kind"] not in seen:
+            seen.add(c["kind"])
+            tasks.append(c)
+    tasks.sort(key=lambda t: CARE_KINDS.index(t["kind"]))
+    return {"summary": _text(raw.get("summary"), 400), "advice": advice, "tasks": tasks}
+
+
+def clean_care(raw: Any, source: str, model: str = "") -> dict[str, Any]:
+    raw = raw if isinstance(raw, dict) else {}
+    plans = raw.get("plans") if isinstance(raw.get("plans"), dict) else {}
+    best, good = clean_plan(plans.get("best")), clean_plan(plans.get("good"))
+    if not best["tasks"] or not any(t["kind"] == "water" for t in best["tasks"]):
+        raise AIError("The care plan had no watering schedule")
+    if not good["tasks"]:
+        good = best
+    problems = raw.get("problems") or []
+    return {
+        "species": _text(raw.get("species"), 200),
+        "common_name": _text(raw.get("common_name"), 200),
+        "about": _text(raw.get("about"), 600),
+        "toxicity": _text(raw.get("toxicity"), 300),
+        "problems": [_text(p, 300) for p in problems if _text(p)][:8] if isinstance(problems, list) else [],
+        "plans": {"best": best, "good": good},
+        "source": source,
+        "model": model,
+    }
+
+
+# ---------- A simple plan, when there is no AI ----------
+
+def basic_care(light: str, pot_cm: int | None) -> dict[str, Any]:
+    """A sensible plan for an ordinary houseplant, from its light and pot size."""
+    water = {"low": 10, "medium": 8, "bright": 6, "direct": 5}.get(light, 7)
+    if pot_cm and pot_cm >= 25:
+        water += 3
+    elif pot_cm and pot_cm <= 10:
+        water -= 2
+    growing = [3, 4, 5, 6, 7, 8, 9]
+    best = {
+        "summary": "A general houseplant routine. Add an AI server in Tudu's settings for advice for this exact plant.",
+        "advice": {
+            "water": "Water when the top 2-3 cm of soil is dry. Water until it runs out of the bottom, then empty the saucer.",
+            "light": "Most houseplants like bright light without hot midday sun.",
+            "feeding": "Feed with half-strength liquid plant food in spring and summer. No food in winter.",
+            "repotting": "Repot in spring, into a pot 2-4 cm wider, when roots fill the pot.",
+        },
+        "tasks": [
+            {"kind": "water", "every_days": water, "winter_every_days": water * 2, "how": "Water when the top few cm are dry, until it drains."},
+            {"kind": "feed", "every_days": 14, "months": growing, "start_in_days": 14, "how": "Half-strength liquid plant food in the water."},
+            {"kind": "rotate", "every_days": 14, "start_in_days": 7, "how": "Turn the pot a quarter so it grows evenly."},
+            {"kind": "clean", "every_days": 60, "start_in_days": 30, "how": "Wipe dust off the leaves with a damp cloth."},
+            {"kind": "repot", "every_days": 365, "months": [3, 4, 5], "start_in_days": 300, "how": "Check the roots; move up one pot size if they circle the pot."},
+        ],
+    }
+    good = {
+        "summary": "The minimum to keep it healthy.",
+        "advice": {
+            "water": "Water when the soil is dry a finger deep.",
+            "feeding": "Feed once a month in spring and summer.",
+        },
+        "tasks": [
+            {"kind": "water", "every_days": water + 2, "winter_every_days": (water + 2) * 2, "how": "Water when the soil is dry a finger deep."},
+            {"kind": "feed", "every_days": 30, "months": growing, "start_in_days": 30, "how": "Liquid plant food in the water."},
+            {"kind": "repot", "every_days": 730, "months": [3, 4, 5], "start_in_days": 600, "how": "Move up one pot size if the roots fill the pot."},
+        ],
+    }
+    return clean_care({"plans": {"best": best, "good": good}}, "basic")
+
+
+# ---------- The AI server ----------
+
+def ai_configured() -> bool:
+    return bool(settings.ai_url)
+
+
+_found_model = ""
+
+
+async def model_name() -> str:
+    """TUDU_AI_MODEL, or else the first model the server lists (most serve one)."""
+    global _found_model
+    if settings.ai_model:
+        return settings.ai_model
+    if _found_model:
+        return _found_model
+    url = settings.ai_url.rstrip("/").removesuffix("/chat/completions") + "/models"
+    headers = {"Authorization": f"Bearer {settings.ai_key}"} if settings.ai_key else {}
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.get(url, headers=headers)
+        r.raise_for_status()
+        _found_model = r.json()["data"][0]["id"]
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+        raise AIError(f"Couldn't find a model at {url}. Set TUDU_AI_MODEL in the .env file.") from None
+    return _found_model
+
+
+CARE_PROMPT = """You are an expert horticulturist. Write care plans for one houseplant as JSON only, no other text.
+
+Return this shape:
+{
+  "species": "botanical name (best guess)",
+  "common_name": "common name",
+  "about": "one or two sentences about the plant",
+  "toxicity": "is it toxic to cats, dogs or children (short)",
+  "problems": ["common problem: what it means and what to do", ...],
+  "plans": {
+    "best": {
+      "summary": "one sentence: the ideal routine",
+      "advice": {"light": "...", "water": "...", "humidity": "...", "temperature": "...", "soil": "...",
+                 "feeding": "...", "repotting": "...", "pruning": "..."},
+      "tasks": [
+        {"kind": "water", "every_days": 7, "winter_every_days": 14, "months": [], "start_in_days": 0,
+         "how": "short instruction shown on the task"}
+      ]
+    },
+    "good": { same shape: a simpler, low-effort routine that still keeps the plant healthy }
+  }
+}
+
+Rules:
+- "best" is the optimal care. "good" is the second-best: fewer and less frequent tasks.
+- task kind is one of: water, feed, mist, rotate, clean, prune, repot, check. Each kind at most once per plan.
+- Every plan has a "water" task.
+- every_days is the gap in days during the growing season. winter_every_days is the gap in the dark winter months
+  (leave it out if it is the same). months lists the months (1-12) the task is done in, e.g. feeding [3,4,5,6,7,8,9];
+  an empty list means all year. start_in_days is how many days from now the first one is due.
+- Only add mist, prune or check if this plant really benefits. Repotting is every 365-730 days, in spring.
+- Base the gaps on the pot size, the light and the room given. Keep advice practical and short (one or two sentences each).
+"""
+
+
+def _plant_text(plant: Any) -> str:
+    lines = [f"Name the person gave it: {plant.name}"]
+    if plant.species:
+        lines.append(f"Species: {plant.species}")
+    if plant.room:
+        lines.append(f"Where it lives: {plant.room}")
+    if plant.light:
+        lines.append(f"Light there: {plant.light}")
+    if plant.pot_cm:
+        lines.append(f"Pot width: {plant.pot_cm} cm")
+    if plant.notes:
+        lines.append(f"Notes: {plant.notes}")
+    lines.append(f"Region/climate: {settings.plant_region or 'northern hemisphere, temperate'}")
+    lines.append(f"Winter (darker, slower growth) months there: {', '.join(map(str, settings.plant_winter_months))}")
+    lines.append(f"Today's date: {date.today().isoformat()}")
+    return "\n".join(lines)
+
+
+def _parse_json(text: str) -> Any:
+    text = text.strip()
+    # Some models wrap the answer in ``` fences or add thoughts first.
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+    m = re.search(r"```(?:json)?\s*(.*?)```", text, flags=re.S)
+    if m:
+        text = m.group(1)
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end <= start:
+        raise AIError("The AI didn't answer with JSON")
+    try:
+        return json.loads(text[start : end + 1])
+    except json.JSONDecodeError as e:
+        raise AIError(f"The AI's answer wasn't valid JSON ({e.msg})") from None
+
+
+async def chat(messages: list[dict[str, Any]], model: str | None = None) -> str:
+    """Send a chat to the AI server and return its answer."""
+    if not ai_configured():
+        raise AIError("No AI server is set up. Add TUDU_AI_URL to the .env file.")
+    url = settings.ai_url.rstrip("/")
+    if not url.endswith("/chat/completions"):
+        url += "/chat/completions"
+    headers = {"Authorization": f"Bearer {settings.ai_key}"} if settings.ai_key else {}
+    body: dict[str, Any] = {
+        "model": model or await model_name(),
+        "messages": messages,
+        "temperature": 0.2,
+        "stream": False,
+        "response_format": {"type": "json_object"},
+    }
+    async with httpx.AsyncClient(timeout=settings.ai_timeout) as client:
+        try:
+            r = await client.post(url, json=body, headers=headers)
+            if r.status_code in (400, 422) and "response_format" in r.text:
+                # Some servers don't know JSON mode; ask again without it.
+                body.pop("response_format")
+                r = await client.post(url, json=body, headers=headers)
+        except httpx.TimeoutException:
+            raise AIError("The AI server took too long to answer") from None
+        except httpx.HTTPError as e:
+            raise AIError(f"Couldn't reach the AI server at {settings.ai_url} ({type(e).__name__})") from None
+    if r.status_code >= 400:
+        raise AIError(f"The AI server said {r.status_code}: {r.text[:200]}")
+    try:
+        return r.json()["choices"][0]["message"]["content"] or ""
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise AIError("The AI server's answer wasn't in the expected format") from None
+
+
+async def ai_care(plant: Any) -> dict[str, Any]:
+    answer = await chat([
+        {"role": "system", "content": CARE_PROMPT},
+        {"role": "user", "content": _plant_text(plant)},
+    ])
+    return clean_care(_parse_json(answer), "ai", await model_name())
+
+
+IDENTIFY_PROMPT = """Identify the plant in the photo. Answer with JSON only:
+{"species": "botanical name", "common_name": "common name", "confidence": "high|medium|low",
+ "alternatives": ["other possible species", ...], "light": "low|medium|bright|direct (what it likes)"}"""
+
+
+async def identify(photo: bytes, mime: str) -> dict[str, Any]:
+    data_url = f"data:{mime};base64,{base64.b64encode(photo).decode()}"
+    answer = await chat(
+        [
+            {"role": "system", "content": IDENTIFY_PROMPT},
+            {"role": "user", "content": [
+                {"type": "text", "text": "Which plant is this?"},
+                {"type": "image_url", "image_url": {"url": data_url}},
+            ]},
+        ],
+        model=settings.ai_vision_model or None,
+    )
+    raw = _parse_json(answer)
+    if not isinstance(raw, dict) or not _text(raw.get("species")):
+        raise AIError("The AI couldn't tell which plant this is")
+    light = _text(raw.get("light")).lower()
+    alts = raw.get("alternatives") if isinstance(raw.get("alternatives"), list) else []
+    return {
+        "species": _text(raw.get("species"), 200),
+        "common_name": _text(raw.get("common_name"), 200),
+        "confidence": _text(raw.get("confidence"), 20).lower() or "medium",
+        "alternatives": [_text(a, 200) for a in alts if _text(a)][:4],
+        "light": light if light in ("low", "medium", "bright", "direct") else "",
+    }

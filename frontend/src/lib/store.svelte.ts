@@ -193,6 +193,16 @@ class Store {
     }
   }
 
+  /** Move a task a few days on. For plants: "the soil is still wet". */
+  async snooze(id: number, days: number, reason = '') {
+    try {
+      this.merge([await api.snooze(id, days, reason)])
+      this.say(days === 1 ? 'Moved to tomorrow' : `Moved ${days} days on`)
+    } catch (e) {
+      this.fail(e)
+    }
+  }
+
   async startTimer(id: number) {
     try {
       this.merge(await api.startTimer(id))

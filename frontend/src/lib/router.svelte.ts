@@ -7,6 +7,8 @@ export type Route =
   | { name: 'project'; id: number }
   | { name: 'label'; id: number }
   | { name: 'settings' }
+  | { name: 'plants' }
+  | { name: 'plant'; id: number }
 
 function parseHash(): Route {
   const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/')
@@ -23,6 +25,8 @@ function parseHash(): Route {
       return parts[1] ? { name: 'project', id: Number(parts[1]) } : { name: 'projects' }
     case 'labels':
       return parts[1] ? { name: 'label', id: Number(parts[1]) } : { name: 'projects' }
+    case 'plants':
+      return parts[1] ? { name: 'plant', id: Number(parts[1]) } : { name: 'plants' }
     case 'settings':
       return { name: 'settings' }
     case 'today':
