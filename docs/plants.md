@@ -15,6 +15,25 @@ Week and the calendar. You can switch plans or change how often each thing happe
 - **Soil still wet?** In the task's date menu, move it 1-5 days on. That's noted in the log too.
 - **Which plant is this?** With a model that can see pictures, TUDU guesses the species from the photo.
 
+## Your home
+
+On the web, **Plants › Your home** describes your home: pets, and each room with its window
+directions (N, NE, E ... NW), how bright it is and any notes ("radiator under the window").
+TUDU uses it in three ways:
+
+- **Care rounds.** Plants in the same room that need water within a day of each other share one
+  task, "Water the living room plants". Feeding, repotting, dusting and the like are grouped for the
+  whole home. Ticking a round logs every plant in it. Is one plant still wet? Use *Skip one* in the
+  round's menu to move only that plant 2 days on. Turn rounds off in Your home if you prefer one task per plant.
+- **Fits here?** Each plant's advice says how well it suits its room and the plants already there
+  (light, humidity, pests, pets), with a better spot and set-up tips when needed.
+- **Ideas for your home.** Ask for plant suggestions for the whole home or one room, optionally with
+  a wish ("something trailing"). Pet-safe plants come first; a plant that is toxic to your pets is
+  only suggested for a hanging basket or a high shelf, with how to set it up (ceiling hooks, mesh or
+  pebbles on the soil against digging, heavy pots against claws). *+ Add this plant* fills in the form.
+
+The Android app shows rounds, fit notes and ideas; set up rooms on the web.
+
 ## Connect your own AI
 
 Care advice comes from an AI server you run yourself. Anything that speaks the OpenAI chat API
