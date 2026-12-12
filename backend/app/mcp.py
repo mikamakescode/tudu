@@ -20,11 +20,11 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlmodel import Session, col, select
 
-from . import calendar_routes, routes
+from . import calendar_routes, plant_routes, routes
 from .auth import find_token
 from .calendar import CalendarError, EventInput
 from .db import get_session
-from .models import Label, Project, ProjectCreate, Task, TaskCreate, TaskUpdate, User, utcnow
+from .models import Label, PlantLogCreate, Project, ProjectCreate, Task, TaskCreate, TaskUpdate, User, utcnow
 
 log = logging.getLogger("tudu")
 
@@ -38,7 +38,8 @@ subtasks and a repeat rule. Tasks with no date and no project are in the Inbox.
 "Today" in TUDU means tasks due today plus anything overdue that isn't done.
 Dates are YYYY-MM-DD and times HH:MM in the person's own time zone.
 Ticking off a repeating task makes its next copy automatically.
-If a calendar is connected, list_calendar_events and create_calendar_event reach it."""
+If a calendar is connected, list_calendar_events and create_calendar_event reach it.
+Houseplants: list_plants, get_plant_care and log_plant_care (e.g. "I watered the monstera")."""
 
 
 class ToolError(Exception):
@@ -386,6 +387,61 @@ async def create_calendar_event(session: Session, user: User, args: dict[str, An
     )
     await cal.create(target.url, data)
     return {"created": True, "calendar": target.name, "title": data.title, "start": data.start, "end": data.end}
+
+
+def _plant_out(p) -> dict[str, Any]:
+    out: dict[str, Any] = {"id": p.id, "name": p.name}
+    for key in ("species", "room", "light", "pot_cm", "notes", "last_watered"):
+        v = getattr(p, key)
+        if v:
+            out[key] = v.isoformat() if hasattr(v, "isoformat") else v
+    if p.pet_warning:
+        out["poisonous_to_cats"] = p.pet_warning
+    out["plan_on_calendar"] = {"best": "Best", "good": "Good enough"}.get(p.plan, "none")
+    out["next_care"] = [{"kind": n.kind, "due_date": n.due_date.isoformat() if n.due_date else None, "task_id": n.task_id}
+                        for n in p.next]
+    return out
+
+
+@tool("list_plants", "The person's houseplants, with when each needs care next.", read_only=True)
+def list_plants(session: Session, user: User, args: dict[str, Any]):
+    return [_plant_out(p) for p in plant_routes.list_plants(False, session=session, user=user)]
+
+
+@tool(
+    "get_plant_care",
+    "A plant's care advice (the Best and Good enough plans) and its recent care log.",
+    {"plant_id": {"type": "integer"}},
+    ["plant_id"],
+    read_only=True,
+)
+def get_plant_care(session: Session, user: User, args: dict[str, Any]):
+    p = plant_routes.get_plant(int(args["plant_id"]), session=session, user=user)
+    out = _plant_out(p)
+    out["care"] = p.care
+    out["log"] = [e.model_dump(mode="json", exclude={"plant_id"}) for e in
+                  plant_routes.get_log(p.id, 20, session=session, user=user)]
+    return out
+
+
+@tool(
+    "log_plant_care",
+    "Note care done for a plant today, e.g. kind 'water'. If that care is scheduled, its task is ticked off and the "
+    "next one is planned from today.",
+    {
+        "plant_id": {"type": "integer"},
+        "kind": {"type": "string", "enum": ["water", "feed", "mist", "rotate", "clean", "prune", "repot", "check", "note"]},
+        "note": {"type": "string"},
+        "today": TODAY,
+    },
+    ["plant_id", "kind"],
+)
+def log_plant_care(session: Session, user: User, args: dict[str, Any]):
+    p = plant_routes.add_log(
+        int(args["plant_id"]), PlantLogCreate(kind=args["kind"], note=args.get("note", "")),
+        session=session, user=user, x_local_date=args.get("today"),
+    )
+    return _plant_out(p)
 
 
 def _calendar(user: User):

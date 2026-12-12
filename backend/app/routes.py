@@ -303,15 +303,24 @@ def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
     """Make the next copy of a repeating task that was just ticked off."""
     base = task.due_date or today
     due = next_due(base, task.recurrence, task.recur_every, today)
+    every = task.recur_every
+    if task.plant_id:
+        # Plant care counts from the day it was done, with longer gaps in winter.
+        from .plant_routes import on_done
+
+        plant_next = on_done(session, task, today)
+        if plant_next:
+            due, every = plant_next
     nxt = Task.model_validate(
         task.model_dump(
             include={
                 "title", "notes", "due_time", "duration_min", "priority", "project_id",
-                "sort_order", "recurrence", "recur_every", "user_id",
+                "sort_order", "recurrence", "recur_every", "user_id", "plant_id", "plant_care",
             }
         )
     )
     nxt.due_date = due
+    nxt.recur_every = every
     if task.remind_at is not None:
         nxt.remind_at = as_utc(task.remind_at) + timedelta(days=(due - base).days)
     session.add(nxt)
@@ -347,15 +356,27 @@ def update_task(
     finishing = changes.get("done") is True and not task.done
     if "done" in changes and changes["done"] != task.done:
         task.done_at = utcnow() if changes["done"] else None
+    from . import plant_routes
+
+    is_round = plant_routes.is_round(task)
+    if is_round and changes.get("due_date") and changes["due_date"] != task.due_date:
+        # Moving a round moves every plant in it.
+        for child in session.exec(select(Task).where(Task.parent_id == task.id, Task.done == False)):  # noqa: E712
+            child.due_date = changes["due_date"]
+            session.add(child)
     task.sqlmodel_update(changes)
     if finishing:
         _stop_timer(task)
         if task.recurrence:
             _repeat(session, user, task, _local_today(x_local_date))
+        if is_round:
+            plant_routes.finish_round(session, user, task, _local_today(x_local_date))
     if label_ids is not None:
         _set_labels(session, user, task.id, label_ids)
     task.updated_at = utcnow()
     session.add(task)
+    if task.plant_id or is_round:
+        plant_routes.regroup(session, user)
     session.commit()
     session.refresh(task)
     return _read_one(session, task)
@@ -364,6 +385,13 @@ def update_task(
 @api.delete("/tasks/{task_id}", status_code=204)
 def delete_task(task_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     task = _get_task(session, user, task_id)
+    if task.plant_care and task.plant_care.startswith("round-"):
+        # Deleting a round keeps the plants' own care tasks.
+        for child in session.exec(select(Task).where(Task.parent_id == task_id)):
+            child.parent_id = None
+            child.updated_at = utcnow()
+            session.add(child)
+        session.flush()
     ids = [task_id, *session.exec(select(Task.id).where(Task.parent_id == task_id))]
     session.exec(delete(TaskLabel).where(col(TaskLabel.task_id).in_(ids)))
     session.exec(delete(Task).where(Task.parent_id == task_id))

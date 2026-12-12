@@ -13,6 +13,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Light, dark and Analogue (parchment) themes, plus your own accent colour
 - Multiple users: the admin adds accounts, and each person's data is kept separate
 - Android app with Today, calendar and Projects widgets and a morning summary
+- Plants: add a plant with a photo, get Best and Good enough care plans from your own AI, and its watering and care land on your calendar, grouped into watering rounds, plus plant ideas that suit your rooms and pets ([how](docs/plants.md))
 - API keys and an MCP endpoint, so an AI assistant or a script can use your TUDU ([how](docs/api.md))
 
 ## Getting the Android app

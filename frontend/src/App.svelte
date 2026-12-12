@@ -19,6 +19,8 @@
   import Project from './views/Project.svelte'
   import Settings from './views/Settings.svelte'
   import Calendar from './views/Calendar.svelte'
+  import Plants from './views/Plants.svelte'
+  import PlantView from './views/Plant.svelte'
 
   const SYNC_MS = 30_000
 
@@ -71,10 +73,15 @@
     { key: 'week', href: '#/week', label: 'Week', icon: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4' },
     { key: 'calendar', href: '#/calendar', label: 'Calendar', icon: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z' },
     { key: 'projects', href: '#/projects', label: 'Projects', icon: 'M3 7h7l2 2h9v10H3z' },
+    { key: 'plants', href: '#/plants', label: 'Plants', icon: 'M12 21v-9M12 12c0-4 3-7 8-7 0 5-3 8-8 7zM12 14c0-3-2.5-5.5-7-5.5 0 4 2.5 6.5 7 5.5zM7 21h10' },
   ] as const
 
   const active = $derived(
-    router.route.name === 'project' || router.route.name === 'label' ? 'projects' : router.route.name,
+    router.route.name === 'project' || router.route.name === 'label'
+      ? 'projects'
+      : router.route.name === 'plant'
+        ? 'plants'
+        : router.route.name,
   )
   const gear =
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
@@ -148,6 +155,10 @@
         <Calendar view={router.route.view} date={router.route.date} />
       {:else if router.route.name === 'projects'}
         <Projects />
+      {:else if router.route.name === 'plants'}
+        <Plants />
+      {:else if router.route.name === 'plant'}
+        {#key router.route.id}<PlantView id={router.route.id} />{/key}
       {:else if router.route.name === 'settings'}
         <Settings />
       {:else if router.route.name === 'project'}

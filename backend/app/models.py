@@ -123,7 +123,7 @@ class TaskFields(SQLModel):
     sort_order: float = 0
     # Repeat rule: daily, weekdays, weekly, monthly, yearly, every `recur_every` periods.
     recurrence: str | None = Field(default=None, max_length=20)
-    recur_every: int = Field(default=1, ge=1, le=365)
+    recur_every: int = Field(default=1, ge=1, le=730)
     # When to send a reminder (UTC). The app works it out from the person's local time.
     remind_at: datetime | None = None
 
@@ -148,6 +148,9 @@ class Task(TaskFields, table=True):
     time_spent_sec: int = 0
     timer_started_at: datetime | None = None
     timer_alerted: bool = False
+    # Care tasks made for a plant: which plant, and what kind of care (water, feed...).
+    plant_id: int | None = Field(default=None, index=True)
+    plant_care: str | None = Field(default=None, max_length=20)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -167,7 +170,7 @@ class TaskUpdate(SQLModel):
     sort_order: float | None = None
     done: bool | None = None
     recurrence: str | None = None
-    recur_every: int | None = Field(default=None, ge=1, le=365)
+    recur_every: int | None = Field(default=None, ge=1, le=730)
     remind_at: datetime | None = None
     label_ids: list[int] | None = None
     time_spent_sec: int | None = Field(default=None, ge=0)
@@ -193,6 +196,8 @@ class TaskRead(TaskFields):
     created_at: datetime
     updated_at: datetime
     label_ids: list[int] = []
+    plant_id: int | None = None
+    plant_care: str | None = None
 
     @field_serializer(
         "remind_at", "done_at", "reminder_sent_at", "timer_started_at", "created_at", "updated_at"
@@ -202,6 +207,186 @@ class TaskRead(TaskFields):
         if dt is None:
             return None
         return as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+class TaskSnooze(SQLModel):
+    days: int = Field(default=2, ge=1, le=60)
+    # Why, for plant tasks: "wet" (soil still wet) or anything else.
+    reason: str = Field(default="", max_length=40)
+
+
+# ---------- Plants ----------
+
+LIGHTS = ("", "low", "medium", "bright", "direct")
+
+
+class PlantFields(SQLModel):
+    name: str = Field(min_length=1, max_length=100)
+    species: str = Field(default="", max_length=200)
+    # Where it lives: the room or spot, and how much light it gets there.
+    room: str = Field(default="", max_length=100)
+    light: str = Field(default="", max_length=10)
+    # Pot width in centimetres.
+    pot_cm: int | None = Field(default=None, ge=1, le=500)
+    notes: str = Field(default="", max_length=2000)
+    acquired_on: date | None = None
+
+    @field_validator("light")
+    @classmethod
+    def _v_light(cls, v):
+        if v not in LIGHTS:
+            raise ValueError("Light must be low, medium, bright or direct")
+        return v
+
+
+class Plant(PlantFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    # The care advice (both plans) as JSON, and which plan is on the calendar.
+    care_json: str = ""
+    plan: str = Field(default="", max_length=10)
+    project_id: int | None = None
+    photo_version: int = 0
+    archived: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class PlantHome(SQLModel, table=True):
+    """A description of the person's home, for plant suggestions and fit checks."""
+
+    user_id: int = Field(foreign_key="user.id", primary_key=True)
+    # JSON: {"pets": "...", "notes": "...", "rounds": true, "rooms": [{"name", "windows", "light", "notes"}]}
+    data_json: str = ""
+    # The last plant suggestions, as JSON.
+    suggestions_json: str = ""
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class HomeRoom(SQLModel):
+    name: str = Field(min_length=1, max_length=100)
+    # Which way the windows face: any of N, NE, E, SE, S, SW, W, NW.
+    windows: list[str] = []
+    light: str = Field(default="", max_length=10)
+    notes: str = Field(default="", max_length=500)
+
+    @field_validator("light")
+    @classmethod
+    def _v_light(cls, v):
+        if v not in LIGHTS:
+            raise ValueError("Light must be low, medium, bright or direct")
+        return v
+
+    @field_validator("windows")
+    @classmethod
+    def _v_windows(cls, v):
+        ok = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"}
+        out = []
+        for w in v:
+            w = str(w).strip().upper()
+            if w not in ok:
+                raise ValueError("Windows face N, NE, E, SE, S, SW, W or NW")
+            if w not in out:
+                out.append(w)
+        return out
+
+
+class HomeData(SQLModel):
+    pets: str = Field(default="", max_length=200)
+    notes: str = Field(default="", max_length=2000)
+    # Put care for several plants into one task ("Water the living room plants").
+    rounds: bool = True
+    rooms: list[HomeRoom] = Field(default=[], max_length=40)
+
+
+class HomeRead(HomeData):
+    suggestions: list[dict] = []
+
+
+class PetCheck(SQLModel):
+    name: str = Field(default="", max_length=100)
+    species: str = Field(default="", max_length=200)
+
+
+class SuggestRequest(SQLModel):
+    # Only suggest for this room (empty: the whole home).
+    room: str = Field(default="", max_length=100)
+    # What the person would like, e.g. "something trailing" or "easy".
+    wish: str = Field(default="", max_length=500)
+
+
+class PlantCreate(PlantFields):
+    pass
+
+
+class PlantUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    species: str | None = Field(default=None, max_length=200)
+    room: str | None = Field(default=None, max_length=100)
+    light: str | None = Field(default=None, max_length=10)
+    pot_cm: int | None = Field(default=None, ge=1, le=500)
+    notes: str | None = Field(default=None, max_length=2000)
+    acquired_on: date | None = None
+    archived: bool | None = None
+
+    @field_validator("light")
+    @classmethod
+    def _v_light(cls, v):
+        if v is not None and v not in LIGHTS:
+            raise ValueError("Light must be low, medium, bright or direct")
+        return v
+
+
+class PlantLog(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    plant_id: int = Field(index=True)
+    # water, feed, mist, repot, prune, rotate, clean, check, snooze, note
+    kind: str = Field(max_length=20)
+    day: date
+    note: str = Field(default="", max_length=500)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class PlantLogCreate(SQLModel):
+    kind: str = Field(default="water", min_length=1, max_length=20)
+    day: date | None = None
+    note: str = Field(default="", max_length=500)
+
+
+class PlantLogRead(SQLModel):
+    id: int
+    plant_id: int
+    kind: str
+    day: date
+    note: str
+
+
+class PlantNext(SQLModel):
+    kind: str
+    task_id: int
+    due_date: date | None
+
+
+class PlantRead(PlantFields):
+    id: int
+    care: dict | None = None
+    plan: str
+    project_id: int | None
+    has_photo: bool
+    photo_version: int
+    archived: bool
+    created_at: datetime
+    updated_at: datetime
+    # The next open care task of each kind, and when it was last watered.
+    next: list[PlantNext] = []
+    last_watered: date | None = None
+    # Set if the plant is poisonous to cats: {"level": "deadly"|"toxic", "why": "..."}.
+    pet_warning: dict | None = None
+
+
+class PlanChoice(SQLModel):
+    plan: str = Field(regex="^(best|good)$")
 
 
 # ---------- Push notifications ----------

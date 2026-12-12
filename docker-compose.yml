@@ -16,6 +16,13 @@ services:
       TUDU_CALDAV_USER: ${TUDU_CALDAV_USER:-}
       TUDU_CALDAV_PASSWORD: ${TUDU_CALDAV_PASSWORD:-}
       TUDU_CALDAV_CALENDARS: ${TUDU_CALDAV_CALENDARS:-}
+      # Optional: your own AI server for plant care (see README, "Plants").
+      TUDU_AI_URL: ${TUDU_AI_URL:-}
+      TUDU_AI_MODEL: ${TUDU_AI_MODEL:-}
+      TUDU_AI_KEY: ${TUDU_AI_KEY:-}
+      TUDU_AI_VISION_MODEL: ${TUDU_AI_VISION_MODEL:-}
+      TUDU_PLANT_REGION: ${TUDU_PLANT_REGION:-}
+      TUDU_PLANT_WINTER_MONTHS: ${TUDU_PLANT_WINTER_MONTHS:-11,12,1,2}
       # Trust X-Forwarded-* headers from the reverse proxy (Traefik etc.).
       FORWARDED_ALLOW_IPS: "*"
     volumes:

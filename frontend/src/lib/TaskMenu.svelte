@@ -84,6 +84,13 @@
     store.startTimerFor(id, min)
   }
 
+  function snooze(days: number) {
+    if (!task) return
+    const id = task.id
+    close()
+    store.snooze(id, days, 'wet')
+  }
+
   function remove() {
     if (!task) return
     const id = task.id
@@ -151,6 +158,28 @@
         </div>
       </div>
     {/if}
+    {#if task.plant_care?.startsWith('round-') && !task.done}
+      {@const kids = store.subtasksOf(task.id).filter((k) => !k.done)}
+      <div class="mini block">
+        <span>Skip one, soil still wet? (+2 days)</span>
+        <div class="chips">
+          {#each kids as k (k.id)}
+            <button class="chip" onclick={() => { close(); store.snooze(k.id, 2, 'wet') }}>{k.title.replace(/^\S+ /, '')}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+    {#if (task.plant_id || task.plant_care?.startsWith('round-')) && !task.done}
+      <div class="mini block">
+        <span>Soil still wet?</span>
+        <div class="chips">
+          {#each [1, 2, 3, 5] as d (d)}
+            <button class="chip" onclick={() => snooze(d)}>+{d} {d === 1 ? 'day' : 'days'}</button>
+          {/each}
+          <a class="chip plant-link" href="#/plants{task.plant_id ? `/${task.plant_id}` : ''}" onclick={close}>🌱 {task.plant_id ? 'Plant' : 'Plants'}</a>
+        </div>
+      </div>
+    {/if}
     <div class="actions">
       <button class="ghost small danger" onclick={remove}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
@@ -163,6 +192,10 @@
 </dialog>
 
 <style>
+  .plant-link {
+    text-decoration: none;
+    color: inherit;
+  }
   dialog {
     position: fixed;
     inset: var(--top) auto auto var(--left);
