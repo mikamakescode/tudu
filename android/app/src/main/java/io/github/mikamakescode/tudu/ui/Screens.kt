@@ -420,7 +420,7 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
                     .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("🪴", style = Type.heading)
+                Text("🌿", style = Type.heading)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Plants", style = Type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = paper.text)

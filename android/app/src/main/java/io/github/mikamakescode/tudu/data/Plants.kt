@@ -90,7 +90,7 @@ object PlantText {
         "rotate" to ("🔄" to "Turn"),
         "clean" to ("🧽" to "Dust leaves"),
         "prune" to ("✂️" to "Prune"),
-        "repot" to ("🪴" to "Repot"),
+        "repot" to ("🌿" to "Repot"),
         "check" to ("🔍" to "Check"),
         "snooze" to ("⏭️" to "Snoozed"),
         "note" to ("📝" to "Note"),

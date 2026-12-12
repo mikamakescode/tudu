@@ -110,7 +110,7 @@ private fun PlantPhoto(p: Plant, photos: Map<String, ImageBitmap>, modifier: Mod
     val img = photos[Tudu.plants.key(p)]
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(paper.border), contentAlignment = Alignment.Center) {
         if (img != null) Image(img, p.name, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-        else Text("🪴", fontSize = emoji.sp)
+        else Text("🌿", fontSize = emoji.sp)
     }
 }
 
@@ -431,7 +431,7 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (p.room.isNotBlank()) Text("📍 ${p.room}", style = Type.small, color = paper.text)
                         PlantText.LIGHTS.find { it.first == p.light }?.let { Text("☀️ ${it.second}", style = Type.small, color = paper.text) }
-                        p.pot_cm?.let { Text("🪴 $it cm", style = Type.small, color = paper.text) }
+                        p.pot_cm?.let { Text("🌿 $it cm", style = Type.small, color = paper.text) }
                         Dates.parse(p.last_watered)?.let { Text("💧 ${Dates.relative(it)}", style = Type.small, color = paper.text) }
                     }
                     if (p.notes.isNotBlank()) Text(p.notes, style = Type.handSmall, color = paper.pen, modifier = Modifier.padding(top = 6.dp))
