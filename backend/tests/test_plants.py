@@ -369,6 +369,8 @@ def test_home_and_suggestions(client, monkeypatch):
             {"name": "Lily", "species": "Lilium", "room": "living room", "pet_safe": False, "light": "bright"},
             {"name": "Calathea", "species": "Goeppertia", "room": "Bedroom", "spot": "On the dresser", "pet_safe": True,
              "difficulty": "medium", "setup": "Pebble tray.", "light": "medium"},
+            {"name": "Golden pothos", "species": "Epipremnum aureum", "room": "Bedroom", "pet_safe": True},
+            {"name": "Spider plant", "species": "Chlorophytum comosum", "room": "Bedroom", "pet_safe": True},
             {"nope": 1},
         ]})
 
@@ -383,9 +385,9 @@ def test_home_and_suggestions(client, monkeypatch):
     assert client.put("/api/plants/home", json={**home, "rooms": [{"name": "X", "windows": ["Up"]}]}).status_code == 422
     out = client.post("/api/plants/suggest", json={"wish": "easy"}).json()
     names = [s["name"] for s in out["suggestions"]]
-    # Pet-safe first, rooms matched to the home's names, junk dropped.
-    assert names == ["Calathea", "Lily"]
-    assert out["suggestions"][1]["room"] == "Living room" and out["suggestions"][1]["pet_safe"] is False
+    # With a cat, plants poisonous to cats are never suggested, even if the AI calls them safe. Junk dropped.
+    assert names == ["Calathea", "Spider plant"]
+    assert all(s["pet_safe"] for s in out["suggestions"])
     assert "One cat" in seen[0] and "windows facing S/W" in seen[0] and "no plants yet" in seen[0] and "easy" in seen[0]
     assert client.get("/api/plants/home").json()["suggestions"][0]["name"] == "Calathea"
 
@@ -408,3 +410,33 @@ def test_care_prompt_knows_the_room_and_fit_is_kept(client, monkeypatch):
     p = client.post(f"/api/plants/{p['id']}/care").json()
     assert "Other plants in the same room: Fern" in seen[0] and "Pets in the home: cat" in seen[0]
     assert p["care"]["fit"]["verdict"] == "ok" and p["care"]["fit"]["setup"] == "Hang it."
+
+
+def test_poisonous_to_cats_is_flagged(client):
+    from app.pet_safety import check
+
+    assert check("Easter lily")["level"] == "deadly"
+    assert check("", "Lilium longiflorum")["level"] == "deadly"
+    assert check("Peace lily")["level"] == "toxic"
+    assert check("Snake plant")["level"] == "toxic" and check("Monty", "Monstera deliciosa")
+    for safe in ("Spider plant", "Chinese money plant", "Calathea", "Boston fern", "Hoya carnosa", "Swedish ivy", "Parlour palm"):
+        assert check(safe) is None, safe
+    p = _plant(client, name="Monty", species="Monstera deliciosa")
+    assert p["pet_warning"]["level"] == "toxic"
+    assert _plant(client, name="Spidey", species="Chlorophytum comosum")["pet_warning"] is None
+    r = client.post("/api/plants/pet-check", json={"name": "Stargazer"}).json()
+    assert r["pet_warning"]["level"] == "deadly"
+    assert client.post("/api/plants/pet-check", json={"name": "Calathea"}).json()["pet_warning"] is None
+
+
+def test_ai_says_toxic_is_flagged(client, monkeypatch):
+    async def fake_chat(messages, model=None):
+        return json.dumps({**AI_ANSWER, "species": "Unknownus", "common_name": "Mystery", "pet_safe": False, "toxicity": "Mildly toxic to cats."})
+
+    monkeypatch.setattr(settings, "ai_url", "http://ai.local/v1")
+    monkeypatch.setattr(settings, "ai_model", "m")
+    monkeypatch.setattr(plants, "chat", fake_chat)
+    p = _plant(client, name="Mystery", species="Unknownus")
+    assert p["pet_warning"] is None
+    p = client.post(f"/api/plants/{p['id']}/care").json()
+    assert p["pet_warning"] == {"level": "toxic", "why": "Mildly toxic to cats."}

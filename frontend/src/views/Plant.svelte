@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Botanic from '../lib/Botanic.svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { go } from '../lib/router.svelte'
@@ -159,7 +160,8 @@
   const PLAN_NAMES = { best: 'Best', good: 'Good enough' } as const
 </script>
 
-<a class="back" href="#/plants">‹ Plants</a>
+<Botanic>
+<a class="back panel" href="#/plants">‹ Plants</a>
 
 {#if error}
   <div class="error" role="alert">
@@ -176,7 +178,7 @@
 {#if !plant}
   <p class="sub">Loading…</p>
 {:else}
-  <header class="hero">
+  <header class="hero panel">
     <label class="photo" title="Change photo">
       {#if photo}<img src={photo} alt={plant.name} />{:else}<span class="leaf">🪴<small>Add photo</small></span>{/if}
       <input type="file" accept="image/*" capture="environment" onchange={newPhoto} />
@@ -230,6 +232,13 @@
       </div>
     {/if}
   </header>
+
+  {#if plant.pet_warning}
+    <div class="poison" role="alert">
+      <b>{plant.pet_warning.level === 'deadly' ? '☠️ Deadly to cats' : '⚠️ Poisonous to cats'}</b>
+      <span>{plant.pet_warning.why}. Not safe to keep in a home with cats.</span>
+    </div>
+  {/if}
 
   {#if busy}<p class="busy">{busy}</p>{/if}
 
@@ -402,11 +411,34 @@
   </p>
 {/if}
 
+</Botanic>
+
 <style>
+  .poison {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    border-radius: 14px;
+    color: var(--danger);
+    background: var(--danger-soft);
+    border: 2px solid color-mix(in srgb, var(--danger) 55%, transparent);
+    font-size: 17px;
+  }
+  .poison span {
+    color: var(--text);
+    font-size: 15px;
+  }
   .back {
     color: var(--muted);
     text-decoration: none;
     display: inline-block;
+    margin-bottom: 12px;
+  }
+  .back.panel {
+    padding: 6px 14px;
+    border-radius: 999px;
     margin-bottom: 12px;
   }
   .error {

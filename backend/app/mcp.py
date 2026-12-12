@@ -395,6 +395,8 @@ def _plant_out(p) -> dict[str, Any]:
         v = getattr(p, key)
         if v:
             out[key] = v.isoformat() if hasattr(v, "isoformat") else v
+    if p.pet_warning:
+        out["poisonous_to_cats"] = p.pet_warning
     out["plan_on_calendar"] = {"best": "Best", "good": "Good enough"}.get(p.plan, "none")
     out["next_care"] = [{"kind": n.kind, "due_date": n.due_date.isoformat() if n.due_date else None, "task_id": n.task_id}
                         for n in p.next]

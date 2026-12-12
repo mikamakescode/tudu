@@ -8,11 +8,13 @@ from fastapi.responses import FileResponse
 from sqlalchemy import delete
 from sqlmodel import Session, col, select
 
+from . import pet_safety
 from . import plants as care
 from .auth import require_auth
 from .config import settings
 from .db import get_session
 from .models import (
+    PetCheck,
     HomeData,
     HomeRead,
     Plant,
@@ -78,6 +80,7 @@ def _read(session: Session, plant: Plant) -> PlantRead:
         has_photo=plant.photo_version > 0,
         next=nxt,
         last_watered=last,
+        pet_warning=pet_safety.plant_warning(plant.name, plant.species, _care(plant)),
     )
 
 
@@ -556,6 +559,12 @@ def get_photo(plant_id: int, session: Session = Depends(get_session), user: User
     kind = path.with_suffix(".type")
     mime = kind.read_text() if kind.is_file() else "image/jpeg"
     return FileResponse(path, media_type=mime, headers={"Cache-Control": "private, max-age=31536000"})
+
+
+@plants_api.post("/plants/pet-check")
+def pet_check(body: PetCheck):
+    """Is a plant poisonous to cats? Checked while adding one, before it's saved."""
+    return {"pet_warning": pet_safety.check(body.name, body.species)}
 
 
 @plants_api.post("/plants/identify")

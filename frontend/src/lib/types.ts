@@ -198,6 +198,13 @@ export interface Plant {
   updated_at: string
   next: { kind: string; task_id: number; due_date: string | null }[]
   last_watered: string | null
+  /** Set when the plant is poisonous to cats. */
+  pet_warning: PetWarning | null
+}
+
+export interface PetWarning {
+  level: 'deadly' | 'toxic'
+  why: string
 }
 
 export interface PlantLogEntry {
@@ -214,6 +221,7 @@ export interface Identified {
   confidence: string
   alternatives: string[]
   light: Light
+  pet_warning: PetWarning | null
 }
 
 export type Direction = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'

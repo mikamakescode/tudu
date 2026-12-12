@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 
+from . import pet_safety
 from .config import settings
 
 log = logging.getLogger("tudu")
@@ -158,6 +159,7 @@ def clean_care(raw: Any, source: str, model: str = "") -> dict[str, Any]:
         "common_name": _text(raw.get("common_name"), 200),
         "about": _text(raw.get("about"), 600),
         "toxicity": _text(raw.get("toxicity"), 300),
+        "pet_safe": raw.get("pet_safe") if isinstance(raw.get("pet_safe"), bool) else None,
         "problems": [_text(p, 300) for p in problems if _text(p)][:8] if isinstance(problems, list) else [],
         "plans": {"best": best, "good": good},
         "fit": fit if (fit["verdict"] or fit["notes"] or fit["setup"]) else None,
@@ -243,6 +245,7 @@ Return this shape:
   "common_name": "common name",
   "about": "one or two sentences about the plant",
   "toxicity": "is it toxic to cats, dogs or children (short)",
+  "pet_safe": true,
   "problems": ["common problem: what it means and what to do", ...],
   "fit": {
     "verdict": "good|ok|poor: how well this spot suits it",
@@ -275,7 +278,9 @@ Rules:
   an empty list means all year. start_in_days is how many days from now the first one is due.
 - Only add mist, prune or check if this plant really benefits. Repotting is every 365-730 days, in spring.
 - Base the gaps on the pot size, the light and the room given. Keep advice practical and short (one or two sentences each).
-- If the home has pets, say plainly whether the plant is toxic to them, and in "fit" how to keep it safe.
+- "pet_safe" is false if the plant is poisonous to cats or dogs (ASPCA list), even mildly. If the home has pets and
+  the plant is poisonous to them, the fit verdict is "poor": say plainly in "fit" that it should not be kept in this
+  home, and name a pet-safe plant that would look similar in that spot.
 """
 
 
@@ -416,6 +421,7 @@ async def identify(photo: bytes, mime: str) -> dict[str, Any]:
         "confidence": _text(raw.get("confidence"), 20).lower() or "medium",
         "alternatives": [_text(a, 200) for a in alts if _text(a)][:4],
         "light": light if light in ("low", "medium", "bright", "direct") else "",
+        "pet_warning": pet_safety.check(_text(raw.get("species"), 200), _text(raw.get("common_name"), 200)),
     }
 
 
@@ -438,9 +444,10 @@ Rules:
 - 6 to 10 suggestions, spread over the rooms that have light, unless one room is asked for.
 - Match the light: window direction matters (in the northern hemisphere south is brightest, north is dimmest,
   east gets gentle morning sun, west gets hot afternoon sun). Rooms with no windows only get very low-light plants.
-- If the home has pets, put pet-safe plants first. A plant that is toxic to them may only be suggested hanging
-  or on a high shelf out of reach, with pet_safe false and the risk said in "why".
-- For cats: no lilies of any kind (deadly). For plants on the floor, say how to protect them from claws and digging
+- If the home has pets, ONLY suggest plants that are safe for them (non-toxic to cats and dogs on the ASPCA list).
+  Never suggest a plant that is poisonous to them, not even hanging or on a high shelf: the person can't have
+  those in the home at all. No lilies, pothos, monstera, philodendron, snake plant, ZZ, ficus, aloe, jade, ivy.
+- For cats: for plants on the floor, say how to protect them from claws and digging
   (heavy wide pot, pebbles or pine cones on the soil, a cat-grass pot nearby as a decoy).
 - Don't suggest plants the home already has, but do suggest good companions for them.
 - Mix easy plants with a few more special ones, and both floor, shelf and hanging plants.
@@ -461,7 +468,8 @@ def clean_suggestion(raw: Any, rooms: list[str]) -> dict[str, Any] | None:
         "spot": _text(raw.get("spot"), 300),
         "light": light if light in ("low", "medium", "bright", "direct") else "",
         "why": _text(raw.get("why"), 400),
-        "pet_safe": raw.get("pet_safe") is not False,
+        "pet_safe": raw.get("pet_safe") is not False and pet_safety.check(
+            _text(raw.get("name"), 100), _text(raw.get("species"), 200)) is None,
         "difficulty": diff if diff in ("easy", "medium", "hard") else "",
         "setup": _text(raw.get("setup"), 600),
         "companions": _text(raw.get("companions"), 400),
@@ -492,5 +500,9 @@ async def suggest(home: dict[str, Any], plants: list[Any], room: str = "", wish:
     out = [c for c in (clean_suggestion(x, rooms) for x in items) if c]
     if not out:
         raise AIError("The AI's answer had no suggestions")
-    # Pet-safe ones first.
+    if pet_safety.has_pets(home):
+        # Plants poisonous to the pets are never suggested, whatever the AI said.
+        out = [s for s in out if s["pet_safe"]]
+        if not out:
+            raise AIError("The AI only suggested plants that are poisonous to pets. Try again.")
     return sorted(out, key=lambda x: not x["pet_safe"])[:12]

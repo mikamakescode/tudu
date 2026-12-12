@@ -5,8 +5,9 @@
   import { store } from '../lib/store.svelte'
   import { relativeLabel, today } from '../lib/dates'
   import { plants, LIGHTS, shrinkPhoto, kindIcon } from '../lib/plants.svelte'
-  import type { Home, Identified, Light, Plant, Suggestion } from '../lib/types'
+  import type { Home, Identified, Light, PetWarning, Plant, Suggestion } from '../lib/types'
   import HomeSetup from '../lib/HomeSetup.svelte'
+  import Botanic from '../lib/Botanic.svelte'
 
   let error = $state('')
   let adding = $state(false)
@@ -28,6 +29,23 @@
   let suggestRoom = $state('')
   let wish = $state('')
   let suggesting = $state(false)
+  let roomTab = $state('')
+  // Is the plant being added poisonous to cats? Checked as you type.
+  let petWarning = $state<PetWarning | null>(null)
+  let checkTimer: ReturnType<typeof setTimeout> | undefined
+  $effect(() => {
+    const n = name.trim()
+    const sp = species.trim()
+    clearTimeout(checkTimer)
+    if (!adding || (!n && !sp)) {
+      petWarning = null
+      return
+    }
+    checkTimer = setTimeout(() => {
+      api.petCheck(n, sp).then((r) => (petWarning = r.pet_warning)).catch(() => {})
+    }, 350)
+  })
+  const catHome = $derived(/cat|kat/i.test(home?.pets ?? ''))
 
   onMount(() => {
     plants.load().catch((e) => (error = e.message))
@@ -81,6 +99,7 @@
     }
     return [...by.entries()].sort(([a], [b]) => (a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b)))
   })
+  const shown = $derived(roomTab ? groups.filter(([r]) => r === roomTab) : groups)
   const thirsty = $derived(
     plants.list.filter((p) => p.next.some((n) => n.kind === 'water' && n.due_date && n.due_date <= t)).length,
   )
@@ -182,7 +201,8 @@
   }
 </script>
 
-<header class="view-head">
+<Botanic>
+<header class="view-head panel head-panel">
   <h1>Plants</h1>
   <p class="sub">
     {#if !plants.loaded}
@@ -195,12 +215,21 @@
       Everyone's watered.
     {/if}
   </p>
+  {#if !adding}<button class="primary add-btn" onclick={() => (adding = true)}>+ Add a plant</button>{/if}
+  {#if groups.length > 1}
+    <nav class="tabs" aria-label="Rooms">
+      <button class:sel={roomTab === ''} onclick={() => (roomTab = '')}>All</button>
+      {#each groups as [r] (r)}
+        <button class:sel={roomTab === r} onclick={() => (roomTab = r)}>{r}</button>
+      {/each}
+    </nav>
+  {/if}
 </header>
 
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 {#if adding}
-  <form class="add" onsubmit={add}>
+  <form class="add panel" onsubmit={add}>
     <div class="photo-pick">
       <label class="drop" class:has={!!preview}>
         {#if preview}
@@ -235,6 +264,12 @@
         <span>Species <small>(if you know it)</small></span>
         <input bind:value={species} placeholder="Monstera deliciosa" maxlength="200" />
       </label>
+      {#if petWarning}
+        <div class="poison" role="alert">
+          <b>{petWarning.level === 'deadly' ? '☠️ Deadly to cats' : '⚠️ Poisonous to cats'}</b>
+          <span>{petWarning.why}. Not one for a home with a cat.</span>
+        </div>
+      {/if}
       <div class="two">
         <label>
           <span>Room</span>
@@ -269,11 +304,9 @@
       {#if busy}<p class="busy">{busy}</p>{/if}
     </div>
   </form>
-{:else}
-  <button class="primary add-btn" onclick={() => (adding = true)}>+ Add a plant</button>
 {/if}
 
-{#each groups as [roomName, list] (roomName)}
+{#each shown as [roomName, list] (roomName)}
   <section class="room">
     <h2>{roomName}</h2>
     <ul class="cards">
@@ -289,6 +322,11 @@
               <span class="name">{p.name}</span>
               {#if p.species && p.species !== p.name}<span class="species">{p.species}</span>{/if}
               <span class="next">
+                {#if p.pet_warning}
+                  <span class="chip poison-chip" title={p.pet_warning.why}>
+                    {p.pet_warning.level === 'deadly' ? '☠️ Deadly to cats' : '⚠️ Poisonous to cats'}
+                  </span>
+                {/if}
                 {#if w}
                   <span class="chip" class:due={w.due}>💧 {w.text}</span>
                 {:else if !p.care}
@@ -355,9 +393,9 @@
             <div class="idea-head">
               <span class="name">{sg.name}</span>
               {#if sg.pet_safe}
-                <span class="badge safe" title="Safe for pets">🐈 Pet-safe</span>
+                <span class="badge safe" title="Not poisonous to cats or dogs">🐈 {catHome ? 'Cat-safe' : 'Pet-safe'}</span>
               {:else}
-                <span class="badge warn" title="Toxic to pets: keep it out of reach">⚠️ Out of reach</span>
+                <span class="badge warn" title="Poisonous to cats and dogs">⚠️ Poisonous to pets</span>
               {/if}
               {#if sg.difficulty}<span class="badge">{sg.difficulty}</span>{/if}
             </div>
@@ -373,6 +411,8 @@
     {/if}
   </section>
 {/if}
+
+</Botanic>
 
 <style>
   .block {
@@ -466,6 +506,46 @@
   .setup {
     color: var(--muted);
   }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 14px 0 0;
+    padding: 0 2px;
+  }
+  .tabs button {
+    background: none;
+    border: none;
+    padding: 2px 0;
+    font-family: var(--font-hand);
+    font-size: 22px;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .tabs button.sel {
+    color: var(--text);
+    border-bottom-color: var(--leaf);
+  }
+  .poison {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    color: var(--danger);
+    background: var(--danger-soft);
+    border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  }
+  .poison span {
+    color: var(--text);
+    font-size: 14px;
+  }
+  .chip.poison-chip {
+    color: var(--danger);
+    background: var(--danger-soft);
+    font-weight: 600;
+  }
   .error {
     color: var(--danger);
     background: var(--danger-soft);
@@ -473,7 +553,10 @@
     border-radius: var(--radius);
   }
   .add-btn {
-    margin-bottom: 22px;
+    margin-top: 12px;
+  }
+  .head-panel :global(h1) {
+    margin-top: 0;
   }
   .add {
     display: grid;

@@ -1,4 +1,5 @@
 import type {
+  PetWarning,
   Account,
   ApiKey,
   CalEvent,
@@ -114,6 +115,8 @@ export async function plantPhoto(id: number): Promise<string> {
 
 export const api = {
   home: () => request<Home>('GET', '/plants/home'),
+  petCheck: (name: string, species: string) =>
+    request<{ pet_warning: PetWarning | null }>('POST', '/plants/pet-check', { name, species }),
   saveHome: (h: Omit<Home, 'suggestions'>) => request<Home>('PUT', '/plants/home', h),
   suggest: (room = '', wish = '') => request<Home>('POST', '/plants/suggest', { room, wish }),
   plantAi: () => request<{ configured: boolean; model: string; winter_months: number[] }>('GET', '/plants/ai'),

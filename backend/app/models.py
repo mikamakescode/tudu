@@ -303,6 +303,11 @@ class HomeRead(HomeData):
     suggestions: list[dict] = []
 
 
+class PetCheck(SQLModel):
+    name: str = Field(default="", max_length=100)
+    species: str = Field(default="", max_length=200)
+
+
 class SuggestRequest(SQLModel):
     # Only suggest for this room (empty: the whole home).
     room: str = Field(default="", max_length=100)
@@ -376,6 +381,8 @@ class PlantRead(PlantFields):
     # The next open care task of each kind, and when it was last watered.
     next: list[PlantNext] = []
     last_watered: date | None = None
+    # Set if the plant is poisonous to cats: {"level": "deadly"|"toxic", "why": "..."}.
+    pet_warning: dict | None = None
 
 
 class PlanChoice(SQLModel):
