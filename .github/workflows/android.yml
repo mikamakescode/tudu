@@ -47,9 +47,6 @@ jobs:
       - name: Tests and screenshots
         run: ./gradlew --no-daemon :app:testDebugUnitTest 2>&1 | tee ../build.log; exit ${PIPESTATUS[0]}
 
-      - name: SHOT print plant screenshots
-        run: for f in app/build/screenshots/plants/*.png; do echo "SHOT $(basename $f)"; base64 -w0 "$f"; echo; echo "ENDSHOT"; done
-
       - name: Build the APK
         env:
           TUDU_KEYSTORE_PASSWORD: ${{ secrets.TUDU_KEYSTORE_PASSWORD }}

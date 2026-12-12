@@ -172,9 +172,9 @@ fun PlantsScreen(status: SyncStatus, outbox: Int, onBack: () -> Unit, onOpen: (L
     Page(status, outbox, backdrop = { BotanicBackdrop() }) {
         item("top") {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
                 Spacer(Modifier.weight(1f))
-                PaperButton(text = "+ Add a plant", onClick = { adding = true })
+                PaperButton(text = "+ Add a plant", onClick = { adding = true }, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
             }
         }
         item("head") {
@@ -476,7 +476,7 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
 
     if (p == null) {
         Page(status, outbox, backdrop = { BotanicBackdrop() }) {
-            item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack, modifier = Modifier.padding(top = 8.dp)) }
+            item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack, modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).background(glassColor(paper))) }
             item("msg") { Text(error ?: "Loading…", style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
         }
         return
@@ -487,7 +487,7 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
     Page(status, outbox, backdrop = { BotanicBackdrop() }) {
         item("top") {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
                 Spacer(Modifier.weight(1f))
                 Box {
                     IconButton(onClick = { menu = true }, modifier = Modifier.clip(CircleShape).background(glassColor(paper))) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }

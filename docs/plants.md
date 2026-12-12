@@ -28,9 +28,17 @@ TUDU uses it in three ways:
 - **Fits here?** Each plant's advice says how well it suits its room and the plants already there
   (light, humidity, pests, pets), with a better spot and set-up tips when needed.
 - **Ideas for your home.** Ask for plant suggestions for the whole home or one room, optionally with
-  a wish ("something trailing"). Pet-safe plants come first; a plant that is toxic to your pets is
-  only suggested for a hanging basket or a high shelf, with how to set it up (ceiling hooks, mesh or
-  pebbles on the soil against digging, heavy pots against claws). *+ Add this plant* fills in the form.
+  a wish ("something trailing"). If you have pets, only plants that are safe for them are suggested,
+  with how to set each one up (ceiling hooks, pebbles on the soil against digging, heavy pots against
+  claws). *+ Add this plant* fills in the form.
+
+## Plants that are poisonous to cats
+
+TUDU flags plants that are poisonous to cats (lilies, pothos, monstera, snake plant, ficus, ZZ, aloe,
+jade, ivy and many more, from the ASPCA list) with a red warning: while you type a new plant's name,
+on the plant list and on the plant's page. Lilies are marked as deadly. The check uses a built-in list
+as well as the AI's advice, so it works without an AI server too, and a plant on the list is never
+suggested, whatever the AI says.
 
 The Android app shows rounds, fit notes and ideas; set up rooms on the web.
 
