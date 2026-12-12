@@ -158,14 +158,25 @@
         </div>
       </div>
     {/if}
-    {#if task.plant_id && !task.done}
+    {#if task.plant_care?.startsWith('round-') && !task.done}
+      {@const kids = store.subtasksOf(task.id).filter((k) => !k.done)}
+      <div class="mini block">
+        <span>Skip one, soil still wet? (+2 days)</span>
+        <div class="chips">
+          {#each kids as k (k.id)}
+            <button class="chip" onclick={() => { close(); store.snooze(k.id, 2, 'wet') }}>{k.title.replace(/^\S+ /, '')}</button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+    {#if (task.plant_id || task.plant_care?.startsWith('round-')) && !task.done}
       <div class="mini block">
         <span>Soil still wet?</span>
         <div class="chips">
           {#each [1, 2, 3, 5] as d (d)}
             <button class="chip" onclick={() => snooze(d)}>+{d} {d === 1 ? 'day' : 'days'}</button>
           {/each}
-          <a class="chip plant-link" href="#/plants/{task.plant_id}" onclick={close}>🌱 Plant</a>
+          <a class="chip plant-link" href="#/plants{task.plant_id ? `/${task.plant_id}` : ''}" onclick={close}>🌱 {task.plant_id ? 'Plant' : 'Plants'}</a>
         </div>
       </div>
     {/if}

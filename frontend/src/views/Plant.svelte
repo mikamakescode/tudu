@@ -252,6 +252,23 @@
       </section>
     {/if}
 
+    {#if care.fit}
+      {@const fit = care.fit}
+      <section class="fit fit-{fit.verdict || 'ok'}">
+        <div class="section-head">
+          <h2>Fits here?</h2>
+          {#if fit.verdict}
+            <span class="verdict">{fit.verdict === 'good' ? '✓ Good spot' : fit.verdict === 'ok' ? 'All right' : '✗ Poor spot'}</span>
+          {/if}
+        </div>
+        {#if fit.notes.length}
+          <ul>{#each fit.notes as n (n)}<li>{n}</li>{/each}</ul>
+        {/if}
+        {#if fit.better_spot}<p><b>Better spot:</b> {fit.better_spot}</p>{/if}
+        {#if fit.setup}<p><b>Set-up:</b> {fit.setup}</p>{/if}
+      </section>
+    {/if}
+
     {#if plant.next.length}
       <section>
         <div class="section-head"><h2>Coming up</h2></div>
@@ -516,6 +533,31 @@
   .tox {
     color: var(--muted);
     font-size: 14px;
+  }
+  .fit {
+    max-width: 80ch;
+  }
+  .fit ul {
+    margin: 0 0 6px;
+    padding-left: 20px;
+  }
+  .fit p {
+    margin: 4px 0;
+  }
+  .verdict {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+  }
+  .fit-good .verdict {
+    color: #4f8a4b;
+    background: color-mix(in srgb, #4f8a4b 15%, transparent);
+  }
+  .fit-poor .verdict {
+    color: var(--danger);
+    background: var(--danger-soft);
   }
   .next {
     list-style: none;

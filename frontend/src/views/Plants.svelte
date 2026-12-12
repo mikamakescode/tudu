@@ -5,7 +5,8 @@
   import { store } from '../lib/store.svelte'
   import { relativeLabel, today } from '../lib/dates'
   import { plants, LIGHTS, shrinkPhoto, kindIcon } from '../lib/plants.svelte'
-  import type { Identified, Light, Plant } from '../lib/types'
+  import type { Home, Identified, Light, Plant, Suggestion } from '../lib/types'
+  import HomeSetup from '../lib/HomeSetup.svelte'
 
   let error = $state('')
   let adding = $state(false)
@@ -22,12 +23,56 @@
   let preview = $state('')
   let guess = $state<Identified | null>(null)
 
+  let home = $state<Home | null>(null)
+  let editHome = $state(false)
+  let suggestRoom = $state('')
+  let wish = $state('')
+  let suggesting = $state(false)
+
   onMount(() => {
     plants.load().catch((e) => (error = e.message))
+    api
+      .home()
+      .then((h) => {
+        home = h
+        editHome = !h.rooms.length
+      })
+      .catch(() => {})
   })
 
+  async function suggest() {
+    error = ''
+    suggesting = true
+    try {
+      home = await api.suggest(suggestRoom, wish.trim())
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e)
+    } finally {
+      suggesting = false
+    }
+  }
+
+  function fromSuggestion(sg: Suggestion) {
+    reset()
+    name = sg.name
+    species = sg.species
+    room = sg.room
+    light = sg.light
+    notes = [sg.spot, sg.setup].filter(Boolean).join(' ')
+    adding = true
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  /** Picking one of the home's rooms fills in its light. */
+  function roomPicked() {
+    const r = home?.rooms.find((x) => x.name.toLowerCase() === room.trim().toLowerCase())
+    if (r && !light) light = r.light
+  }
+
   const t = $derived(today())
-  const rooms = $derived([...new Set(plants.list.map((p) => p.room).filter(Boolean))].sort())
+  const rooms = $derived(
+    [...new Set([...(home?.rooms.map((r) => r.name) ?? []), ...plants.list.map((p) => p.room)].filter(Boolean))].sort(),
+  )
   const groups = $derived.by(() => {
     const by = new Map<string, Plant[]>()
     for (const p of plants.list) {
@@ -193,7 +238,7 @@
       <div class="two">
         <label>
           <span>Room</span>
-          <input bind:value={room} list="plant-rooms" placeholder="Living room" maxlength="100" />
+          <input bind:value={room} list="plant-rooms" placeholder="Living room" maxlength="100" onchange={roomPicked} />
           <datalist id="plant-rooms">
             {#each rooms as r (r)}<option value={r}></option>{/each}
           </datalist>
@@ -266,7 +311,161 @@
   </section>
 {/each}
 
+{#if home}
+  <section class="block">
+    <div class="block-head">
+      <h2>Your home</h2>
+      {#if !editHome}
+        <button class="ghost small" onclick={() => (editHome = true)}>Edit</button>
+      {/if}
+    </div>
+    {#if editHome}
+      <HomeSetup {home} onSaved={(h) => ((home = h), (editHome = false))} />
+    {:else}
+      <p class="home-sum">
+        {#each home.rooms as r (r.name)}
+          <span class="room-chip">{r.name}{#if r.windows.length}{' · '}{r.windows.join('/')}{/if}</span>
+        {/each}
+        {#if home.pets}<span class="room-chip">🐾 {home.pets}</span>{/if}
+        {#if home.rounds}<span class="room-chip">Care rounds on</span>{/if}
+      </p>
+    {/if}
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Ideas for your home</h2></div>
+    {#if !plants.ai?.configured}
+      <p class="sub">Suggestions need your AI server. See the Plants guide in the README.</p>
+    {:else}
+      <div class="ask">
+        <select bind:value={suggestRoom} aria-label="Which room">
+          <option value="">Whole home</option>
+          {#each home.rooms as r (r.name)}<option value={r.name}>{r.name}</option>{/each}
+        </select>
+        <input bind:value={wish} placeholder="Anything you'd like? e.g. trailing plants, easy ones, big floor plant" maxlength="500" />
+        <button class="primary" onclick={suggest} disabled={suggesting}>{suggesting ? 'Thinking…' : 'Suggest plants'}</button>
+      </div>
+      {#if suggesting}<p class="busy">Asking {plants.ai.model} for ideas… this can take a minute.</p>{/if}
+      {#if !home.rooms.length && !suggesting}
+        <p class="sub">Tip: add your rooms above first, so the ideas fit each room's light.</p>
+      {/if}
+      <ul class="ideas">
+        {#each home.suggestions as sg, i (i)}
+          <li class="idea">
+            <div class="idea-head">
+              <span class="name">{sg.name}</span>
+              {#if sg.pet_safe}
+                <span class="badge safe" title="Safe for pets">🐈 Pet-safe</span>
+              {:else}
+                <span class="badge warn" title="Toxic to pets: keep it out of reach">⚠️ Out of reach</span>
+              {/if}
+              {#if sg.difficulty}<span class="badge">{sg.difficulty}</span>{/if}
+            </div>
+            {#if sg.species}<span class="species">{sg.species}</span>{/if}
+            {#if sg.room || sg.spot}<p class="spot">📍 {sg.room}{sg.room && sg.spot ? ': ' : ''}{sg.spot}</p>{/if}
+            {#if sg.why}<p>{sg.why}</p>{/if}
+            {#if sg.setup}<p class="setup"><b>Set-up:</b> {sg.setup}</p>{/if}
+            {#if sg.companions}<p class="setup"><b>Goes with:</b> {sg.companions}</p>{/if}
+            <button class="ghost small" onclick={() => fromSuggestion(sg)}>+ Add this plant</button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+{/if}
+
 <style>
+  .block {
+    margin-top: 30px;
+  }
+  .block-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .block-head h2 {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 26px;
+    margin: 0;
+  }
+  .home-sum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+  }
+  .room-chip {
+    font-size: 13px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+  }
+  .ask {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .ask select {
+    width: auto;
+  }
+  .ask input {
+    flex: 1 1 260px;
+  }
+  .ideas {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+  }
+  .idea {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+  }
+  .idea p {
+    margin: 0;
+    font-size: 14px;
+  }
+  .idea button {
+    align-self: flex-start;
+    margin-top: 6px;
+  }
+  .idea-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge {
+    font-size: 12px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+  .badge.safe {
+    background: color-mix(in srgb, #4f8a4b 18%, transparent);
+    color: var(--text);
+  }
+  .badge.warn {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+  .spot {
+    color: var(--muted);
+  }
+  .setup {
+    color: var(--muted);
+  }
   .error {
     color: var(--danger);
     background: var(--danger-soft);

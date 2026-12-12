@@ -25,6 +25,7 @@
       (showProject && !!project) ||
       !!task.notes ||
       !!task.plant_id ||
+      !!task.plant_care ||
       !!task.duration_min ||
       !!task.recurrence ||
       !!task.remind_at ||
@@ -55,7 +56,7 @@
     </span>
     {#if hasMeta}
       <span class="meta">
-        {#if task.plant_id}
+        {#if task.plant_id || task.plant_care}
           <span class="chip" title="Plant care">🌱</span>
         {/if}
         {#if showDate && task.due_date}

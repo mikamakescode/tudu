@@ -106,7 +106,9 @@ class Store {
       const saved = await api.updateTask(id, changes)
       Object.assign(before, saved)
       // Ticking off a repeating task makes its next copy on the server.
-      if (changes.done && snapshot.recurrence) await this.refresh()
+      // Plant care moves rounds around on the server too.
+      if ((changes.done && snapshot.recurrence) || (snapshot.plant_care && ('done' in changes || 'due_date' in changes)))
+        await this.refresh()
       else if ('done' in changes || 'project_id' in changes) this.refreshProjects()
     } catch (e) {
       Object.assign(before, snapshot)
@@ -196,8 +198,11 @@ class Store {
   /** Move a task a few days on. For plants: "the soil is still wet". */
   async snooze(id: number, days: number, reason = '') {
     try {
+      const before = this.tasks.find((t) => t.id === id)
       this.merge([await api.snooze(id, days, reason)])
       this.say(days === 1 ? 'Moved to tomorrow' : `Moved ${days} days on`)
+      // Snoozing plant care can split up or join a round.
+      if (before?.plant_care || before?.plant_id) await this.refresh()
     } catch (e) {
       this.fail(e)
     }

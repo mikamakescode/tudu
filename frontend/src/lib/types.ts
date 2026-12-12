@@ -161,6 +161,8 @@ export interface Care {
   toxicity: string
   problems: string[]
   plans: { best: CarePlan; good: CarePlan }
+  /** How well the plant suits its room, the plants there and any pets. */
+  fit?: { verdict: '' | 'good' | 'ok' | 'poor'; notes: string[]; better_spot: string; setup: string } | null
   /** "ai", "basic" (no AI server) or "edited". */
   source: string
   model: string
@@ -212,4 +214,35 @@ export interface Identified {
   confidence: string
   alternatives: string[]
   light: Light
+}
+
+export type Direction = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
+
+export interface HomeRoom {
+  name: string
+  windows: Direction[]
+  light: Light
+  notes: string
+}
+
+export interface Suggestion {
+  name: string
+  species: string
+  room: string
+  spot: string
+  light: Light
+  why: string
+  pet_safe: boolean
+  difficulty: '' | 'easy' | 'medium' | 'hard'
+  setup: string
+  companions: string
+}
+
+export interface Home {
+  pets: string
+  notes: string
+  /** Gather care for several plants into one task. */
+  rounds: boolean
+  rooms: HomeRoom[]
+  suggestions: Suggestion[]
 }

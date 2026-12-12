@@ -6,6 +6,7 @@ import type {
   CalendarSettings,
   CalendarStatus,
   Care,
+  Home,
   Identified,
   Label,
   Plant,
@@ -112,6 +113,9 @@ export async function plantPhoto(id: number): Promise<string> {
 }
 
 export const api = {
+  home: () => request<Home>('GET', '/plants/home'),
+  saveHome: (h: Omit<Home, 'suggestions'>) => request<Home>('PUT', '/plants/home', h),
+  suggest: (room = '', wish = '') => request<Home>('POST', '/plants/suggest', { room, wish }),
   plantAi: () => request<{ configured: boolean; model: string; winter_months: number[] }>('GET', '/plants/ai'),
   plants: (archived = false) => request<Plant[]>('GET', `/plants${archived ? '?include_archived=true' : ''}`),
   plant: (id: number) => request<Plant>('GET', `/plants/${id}`),

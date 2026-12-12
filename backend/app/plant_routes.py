@@ -650,9 +650,13 @@ def snooze(
                 child.due_date = task.due_date
                 child.updated_at = utcnow()
                 session.add(child)
+        session.flush()
+        before = routes._read_one(session, task)
         regroup(session, user)
+        session.commit()
+        if session.get(Task, task_id) is None:
+            # The round was split up; the app reloads its tasks anyway.
+            return before
     session.commit()
-    if session.get(Task, task_id) is None:
-        raise HTTPException(410, "The round was split up")
     session.refresh(task)
     return routes._read_one(session, task)
