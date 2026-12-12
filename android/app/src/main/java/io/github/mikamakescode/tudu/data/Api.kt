@@ -130,6 +130,9 @@ class Api(private val server: () -> String, private val token: () -> String) {
 
     // ---------- Plants ----------
 
+    suspend fun home(): Home = json.decodeFromString(call("GET", "/plants/home"))
+    suspend fun suggest(room: String = "", wish: String = ""): Home =
+        json.decodeFromString(call("POST", "/plants/suggest", buildJsonObject { put("room", room); put("wish", wish) }, slow = true))
     suspend fun plantAi(): PlantAi = json.decodeFromString(call("GET", "/plants/ai"))
     suspend fun plants(): List<Plant> = json.decodeFromString(call("GET", "/plants"))
     suspend fun plant(id: Long): Plant = json.decodeFromString(call("GET", "/plants/$id"))

@@ -105,6 +105,9 @@ fun DateSheet(
     onDismiss: () -> Unit,
     onSnooze: ((Int) -> Unit)? = null,
     onPlant: (() -> Unit)? = null,
+    /** For a care round: the plants in it, and how to push one of them on. */
+    roundPlants: List<Task> = emptyList(),
+    onSnoozeOne: ((Task) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val today = Dates.today()
@@ -120,7 +123,16 @@ fun DateSheet(
             if (due != null) MenuLine(Icons.Outlined.Redo, "One day later", Dates.shortMonthDay(due.plusDays(1))) { go(due.plusDays(1)) }
             MenuLine(Icons.Outlined.Inbox, "Someday", "No date") { go(null) }
             MenuLine(Icons.Outlined.CalendarMonth, "Pick a date…") { pickDate(context, due) { go(it) } }
-            if (task.plant_id != null && !task.done) {
+            if (roundPlants.isNotEmpty() && !task.done && onSnoozeOne != null) {
+                Text("Skip one, soil still wet? (+2 days)", style = Type.handSmall, color = LocalPaper.current.muted, modifier = Modifier.padding(start = 24.dp, top = 10.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                ) {
+                    roundPlants.forEach { k -> Chip(k.title.substringAfter(' '), false) { onSnoozeOne(k); onDismiss() } }
+                }
+            }
+            if ((task.plant_id != null || task.plant_care?.startsWith("round-") == true) && !task.done) {
                 // Plant care: the soil is still wet, so ask again in a few days.
                 Text("Soil still wet?", style = Type.handSmall, color = LocalPaper.current.muted, modifier = Modifier.padding(start = 24.dp, top = 10.dp))
                 androidx.compose.foundation.layout.FlowRow(

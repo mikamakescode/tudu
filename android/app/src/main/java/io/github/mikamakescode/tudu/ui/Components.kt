@@ -159,7 +159,7 @@ fun TaskRow(
             val due = Dates.parse(task.due_date)
             val overdue = due != null && !task.done && due < Dates.today()
             val metas = buildList<@Composable () -> Unit> {
-                if (task.plant_id != null) add { Text("🌱", style = Type.small) }
+                if (task.plant_id != null || task.plant_care != null) add { Text("🌱", style = Type.small) }
                 if (showDate && due != null) add { Meta(Icons.Outlined.CalendarToday, Dates.relative(due), if (overdue) paper.danger else paper.muted) }
                 Dates.duration(task.duration_min)?.let { add { Meta(Icons.Outlined.Schedule, it) } }
                 if (task.remind_at != null && !task.done) add { Meta(Icons.Outlined.NotificationsNone, Dates.localDateTime(task.remind_at)?.let { Dates.time("%02d:%02d".format(it.hour, it.minute)) } ?: "") }

@@ -277,7 +277,15 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlants:
                         .onFailure { actions.move(t.id, java.time.LocalDate.now().plusDays(days.toLong())) }
                 }
             },
-            onPlant = t.plant_id?.let { pid -> { plantsOpen = true; plantId = pid } },
+            onPlant = if (t.plant_id != null) ({ plantsOpen = true; plantId = t.plant_id })
+                else if (t.plant_care != null) ({ plantsOpen = true }) else null,
+            roundPlants = if (t.plant_care?.startsWith("round-") == true) data.tasks.filter { it.parent_id == t.id && !it.done } else emptyList(),
+            onSnoozeOne = { k ->
+                scope.launch {
+                    runCatching { Tudu.api.snooze(k.id, 2); Tudu.syncNow(context) }
+                        .onFailure { snack.showSnackbar("Couldn't reach the server") }
+                }
+            },
         )
     }
     editProject?.let { id ->

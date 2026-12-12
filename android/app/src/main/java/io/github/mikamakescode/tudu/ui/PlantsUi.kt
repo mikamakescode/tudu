@@ -72,6 +72,8 @@ import io.github.mikamakescode.tudu.data.PlantLogEntry
 import io.github.mikamakescode.tudu.data.PlantText
 import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.SyncStatus
+import io.github.mikamakescode.tudu.data.Fit
+import io.github.mikamakescode.tudu.data.Suggestion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -139,7 +141,12 @@ fun PlantsScreen(status: SyncStatus, outbox: Int, onBack: () -> Unit, onOpen: (L
     val photos by Tudu.plants.photos.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { runCatching { Tudu.plants.load() }.onFailure { if (list.isEmpty()) error = it.message } }
+    var prefill by remember { mutableStateOf<Suggestion?>(null) }
+    val home by Tudu.plants.home.collectAsState()
+    val ai by Tudu.plants.ai.collectAsState()
+    var suggesting by remember { mutableStateOf(false) }
+    var ideaRoom by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { runCatching { Tudu.plants.load() }.onFailure { if (list.isEmpty() && home == null) error = it.message } }
     val today = Dates.today()
     val thirsty = list.count { p -> waterDue(p)?.let { it <= today } == true }
     val rooms = list.groupBy { it.room.ifBlank { "Other" } }.toSortedMap(compareBy({ it == "Other" }, { it }))
@@ -207,24 +214,63 @@ fun PlantsScreen(status: SyncStatus, outbox: Int, onBack: () -> Unit, onOpen: (L
                 }
             }
         }
+        item("ideashead") { SectionHead("Ideas for your home", Modifier.padding(top = 10.dp)) }
+        val h = home
+        item("ideasintro") {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                if (h == null || h.rooms.isEmpty())
+                    Text("Describe your rooms and windows on the web (Plants › Your home) and Tudu suggests plants that suit them.",
+                        style = Type.small, color = paper.muted)
+                else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SmallChip("Whole home", ideaRoom == "") { ideaRoom = "" }
+                        h.rooms.forEach { r ->
+                            val w = if (r.windows.isEmpty()) "" else " · " + r.windows.joinToString("/")
+                            SmallChip(r.name + w, ideaRoom == r.name) { ideaRoom = r.name }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PaperButton(text = if (h.suggestions.isEmpty()) "Suggest plants" else "New ideas", selected = h.suggestions.isEmpty()) {
+                            if (!suggesting) scope.plantCall(context, { error = it }, { suggesting = it }) {
+                                Tudu.plants.setHome(Tudu.api.suggest(ideaRoom))
+                            }
+                        }
+                        if (suggesting) {
+                            Spacer(Modifier.width(10.dp))
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = paper.text)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Asking ${ai.model.ifBlank { "your AI" }}…", style = Type.small, color = paper.muted)
+                        }
+                    }
+                    if (h.pets.isNotBlank()) Text("Pet-safe plants first (${h.pets}).", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+        if (h != null) items(h.suggestions, key = { "s" + it.name + it.room }) { s -> IdeaCard(s) { prefill = s; adding = true } }
         item("lines") { RuledLines(2) }
     }
-    if (adding) AddPlantSheet(rooms = list.map { it.room }.filter { it.isNotBlank() }.distinct(), onDismiss = { adding = false }, onAdded = { adding = false; onOpen(it) })
+    if (adding) AddPlantSheet(
+        rooms = (list.map { it.room } + (home?.rooms?.map { it.name } ?: emptyList())).filter { it.isNotBlank() }.distinct(),
+        onDismiss = { adding = false; prefill = null },
+        onAdded = { adding = false; prefill = null; onOpen(it) },
+        start = prefill,
+    )
 }
 
 // ---------- Adding a plant ----------
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AddPlantSheet(rooms: List<String>, onDismiss: () -> Unit, onAdded: (Long) -> Unit) {
+fun AddPlantSheet(rooms: List<String>, onDismiss: () -> Unit, onAdded: (Long) -> Unit, start: Suggestion? = null) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val ai by Tudu.plants.ai.collectAsState()
-    var name by remember { mutableStateOf("") }
-    var species by remember { mutableStateOf("") }
-    var room by remember { mutableStateOf("") }
-    var light by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf(start?.name ?: "") }
+    var species by remember { mutableStateOf(start?.species ?: "") }
+    var room by remember { mutableStateOf(start?.room ?: "") }
+    var light by remember { mutableStateOf(start?.light?.takeIf { l -> PlantText.LIGHTS.any { it.first == l } } ?: "") }
     var pot by remember { mutableStateOf("") }
     var photo by remember { mutableStateOf<ByteArray?>(null) }
     var preview by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -251,6 +297,7 @@ fun AddPlantSheet(rooms: List<String>, onDismiss: () -> Unit, onAdded: (Long) ->
                 busy = "Saving…"
                 var p = Tudu.api.createPlant(buildJsonObject {
                     put("name", name.trim()); put("species", species.trim()); put("room", room.trim()); put("light", light)
+                    start?.let { s -> listOf(s.spot, s.setup).filter { it.isNotBlank() }.joinToString(" ").takeIf { it.isNotBlank() }?.let { put("notes", it) } }
                     pot.toIntOrNull()?.let { put("pot_cm", it) }
                 })
                 photo?.let { p = Tudu.api.uploadPlantPhoto(p.id, it) }
@@ -474,6 +521,7 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
                     if (care.toxicity.isNotBlank()) Text("⚠️ ${care.toxicity}", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
                 }
             }
+            care.fit?.takeIf { it.verdict.isNotBlank() || it.notes.isNotEmpty() }?.let { f -> item("fit") { FitBox(f) } }
             if (p.next.isNotEmpty()) {
                 item("nexthead") { SectionHead("Coming up", Modifier.padding(top = 10.dp)) }
                 items(p.next, key = { "n" + it.task_id }) { n ->
@@ -568,5 +616,51 @@ private fun PlanCard(title: String, plan: CarePlan, chosen: Boolean, hasPlan: Bo
             Spacer(Modifier.weight(1f))
             PaperButton(text = if (hasPlan) "Switch to this plan" else "Use this plan", selected = true, onClick = onChoose)
         }
+    }
+}
+
+@Composable
+private fun FitBox(f: Fit) {
+    val paper = LocalPaper.current
+    val (head, tint) = when (f.verdict) {
+        "good" -> "Fits here well" to GREEN
+        "poor" -> "Not a great spot" to paper.danger
+        else -> "Fits here, with care" to Color(0xFFC49A3B)
+    }
+    Column(
+        Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.12f))
+            .border(BorderStroke(1.dp, tint.copy(alpha = 0.5f)), RoundedCornerShape(10.dp)).padding(12.dp),
+    ) {
+        Text(head, style = Type.label, color = paper.text)
+        f.notes.forEach { Text("• $it", style = Type.small, color = paper.text, modifier = Modifier.padding(top = 4.dp)) }
+        if (f.better_spot.isNotBlank()) Text("Better spot: ${f.better_spot}", style = Type.small, color = paper.text, modifier = Modifier.padding(top = 6.dp))
+        if (f.setup.isNotBlank()) Text("Set-up: ${f.setup}", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun IdeaCard(s: Suggestion, onAdd: () -> Unit) {
+    val paper = LocalPaper.current
+    Column(
+        Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .border(BorderStroke(1.dp, paper.border), RoundedCornerShape(10.dp)).padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(s.name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+                if (s.species.isNotBlank()) Text(s.species, style = Type.small.copy(fontStyle = FontStyle.Italic), color = paper.muted)
+            }
+            PaperButton(text = "+ Add", onClick = onAdd)
+        }
+        FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (s.pet_safe) Pill("🐾 Pet-safe", true) else Pill("⚠️ Out of reach only", true)
+            if (s.room.isNotBlank()) Pill("📍 ${s.room}")
+            if (s.difficulty.isNotBlank()) Pill(s.difficulty.replaceFirstChar { it.uppercase() })
+        }
+        if (s.spot.isNotBlank()) Text(s.spot, style = Type.small, color = paper.text, modifier = Modifier.padding(top = 6.dp))
+        if (s.why.isNotBlank()) Text(s.why, style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
+        if (s.setup.isNotBlank()) Text("Set-up: ${s.setup}", style = Type.small, color = paper.text, modifier = Modifier.padding(top = 4.dp))
+        if (s.companions.isNotBlank()) Text("Goes well with: ${s.companions}", style = Type.handSmall, color = paper.pen, modifier = Modifier.padding(top = 4.dp))
     }
 }

@@ -11,6 +11,10 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.mikamakescode.tudu.data.Care
 import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Fit
+import io.github.mikamakescode.tudu.data.Home
+import io.github.mikamakescode.tudu.data.HomeRoom
+import io.github.mikamakescode.tudu.data.Suggestion
 import io.github.mikamakescode.tudu.data.Plant
 import io.github.mikamakescode.tudu.data.PlantAi
 import io.github.mikamakescode.tudu.data.PlantNext
@@ -42,6 +46,20 @@ class PlantShotTest {
 
     private fun res(name: String) = javaClass.classLoader!!.getResourceAsStream("plants/$name")!!.readBytes()
 
+    private val home = Home(
+        pets = "a cat",
+        rooms = listOf(HomeRoom("Living room", listOf("S", "W"), "bright"), HomeRoom("Bedroom", listOf("N"), "low"), HomeRoom("Kitchen", listOf("E"), "medium")),
+        suggestions = listOf(
+            Suggestion("Parlour palm", "Chamaedorea elegans", "Bedroom", "On the dresser, a metre from the north window.", "low",
+                "Happy in the soft north light and safe for cats.", true, "easy", "", "Calathea, Boston fern"),
+            Suggestion("Spider plant", "Chlorophytum comosum", "Kitchen", "Hanging basket in the east window.", "medium",
+                "Loves morning sun; the babies trail down nicely.", true, "easy",
+                "Hang it from a ceiling hook on a macramé hanger, 1.8 m up, so the cat can't bat at the leaves."),
+            Suggestion("Golden pothos", "Epipremnum aureum", "Living room", "High shelf, trailing down.", "medium",
+                "Fast and forgiving, but toxic to cats.", false, "easy", "Top of the bookcase only, trimmed so no vines hang within reach."),
+        ),
+    )
+
     @Before fun seed() {
         Tudu.init(ApplicationProvider.getApplicationContext(), fresh = true)
         Tudu.prefs.server = "https://tudu.example.com"
@@ -51,7 +69,10 @@ class PlantShotTest {
         fun c(species: String, common: String) = care.copy(species = species, common_name = common, about = if (species.startsWith("Monstera")) care.about else "")
         val plants = listOf(
             Plant(1, "Monty", "Monstera deliciosa", "Living room", "bright", 24, "Got it from Mor for my birthday.",
-                care = c("Monstera deliciosa", "Swiss cheese plant"), plan = "best", project_id = 9, has_photo = true, photo_version = 1,
+                care = c("Monstera deliciosa", "Swiss cheese plant").copy(fit = Fit("ok", listOf(
+                    "Gets on with Fiona: both like bright, indirect light and the same watering rhythm.",
+                    "Toxic to cats if chewed. Keep the lower leaves out of the cat's reach.",
+                ), "A metre back from the south window, out of the midday sun.", "Put a pebble layer or a mesh cover on the soil so the cat can't dig.")), plan = "best", project_id = 9, has_photo = true, photo_version = 1,
                 next = listOf(
                     PlantNext("water", 101, "$today"), PlantNext("feed", 102, "2027-03-01"), PlantNext("mist", 103, "$today"),
                     PlantNext("rotate", 104, "${today.plusDays(7)}"), PlantNext("clean", 105, "${today.plusDays(20)}"),
@@ -64,15 +85,16 @@ class PlantShotTest {
             Plant(4, "Pothos", "Epipremnum aureum", "Kitchen", "medium", 12, has_photo = true, photo_version = 1),
         )
         fun img(n: String) = res("$n.jpg").let { BitmapFactory.decodeByteArray(it, 0, it.size).asImageBitmap() }
-        Tudu.plants.seed(plants, PlantAi(true, "Qwen4-35B"), mapOf(1L to img("monstera"), 2L to img("fig"), 3L to img("snake"), 4L to img("pothos")))
+        Tudu.plants.seed(plants, PlantAi(true, "Qwen4-35B"), mapOf(1L to img("monstera"), 2L to img("fig"), 3L to img("snake"), 4L to img("pothos")), home)
         Tudu.store.seed(
             Snapshot(
                 projects = listOf(Project(9, "Plants", "#4f8a4b")),
                 tasks = listOf(
-                    Task(101, "Water Monty", due_date = "$today", project_id = 9, recurrence = "daily", recur_every = 12, plant_id = 1, plant_care = "water",
+                    Task(200, "Water the living room plants", due_date = "$today", project_id = 9, plant_care = "round-water"),
+                    Task(101, "Water Monty", parent_id = 200, due_date = "$today", project_id = 9, recurrence = "daily", recur_every = 12, plant_id = 1, plant_care = "water",
                         notes = "Check the top 3-5 cm is dry, then water until it drains."),
                     Task(103, "Mist Monty", due_date = "$today", project_id = 9, recurrence = "daily", recur_every = 3, plant_id = 1, plant_care = "mist"),
-                    Task(106, "Water Fiona", due_date = "${today.minusDays(2)}", project_id = 9, recurrence = "daily", recur_every = 16, plant_id = 2, plant_care = "water"),
+                    Task(106, "Water Fiona", parent_id = 200, due_date = "$today", project_id = 9, recurrence = "daily", recur_every = 16, plant_id = 2, plant_care = "water"),
                     Task(1, "Buy Christmas tree", due_date = "$today", due_time = "16:00"),
                 ),
                 lastSync = System.currentTimeMillis(),
@@ -95,6 +117,10 @@ class PlantShotTest {
     @Test fun plant() = shoot("plant", plants = true, plant = 1)
     @Test fun plantAnalogue() = shoot("plant-analogue", ThemeMode.Analogue, plants = true, plant = 2)
     @Test fun today() = shoot("today", tab = Tab.Today)
+    @Test fun ideas() {
+        Tudu.plants.seed(emptyList(), PlantAi(true, "Qwen4-35B"), home = home)
+        shoot("ideas", plants = true)
+    }
 
     @Test fun labels() {
         assertEquals("Every 18 months", PlantText.every(548))

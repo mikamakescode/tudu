@@ -33,6 +33,35 @@ data class CarePlan(
 data class CarePlans(val best: CarePlan = CarePlan(), val good: CarePlan = CarePlan())
 
 @Serializable
+data class Fit(val verdict: String = "", val notes: List<String> = emptyList(), val better_spot: String = "", val setup: String = "")
+
+@Serializable
+data class Suggestion(
+    val name: String,
+    val species: String = "",
+    val room: String = "",
+    val spot: String = "",
+    val light: String = "",
+    val why: String = "",
+    val pet_safe: Boolean = true,
+    val difficulty: String = "",
+    val setup: String = "",
+    val companions: String = "",
+)
+
+@Serializable
+data class HomeRoom(val name: String, val windows: List<String> = emptyList(), val light: String = "", val notes: String = "")
+
+@Serializable
+data class Home(
+    val pets: String = "",
+    val notes: String = "",
+    val rounds: Boolean = true,
+    val rooms: List<HomeRoom> = emptyList(),
+    val suggestions: List<Suggestion> = emptyList(),
+)
+
+@Serializable
 data class Care(
     val species: String = "",
     val common_name: String = "",
@@ -40,6 +69,7 @@ data class Care(
     val toxicity: String = "",
     val problems: List<String> = emptyList(),
     val plans: CarePlans = CarePlans(),
+    val fit: Fit? = null,
     val source: String = "",
     val model: String = "",
 )
@@ -135,10 +165,17 @@ class PlantsRepo(private val api: Api) {
     private val _photos = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
     val photos: StateFlow<Map<String, ImageBitmap>> = _photos.asStateFlow()
     private val asked = mutableSetOf<String>()
+    private val _home = MutableStateFlow<Home?>(null)
+    val home: StateFlow<Home?> = _home.asStateFlow()
 
-    fun seed(plants: List<Plant>, ai: PlantAi = PlantAi(), photos: Map<Long, ImageBitmap> = emptyMap()) {
+    fun setHome(h: Home) {
+        _home.value = h
+    }
+
+    fun seed(plants: List<Plant>, ai: PlantAi = PlantAi(), photos: Map<Long, ImageBitmap> = emptyMap(), home: Home? = null) {
         _list.value = plants
         _ai.value = ai
+        _home.value = home
         _photos.value = photos.mapKeys { (id, _) -> key(plants.first { it.id == id }) }
         asked += _photos.value.keys
     }
@@ -146,6 +183,7 @@ class PlantsRepo(private val api: Api) {
     suspend fun load() {
         _list.value = api.plants()
         runCatching { _ai.value = api.plantAi() }
+        runCatching { _home.value = api.home() }
     }
 
     fun put(p: Plant) {
