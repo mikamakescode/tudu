@@ -134,6 +134,12 @@ class ScreenshotTest {
     /** Holding "Buy wood screws" and dragging it up to today. */
     @Test fun weekDrag() {
         Tudu.prefs.setTheme(ThemeMode.Light)
+        // On a Sunday "tomorrow" is next week: keep the task in this week so the test works every day.
+        val today = Dates.today()
+        if (Dates.weekStart(today.plusDays(1)) != Dates.weekStart(today)) {
+            val s = Tudu.store.data.value
+            Tudu.store.seed(s.copy(tasks = s.tasks.map { if (it.id == 6L) it.copy(due_date = "$today") else it }))
+        }
         compose.setContent {
             TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Week, 0) }
         }
