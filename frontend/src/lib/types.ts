@@ -3,6 +3,8 @@ export interface Project {
   name: string
   color: string
   archived: boolean
+  /** "plants" for the project that holds plant care: shown under Plants, not in Projects. */
+  kind?: string
   created_at: string
   updated_at: string
   task_count: number
@@ -166,6 +168,11 @@ export interface Care {
   /** "ai", "basic" (no AI server) or "edited". */
   source: string
   model: string
+  /** The real sources the advice is based on ([1] in the text is the first), and when they were checked. */
+  sources?: SourceLink[]
+  cats?: CatStatus
+  checked?: string
+  searched?: boolean
 }
 
 export interface PlantInput {
@@ -200,11 +207,17 @@ export interface Plant {
   last_watered: string | null
   /** Set when the plant is poisonous to cats. */
   pet_warning: PetWarning | null
+  cat_status: CatStatus | null
+  /** Set when the photo is a reference photo of the species, not the person's own. */
+  photo_credit: string
+  photo_credit_url: string
 }
 
 export interface PetWarning {
   level: 'deadly' | 'toxic'
   why: string
+  source?: string
+  url?: string
 }
 
 export interface PlantLogEntry {
@@ -244,6 +257,28 @@ export interface Suggestion {
   difficulty: '' | 'easy' | 'medium' | 'hard'
   setup: string
   companions: string
+  /** A real photo of the plant (iNaturalist), its cat safety (ASPCA) and where that comes from. */
+  photo?: RefPhoto | null
+  cats?: CatStatus
+  sources?: SourceLink[]
+}
+
+export interface RefPhoto {
+  url: string
+  credit: string
+  license: string
+  page: string
+}
+
+export interface CatStatus {
+  verdict: 'safe' | 'toxic' | 'unknown' | 'unchecked'
+  title: string
+  url: string
+}
+
+export interface SourceLink {
+  title: string
+  url: string
 }
 
 export interface Home {

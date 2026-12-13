@@ -11,10 +11,4 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r backend/requirements.txt
-      - name: Start SearXNG like docker-compose.yml does
-        run: |
-          docker run -d --name sx -p 8888:8080 -v $PWD/searxng:/etc/searxng:rw -e SEARXNG_SECRET=probe-secret -e SEARXNG_BASE_URL=http://localhost:8888/ docker.io/searxng/searxng:latest
-          for i in $(seq 1 30); do curl -sf "http://localhost:8888/search?q=test&format=json" -o /dev/null && break; sleep 2; done
-          curl -s "http://localhost:8888/search?q=monstera+deliciosa+care&format=json" | head -c 600; echo
-          docker logs sx 2>&1 | tail -20
-      - run: TUDU_SEARCH_URL=http://localhost:8888 python .github/probe/probe.py
+      - run: python .github/probe/photos.py
