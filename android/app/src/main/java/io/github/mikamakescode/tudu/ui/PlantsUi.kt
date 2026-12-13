@@ -576,10 +576,12 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
                 }
             }
         } else {
-            if (care.about.isNotBlank() || care.toxicity.isNotBlank()) item("about") {
+            // The ASPCA verdict above wins: the AI's own toxicity note only shows when the ASPCA has no answer.
+            val tox = if (cats?.verdict == "safe" || cats?.verdict == "toxic") "" else care.toxicity
+            if (care.about.isNotBlank() || tox.isNotBlank()) item("about") {
                 Column(Modifier.glass(paper)) {
                     if (care.about.isNotBlank()) Text(care.about, style = Type.body, color = paper.text)
-                    if (care.toxicity.isNotBlank()) Text("⚠️ ${care.toxicity}", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
+                    if (tox.isNotBlank()) Text("⚠️ $tox", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
                 }
             }
             care.fit?.takeIf { it.verdict.isNotBlank() || it.notes.isNotEmpty() }?.let { f -> item("fit") { Box(Modifier.glass(paper)) { FitBox(f) } } }

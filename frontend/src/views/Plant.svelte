@@ -269,10 +269,11 @@
     </section>
   {:else}
     {@const care = plant.care}
-    {#if care.about || care.toxicity}
+    {@const tox = ['safe', 'toxic'].includes(plant.cat_status?.verdict ?? '') ? '' : care.toxicity}
+    {#if care.about || tox}
       <section class="about">
         {#if care.about}<p>{care.about}</p>{/if}
-        {#if care.toxicity}<p class="tox">⚠️ {care.toxicity}</p>{/if}
+        {#if tox}<p class="tox">⚠️ {tox}</p>{/if}
       </section>
     {/if}
 
