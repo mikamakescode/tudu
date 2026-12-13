@@ -542,6 +542,21 @@
     color: var(--muted);
     overflow-wrap: anywhere;
   }
+  .srcs a,
+  .poison a {
+    color: inherit;
+  }
+  .poison a {
+    font-size: 13px;
+  }
+  @media (max-width: 560px) {
+    .idea.with-photo {
+      grid-template-columns: 1fr;
+    }
+    .idea-photo {
+      aspect-ratio: 16 / 10;
+    }
+  }
   a.badge {
     text-decoration: none;
   }

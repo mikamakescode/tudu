@@ -405,7 +405,7 @@
         </ol>
         <p class="hint">
           Numbers like [1] in the advice point to these.
-          {#if care.checked}Checked {relativeLabel(care.checked.slice(0, 10)).toLowerCase()}.{/if}
+          {#if care.checked}Checked {new Date(care.checked).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.{/if}
           {#if care.searched === false}Web search isn't set up, so only iNaturalist, Wikipedia and the ASPCA were checked.{/if}
         </p>
       </section>
@@ -539,6 +539,14 @@
   }
   .cat-unknown b {
     color: #b07d12;
+  }
+  .sources a,
+  .poison a,
+  .cat-ok a {
+    color: var(--text);
+  }
+  .poison a {
+    font-size: 14px;
   }
   .sources {
     margin: 0;
