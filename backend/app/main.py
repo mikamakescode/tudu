@@ -27,7 +27,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
             with suppress(asyncio.CancelledError):
                 await checker
 
-    app = FastAPI(title="TUDU", version="1.6.0", lifespan=lifespan)
+    app = FastAPI(title="TUDU", version="1.7.0", lifespan=lifespan)
 
     if settings.cors_origins:
         app.add_middleware(
