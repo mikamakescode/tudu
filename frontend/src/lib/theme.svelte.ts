@@ -17,6 +17,7 @@ export const MODES = [
   { id: 'light', name: 'Light', hint: 'Dotted planner paper' },
   { id: 'dark', name: 'Dark', hint: 'The planner at night' },
   { id: 'analogue', name: 'Analogue', hint: 'An old leather-bound diary' },
+  { id: 'botanical', name: 'Botanical', hint: 'Ferns and wildflowers on parchment; dark leaves when your device is dark' },
 ] as const
 export type Mode = (typeof MODES)[number]['id']
 
@@ -46,10 +47,15 @@ class Theme {
   highlighter = $state(load())
   mode = $state<Mode>(loadMode())
 
-  /** The look in use right now: light, dark or analogue. */
+  /** The look in use right now: light, dark or analogue. Botanical is light or dark underneath, like the device. */
   get resolved(): 'light' | 'dark' | 'analogue' {
-    if (this.mode === 'auto') return darkQuery?.matches ? 'dark' : 'light'
+    if (this.mode === 'auto' || this.mode === 'botanical') return darkQuery?.matches ? 'dark' : 'light'
     return this.mode
+  }
+
+  /** The botanical drawings are laid over the light or dark planner. */
+  get botanical(): boolean {
+    return this.mode === 'botanical'
   }
 
   apply() {
@@ -57,7 +63,11 @@ class Theme {
     // An old diary has no highlighter pens, so Analogue leaves marks out.
     root.style.setProperty('--hl', this.resolved === 'analogue' ? 'transparent' : this.highlighter)
     root.dataset.theme = this.resolved
-    const bar = { light: '#23324a', dark: '#0c0f16', analogue: '#3a2416' }[this.resolved]
+    if (this.botanical) root.dataset.look = 'botanical'
+    else delete root.dataset.look
+    const bar = this.botanical
+      ? this.resolved === 'dark' ? '#22122a' : '#3d2140'
+      : { light: '#23324a', dark: '#0c0f16', analogue: '#3a2416' }[this.resolved]
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar)
   }
 
@@ -85,5 +95,5 @@ class Theme {
 export const theme = new Theme()
 
 darkQuery?.addEventListener('change', () => {
-  if (theme.mode === 'auto') theme.apply()
+  if (theme.mode === 'auto' || theme.mode === 'botanical') theme.apply()
 })

@@ -44,6 +44,10 @@
       url('../assets/botanic/foliage.webp') center / cover no-repeat;
     filter: saturate(0.85) brightness(0.8);
   }
+  /* The Botanical look already draws this frame behind the whole app. */
+  :global(:root[data-look='botanical']) .bg {
+    display: none;
+  }
   :global(:root[data-theme='analogue']) .bg {
     mix-blend-mode: multiply;
     opacity: 0.75;

@@ -26,7 +26,11 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
 import android.app.Activity
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -65,6 +69,11 @@ data class Paper(
     val paperTexture: ImageBitmap? = null,
     val edgeTexture: ImageBitmap? = null,
     val leatherTexture: ImageBitmap? = null,
+    /** The Plants look for the whole app: a hand-drawn botanical frame behind a frosted sheet. */
+    val botanic: Boolean = false,
+    val frameImage: ImageBitmap? = null,
+    /** Colour of the big page titles (plum in the botanical look). */
+    val titleInk: Color = text,
 ) {
     /** Highlighter as a soft wash behind selected things. */
     val hlSoft get() = if (analogue) Color(0x2E5A370F) else hl.copy(alpha = if (dark) 0.22f else 0.45f)
@@ -82,6 +91,29 @@ fun analoguePaper() = Paper(
     // Gold, for the tab under your thumb on the leather.
     hl = Color(0xFFE6CB87), onHl = Color(0xFF3A2817),
     analogue = true,
+)
+
+/** Parchment, leaf green and plum, from the Plants pages (frontend/src/app.css, data-look="botanical"). */
+fun botanicalPaper(dark: Boolean, hl: Color) = if (dark) Paper(
+    dark = true,
+    bg = Color(0xFF0E1411), surface = Color(0xE6141B16), surface2 = Color(0xE01D271F),
+    border = Color(0xFF2B3A2F), borderStrong = Color(0xFF3F5444), rule = Color(0x2E78966E),
+    dots = Color.Transparent, text = Color(0xFFE8E3D0), muted = Color(0xFF9DA690),
+    accent = Color(0xFFCFE3B8), onAccent = Color(0xFF141B16),
+    side = Color(0xFF22122A), sideText = Color(0xFFECDFCA), sideMuted = Color(0xFFA690AB),
+    pen = Color(0xFFDFA3C6), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = hl, botanic = true, titleInk = Color(0xFFD1A6D4),
+) else Paper(
+    dark = false,
+    bg = Color(0xFFEFE2C2), surface = Color(0xE6FCF7EA), surface2 = Color(0xD9ECE0C0),
+    border = Color(0xFFDCCCA4), borderStrong = Color(0xFFC0AA78), rule = Color(0x47A08750),
+    dots = Color.Transparent, text = Color(0xFF2C2A20), muted = Color(0xFF6C664C),
+    accent = Color(0xFF3E5F35), onAccent = Color(0xFFFBF6E8),
+    side = Color(0xFF3D2140), sideText = Color(0xFFF1E7D3), sideMuted = Color(0xFFC7AEC8),
+    pen = Color(0xFF8B3A62), danger = Color(0xFFB4352A),
+    prio = listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
+    hl = hl, botanic = true, titleInk = Color(0xFF5B2D5E),
 )
 
 fun lightPaper(hl: Color) = Paper(
@@ -162,7 +194,7 @@ object Type {
 @Composable
 fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Unit) {
     val dark = when (mode) {
-        ThemeMode.Auto -> isSystemInDarkTheme()
+        ThemeMode.Auto, ThemeMode.Botanical -> isSystemInDarkTheme()
         ThemeMode.Light, ThemeMode.Analogue -> false
         ThemeMode.Dark -> true
     }
@@ -172,6 +204,9 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             paperTexture = ImageBitmap.imageResource(R.drawable.analogue_paper),
             edgeTexture = ImageBitmap.imageResource(R.drawable.analogue_edges),
             leatherTexture = ImageBitmap.imageResource(R.drawable.analogue_leather),
+        )
+        mode == ThemeMode.Botanical -> botanicalPaper(dark, hl).copy(
+            frameImage = ImageBitmap.imageResource(if (dark) R.drawable.botanic_foliage else R.drawable.botanic_frame),
         )
         dark -> darkPaper(hl)
         else -> lightPaper(hl)
@@ -241,7 +276,34 @@ fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.p
             paper.edgeTexture?.let { drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt())) }
         }
     }
-} else paperDots(paper)
+} else if (paper.botanic && paper.frameImage != null) botanicPaper(paper) else paperDots(paper)
+
+/**
+ * The botanical look: the drawing fills the screen (cropped to cover it), and a frosted
+ * sheet sits over the middle so text stays easy to read. At night the leaves are dimmed.
+ */
+private fun Modifier.botanicPaper(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {
+    val img = paper.frameImage!!
+    val scale = maxOf(size.width / img.width, size.height / img.height)
+    val w = img.width * scale
+    val h = img.height * scale
+    val offset = IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt())
+    val inset = 8.dp.toPx()
+    val radius = 16.dp.toPx()
+    val night = Brush.radialGradient(
+        0.35f to Color(0xEB0E1411), 1f to Color(0x8C0E1411),
+        center = Offset(size.width / 2, size.height / 2), radius = size.maxDimension * 0.62f,
+    )
+    onDrawBehind {
+        drawImage(img, dstOffset = offset, dstSize = IntSize(w.toInt(), h.toInt()), alpha = if (paper.dark) 0.8f else 1f)
+        if (paper.dark) drawRect(night)
+        drawRoundRect(
+            paper.surface, topLeft = Offset(inset, inset),
+            size = Size(size.width - inset * 2, size.height - inset),
+            cornerRadius = CornerRadius(radius, radius),
+        )
+    }
+}
 
 /** A strip of the diary's dark leather, e.g. behind the tabs. */
 fun Modifier.leather(paper: Paper): Modifier = if (paper.leatherTexture == null) this.background(paper.side) else

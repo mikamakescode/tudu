@@ -265,6 +265,8 @@
     background: repeating-linear-gradient(transparent 0 9px, rgb(95 110 140 / 0.25) 9px 10px),
       radial-gradient(ellipse, #efe0b8 40%, #cfb27a);
   }
+  .preview.botanical span:first-child { background: #3d2140; }
+  .preview.botanical span:last-child { background: url('../assets/botanic/frame-wide.webp') center / cover, #efe2c2; }
   .cals {
     display: flex;
     flex-direction: column;

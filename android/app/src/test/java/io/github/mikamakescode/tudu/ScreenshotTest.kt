@@ -131,6 +131,11 @@ class ScreenshotTest {
     @Test fun weekAnalogue() = shoot("week-analogue", ThemeMode.Analogue, tab = Tab.Week)
     @Test fun calendarAnalogue() = shoot("calendar-analogue", ThemeMode.Analogue, tab = Tab.Calendar)
 
+    @Test fun todayBotanical() = shoot("today-botanical", ThemeMode.Botanical)
+    @Test fun weekBotanical() = shoot("week-botanical", ThemeMode.Botanical, tab = Tab.Week)
+    @Test fun calendarBotanical() = shoot("calendar-botanical", ThemeMode.Botanical, tab = Tab.Calendar)
+    @Test @Config(qualifiers = "+night") fun todayBotanicalNight() = shoot("today-botanical-night", ThemeMode.Botanical)
+
     /** Holding "Buy wood screws" and dragging it up to today. */
     @Test fun weekDrag() {
         Tudu.prefs.setTheme(ThemeMode.Light)
