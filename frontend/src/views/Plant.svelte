@@ -182,6 +182,11 @@
     <label class="photo" title="Change photo">
       {#if photo}<img src={photo} alt={plant.name} />{:else}<span class="leaf">🪴<small>Add photo</small></span>{/if}
       <input type="file" accept="image/*" capture="environment" onchange={newPhoto} />
+      {#if photo && plant.photo_credit}
+        <a class="credit" href={plant.photo_credit_url || undefined} target="_blank" rel="noopener" title="A real photo of this species. Tap the photo to use your own.">
+          📷 {plant.photo_credit}
+        </a>
+      {/if}
     </label>
     {#if editing}
       <form class="edit" onsubmit={saveEdit}>
@@ -237,7 +242,17 @@
     <div class="poison" role="alert">
       <b>{plant.pet_warning.level === 'deadly' ? '☠️ Deadly to cats' : '⚠️ Poisonous to cats'}</b>
       <span>{plant.pet_warning.why}. Not safe to keep in a home with cats.</span>
+      {#if plant.pet_warning.url}<a href={plant.pet_warning.url} target="_blank" rel="noopener">Source: {plant.pet_warning.source || 'ASPCA'} ↗</a>{/if}
     </div>
+  {:else if plant.cat_status?.verdict === 'safe'}
+    <p class="cat-ok panel">
+      🐈 <b>Non-toxic to cats</b>, according to the
+      <a href={plant.cat_status.url} target="_blank" rel="noopener">{plant.cat_status.title || 'ASPCA'} ↗</a>
+    </p>
+  {:else if plant.cat_status?.verdict === 'unknown'}
+    <p class="cat-unknown panel">
+      ❔ <b>Not on the ASPCA's list</b>, so Tudu can't confirm it's safe for cats. Check before it shares a home with one.
+    </p>
   {/if}
 
   {#if busy}<p class="busy">{busy}</p>{/if}
@@ -254,10 +269,11 @@
     </section>
   {:else}
     {@const care = plant.care}
-    {#if care.about || care.toxicity}
+    {@const tox = ['safe', 'toxic'].includes(plant.cat_status?.verdict ?? '') ? '' : care.toxicity}
+    {#if care.about || tox}
       <section class="about">
         {#if care.about}<p>{care.about}</p>{/if}
-        {#if care.toxicity}<p class="tox">⚠️ {care.toxicity}</p>{/if}
+        {#if tox}<p class="tox">⚠️ {tox}</p>{/if}
       </section>
     {/if}
 
@@ -380,6 +396,24 @@
       </section>
     {/if}
 
+    {#if care.sources?.length}
+      <section>
+        <div class="section-head"><h2>Sources</h2></div>
+        <ol class="sources">
+          {#each care.sources as src, i (i)}
+            <li><a href={src.url} target="_blank" rel="noopener">{src.title}</a></li>
+          {/each}
+        </ol>
+        <p class="hint">
+          Numbers like [1] in the advice point to these.
+          {#if care.checked}Checked {new Date(care.checked).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.{/if}
+          {#if care.searched === false}Web search isn't set up, so only iNaturalist, Wikipedia and the ASPCA were checked.{/if}
+        </p>
+      </section>
+    {:else if care.source === 'ai'}
+      <p class="hint">⚠️ This advice was written without sources (they couldn't be reached). Ask for new advice to check it.</p>
+    {/if}
+
     <p class="source">
       {#if care.source === 'ai'}Advice from {care.model || 'your AI'}.{:else if care.source === 'basic'}A general houseplant plan.{:else}Your own plan.{/if}
       <button class="ghost small" onclick={() => askAi()} disabled={!!busy}>
@@ -477,6 +511,51 @@
     place-items: center;
     cursor: pointer;
     box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+  }
+  .credit {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    padding: 14px 8px 5px;
+    font-size: 10.5px;
+    line-height: 1.25;
+    color: #fff;
+    text-decoration: none;
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.65));
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .cat-ok,
+  .cat-unknown {
+    margin: 0 0 16px;
+    font-size: 15px;
+  }
+  .cat-ok b {
+    color: #4f8a4b;
+  }
+  .cat-unknown b {
+    color: #b07d12;
+  }
+  .sources a,
+  .poison a,
+  .cat-ok a {
+    color: var(--text);
+  }
+  .poison a {
+    font-size: 14px;
+  }
+  .sources {
+    margin: 0;
+    padding-left: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-wrap: anywhere;
   }
   .photo img {
     width: 100%;

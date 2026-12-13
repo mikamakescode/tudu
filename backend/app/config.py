@@ -41,6 +41,8 @@ class Settings:
         # Where the plants live, so advice fits the climate, and which months are winter
         # (plants are watered less then).
         self.plant_region = os.environ.get("TUDU_PLANT_REGION", "").strip()
+        # A SearXNG server for web searches about plants (docker-compose.yml runs one).
+        self.search_url = os.environ.get("TUDU_SEARCH_URL", "").strip()
         self.plant_winter_months = [
             int(m) for m in os.environ.get("TUDU_PLANT_WINTER_MONTHS", "11,12,1,2").split(",")
             if m.strip().isdigit() and 1 <= int(m) <= 12

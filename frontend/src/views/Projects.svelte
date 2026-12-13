@@ -42,9 +42,9 @@
   <button class="primary" disabled={!name.trim()}>Create</button>
 </form>
 
-{#if store.projects.length}
+{#if store.listProjects.length}
   <ul class="cards">
-    {#each store.projects as p (p.id)}
+    {#each store.listProjects as p (p.id)}
       {@const pct = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0}
       <li>
         <button class="card" onclick={() => go(`/projects/${p.id}`)}>

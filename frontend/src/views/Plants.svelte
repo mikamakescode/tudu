@@ -268,6 +268,7 @@
         <div class="poison" role="alert">
           <b>{petWarning.level === 'deadly' ? '☠️ Deadly to cats' : '⚠️ Poisonous to cats'}</b>
           <span>{petWarning.why}. Not one for a home with a cat.</span>
+          {#if petWarning.url}<a href={petWarning.url} target="_blank" rel="noopener">Source: {petWarning.source || 'ASPCA'} ↗</a>{/if}
         </div>
       {/if}
       <div class="two">
@@ -389,10 +390,19 @@
       {/if}
       <ul class="ideas">
         {#each home.suggestions as sg, i (i)}
-          <li class="idea">
+          <li class="idea" class:with-photo={!!sg.photo}>
+            {#if sg.photo}
+              <a class="idea-photo" href={sg.photo.page} target="_blank" rel="noopener" title="Photo: {sg.photo.credit}">
+                <img src={sg.photo.url} alt={sg.name} loading="lazy" />
+                <span class="credit">📷 {sg.photo.credit}</span>
+              </a>
+            {/if}
+            <div class="idea-body">
             <div class="idea-head">
               <span class="name">{sg.name}</span>
-              {#if sg.pet_safe}
+              {#if sg.cats?.verdict === 'safe'}
+                <a class="badge safe" href={sg.cats.url} target="_blank" rel="noopener" title={sg.cats.title}>🐈 Non-toxic to cats (ASPCA) ↗</a>
+              {:else if sg.pet_safe}
                 <span class="badge safe" title="Not poisonous to cats or dogs">🐈 {catHome ? 'Cat-safe' : 'Pet-safe'}</span>
               {:else}
                 <span class="badge warn" title="Poisonous to cats and dogs">⚠️ Poisonous to pets</span>
@@ -404,7 +414,13 @@
             {#if sg.why}<p>{sg.why}</p>{/if}
             {#if sg.setup}<p class="setup"><b>Set-up:</b> {sg.setup}</p>{/if}
             {#if sg.companions}<p class="setup"><b>Goes with:</b> {sg.companions}</p>{/if}
+            {#if sg.sources?.length}
+              <p class="srcs">Sources:
+                {#each sg.sources as src, j (j)}<a href={src.url} target="_blank" rel="noopener">{src.title}</a>{#if j < sg.sources.length - 1}{' · '}{/if}{/each}
+              </p>
+            {/if}
             <button class="ghost small" onclick={() => fromSuggestion(sg)}>+ Add this plant</button>
+            </div>
           </li>
         {/each}
       </ul>
@@ -478,6 +494,71 @@
   .idea button {
     align-self: flex-start;
     margin-top: 6px;
+  }
+  .idea-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .idea.with-photo {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .idea-photo {
+    position: relative;
+    display: block;
+    border-radius: 10px;
+    overflow: hidden;
+    aspect-ratio: 3 / 4;
+    background: var(--surface-2);
+    align-self: start;
+  }
+  .idea-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .idea-photo .credit {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 12px 6px 4px;
+    font-size: 9.5px;
+    line-height: 1.2;
+    color: #fff;
+    background: linear-gradient(transparent, rgb(0 0 0 / 0.7));
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .srcs {
+    font-size: 12.5px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .srcs a,
+  .poison a {
+    color: inherit;
+  }
+  .poison a {
+    font-size: 13px;
+  }
+  @media (max-width: 560px) {
+    .idea.with-photo {
+      grid-template-columns: 1fr;
+    }
+    .idea-photo {
+      aspect-ratio: 16 / 10;
+    }
+  }
+  a.badge {
+    text-decoration: none;
   }
   .idea-head {
     display: flex;

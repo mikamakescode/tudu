@@ -9,6 +9,7 @@ from sqlalchemy import delete
 from sqlmodel import Session, col, select
 
 from . import pet_safety
+from . import plant_sources as sources
 from . import plants as care
 from .auth import require_auth
 from .config import settings
@@ -81,6 +82,7 @@ def _read(session: Session, plant: Plant) -> PlantRead:
         next=nxt,
         last_watered=last,
         pet_warning=pet_safety.plant_warning(plant.name, plant.species, _care(plant)),
+        cat_status=pet_safety.cat_status(_care(plant)),
     )
 
 
@@ -96,11 +98,17 @@ def _plants_project(session: Session, user: User, plant: Plant) -> int:
     if plant.project_id:
         p = session.get(Project, plant.project_id)
         if p and p.user_id == user.id and not p.archived:
+            if p.kind != "plants":
+                p.kind = "plants"
+                session.add(p)
             return p.id
     for p in session.exec(select(Project).where(Project.user_id == user.id, Project.archived == False)):  # noqa: E712
-        if p.name.strip().lower() == "plants":
+        if p.kind == "plants" or p.name.strip().lower() == "plants":
+            if p.kind != "plants":
+                p.kind = "plants"
+                session.add(p)
             return p.id
-    p = Project(name="Plants", color=PLANTS_GREEN, user_id=user.id)
+    p = Project(name="Plants", color=PLANTS_GREEN, user_id=user.id, kind="plants")
     session.add(p)
     session.flush()
     return p.id
@@ -446,14 +454,19 @@ async def make_care(
     If a plan is already on the calendar, it's rescheduled with the new advice.
     """
     plant = _get(session, user, plant_id)
+    # Always look the plant up in real sources first (iNaturalist, Wikipedia, ASPCA, a web search).
+    found = await sources.research(plant.name, plant.species)
     if basic or not care.ai_configured():
         data = care.basic_care(plant.light, plant.pot_cm)
     else:
         try:
             others = list(session.exec(select(Plant).where(Plant.user_id == user.id, Plant.archived == False)))  # noqa: E712
-            data = await care.ai_care(plant, home_of(session, user), others)
+            data = await care.ai_care(plant, home_of(session, user), others, found)
         except care.AIError as e:
             raise HTTPException(502, str(e))
+    data = care.add_research(data, found)
+    if plant.photo_version == 0 and found.get("photo"):
+        await _reference_photo(plant, found["photo"])
     plant.care_json = json.dumps(data)
     if not plant.species and data.get("species"):
         plant.species = data["species"]
@@ -543,11 +556,28 @@ async def put_photo(plant_id: int, request: Request, session: Session = Depends(
     path.write_bytes(data)
     path.with_suffix(".type").write_text(mime)
     plant.photo_version += 1
+    plant.photo_credit = plant.photo_credit_url = ""
     plant.updated_at = utcnow()
     session.add(plant)
     session.commit()
     session.refresh(plant)
     return _read(session, plant)
+
+
+async def _reference_photo(plant: Plant, photo: dict) -> None:
+    """No photo of their own yet: use a real photo of the species, with its credit."""
+    got = await sources.photo_bytes(photo["url"])
+    if not got:
+        return
+    data, mime = got
+    path = _photo_path(plant)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    path.with_suffix(".type").write_text(mime)
+    plant.photo_version += 1
+    lic = f", {photo['license']}" if photo.get("license") else ""
+    plant.photo_credit = f"{photo['credit']}{lic} · iNaturalist"[:300]
+    plant.photo_credit_url = photo.get("page", "")[:500]
 
 
 @plants_api.get("/plants/{plant_id}/photo")
@@ -562,9 +592,9 @@ def get_photo(plant_id: int, session: Session = Depends(get_session), user: User
 
 
 @plants_api.post("/plants/pet-check")
-def pet_check(body: PetCheck):
+async def pet_check(body: PetCheck):
     """Is a plant poisonous to cats? Checked while adding one, before it's saved."""
-    return {"pet_warning": pet_safety.check(body.name, body.species)}
+    return {"pet_warning": await pet_safety.warning_for(body.name, body.species)}
 
 
 @plants_api.post("/plants/identify")

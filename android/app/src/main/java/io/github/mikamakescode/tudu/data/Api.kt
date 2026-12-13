@@ -158,6 +158,12 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun snooze(taskId: Long, days: Int, reason: String = "wet"): Task =
         json.decodeFromString(call("POST", "/tasks/$taskId/snooze", buildJsonObject { put("days", days); put("reason", reason) }))
 
+    /** A picture from the web, e.g. a suggested plant's photo on iNaturalist. */
+    suspend fun webImage(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        if (!url.startsWith("https://")) return@withContext null
+        http.newCall(Request.Builder().url(url).build()).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
+    }
+
     /** The plant's photo, or null if it has none. */
     suspend fun plantPhoto(id: Long): ByteArray? = withContext(Dispatchers.IO) {
         val base = normalizeServer(server())

@@ -360,7 +360,94 @@ def test_moving_a_round_moves_its_plants(client, ai):
     assert len(kids) == 2 and all(t["due_date"] == "2026-06-12" for t in kids)
 
 
-def test_home_and_suggestions(client, monkeypatch):
+ASPCA_PAGE = """<html><body><nav><a href="/pet-care/animal-poison-control/toxic-and-non-toxic-plants/a">A</a></nav>
+<h2>Plants Toxic to Cats</h2>
+<div class="views-row"><span><a href="https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/lily">Easter Lily</a> (Lily)
+ <span><i>Scientific Names:</i> Lilium longiflorum</span> | <i>Family:</i> Liliaceae</span></div>
+<div class="views-row"><a href="https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/golden-pothos">Golden Pothos</a>
+ (Pothos, Devil's Ivy) Scientific Names: Epipremnum aureum | Family: Araceae</div>
+<div class="views-row"><a href="/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/cutleaf-philodendron">Cutleaf Philodendron</a>
+ (Swiss Cheese Plant) Scientific Names: Monstera deliciosa | Family: Araceae</div>
+<h2>Plants Non-Toxic to Cats</h2>
+<div class="views-row"><a href="https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/spider-plant">Spider Plant</a>
+ (Ribbon Plant) Scientific Names: Chlorophytum comosum | Family: Liliaceae</div>
+<div class="views-row"><a href="https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/calathea">Calathea</a>
+ () Scientific Names: Calathea spp. | Family: Marantaceae</div>
+<div class="views-row"><a href="https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/parlor-palm">Parlor Palm</a>
+ () Scientific Names: Chamaedorea elegans | Family: Arecaceae</div>
+<p>Top searches: <a href="https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/sago-palm">Sago Palm</a></p>
+</body></html>"""
+
+TAXA = {
+    "chlorophytum comosum": (1, "Chlorophytum comosum", "Spider Plant"),
+    "spider plant": (1, "Chlorophytum comosum", "Spider Plant"),
+    "goeppertia": (2, "Calathea", "Calatheas"),
+    "calathea": (2, "Calathea", "Calatheas"),
+    "chamaedorea elegans": (3, "Chamaedorea elegans", "Parlour Palm"),
+    "epipremnum aureum": (4, "Epipremnum aureum", "Golden Pothos"),
+    "monstera deliciosa": (5, "Monstera deliciosa", "Swiss Cheese Plant"),
+    "lilium": (6, "Lilium", "Lilies"),
+}
+
+
+def fake_web(request):
+    import httpx
+
+    url = str(request.url)
+    if "cats-plant-list" in url:
+        return httpx.Response(200, text=ASPCA_PAGE, headers={"content-type": "text/html"})
+    if "api.inaturalist.org" in url:
+        q = request.url.params.get("q", "").lower()
+        if q not in TAXA:
+            return httpx.Response(200, json={"results": []})
+        tid, name, common = TAXA[q]
+        return httpx.Response(200, json={"results": [{
+            "id": tid, "name": name, "rank": "species", "preferred_common_name": common, "iconic_taxon_name": "Plantae",
+            "wikipedia_url": f"http://en.wikipedia.org/wiki/{name.replace(' ', '_')}",
+            "default_photo": {"id": 100 + tid, "medium_url": f"https://photos.example/{tid}/medium.jpg",
+                              "attribution": "(c) Jane Doe, some rights reserved (CC BY)", "license_code": "cc-by"},
+        }]})
+    if "photos.example" in url:
+        return httpx.Response(200, content=b"\xff\xd8real-photo", headers={"content-type": "image/jpeg"})
+    if "wikipedia.org/api/rest_v1/page/summary/" in url:
+        title = url.rsplit("/", 1)[-1].replace("_", " ")
+        return httpx.Response(200, json={"type": "standard", "title": title, "extract": f"{title} is a plant.",
+                                         "content_urls": {"desktop": {"page": f"https://en.wikipedia.org/wiki/{title}"}}})
+    if "search.local" in url:
+        return httpx.Response(200, json={"results": [
+            {"title": "How to care for it", "url": "https://care.example/guide", "content": "Water when the top is dry."},
+        ]})
+    if "care.example" in url:
+        return httpx.Response(200, text="<html><main><p>Water when the top 3 cm is dry. Bright, indirect light.</p></main></html>",
+                              headers={"content-type": "text/html"})
+    return httpx.Response(404)
+
+
+@pytest.fixture
+def web(monkeypatch):
+    import httpx
+
+    from app import plant_sources
+
+    monkeypatch.setattr(plant_sources, "transport", httpx.MockTransport(fake_web))
+    monkeypatch.setattr(plant_sources, "MIN_ASPCA", 1)
+    monkeypatch.setattr(settings, "search_url", "http://search.local:8080")
+
+
+def test_aspca_list_is_parsed_and_matched():
+    from app import plant_sources as src
+
+    entries = src.parse_aspca(ASPCA_PAGE)
+    assert [e["name"] for e in entries] == ["Easter Lily", "Golden Pothos", "Cutleaf Philodendron", "Spider Plant", "Calathea", "Parlor Palm"]
+    assert entries[2]["url"].startswith("https://www.aspca.org/") and entries[1]["other_names"] == ["Pothos", "Devil's Ivy"]
+    assert src.aspca_match(entries, "Monstera deliciosa")["toxic"] is True
+    assert src.aspca_match(entries, "Calathea orbifolia")["name"] == "Calathea"  # genus "spp."
+    assert src.aspca_match(entries, "", "Devil's ivy")["name"] == "Golden Pothos"
+    assert src.aspca_match(entries, "Chlorophytum comosum")["toxic"] is False
+    assert src.aspca_match(entries, "Ficus lyrata") is None
+
+
+def test_home_and_suggestions(client, monkeypatch, web):
     seen = []
 
     async def fake_chat(messages, model=None):
@@ -371,6 +458,7 @@ def test_home_and_suggestions(client, monkeypatch):
              "difficulty": "medium", "setup": "Pebble tray.", "light": "medium"},
             {"name": "Golden pothos", "species": "Epipremnum aureum", "room": "Bedroom", "pet_safe": True},
             {"name": "Spider plant", "species": "Chlorophytum comosum", "room": "Bedroom", "pet_safe": True},
+            {"name": "Moonflower fern", "species": "Fernus imaginarius", "room": "Bedroom", "pet_safe": True},
             {"nope": 1},
         ]})
 
@@ -385,11 +473,76 @@ def test_home_and_suggestions(client, monkeypatch):
     assert client.put("/api/plants/home", json={**home, "rooms": [{"name": "X", "windows": ["Up"]}]}).status_code == 422
     out = client.post("/api/plants/suggest", json={"wish": "easy"}).json()
     names = [s["name"] for s in out["suggestions"]]
-    # With a cat, plants poisonous to cats are never suggested, even if the AI calls them safe. Junk dropped.
+    # With a cat, only plants the ASPCA lists as non-toxic to cats; made-up plants (not on iNaturalist) are dropped.
     assert names == ["Calathea", "Spider plant"]
-    assert all(s["pet_safe"] for s in out["suggestions"])
+    sg = out["suggestions"][0]
+    assert sg["species"] == "Calathea" and sg["cats"]["verdict"] == "safe" and sg["photo"]["url"].endswith("/2/medium.jpg")
+    assert sg["photo"]["credit"].startswith("(c) Jane Doe") and any("aspca.org" in x["url"] for x in sg["sources"])
     assert "One cat" in seen[0] and "windows facing S/W" in seen[0] and "no plants yet" in seen[0] and "easy" in seen[0]
+    assert "How to care for it" in seen[0]
     assert client.get("/api/plants/home").json()["suggestions"][0]["name"] == "Calathea"
+
+
+def test_suggestions_need_the_aspca_list_when_there_is_a_cat(client, monkeypatch):
+    async def fake_chat(messages, model=None):
+        return json.dumps({"suggestions": [{"name": "Spider plant", "species": "Chlorophytum comosum"}]})
+
+    monkeypatch.setattr(settings, "ai_url", "http://ai.local/v1")
+    monkeypatch.setattr(plants, "chat", fake_chat)
+    client.put("/api/plants/home", json={"pets": "a cat", "rooms": []})
+    r = client.post("/api/plants/suggest", json={})
+    assert r.status_code == 502 and "ASPCA" in r.json()["detail"]
+
+
+def test_care_is_based_on_sources_with_a_real_photo(client, monkeypatch, web):
+    seen = []
+
+    async def fake_chat(messages, model=None):
+        seen.append(messages[-1]["content"])
+        return json.dumps({**AI_ANSWER, "pet_safe": True, "toxicity": "Safe."})
+
+    monkeypatch.setattr(settings, "ai_url", "http://ai.local/v1")
+    monkeypatch.setattr(settings, "ai_model", "m")
+    monkeypatch.setattr(plants, "chat", fake_chat)
+    p = _plant(client, name="Monty", species="Monstera deliciosa")
+    assert p["has_photo"] is False
+    p = client.post(f"/api/plants/{p['id']}/care").json()
+    prompt = seen[0]
+    assert "[1] iNaturalist: Monstera deliciosa" in prompt and "Wikipedia" in prompt and "Water when the top 3 cm is dry" in prompt
+    assert "TOXIC to cats" in prompt
+    urls = [x["url"] for x in p["care"]["sources"]]
+    assert "https://www.inaturalist.org/taxa/5" in urls and "https://care.example/guide" in urls
+    assert any("aspca.org" in u for u in urls)
+    # The ASPCA overrules the AI's "safe".
+    assert p["care"]["cats"]["verdict"] == "toxic" and p["pet_warning"]["url"].startswith("https://www.aspca.org/")
+    assert p["cat_status"]["verdict"] == "toxic"
+    # No photo of their own: a real one from iNaturalist, with credit.
+    assert p["has_photo"] and p["photo_credit"].startswith("(c) Jane Doe") and p["photo_credit_url"].endswith("/photos/105")
+    assert client.get(f"/api/plants/{p['id']}/photo").content == b"\xff\xd8real-photo"
+    # Their own photo replaces it, and the credit goes.
+    p = client.put(f"/api/plants/{p['id']}/photo", content=b"\xff\xd8mine", headers={"Content-Type": "image/jpeg"}).json()
+    assert p["photo_credit"] == ""
+
+
+def test_basic_plan_still_looks_things_up(client, web):
+    p = _plant(client, name="Spidey", species="Chlorophytum comosum")
+    p = client.post(f"/api/plants/{p['id']}/care").json()
+    assert p["care"]["source"] == "basic" and p["cat_status"]["verdict"] == "safe" and p["pet_warning"] is None
+    assert p["has_photo"]
+
+
+def test_pet_check_uses_the_aspca(client, web):
+    r = client.post("/api/plants/pet-check", json={"name": "Devil's ivy"}).json()
+    assert r["pet_warning"]["url"].endswith("golden-pothos")
+    assert client.post("/api/plants/pet-check", json={"name": "Spider plant", "species": "Chlorophytum comosum"}).json()["pet_warning"] is None
+
+
+def test_plants_project_is_marked(client):
+    p = _plant(client)
+    client.post(f"/api/plants/{p['id']}/care")
+    assert client.post(f"/api/plants/{p['id']}/plan", json={"plan": "best"}).status_code == 200
+    projects = client.get("/api/projects").json()
+    assert [x["kind"] for x in projects if x["name"] == "Plants"] == ["plants"]
 
 
 def test_care_prompt_knows_the_room_and_fit_is_kept(client, monkeypatch):

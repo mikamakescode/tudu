@@ -103,10 +103,10 @@
           </a>
         {/each}
       </nav>
-      {#if store.projects.length}
+      {#if store.listProjects.length}
         <div class="side-projects">
           <h3>Projects</h3>
-          {#each store.projects as p (p.id)}
+          {#each store.listProjects as p (p.id)}
             <a
               href="#/projects/{p.id}"
               class:active={router.route.name === 'project' && router.route.id === p.id}

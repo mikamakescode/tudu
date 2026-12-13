@@ -29,6 +29,11 @@ class Store {
     return id == null ? undefined : this.projects.find((p) => p.id === id)
   }
 
+  /** Projects as listed under Projects: plant care lives under Plants instead. */
+  get listProjects() {
+    return this.projects.filter((p) => p.kind !== 'plants')
+  }
+
   labelById(id: number): Label | undefined {
     return this.labels.find((l) => l.id === id)
   }

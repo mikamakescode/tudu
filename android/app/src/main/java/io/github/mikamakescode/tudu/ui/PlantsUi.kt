@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -73,6 +74,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -148,7 +150,7 @@ private fun Pill(text: String, strong: Boolean = false) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlantsScreen(status: SyncStatus, outbox: Int, onBack: () -> Unit, onOpen: (Long) -> Unit) {
+fun PlantsScreen(status: SyncStatus, outbox: Int, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -172,9 +174,11 @@ fun PlantsScreen(status: SyncStatus, outbox: Int, onBack: () -> Unit, onOpen: (L
     Page(status, outbox, backdrop = { BotanicBackdrop() }) {
         item("top") {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
-                Spacer(Modifier.weight(1f))
                 PaperButton(text = "+ Add a plant", onClick = { adding = true }, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onSettings, modifier = Modifier.clip(CircleShape).background(glassColor(paper))) {
+                    Icon(Icons.Outlined.Settings, "Settings", tint = paper.text)
+                }
             }
         }
         item("head") {
@@ -511,7 +515,10 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
         }
         item("hero") {
             Row(Modifier.glass(paper, G.Top)) {
-                PlantPhoto(p, photos, Modifier.width(112.dp).aspectRatio(0.75f), emoji = 40)
+                Box(Modifier.width(112.dp)) {
+                    PlantPhoto(p, photos, Modifier.fillMaxWidth().aspectRatio(0.75f), emoji = 40)
+                    if (p.photo_credit.isNotBlank()) PhotoCredit(p.photo_credit, p.photo_credit_url, Modifier.align(Alignment.BottomCenter))
+                }
                 Spacer(Modifier.width(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = Type.heading.copy(fontSize = 28.sp, lineHeight = 32.sp), color = plum())
@@ -535,7 +542,17 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
                 }
             }
         }
-        p.pet_warning?.let { w -> item("poison") { PoisonBox(w, Modifier.padding(top = 12.dp, end = 8.dp)) } }
+        val cats = p.cat_status
+        if (p.pet_warning != null) item("poison") { PoisonBox(p.pet_warning, Modifier.padding(top = 12.dp, end = 8.dp)) }
+        else if (cats?.verdict == "safe") item("catok") {
+            val uri = LocalUriHandler.current
+            Text("🐈 Non-toxic to cats, according to the ASPCA ↗", style = Type.small.copy(fontWeight = FontWeight.SemiBold), color = leaf(),
+                modifier = Modifier.glass(paper).clickable(enabled = cats.url.isNotBlank()) { uri.openUri(cats.url) })
+        }
+        else if (cats?.verdict == "unknown") item("catunknown") {
+            Text("❔ Not on the ASPCA's list, so Tudu can't confirm it's safe for cats.", style = Type.small, color = Color(0xFFB07D12),
+                modifier = Modifier.glass(paper))
+        }
         busy?.takeIf { it.isNotEmpty() }?.let { b -> item("busy") {
             Row(Modifier.glass(paper), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = paper.text)
@@ -559,10 +576,12 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
                 }
             }
         } else {
-            if (care.about.isNotBlank() || care.toxicity.isNotBlank()) item("about") {
+            // The ASPCA verdict above wins: the AI's own toxicity note only shows when the ASPCA has no answer.
+            val tox = if (cats?.verdict == "safe" || cats?.verdict == "toxic") "" else care.toxicity
+            if (care.about.isNotBlank() || tox.isNotBlank()) item("about") {
                 Column(Modifier.glass(paper)) {
                     if (care.about.isNotBlank()) Text(care.about, style = Type.body, color = paper.text)
-                    if (care.toxicity.isNotBlank()) Text("⚠️ ${care.toxicity}", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
+                    if (tox.isNotBlank()) Text("⚠️ $tox", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
                 }
             }
             care.fit?.takeIf { it.verdict.isNotBlank() || it.notes.isNotEmpty() }?.let { f -> item("fit") { Box(Modifier.glass(paper)) { FitBox(f) } } }
@@ -618,6 +637,24 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
                     when (care.source) { "ai" -> "Advice from ${care.model.ifBlank { "your AI" }}."; "basic" -> "A general houseplant plan."; else -> "Your own plan." },
                     style = Type.small, color = paper.muted, modifier = Modifier.glass(paper, G.Bottom).padding(top = 12.dp),
                 )
+            }
+            if (care.sources.isNotEmpty()) {
+                item("srchead") { Box(Modifier.glass(paper, G.Top)) { PanelHead("Sources") } }
+                itemsIndexed(care.sources, key = { i, _ -> "src$i" }) { i, src ->
+                    val uri = LocalUriHandler.current
+                    Text("${i + 1}. ${src.title} ↗", style = Type.small, color = paper.text,
+                        modifier = Modifier.glass(paper, G.Mid).clickable { uri.openUri(src.url) }.padding(vertical = 5.dp))
+                }
+                item("srcend") {
+                    Text(
+                        "Numbers like [1] in the advice point to these." +
+                            if (!care.searched) " Web search isn't set up, so only iNaturalist, Wikipedia and the ASPCA were checked." else "",
+                        style = Type.small, color = paper.muted, modifier = Modifier.glass(paper, G.Bottom).padding(top = 6.dp),
+                    )
+                }
+            } else if (care.source == "ai") item("nosrc") {
+                Text("⚠️ This advice was written without sources (they couldn't be reached). Ask for new advice to check it.",
+                    style = Type.small, color = paper.muted, modifier = Modifier.glass(paper))
             }
         }
         item("loghead") { Box(Modifier.glass(paper, G.Top)) { PanelHead("Care log") } }
@@ -687,10 +724,20 @@ private fun FitBox(f: Fit) {
 @Composable
 private fun IdeaCard(s: Suggestion, catHome: Boolean, onAdd: () -> Unit) {
     val paper = LocalPaper.current
+    val uri = LocalUriHandler.current
+    val photos by Tudu.plants.photos.collectAsState()
     Column(
         Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp))
             .border(BorderStroke(1.dp, paper.border), RoundedCornerShape(10.dp)).padding(12.dp),
     ) {
+        s.photo?.let { ph ->
+            LaunchedEffect(ph.url) { Tudu.plants.webPhoto(ph.url) }
+            Box(Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(8.dp)).background(paper.border).padding(bottom = 0.dp)) {
+                photos[ph.url]?.let { Image(it, s.name, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+                PhotoCredit(ph.credit + " · iNaturalist", ph.page, Modifier.align(Alignment.BottomCenter))
+            }
+            Spacer(Modifier.height(8.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(s.name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
@@ -699,7 +746,11 @@ private fun IdeaCard(s: Suggestion, catHome: Boolean, onAdd: () -> Unit) {
             PaperButton(text = "+ Add", onClick = onAdd)
         }
         FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (s.pet_safe) Pill(if (catHome) "🐈 Cat-safe" else "🐾 Pet-safe", true) else Pill("⚠️ Poisonous to pets", true)
+            val cats = s.cats
+            if (cats?.verdict == "safe") Text("🐈 Non-toxic to cats (ASPCA) ↗", style = Type.label, color = leaf(),
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(leaf().copy(alpha = 0.14f))
+                    .clickable { if (cats.url.isNotBlank()) uri.openUri(cats.url) }.padding(horizontal = 9.dp, vertical = 3.dp))
+            else if (s.pet_safe) Pill(if (catHome) "🐈 Cat-safe" else "🐾 Pet-safe", true) else Pill("⚠️ Poisonous to pets", true)
             if (s.room.isNotBlank()) Pill("📍 ${s.room}")
             if (s.difficulty.isNotBlank()) Pill(s.difficulty.replaceFirstChar { it.uppercase() })
         }
@@ -707,7 +758,28 @@ private fun IdeaCard(s: Suggestion, catHome: Boolean, onAdd: () -> Unit) {
         if (s.why.isNotBlank()) Text(s.why, style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
         if (s.setup.isNotBlank()) Text("Set-up: ${s.setup}", style = Type.small, color = paper.text, modifier = Modifier.padding(top = 4.dp))
         if (s.companions.isNotBlank()) Text("Goes well with: ${s.companions}", style = Type.handSmall, color = paper.pen, modifier = Modifier.padding(top = 4.dp))
+        if (s.sources.isNotEmpty()) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Sources:", style = Type.small, color = paper.muted)
+            s.sources.forEach { src ->
+                Text(src.title.substringBefore(":") + " ↗", style = Type.small, color = paper.text,
+                    modifier = Modifier.clickable { uri.openUri(src.url) })
+            }
+        }
     }
+}
+
+/** Who took a reference photo, over its bottom edge; opens the photo's page. */
+@Composable
+private fun PhotoCredit(text: String, url: String, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    Text(
+        "📷 $text", fontSize = 9.sp, lineHeight = 11.sp, color = Color.White, maxLines = 2,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
+            .clickable(enabled = url.isNotBlank()) { uri.openUri(url) }
+            .padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 4.dp),
+    )
 }
 
 // ---------- The botanical look ----------
@@ -815,5 +887,10 @@ private fun PoisonBox(w: PetWarning, modifier: Modifier = Modifier, text: String
     ) {
         Text(w.title, style = Type.label.copy(fontSize = 16.sp), color = paper.danger)
         Text("${w.why}. $text", style = Type.small, color = paper.text, modifier = Modifier.padding(top = 2.dp))
+        if (w.url.isNotBlank()) {
+            val uri = LocalUriHandler.current
+            Text("Source: ${w.source.ifBlank { "ASPCA" }} ↗", style = Type.small, color = paper.danger,
+                modifier = Modifier.padding(top = 4.dp).clickable { uri.openUri(w.url) })
+        }
     }
 }

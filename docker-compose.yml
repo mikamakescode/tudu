@@ -23,7 +23,23 @@ services:
       TUDU_AI_VISION_MODEL: ${TUDU_AI_VISION_MODEL:-}
       TUDU_PLANT_REGION: ${TUDU_PLANT_REGION:-}
       TUDU_PLANT_WINTER_MONTHS: ${TUDU_PLANT_WINTER_MONTHS:-11,12,1,2}
+      # Web search for plant care, through the searxng service below.
+      TUDU_SEARCH_URL: ${TUDU_SEARCH_URL:-http://searxng:8080}
       # Trust X-Forwarded-* headers from the reverse proxy (Traefik etc.).
       FORWARDED_ALLOW_IPS: "*"
     volumes:
       - ./data:/data
+    depends_on:
+      - searxng
+
+  # A private web search (SearXNG) that TUDU uses to look up plant care and cat safety.
+  # It has no port of its own: only TUDU can reach it.
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    container_name: tudu-searxng
+    restart: unless-stopped
+    environment:
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-tudu-searxng-9f3c1e7a52b84d6e}
+      SEARXNG_BASE_URL: http://searxng:8080/
+    volumes:
+      - ./searxng:/etc/searxng:rw

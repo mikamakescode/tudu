@@ -25,6 +25,8 @@ class ProjectBase(SQLModel):
     name: str = Field(min_length=1, max_length=200)
     color: str = Field(default="#6366f1", max_length=20)
     archived: bool = False
+    # "plants" for the project that holds plant care tasks: the apps show it under Plants, not Projects.
+    kind: str = Field(default="", max_length=20)
 
 
 class Project(ProjectBase, table=True):
@@ -247,6 +249,9 @@ class Plant(PlantFields, table=True):
     plan: str = Field(default="", max_length=10)
     project_id: int | None = None
     photo_version: int = 0
+    # Set when the photo is a reference photo (not the person's own): who took it and where it's from.
+    photo_credit: str = Field(default="", max_length=300)
+    photo_credit_url: str = Field(default="", max_length=500)
     archived: bool = False
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
@@ -375,6 +380,8 @@ class PlantRead(PlantFields):
     project_id: int | None
     has_photo: bool
     photo_version: int
+    photo_credit: str = ""
+    photo_credit_url: str = ""
     archived: bool
     created_at: datetime
     updated_at: datetime
@@ -383,6 +390,8 @@ class PlantRead(PlantFields):
     last_watered: date | None = None
     # Set if the plant is poisonous to cats: {"level": "deadly"|"toxic", "why": "..."}.
     pet_warning: dict | None = None
+    # Cat safety and its source: {"verdict": "safe"|"toxic"|"unknown"|"unchecked", "title", "url"}.
+    cat_status: dict | None = None
 
 
 class PlanChoice(SQLModel):

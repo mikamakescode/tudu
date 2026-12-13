@@ -10,6 +10,7 @@ LM Studio, LocalAI, Open WebUI, vLLM, llama.cpp ...), set in .env. Without one,
 Tudu uses a simple plan worked out from the plant's light and pot size.
 """
 
+import asyncio
 import base64
 import json
 import logging
@@ -20,6 +21,7 @@ from typing import Any
 import httpx
 
 from . import pet_safety
+from . import plant_sources as sources
 from .config import settings
 
 log = logging.getLogger("tudu")
@@ -278,6 +280,10 @@ Rules:
   an empty list means all year. start_in_days is how many days from now the first one is due.
 - Only add mist, prune or check if this plant really benefits. Repotting is every 365-730 days, in spring.
 - Base the gaps on the pot size, the light and the room given. Keep advice practical and short (one or two sentences each).
+- Base every fact on the numbered sources you are given and cite them in the text like [1] or [2][3]. Where the
+  sources don't cover something, give standard houseplant practice without a citation. Never make up facts,
+  numbers or sources. If the sources disagree, follow the more cautious one.
+- Cat safety: if the sources give the ASPCA verdict, use exactly that for "pet_safe" and "toxicity".
 - "pet_safe" is false if the plant is poisonous to cats or dogs (ASPCA list), even mildly. If the home has pets and
   the plant is poisonous to them, the fit verdict is "poor": say plainly in "fit" that it should not be kept in this
   home, and name a pet-safe plant that would look similar in that spot.
@@ -385,12 +391,32 @@ async def chat(messages: list[dict[str, Any]], model: str | None = None) -> str:
         raise AIError("The AI server's answer wasn't in the expected format") from None
 
 
-async def ai_care(plant: Any, home: dict[str, Any] | None = None, others: list[Any] = ()) -> dict[str, Any]:
+async def ai_care(plant: Any, home: dict[str, Any] | None = None, others: list[Any] = (),
+                  found: dict[str, Any] | None = None) -> dict[str, Any]:
+    text = _plant_text(plant, home, others)
+    if found is not None:
+        text += "\n\n" + sources.sources_text(found)
     answer = await chat([
         {"role": "system", "content": CARE_PROMPT},
-        {"role": "user", "content": _plant_text(plant, home, others)},
+        {"role": "user", "content": text},
     ])
     return clean_care(_parse_json(answer), "ai", await model_name())
+
+
+def add_research(data: dict[str, Any], found: dict[str, Any]) -> dict[str, Any]:
+    """Keep the sources with the advice, and let the ASPCA decide cat safety."""
+    data["sources"] = sources.public_sources(found)
+    data["cats"] = found["cats"]
+    data["checked"] = found["checked"]
+    data["searched"] = found["searched"]
+    if found.get("found") and found.get("species"):
+        data["species"] = found["species"]
+        data["common_name"] = data.get("common_name") or found.get("common_name", "")
+    if found["cats"]["verdict"] == "toxic":
+        data["pet_safe"] = False
+    elif found["cats"]["verdict"] == "safe":
+        data["pet_safe"] = True
+    return data
 
 
 IDENTIFY_PROMPT = """Identify the plant in the photo. Answer with JSON only:
@@ -415,13 +441,19 @@ async def identify(photo: bytes, mime: str) -> dict[str, Any]:
         raise AIError("The AI couldn't tell which plant this is")
     light = _text(raw.get("light")).lower()
     alts = raw.get("alternatives") if isinstance(raw.get("alternatives"), list) else []
+    taxon = await sources._safe(sources.inat_taxon(_text(raw.get("species"), 200)))
+    if taxon:
+        raw["species"] = taxon["name"]
+        raw["common_name"] = raw.get("common_name") or taxon["common_name"]
     return {
         "species": _text(raw.get("species"), 200),
         "common_name": _text(raw.get("common_name"), 200),
         "confidence": _text(raw.get("confidence"), 20).lower() or "medium",
         "alternatives": [_text(a, 200) for a in alts if _text(a)][:4],
         "light": light if light in ("low", "medium", "bright", "direct") else "",
-        "pet_warning": pet_safety.check(_text(raw.get("species"), 200), _text(raw.get("common_name"), 200)),
+        "pet_warning": await pet_safety.warning_for(_text(raw.get("common_name"), 200), _text(raw.get("species"), 200)),
+        "verified": bool(taxon),
+        "photo": (taxon or {}).get("photo"),
     }
 
 
@@ -488,6 +520,11 @@ async def suggest(home: dict[str, Any], plants: list[Any], room: str = "", wish:
     if wish:
         lines.append(f"The person would like: {wish}")
     lines.append(f"Region/climate: {settings.plant_region or 'northern hemisphere, temperate'}")
+    query = "houseplants " + ("safe for cats " if has_cat(home) else "") + (wish or "") + (f" for a {room}" if room else "")
+    hits = await sources._safe(sources.web_search(query.strip(), 6), [])
+    if hits:
+        lines.append("Web search results (ideas only; every plant is checked afterwards):\n" +
+                     "\n".join(f"- {h['title']}: {h['text'][:300]}" for h in hits))
     answer = await chat([
         {"role": "system", "content": SUGGEST_PROMPT},
         {"role": "user", "content": "\n".join(lines)},
@@ -500,9 +537,50 @@ async def suggest(home: dict[str, Any], plants: list[Any], room: str = "", wish:
     out = [c for c in (clean_suggestion(x, rooms) for x in items) if c]
     if not out:
         raise AIError("The AI's answer had no suggestions")
-    if pet_safety.has_pets(home):
-        # Plants poisonous to the pets are never suggested, whatever the AI said.
-        out = [s for s in out if s["pet_safe"]]
+    entries = await sources._safe(sources.aspca_entries())
+    cat = has_cat(home)
+    if cat and not entries:
+        raise AIError("Couldn't reach the ASPCA plant list to check the ideas are safe for your cat. Try again later.")
+    checked = await asyncio.gather(*[verify_suggestion(x, entries) for x in out])
+    out = [x for x in checked if x]
+    if not out:
+        raise AIError("None of the AI's ideas could be found on iNaturalist, so none could be checked. Try again.")
+    if cat:
+        # Only plants the ASPCA lists as non-toxic to cats; never anything unverified.
+        out = [x for x in out if x["cats"]["verdict"] == "safe"]
+        if not out:
+            raise AIError("None of the ideas are on the ASPCA's list of plants that are safe for cats. Try again.")
+    elif pet_safety.has_pets(home):
+        out = [x for x in out if x["pet_safe"]]
         if not out:
             raise AIError("The AI only suggested plants that are poisonous to pets. Try again.")
     return sorted(out, key=lambda x: not x["pet_safe"])[:12]
+
+
+def has_cat(home: dict[str, Any] | None) -> bool:
+    return bool(re.search(r"\b(cats?|kitten|kitty|kat|katte)\b", ((home or {}).get("pets") or ""), re.I))
+
+
+async def verify_suggestion(sg: dict[str, Any], entries: list[dict[str, Any]] | None) -> dict[str, Any] | None:
+    """Check an idea against real sources: it must exist on iNaturalist (which also gives its photo),
+    and its cat safety comes from the ASPCA. Returns None for a plant that can't be found."""
+    taxon = await sources._safe(sources.inat_taxon(sg["species"] or sg["name"]))
+    if taxon is None and sg["species"]:
+        taxon = await sources._safe(sources.inat_taxon(sg["name"]))
+    if taxon is None:
+        return None
+    sg["species"] = taxon["name"]
+    sg["photo"] = taxon["photo"]
+    aspca = sources.aspca_match(entries, taxon["name"], sg["name"], taxon["common_name"]) if entries else None
+    sg["cats"] = sources.cats_verdict(aspca) if entries else {"verdict": "unchecked", "title": "", "url": ""}
+    found = [{"title": f"iNaturalist: {taxon['name']}", "url": taxon["url"]}]
+    if aspca:
+        found.append({"title": sg["cats"]["title"], "url": aspca["url"]})
+    if taxon.get("wikipedia_url"):
+        found.append({"title": "Wikipedia", "url": taxon["wikipedia_url"]})
+    sg["sources"] = found
+    if sg["cats"]["verdict"] == "toxic" or pet_safety.check(sg["name"], sg["species"]) and sg["cats"]["verdict"] != "safe":
+        sg["pet_safe"] = False
+    elif sg["cats"]["verdict"] == "safe":
+        sg["pet_safe"] = True
+    return sg

@@ -1,0 +1,16 @@
+# SearXNG, the web search TUDU uses to look up plant care (see docs/plants.md).
+# It runs next to TUDU and is only reachable by TUDU itself.
+use_default_settings: true
+general:
+  # Some search engines (Wikipedia, Wikidata) need a contact address for their operators.
+  contact_url: "https://github.com/mikamakescode/tudu"
+server:
+  # Overwritten by SEARXNG_SECRET from docker-compose.yml.
+  secret_key: "tudu-searxng-change-me"
+  limiter: false
+  image_proxy: false
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json

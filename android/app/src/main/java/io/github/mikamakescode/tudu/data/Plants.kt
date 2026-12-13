@@ -47,7 +47,21 @@ data class Suggestion(
     val difficulty: String = "",
     val setup: String = "",
     val companions: String = "",
+    /** A real photo of the plant (iNaturalist), its cat safety (ASPCA) and where that comes from. */
+    val photo: RefPhoto? = null,
+    val cats: CatStatus? = null,
+    val sources: List<SourceLink> = emptyList(),
 )
+
+@Serializable
+data class RefPhoto(val url: String, val credit: String = "", val license: String = "", val page: String = "")
+
+/** Cat safety and its source. verdict: safe, toxic, unknown or unchecked. */
+@Serializable
+data class CatStatus(val verdict: String = "unchecked", val title: String = "", val url: String = "")
+
+@Serializable
+data class SourceLink(val title: String, val url: String)
 
 @Serializable
 data class HomeRoom(val name: String, val windows: List<String> = emptyList(), val light: String = "", val notes: String = "")
@@ -72,6 +86,11 @@ data class Care(
     val fit: Fit? = null,
     val source: String = "",
     val model: String = "",
+    /** The real sources the advice is based on ([1] in the text is the first). */
+    val sources: List<SourceLink> = emptyList(),
+    val cats: CatStatus? = null,
+    val checked: String = "",
+    val searched: Boolean = true,
 )
 
 @Serializable
@@ -97,6 +116,10 @@ data class Plant(
     val last_watered: String? = null,
     /** Set when the plant is poisonous to cats. */
     val pet_warning: PetWarning? = null,
+    val cat_status: CatStatus? = null,
+    /** Set when the photo is a reference photo of the species, not the person's own. */
+    val photo_credit: String = "",
+    val photo_credit_url: String = "",
 )
 
 @Serializable
@@ -116,7 +139,7 @@ data class Identified(
 )
 
 @Serializable
-data class PetWarning(val level: String = "toxic", val why: String = "") {
+data class PetWarning(val level: String = "toxic", val why: String = "", val source: String = "", val url: String = "") {
     val title get() = if (level == "deadly") "☠️ Deadly to cats" else "⚠️ Poisonous to cats"
 }
 
@@ -206,6 +229,19 @@ class PlantsRepo(private val api: Api) {
     }
 
     fun key(p: Plant) = "${p.id}:${p.photo_version}"
+
+    /** For screenshots: photos from the web, by address. */
+    fun seedWeb(photos: Map<String, ImageBitmap>) {
+        _photos.value = _photos.value + photos
+        asked += photos.keys
+    }
+
+    /** A photo from the web (suggestions' iNaturalist photos), by its address. */
+    suspend fun webPhoto(url: String) {
+        if (url.isBlank() || !asked.add(url)) return
+        val bytes = runCatching { api.webImage(url) }.getOrNull() ?: return
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.let { _photos.value = _photos.value + (url to it.asImageBitmap()) }
+    }
 
     suspend fun photo(p: Plant) {
         val k = key(p)

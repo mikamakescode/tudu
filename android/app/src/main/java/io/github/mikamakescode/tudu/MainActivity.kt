@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
@@ -123,7 +124,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Tab { Inbox, Today, Week, Calendar, Projects }
+enum class Tab { Inbox, Today, Week, Calendar, Projects, Plants }
 
 @Composable
 fun TuduApp(openTask: Long, onOpened: () -> Unit) {
@@ -135,10 +136,10 @@ fun TuduApp(openTask: Long, onOpened: () -> Unit) {
 /** For screenshots: start on [tab], optionally with a task open. */
 @Composable
 fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null) =
-    MainScreen(tab, editTask, {}, plants, plant)
+    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant)
 
 @Composable
-fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlants: Boolean = false, startPlant: Long? = null) {
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null) {
     val context = LocalContext.current
     val paper = LocalPaper.current
     val data by Tudu.store.data.collectAsState()
@@ -154,7 +155,6 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlants:
     }
     var settings by rememberSaveable { mutableStateOf(false) }
     var projectId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var plantsOpen by rememberSaveable { mutableStateOf(startPlants) }
     var plantId by rememberSaveable { mutableStateOf(startPlant) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var dating by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -186,11 +186,10 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlants:
         delete = ::delete,
     )
 
-    BackHandler(enabled = settings || projectId != null || plantsOpen || plantId != null) {
+    BackHandler(enabled = settings || projectId != null || plantId != null) {
         when {
             settings -> settings = false
             plantId != null -> plantId = null
-            plantsOpen -> plantsOpen = false
             else -> projectId = null
         }
     }
@@ -212,10 +211,11 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlants:
                             Tab.Week -> Icons.Outlined.CalendarViewWeek
                             Tab.Calendar -> Icons.Outlined.CalendarMonth
                             Tab.Projects -> Icons.Outlined.Folder
+                            Tab.Plants -> Icons.Outlined.Eco
                         }
                         NavigationBarItem(
-                            selected = tab == t && projectId == null && !plantsOpen && plantId == null,
-                            onClick = { tab = t; projectId = null; plantsOpen = false; plantId = null },
+                            selected = tab == t && projectId == null && (plantId == null || t == Tab.Plants),
+                            onClick = { tab = t; projectId = null; plantId = null },
                             icon = {
                                 BadgedBox(badge = {
                                     if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
@@ -238,13 +238,13 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlants:
                 when {
                     settings -> SettingsScreen(data, status, onBack = { settings = false }, onLoggedOut = { settings = false })
                     plantId != null -> PlantScreen(plantId!!, status, data.outbox.size, onBack = { plantId = null })
-                    plantsOpen -> PlantsScreen(status, data.outbox.size, onBack = { plantsOpen = false }, onOpen = { plantId = it })
                     project != null -> ProjectScreen(project, data, status, actions, h, onBack = { projectId = null }, onEdit = { editProject = project.id })
                     tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Inbox -> InboxScreen(data, status, actions, h) { settings = true }
                     tab == Tab.Week -> WeekScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent) { settings = true }
-                    tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }, onPlants = { plantsOpen = true }) { settings = true }
+                    tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
+                    tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
                 }
             }
         }
@@ -277,8 +277,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlants:
                         .onFailure { actions.move(t.id, java.time.LocalDate.now().plusDays(days.toLong())) }
                 }
             },
-            onPlant = if (t.plant_id != null) ({ plantsOpen = true; plantId = t.plant_id })
-                else if (t.plant_care != null) ({ plantsOpen = true }) else null,
+            onPlant = if (t.plant_id != null) ({ tab = Tab.Plants; projectId = null; plantId = t.plant_id })
+                else if (t.plant_care != null) ({ tab = Tab.Plants; projectId = null; plantId = null }) else null,
             roundPlants = if (t.plant_care?.startsWith("round-") == true) data.tasks.filter { it.parent_id == t.id && !it.done } else emptyList(),
             onSnoozeOne = { k ->
                 scope.launch {
