@@ -42,6 +42,24 @@ suggested, whatever the AI says.
 
 The Android app shows rounds, fit notes and ideas; set up rooms on the web.
 
+## Real sources, every time
+
+Before your AI writes any advice, TUDU looks the plant up in real sources:
+
+- **iNaturalist** checks the species exists and gives a real photo of it (an open-licensed one where there is
+  one), with the photographer's credit. A plant without a photo of your own gets this photo; take your own
+  any time to replace it.
+- **Wikipedia** gives a short description.
+- **The ASPCA's list of plants that are toxic and non-toxic to cats** decides cat safety, with a link to the
+  plant's ASPCA page. It is downloaded once a month and kept in the data folder.
+- **A web search** (SearXNG, which `docker-compose.yml` runs next to TUDU) finds care guides; the top pages
+  are read and handed to the AI.
+
+The AI is told to base the advice only on these and to cite them like [1]. The sources are listed on the
+plant's page. Plant ideas are checked the same way: an idea the AI made up (not on iNaturalist) is dropped,
+and in a home with a cat only plants the ASPCA lists as non-toxic to cats are suggested, each with its photo
+and sources.
+
 ## Connect your own AI
 
 Care advice comes from an AI server you run yourself. Anything that speaks the OpenAI chat API
@@ -64,6 +82,7 @@ Then restart: `docker compose up -d`.
 | `TUDU_AI_TIMEOUT` | Seconds to wait for an answer (default 300). |
 | `TUDU_PLANT_REGION` | Where the plants live, so advice fits the climate. |
 | `TUDU_PLANT_WINTER_MONTHS` | Months with less light and water (default `11,12,1,2`). |
+| `TUDU_SEARCH_URL` | The SearXNG web search (default: the one in `docker-compose.yml`). Leave empty to skip web search. |
 
 Use the server's network address, not `localhost`: TUDU runs inside Docker, where `localhost` is TUDU itself.
 
