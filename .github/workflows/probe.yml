@@ -1,0 +1,14 @@
+name: Probe plant sources (temporary)
+on:
+  push:
+    branches: [claude/project-thread-tgxpw5]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r backend/requirements.txt
+      - run: python .github/probe/probe.py

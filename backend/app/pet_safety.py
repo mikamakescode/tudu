@@ -88,11 +88,41 @@ def has_pets(home: dict[str, Any] | None) -> bool:
 
 
 def plant_warning(name: str, species: str, care: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The warning to show for a plant: from the list, or from the AI's advice."""
+    """The warning to show for a plant. The ASPCA's verdict (looked up with the care advice) comes first,
+    then Tudu's own list, then the AI's advice."""
     care = care or {}
-    found = check(name, species, care.get("species", ""), care.get("common_name", ""))
-    if found:
-        return found
+    cats = care.get("cats") or {}
+    local = check(name, species, care.get("species", ""), care.get("common_name", ""))
+    if cats.get("verdict") == "toxic":
+        level = local["level"] if local else "toxic"
+        why = local["why"] if local else "Listed as toxic to cats by the ASPCA"
+        return {"level": level, "why": why, "source": cats.get("title", ""), "url": cats.get("url", "")}
+    if cats.get("verdict") == "safe":
+        return None
+    if local:
+        return local
     if care.get("pet_safe") is False:
         return {"level": "toxic", "why": care.get("toxicity") or "Poisonous to pets"}
     return None
+
+
+def cat_status(care: dict[str, Any] | None) -> dict[str, Any]:
+    """What is known about cat safety, and from where: verdict safe|toxic|unknown|unchecked."""
+    cats = (care or {}).get("cats")
+    return cats if isinstance(cats, dict) and cats.get("verdict") else {"verdict": "unchecked", "title": "", "url": ""}
+
+
+async def warning_for(name: str, species: str) -> dict[str, Any] | None:
+    """Check a plant that's being added: the ASPCA list first, then Tudu's own list."""
+    from . import plant_sources as sources
+
+    local = check(name, species)
+    entries = await sources._safe(sources.aspca_entries())
+    entry = sources.aspca_match(entries, species, name) if entries else None
+    if entry and entry["toxic"]:
+        return {"level": local["level"] if local else "toxic",
+                "why": local["why"] if local else f"Listed as toxic to cats by the ASPCA ({entry['name']})",
+                "source": f"ASPCA: {entry['name']}", "url": entry["url"]}
+    if entry:
+        return None
+    return local
