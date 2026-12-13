@@ -74,8 +74,7 @@ class ScreenshotTest {
                         time_spent_sec = 1200, timer_started_at = Instant.now().minusSeconds(1500).toString()),
                     Task(4, "Water the plants", due_date = "$today", recurrence = "weekly", done = true, done_at = Instant.now().toString()),
                     Task(5, "Order paint samples", due_date = "${today.minusDays(1)}", project_id = 1),
-                    // Kept inside this week (on Sundays, tomorrow is already next week), so the Week drag test finds it.
-                    Task(6, "Buy wood screws", due_date = "${if (today.dayOfWeek == java.time.DayOfWeek.SUNDAY) today.minusDays(2) else today.plusDays(1)}", project_id = 1, duration_min = 20),
+                    Task(6, "Buy wood screws", due_date = "${today.plusDays(1)}", project_id = 1, duration_min = 20),
                     Task(7, "Book train tickets", due_date = "${today.plusDays(2)}", project_id = 3, priority = 2),
                     Task(8, "Dentist", due_date = "${today.plusDays(3)}", due_time = "14:30", duration_min = 45),
                     Task(9, "Ideas for the birthday", notes = "Something handmade?"),
@@ -144,9 +143,11 @@ class ScreenshotTest {
             TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Week, 0) }
         }
         compose.waitForIdle()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Buy wood screws"))
+        // On Sundays tomorrow is already next week, so drag yesterday's task instead.
+        val name = if (Dates.today().dayOfWeek == java.time.DayOfWeek.SUNDAY) "Order paint samples" else "Buy wood screws"
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(name))
         compose.waitForIdle()
-        compose.onNodeWithText("Buy wood screws").performTouchInput {
+        compose.onNodeWithText(name).performTouchInput {
             down(center)
             advanceEventTime(1000)
             moveBy(Offset(0f, -40f))
