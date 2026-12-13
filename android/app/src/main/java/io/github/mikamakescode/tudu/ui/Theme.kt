@@ -298,7 +298,7 @@ private fun Modifier.botanicPaper(paper: Paper): Modifier = this.background(pape
         drawImage(img, dstOffset = offset, dstSize = IntSize(w.toInt(), h.toInt()), alpha = if (paper.dark) 0.8f else 1f)
         if (paper.dark) drawRect(night)
         drawRoundRect(
-            paper.surface, topLeft = Offset(inset, inset),
+            paper.surface.copy(alpha = 0.94f), topLeft = Offset(inset, inset),
             size = Size(size.width - inset * 2, size.height - inset),
             cornerRadius = CornerRadius(radius, radius),
         )
