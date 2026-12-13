@@ -327,20 +327,12 @@
       padding: 0 2px;
       text-align: center;
     }
-    /* Room for the plus: the date sits on the left, the plus in the right corner. */
-    .cell:has(.add) .num {
-      align-self: flex-start;
-      padding-left: 3px;
-    }
     .chips {
       display: none;
     }
+    /* No plus on phones: the boxes are too small and it crowds the month. Add from the day below. */
     .add {
-      top: 1px;
-      right: 1px;
-      width: 18px;
-      height: 20px;
-      font-size: 17px;
+      display: none;
     }
     .dots {
       display: flex;

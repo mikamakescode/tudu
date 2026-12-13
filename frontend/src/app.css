@@ -335,3 +335,147 @@ button.small {
   box-shadow: 0 0 0 1.5px var(--pen);
   border-radius: 50%;
 }
+
+/* ------------------------------------------------------------------
+ * Botanical: the Plants look for the whole app. A hand-drawn frame of
+ * ferns, foxgloves and toadstools on parchment by day; dark leaves at
+ * night (it follows the device). Set as data-look="botanical" next to
+ * data-theme light/dark, so everything that knows light and dark still works.
+ * ------------------------------------------------------------------ */
+:root[data-look='botanical'] {
+  --bg: #efe2c2;
+  --surface: rgb(252 247 234 / 0.9);
+  --surface-2: rgb(236 224 192 / 0.85);
+  --border: #dccca4;
+  --border-strong: #c0aa78;
+  --rule: rgb(160 135 80 / 0.28);
+  --dots: transparent;
+  --text: #2c2a20;
+  --muted: #6c664c;
+  --accent: #3e5f35;
+  --accent-strong: #2e4827;
+  --on-accent: #fbf6e8;
+  --side: #3d2140;
+  --side-text: #f1e7d3;
+  --side-muted: #c7aec8;
+  --pen: #8b3a62;
+  --leaf: #4f7a45;
+  --plum: #5b2d5e;
+  --botanic-frame: url('./assets/botanic/frame-wide.webp');
+}
+
+:root[data-look='botanical'][data-theme='dark'] {
+  --bg: #0e1411;
+  --surface: rgb(20 27 22 / 0.9);
+  --surface-2: rgb(29 39 31 / 0.88);
+  --border: #2b3a2f;
+  --border-strong: #3f5444;
+  --rule: rgb(120 150 110 / 0.18);
+  --text: #e8e3d0;
+  --muted: #9da690;
+  --accent: #cfe3b8;
+  --accent-strong: #e6f2d6;
+  --on-accent: #141b16;
+  --side: #22122a;
+  --side-text: #ecdfca;
+  --side-muted: #a690ab;
+  --pen: #dfa3c6;
+  --leaf: #8fbf7f;
+  --plum: #d1a6d4;
+}
+
+:root[data-look='botanical'],
+:root[data-look='botanical'] body {
+  background-image: none;
+}
+
+/* The drawing sits behind everything; on wide screens it starts right of the sidebar. */
+:root[data-look='botanical'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 0 240px;
+  pointer-events: none;
+  z-index: 0;
+  background: var(--botanic-frame) center / cover no-repeat;
+}
+:root[data-look='botanical'][data-theme='dark'] body::before {
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 48%, rgb(14 20 17 / 0.96) 35%, rgb(14 20 17 / 0.55) 100%),
+    url('./assets/botanic/foliage.webp') center / cover no-repeat;
+  filter: saturate(0.85) brightness(0.8);
+}
+@media (max-width: 720px) {
+  :root[data-look='botanical'] body::before {
+    left: 0;
+  }
+}
+@media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+  :root[data-look='botanical'] {
+    --botanic-frame: url('./assets/botanic/frame-tall.webp');
+  }
+}
+
+:root[data-look='botanical'] #app {
+  position: relative;
+  z-index: 1;
+}
+
+:root[data-look='botanical'] h1 {
+  color: var(--plum);
+}
+
+:root[data-look='botanical'] .hand,
+:root[data-look='botanical'] .section-head h2 {
+  color: var(--leaf);
+}
+
+/* Paper sheets are frosted, so the drawing glows through at the edges but text stays easy to read. */
+:root[data-look='botanical'] .page {
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  border-radius: 14px;
+  box-shadow: 0 8px 26px rgb(60 45 20 / 0.14);
+}
+:root[data-look='botanical'][data-theme='light'] .page {
+  background-image: linear-gradient(var(--surface), var(--surface)), url('./assets/botanic/paper.webp');
+  background-size: auto, 256px 256px;
+}
+
+/* Pages without their own paper sheet get one frosted sheet, so headings stay readable over the drawing.
+   (Plants has its own panels.) On phones every page does, with the drawing framing the screen. */
+:root[data-look='botanical'] .main:not(:has(.page, .botanic)) {
+  margin: 24px;
+  width: auto;
+  border-radius: 16px;
+  background: var(--surface);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  box-shadow: 0 8px 26px rgb(60 45 20 / 0.16);
+}
+:root[data-look='botanical'][data-theme='light'] .main:not(:has(.page, .botanic)) {
+  background-image: linear-gradient(var(--surface), var(--surface)), url('./assets/botanic/paper.webp');
+  background-size: auto, 256px 256px;
+}
+@media (max-width: 720px) {
+  :root[data-look='botanical'] .main:not(:has(.botanic)) {
+    margin: 10px 10px 0;
+    width: auto;
+    min-height: calc(100dvh - 96px);
+    border-radius: 16px;
+    background: var(--surface);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    box-shadow: 0 8px 26px rgb(60 45 20 / 0.16);
+  }
+  :root[data-look='botanical'][data-theme='light'] .main:not(:has(.botanic)) {
+    background-image: linear-gradient(var(--surface), var(--surface)), url('./assets/botanic/paper.webp');
+    background-size: auto, 256px 256px;
+  }
+  :root[data-look='botanical'] .page,
+  :root[data-look='botanical'][data-theme='light'] .page {
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

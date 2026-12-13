@@ -14,7 +14,8 @@
       // Pick the look before the page draws, so it doesn't flash the wrong colours.
       try {
         var m = localStorage.getItem('tudu-theme') || 'auto'
-        if (m === 'auto') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        if (m === 'botanical') document.documentElement.dataset.look = 'botanical'
+        if (m === 'auto' || m === 'botanical') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = m
       } catch (e) {}
     </script>

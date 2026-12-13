@@ -10,6 +10,7 @@ enum class ThemeMode(val label: String, val hint: String) {
     Light("Light", "Dotted planner paper"),
     Dark("Dark", "The planner at night"),
     Analogue("Analogue", "An old leather diary on yellowed paper"),
+    Botanical("Botanical", "Ferns and wildflowers on parchment; dark leaves when your phone is dark"),
 }
 
 /** Highlighter pens, the same ones the web app offers. */

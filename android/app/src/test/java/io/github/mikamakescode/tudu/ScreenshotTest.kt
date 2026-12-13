@@ -131,6 +131,11 @@ class ScreenshotTest {
     @Test fun weekAnalogue() = shoot("week-analogue", ThemeMode.Analogue, tab = Tab.Week)
     @Test fun calendarAnalogue() = shoot("calendar-analogue", ThemeMode.Analogue, tab = Tab.Calendar)
 
+    @Test fun todayBotanical() = shoot("today-botanical", ThemeMode.Botanical)
+    @Test fun weekBotanical() = shoot("week-botanical", ThemeMode.Botanical, tab = Tab.Week)
+    @Test fun calendarBotanical() = shoot("calendar-botanical", ThemeMode.Botanical, tab = Tab.Calendar)
+    @Test @Config(qualifiers = "+night") fun todayBotanicalNight() = shoot("today-botanical-night", ThemeMode.Botanical)
+
     /** Holding "Buy wood screws" and dragging it up to today. */
     @Test fun weekDrag() {
         Tudu.prefs.setTheme(ThemeMode.Light)
@@ -138,9 +143,11 @@ class ScreenshotTest {
             TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Week, 0) }
         }
         compose.waitForIdle()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Buy wood screws"))
+        // On Sundays tomorrow is already next week, so drag yesterday's task instead.
+        val name = if (Dates.today().dayOfWeek == java.time.DayOfWeek.SUNDAY) "Order paint samples" else "Buy wood screws"
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(name))
         compose.waitForIdle()
-        compose.onNodeWithText("Buy wood screws").performTouchInput {
+        compose.onNodeWithText(name).performTouchInput {
             down(center)
             advanceEventTime(1000)
             moveBy(Offset(0f, -40f))

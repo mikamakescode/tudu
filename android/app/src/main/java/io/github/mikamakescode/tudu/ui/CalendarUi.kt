@@ -257,10 +257,8 @@ fun CalendarScreen(
             return@Page
         }
         item("grid") {
-            MonthGrid(
-                month, day, today, visible, data,
-                onAdd = if (cal.writable.isNotEmpty()) { d -> onEvent(EventEdit.New(d)) } else null,
-            ) { dayText = it.toString() }
+            // No plus in each day box: it crowded the month. New appointments are added from the day below.
+            MonthGrid(month, day, today, visible, data) { dayText = it.toString() }
         }
         if (cal.error != null) item("err") { Text(cal.error, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
         item("dayhead") {
@@ -285,7 +283,7 @@ fun CalendarScreen(
 @Composable
 private fun MonthGrid(
     month: YearMonth, selected: LocalDate, today: LocalDate, events: List<CalEvent>, data: Snapshot,
-    onAdd: ((LocalDate) -> Unit)? = null, onPick: (LocalDate) -> Unit,
+    onPick: (LocalDate) -> Unit,
 ) {
     val paper = LocalPaper.current
     val first = Dates.weekStart(month.atDay(1))
@@ -319,9 +317,8 @@ private fun MonthGrid(
                             .clickable { onPick(d) },
                     ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(top = 4.dp, start = if (onAdd != null) 2.dp else 0.dp),
-                        // With a plus in the right corner, the date moves to the left.
-                        horizontalAlignment = if (onAdd != null) Alignment.Start else Alignment.CenterHorizontally,
+                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
                             Modifier.size(26.dp).clip(CircleShape).background(if (d == today) paper.pen else Color.Transparent),
@@ -342,15 +339,6 @@ private fun MonthGrid(
                             dots.forEach { c -> Box(Modifier.size(6.dp).clip(CircleShape).background(c)) }
                         }
                         if (tasks > 0) Text("$tasks", style = Type.small.copy(fontSize = 11.sp), color = paper.muted)
-                    }
-                    // A plus in the upper right corner adds an appointment on this day.
-                    if (onAdd != null) {
-                        Box(
-                            Modifier.align(Alignment.TopEnd).size(24.dp).clip(CircleShape).clickable { onAdd(d) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Outlined.Add, "New appointment on ${d.dayOfMonth}", tint = paper.muted, modifier = Modifier.size(15.dp))
-                        }
                     }
                     }
                 }
