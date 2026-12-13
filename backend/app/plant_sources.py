@@ -170,6 +170,19 @@ async def inat_taxon(query: str) -> dict[str, Any] | None:
         "wikipedia_url": t.get("wikipedia_url") or "",
         "photo": None,
     }
+    if not photo.get("license_code"):
+        # Prefer a photo its owner shared under an open licence.
+        try:
+            async with _client() as c:
+                r = await c.get(f"{INAT_API}/taxa/{t['id']}")
+            if r.status_code == 200:
+                for tp in (r.json().get("results") or [{}])[0].get("taxon_photos") or []:
+                    ph = tp.get("photo") or {}
+                    if ph.get("license_code") and ph.get("medium_url"):
+                        photo = ph
+                        break
+        except (httpx.HTTPError, ValueError, KeyError, IndexError):
+            pass
     if photo.get("medium_url"):
         out["photo"] = {
             "url": photo["medium_url"],
