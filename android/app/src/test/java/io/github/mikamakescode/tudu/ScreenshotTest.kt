@@ -170,7 +170,9 @@ class ScreenshotTest {
             TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) }
         }
         compose.waitForIdle()
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Write the quarterly report"))
+        // The day's list (the pager around it scrolls sideways).
+        compose.onNode(hasScrollToNodeAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(hasText("Write the quarterly report"))
         compose.waitForIdle()
         val top = compose.onNodeWithText("Morning run").fetchSemanticsNode().boundsInRoot.top
         val report = compose.onNodeWithText("Write the quarterly report").fetchSemanticsNode().boundsInRoot
