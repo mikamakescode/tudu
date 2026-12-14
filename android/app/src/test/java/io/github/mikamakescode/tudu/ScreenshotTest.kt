@@ -163,10 +163,14 @@ class ScreenshotTest {
     @Test fun todayReorder() {
         // Saving the order syncs, and with no server that hands over to WorkManager.
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
+        // No running timer, so the task's title shows only once (not also in the timer bar).
+        Tudu.store.seed(Tudu.store.data.value.let { d -> d.copy(tasks = d.tasks.map { it.copy(timer_started_at = null) }) })
         Tudu.prefs.setTheme(ThemeMode.Light)
         compose.setContent {
             TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) }
         }
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Write the quarterly report"))
         compose.waitForIdle()
         val top = compose.onNodeWithText("Morning run").fetchSemanticsNode().boundsInRoot.top
         val report = compose.onNodeWithText("Write the quarterly report").fetchSemanticsNode().boundsInRoot
