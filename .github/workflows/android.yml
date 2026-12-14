@@ -54,6 +54,11 @@ jobs:
           TUDU_KEY_PASSWORD: ${{ secrets.TUDU_KEY_PASSWORD }}
         run: ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee -a ../build.log; exit ${PIPESTATUS[0]}
 
+      - name: TEMP print reorder screenshot
+        if: always()
+        working-directory: android/app
+        run: python3 -c "import zlib,base64,sys;d=open('build/screenshots/today-reorder.png','rb').read();print('B64START');print(base64.b64encode(d).decode());print('B64END')" || true
+
       - name: Show build errors
         if: failure()
         working-directory: .
