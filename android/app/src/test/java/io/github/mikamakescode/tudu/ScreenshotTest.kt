@@ -181,7 +181,7 @@ class ScreenshotTest {
         compose.onRoot().performTouchInput { up() }
         compose.waitForIdle()
         val order = Tudu.store.data.value.tasks.associate { it.id to it.sort_order }
-        org.junit.Assert.assertEquals(listOf(1.0, 2.0, 3.0), listOf(order[3L], order[1L], order[2L]))
+        org.junit.Assert.assertEquals("sort orders: $order", listOf(1.0, 2.0, 3.0), listOf(order[3L], order[1L], order[2L]))
     }
 
     @Test fun morningSummaryText() {
