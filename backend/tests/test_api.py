@@ -49,3 +49,45 @@ def test_projects_and_progress(client):
 def test_unknown_project_rejected(client):
     r = client.post("/api/tasks", json={"title": "x", "project_id": 999})
     assert r.status_code == 404
+
+
+def test_reorder_tasks(client):
+    ids = [client.post("/api/tasks", json={"title": t, "due_date": "2026-12-14"}).json()["id"] for t in "abc"]
+    # A timed, high-priority task still follows the order the person chose.
+    client.patch(f"/api/tasks/{ids[0]}", json={"due_time": "09:00", "priority": 3})
+    r = client.post("/api/tasks/reorder", json={"ids": [ids[2], ids[1], ids[0]]})
+    assert r.status_code == 200
+    assert {t["id"]: t["sort_order"] for t in r.json()} == {ids[2]: 1, ids[1]: 2, ids[0]: 3}
+    listed = [t["id"] for t in client.get("/api/tasks", params={"start": "2026-12-14", "end": "2026-12-14"}).json()]
+    assert listed == [ids[2], ids[1], ids[0]]
+    # Only tasks that move are touched.
+    r = client.post("/api/tasks/reorder", json={"ids": [ids[2], ids[0], ids[1]]})
+    assert sorted(t["id"] for t in r.json()) == sorted([ids[0], ids[1]])
+    assert client.post("/api/tasks/reorder", json={"ids": [ids[0], 99999]}).status_code == 404
+
+
+def test_upgrade_clears_old_task_order(tmp_path, monkeypatch):
+    from sqlalchemy import text
+
+    from app import db
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "password", "secret")
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    engine = db.init_engine(url)
+    from sqlmodel import Session
+
+    from app.models import Task
+
+    with Session(engine) as session:
+        session.add(Task(title="x", sort_order=7))
+        session.commit()
+    with engine.begin() as conn:
+        conn.exec_driver_sql("PRAGMA user_version = 0")
+    engine = db.init_engine(url)
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT sort_order FROM task")).scalar() == 0
+        conn.execute(text("UPDATE task SET sort_order = 3"))
+    engine = db.init_engine(url)
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT sort_order FROM task")).scalar() == 3

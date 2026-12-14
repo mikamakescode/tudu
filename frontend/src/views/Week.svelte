@@ -6,6 +6,8 @@
   import { go } from '../lib/router.svelte'
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
+  import { drag, dropZone, placed } from '../lib/drag.svelte'
+  import { sortTasks } from '../lib/store.svelte'
 
   let { start: startParam }: { start?: string } = $props()
 
@@ -28,26 +30,34 @@
     if (showEvents) calendar.load(start, end)
   })
 
-  let over = $state<string | null>(null)
-
   function tasksOn(d: string) {
     return store.top.filter((x) => x.due_date === d)
   }
 
-  function allow(e: DragEvent, key: string) {
-    if (!e.dataTransfer?.types.includes('text/tudu-task')) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    over = key
+  /** A task dropped on a day (null = Someday), above [beforeId]. */
+  function dropOn(date: string | null) {
+    return (id: number, beforeId: number | null) => {
+      const task = store.tasks.find((x) => x.id === id)
+      if (!task) return
+      const there = sortTasks(date ? tasksOn(date) : unscheduled).filter((x) => !x.done).map((x) => x.id)
+      const ids = placed(there, id, beforeId)
+      store.reorder(ids, task.due_date !== date ? { id, changes: { due_date: date } } : undefined)
+    }
   }
 
-  function drop(e: DragEvent, date: string | null) {
-    e.preventDefault()
-    over = null
-    const id = Number(e.dataTransfer?.getData('text/tudu-task'))
-    const task = store.tasks.find((x) => x.id === id)
-    if (task && task.due_date !== date) store.updateTask(id, { due_date: date })
+  let zoneOf = $state<Record<string, string>>({})
+  function dayZone(node: HTMLElement, key: string) {
+    const z = dropZone(node, dropOn(key === 'none' ? null : key))
+    zoneOf[key] = node.dataset.drop!
+    return {
+      update(k: string) {
+        z.update(dropOn(k === 'none' ? null : k))
+        zoneOf[k] = node.dataset.drop!
+      },
+      destroy: z.destroy,
+    }
   }
+  const over = $derived(drag.zone ? Object.keys(zoneOf).find((k) => zoneOf[k] === drag.zone) ?? null : null)
 </script>
 
 <header class="view-head row">
@@ -62,7 +72,7 @@
   </div>
 </header>
 
-<p class="hint">Drag tasks between days, or from "Someday" onto a day.</p>
+<p class="hint">Hold a task and drag it to another day, or up and down to change the order.</p>
 
 <div class="board">
   {#each days as d (d)}
@@ -74,9 +84,7 @@
       class:over={over === d}
       role="list"
       aria-label={weekdayName(d, 'long')}
-      ondragover={(e) => allow(e, d)}
-      ondragleave={() => over === d && (over = null)}
-      ondrop={(e) => drop(e, d)}
+      use:dayZone={d}
     >
       <h2>
         <span class="wd">{weekdayName(d)}</span>
@@ -85,7 +93,7 @@
       </h2>
       {#if showEvents}<EventList events={calendar.eventsOn(d)} day={d} compact />{/if}
       <QuickAdd due_date={d} placeholder="Add" compact />
-      <TaskList tasks={list} showDate={false} draggable compact />
+      <TaskList tasks={list} showDate={false} zone={false} compact />
     </section>
   {/each}
 
@@ -94,12 +102,10 @@
     class:over={over === 'none'}
     role="list"
     aria-label="Someday"
-    ondragover={(e) => allow(e, 'none')}
-    ondragleave={() => over === 'none' && (over = null)}
-    ondrop={(e) => drop(e, null)}
+    use:dayZone={'none'}
   >
     <h2><span class="wd">Someday</span>{#if unscheduled.length}<span class="count">{unscheduled.length}</span>{/if}</h2>
-    <TaskList tasks={unscheduled} showDate={false} draggable compact empty="Everything has a day." />
+    <TaskList tasks={unscheduled} showDate={false} zone={false} compact empty="Everything has a day." />
   </section>
 </div>
 

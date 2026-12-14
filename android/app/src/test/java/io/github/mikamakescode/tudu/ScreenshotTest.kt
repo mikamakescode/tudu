@@ -159,6 +159,31 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("$dir/week-drag.png")
     }
 
+    /** Holding a task in Today and dragging it to the top saves the new order. */
+    @Test fun todayReorder() {
+        Tudu.prefs.setTheme(ThemeMode.Light)
+        compose.setContent {
+            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) }
+        }
+        compose.waitForIdle()
+        val top = compose.onNodeWithText("Morning run").fetchSemanticsNode().boundsInRoot.top
+        val report = compose.onNodeWithText("Write the quarterly report").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithText("Write the quarterly report").performTouchInput {
+            down(center)
+            advanceEventTime(1000)
+            moveBy(Offset(0f, -20f))
+            advanceEventTime(50)
+            moveBy(Offset(0f, top - report.center.y + 20f - 10f))
+            advanceEventTime(50)
+        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().captureRoboImage("$dir/today-reorder.png")
+        compose.onNodeWithText("Write the quarterly report").performTouchInput { up() }
+        compose.waitForIdle()
+        val order = Tudu.store.data.value.tasks.associate { it.id to it.sort_order }
+        org.junit.Assert.assertEquals(listOf(1.0, 2.0, 3.0), listOf(order[3L], order[1L], order[2L]))
+    }
+
     @Test fun morningSummaryText() {
         val list = io.github.mikamakescode.tudu.widget.TodayList.of(Tudu.store.data.value, Tudu.calendar.state.value, true, emptySet())
         val (title, lines) = io.github.mikamakescode.tudu.reminders.Morning.content(list)

@@ -122,6 +122,29 @@ class Store {
   }
 
   /**
+   * Put tasks in this order, top first (after a drag). [changes] also moves the
+   * dragged task, e.g. to another day in Week.
+   */
+  async reorder(ids: number[], moved?: { id: number; changes: TaskInput }) {
+    if (moved) await this.updateTask(moved.id, moved.changes)
+    const touched = ids
+      .map((id, i) => [this.tasks.find((t) => t.id === id), i + 1] as const)
+      .filter(([t, n]) => t && t.sort_order !== n)
+    if (!touched.length) return
+    const snapshot = touched.map(([t]) => [t!, t!.sort_order] as const)
+    for (const [t, n] of touched) t!.sort_order = n
+    try {
+      for (const saved of await api.reorderTasks(ids)) {
+        const t = this.tasks.find((x) => x.id === saved.id)
+        if (t) Object.assign(t, saved)
+      }
+    } catch (e) {
+      for (const [t, n] of snapshot) t.sort_order = n
+      this.fail(e)
+    }
+  }
+
+  /**
    * Delete a task and its subtasks. With undo (the default) it disappears at once
    * but only reaches the server after a few seconds, so "Undo" can bring it back.
    */
@@ -294,17 +317,18 @@ function short(title: string): string {
 }
 
 /**
- * Sort for display: open tasks first, then tasks with a time in time order,
- * then by priority (high first), then manual order, then age.
+ * Sort for display: open tasks first, then the order set by dragging, then
+ * (for tasks never dragged) tasks with a time in time order, then by priority
+ * (high first), then age.
  */
 export function sortTasks(list: Task[]): Task[] {
   return [...list].sort(
     (a, b) =>
       Number(a.done) - Number(b.done) ||
+      a.sort_order - b.sort_order ||
       Number(!a.due_time) - Number(!b.due_time) ||
       (a.due_time ?? '').localeCompare(b.due_time ?? '') ||
       b.priority - a.priority ||
-      a.sort_order - b.sort_order ||
       a.id - b.id,
   )
 }

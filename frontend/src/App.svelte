@@ -9,6 +9,7 @@
   import TaskMenu from './lib/TaskMenu.svelte'
   import TimerBar from './lib/TimerBar.svelte'
   import Toast from './lib/Toast.svelte'
+  import DragLayer from './lib/DragLayer.svelte'
   import { push } from './lib/push.svelte'
   import LabelView from './views/Label.svelte'
   import EventEditor from './lib/EventEditor.svelte'
@@ -174,6 +175,7 @@
   <TaskMenu />
   <TimerBar />
   <Toast />
+  <DragLayer />
   <EventEditor />
 {/if}
 

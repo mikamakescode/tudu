@@ -75,9 +75,19 @@ class RowHandlers(
     val delete: (Task) -> Unit,
 )
 
+/** Open first, then the order set by dragging, then (never dragged) time, priority and age. */
 fun sortTasks(list: List<Task>) = list.sortedWith(
-    compareBy<Task>({ it.done }, { it.due_time == null }, { it.due_time }, { -it.priority }, { it.sort_order }, { it.id }),
+    compareBy<Task>({ it.done }, { it.sort_order }, { it.due_time == null }, { it.due_time }, { -it.priority }, { it.id }),
 )
+
+/** A list whose open tasks can be held and dragged up or down. */
+@Composable
+fun rememberListDrag(state: LazyListState, prefix: String, open: List<Task>, actions: Actions): ListDrag {
+    val drag = remember(state, prefix) { ListDrag(state, prefix) }
+    drag.ids = open.map { it.id }
+    drag.onEnd = { drag.drop()?.let { actions.reorder(it) } }
+    return drag
+}
 
 fun LazyListScope.taskItems(
     tasks: List<Task>,
@@ -210,8 +220,10 @@ private fun DayPage(
         .sortedByDescending { it.done_at }
     val planned = (overdue + todo).sumOf { it.duration_min ?: 0 }
     val left = overdue.size + todo.size
+    val listState = rememberLazyListState()
+    val drag = rememberListDrag(listState, "t", todo, actions)
 
-    Page(status, data.outbox.size) {
+    Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
         item("top") {
             TopButtons(left = {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Day before") { go(day.minusDays(1)) }
@@ -253,7 +265,7 @@ private fun DayPage(
             taskItems(overdue, data, h, showDate = true, keyPrefix = "o")
         }
         if (overdue.isNotEmpty() && todo.isNotEmpty()) item("today-head") { SectionHead(if (isToday) "Today" else Dates.dayName(day)) }
-        taskItems(todo, data, h, keyPrefix = "t")
+        taskItems(todo, data, h, keyPrefix = "t", rowModifier = { Modifier.draggableTask(drag, it, "t${it.id}") })
         if (done.isNotEmpty()) {
             item("done-head") { SectionHead("Done") }
             taskItems(done, data, h, keyPrefix = "d")
@@ -310,7 +322,9 @@ fun TimerBar(t: Task, actions: Actions, onOpen: () -> Unit) {
 fun InboxScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onSettings: () -> Unit) {
     val paper = LocalPaper.current
     val inbox = sortTasks(data.tasks.filter { it.parent_id == null && !it.done && it.due_date == null && it.project_id == null })
-    Page(status, data.outbox.size) {
+    val listState = rememberLazyListState()
+    val drag = rememberListDrag(listState, "i", inbox, actions)
+    Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
         item("top") { TopButtons(onSettings = onSettings) }
         item("head") {
             Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
@@ -320,7 +334,7 @@ fun InboxScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHand
             }
         }
         item("add") { QuickAdd("Write something down") { actions.quickAdd(it) } }
-        taskItems(inbox, data, h)
+        taskItems(inbox, data, h, keyPrefix = "i", rowModifier = { Modifier.draggableTask(drag, it, "i${it.id}") })
         item("lines") { RuledLines() }
     }
 }
@@ -344,7 +358,10 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
     drag.onEnd = {
         val t = drag.task
         drag.drop(data.tasks)?.let { (day, order) ->
-            if (t != null) actions.update(t.id, fields("due_date" to day, "sort_order" to order))
+            if (t != null) {
+                val moved = if (t.due_date != day?.toString()) fields("due_date" to day) else emptyMap()
+                actions.reorder(order, t.id, moved)
+            }
         }
     }
     Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
@@ -452,10 +469,13 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
 fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onBack: () -> Unit, onEdit: () -> Unit) {
     val paper = LocalPaper.current
     val tasks = data.tasks.filter { it.project_id == project.id && it.parent_id == null }
-    val open = sortTasks(tasks.filter { !it.done }).sortedBy { it.due_date ?: "9999" }
+    // Dragged order first; tasks never dragged by date.
+    val open = sortTasks(tasks.filter { !it.done }).sortedWith(compareBy({ it.sort_order }, { it.due_date ?: "9999" }))
     val done = tasks.filter { it.done }.sortedByDescending { it.done_at }
     var menu by remember { mutableStateOf(false) }
-    Page(status, data.outbox.size) {
+    val listState = rememberLazyListState()
+    val drag = rememberListDrag(listState, "o", open, actions)
+    Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
         item("top") {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
@@ -478,7 +498,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
             }
         }
         item("add") { QuickAdd("Add to ${project.name}") { actions.quickAdd(it, projectId = project.id) } }
-        taskItems(open, data, h, showDate = true, showProject = false, keyPrefix = "o")
+        taskItems(open, data, h, showDate = true, showProject = false, keyPrefix = "o", rowModifier = { Modifier.draggableTask(drag, it, "o${it.id}") })
         if (done.isNotEmpty()) {
             item("done") { SectionHead("Done") }
             taskItems(done, data, h, showProject = false, keyPrefix = "d")

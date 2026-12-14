@@ -4,6 +4,7 @@
   import { relativeLabel, today, timeLabel, durationLabel } from './dates'
   import { tick } from './tick.svelte'
   import { repeatLabel } from './repeat'
+  import { drag, holdToDrag } from './drag.svelte'
 
   let { task, showDate = true, showProject = true, draggable = false, compact = false }: {
     task: Task
@@ -35,13 +36,18 @@
       running,
   )
 
-  function onDragStart(e: DragEvent) {
-    e.dataTransfer?.setData('text/tudu-task', String(task.id))
-    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-  }
 </script>
 
-<li class="task" class:done={task.done} class:compact {draggable} ondragstart={onDragStart}>
+<li
+  class="task"
+  class:done={task.done}
+  class:compact
+  class:movable={draggable && !task.done}
+  class:lifted={drag.id === task.id}
+  data-task-id={task.id}
+  data-done={task.done}
+  use:holdToDrag={{ id: task.id, title: task.title, enabled: draggable && !task.done }}
+>
   <input
     type="checkbox"
     class="check prio-{task.priority}"
@@ -129,8 +135,14 @@
     min-height: 42px;
     border-bottom: 1px solid var(--rule);
   }
-  .task[draggable='true'] {
-    cursor: grab;
+  /* Hold to drag: no text selection or phone long-press menu on the row. */
+  .task.movable {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .task.lifted {
+    opacity: 0.3;
   }
   .check {
     appearance: none;

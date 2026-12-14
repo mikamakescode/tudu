@@ -245,8 +245,8 @@ def list_tasks(session: Session, user: User, args: dict[str, Any]):
         words = f"%{args['search']}%"
         q = q.where(col(Task.title).ilike(words) | col(Task.notes).ilike(words))
     q = q.order_by(
-        col(Task.done), col(Task.due_date).is_(None), col(Task.due_date), col(Task.due_time).is_(None),
-        col(Task.due_time), col(Task.priority).desc(), col(Task.sort_order), col(Task.id),
+        col(Task.done), col(Task.due_date).is_(None), col(Task.due_date), col(Task.sort_order),
+        col(Task.due_time).is_(None), col(Task.due_time), col(Task.priority).desc(), col(Task.id),
     ).limit(500)
     tasks = routes._read(session, list(session.exec(q).all()))
     return {"today": today.isoformat(), "count": len(tasks), "tasks": _tasks_out(session, user, tasks)}
