@@ -67,6 +67,22 @@ class Actions(private val context: Context) {
 
     fun move(id: Long, date: LocalDate?) = update(id, fields("due_date" to date))
 
+    /**
+     * Put tasks in this order, top first (after a drag). Only tasks whose place
+     * changes are saved. [moved] also changes the dragged task [movedId], e.g. its day.
+     */
+    fun reorder(ids: List<Long>, movedId: Long? = null, moved: Fields = emptyMap()) {
+        val tasks = store.data.value.tasks
+        ids.forEachIndexed { i, id ->
+            val t = tasks.find { it.id == id } ?: return@forEachIndexed
+            val order = (i + 1).toDouble()
+            val f = (if (t.sort_order != order) fields("sort_order" to order) else emptyMap()) +
+                (if (id == movedId) moved else emptyMap())
+            if (f.isNotEmpty()) store.updateTask(id, f)
+        }
+        Tudu.syncSoon(context)
+    }
+
     fun delete(id: Long): List<Task> = store.deleteTask(id).also { Tudu.syncSoon(context, 0) }
 
     fun undoDelete(tasks: List<Task>) {

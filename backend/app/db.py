@@ -68,6 +68,20 @@ def upgrade(engine: Engine) -> None:
         for table_name, col in missing:
             if col.index:
                 conn.execute(text(f'CREATE INDEX IF NOT EXISTS "ix_{table_name}_{col.name}" ON "{table_name}" ("{col.name}")'))
+    _data_upgrades(engine)
+
+
+def _data_upgrades(engine: Engine) -> None:
+    """One-time changes to existing rows, counted with SQLite's user_version."""
+    with engine.begin() as conn:
+        version = conn.exec_driver_sql("PRAGMA user_version").scalar() or 0
+        if version < 1:
+            # Manual order now comes before time and priority in every list. Older
+            # Android builds numbered every new task, which would have scrambled
+            # lists, so start all top-level tasks unordered (subtasks keep theirs).
+            if "task" in inspect(conn).get_table_names():
+                conn.execute(text("UPDATE task SET sort_order = 0 WHERE parent_id IS NULL"))
+            conn.exec_driver_sql("PRAGMA user_version = 1")
 
 
 def _default_sql(col) -> str | None:

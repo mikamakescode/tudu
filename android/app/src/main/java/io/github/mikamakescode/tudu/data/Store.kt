@@ -82,7 +82,9 @@ class Store(private val file: File, private val api: Api) {
             newId = s.nextTempId
             val parent = fields["parent_id"]?.jsonPrimitive?.longOrNull
             val siblings = s.tasks.filter { it.parent_id == parent }
-            val withOrder = if ("sort_order" in fields) fields
+            // Subtasks go to the end of their list. Other new tasks start unordered,
+            // so they sort by time and priority until dragged.
+            val withOrder = if ("sort_order" in fields || parent == null) fields
             else fields + ("sort_order" to JsonPrimitive((siblings.maxOfOrNull { it.sort_order } ?: 0.0) + 1))
             val local = applyFields(
                 Task(id = newId, title = "", created_at = Instant.now().toString()),

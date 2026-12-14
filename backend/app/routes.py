@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from sqlalchemy import delete, func
-from sqlmodel import Session, col, select
+from sqlmodel import Session, SQLModel, col, select
 
 from .auth import authenticate, new_token, require_auth, require_token
 from .db import get_session
@@ -277,6 +277,30 @@ def create_task(body: TaskCreate, session: Session = Depends(get_session), user:
     session.commit()
     session.refresh(task)
     return _read_one(session, task)
+
+
+class Reorder(SQLModel):
+    ids: list[int]
+
+
+@api.post("/tasks/reorder", response_model=list[TaskRead])
+def reorder_tasks(body: Reorder, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Put tasks in this order (top first). Only tasks whose place changes are touched."""
+    tasks = {t.id: t for t in session.exec(select(Task).where(Task.user_id == user.id, col(Task.id).in_(body.ids)))}
+    if len(tasks) != len(set(body.ids)):
+        raise HTTPException(404, "Task not found")
+    changed = []
+    for i, tid in enumerate(body.ids, start=1):
+        t = tasks[tid]
+        if t.sort_order != i:
+            t.sort_order = i
+            t.updated_at = utcnow()
+            session.add(t)
+            changed.append(t)
+    session.commit()
+    for t in changed:
+        session.refresh(t)
+    return _read(session, changed)
 
 
 def _get_task(session: Session, user: User, task_id: int) -> Task:

@@ -169,6 +169,39 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("$dir/week-drag.png")
     }
 
+    /** Holding a task in Today and dragging it to the top saves the new order. */
+    @Test fun todayReorder() {
+        // Saving the order syncs, and with no server that hands over to WorkManager.
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
+        // No running timer, so the task's title shows only once (not also in the timer bar).
+        Tudu.store.seed(Tudu.store.data.value.let { d -> d.copy(tasks = d.tasks.map { it.copy(timer_started_at = null) }) })
+        Tudu.prefs.setTheme(ThemeMode.Light)
+        compose.setContent {
+            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) }
+        }
+        compose.waitForIdle()
+        // The day's list (the pager around it scrolls sideways).
+        compose.onNode(hasScrollToNodeAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(hasText("Write the quarterly report"))
+        compose.waitForIdle()
+        val top = compose.onNodeWithText("Morning run").fetchSemanticsNode().boundsInRoot.top
+        val report = compose.onNodeWithText("Write the quarterly report").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithText("Write the quarterly report").performTouchInput {
+            down(center)
+            advanceEventTime(1000)
+            moveBy(Offset(0f, -20f))
+            advanceEventTime(50)
+            moveBy(Offset(0f, top - report.center.y + 20f - 10f))
+            advanceEventTime(50)
+        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().captureRoboImage("$dir/today-reorder.png")
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        val order = Tudu.store.data.value.tasks.associate { it.id to it.sort_order }
+        org.junit.Assert.assertEquals("sort orders: $order", listOf(1.0, 2.0, 3.0), listOf(order[3L], order[1L], order[2L]))
+    }
+
     @Test fun morningSummaryText() {
         val list = io.github.mikamakescode.tudu.widget.TodayList.of(Tudu.store.data.value, Tudu.calendar.state.value, true, emptySet())
         val (title, lines) = io.github.mikamakescode.tudu.reminders.Morning.content(list)

@@ -143,6 +143,7 @@ export const api = {
   createTask: (t: TaskInput & { title: string }) => request<Task>('POST', '/tasks', t),
   updateTask: (id: number, t: TaskInput) => request<Task>('PATCH', `/tasks/${id}`, t),
   deleteTask: (id: number) => request<void>('DELETE', `/tasks/${id}`),
+  reorderTasks: (ids: number[]) => request<Task[]>('POST', '/tasks/reorder', { ids }),
   projects: () => request<Project[]>('GET', '/projects'),
   createProject: (p: { name: string; color?: string }) => request<Project>('POST', '/projects', p),
   updateProject: (id: number, p: Partial<Pick<Project, 'name' | 'color' | 'archived'>>) =>

@@ -40,15 +40,13 @@ import java.time.LocalDate
 data class DropSpot(val day: LocalDate?, val beforeTask: Long?, val lineY: Float)
 
 /**
- * Long-press a task in Week and drag it to another day, or up and down to reorder.
- * Positions are read from the list's own layout, by item key:
- * "day<date>" heading, "we<date><id>" appointment, "w<date><id>" task, "add<date>" quick add,
- * "nodate" and "n<id>" the undated tasks at the bottom.
+ * Long-press a task and drag it. Positions are read from the list's own layout, by item key.
+ * Subclasses decide where the task would land.
  */
 @Stable
-class WeekDrag(private val list: LazyListState) {
+abstract class TaskDrag(protected val list: LazyListState) {
     var task by mutableStateOf<Task?>(null)
-        private set
+        protected set
     /** Finger position, in pixels from the top of the list's viewport. */
     var y by mutableFloatStateOf(0f)
         private set
@@ -77,6 +75,70 @@ class WeekDrag(private val list: LazyListState) {
 
     /** Top of the floating card, so it stays where it was grabbed. */
     val cardTop get() = y - grabOffset
+
+    /** Where the "lands here" line is drawn, or null when it can't land here. */
+    abstract fun lineY(): Float?
+}
+
+/**
+ * Hold a task in a plain list (Today, Inbox, a project) and drag it up or down.
+ * Rows are keyed [prefix] + task id; [ids] is the list's open tasks, top first.
+ */
+@Stable
+class ListDrag(list: LazyListState, private val prefix: String) : TaskDrag(list) {
+    var ids: List<Long> = emptyList()
+
+    private fun rowId(i: LazyListItemInfo): Long? {
+        val k = i.key as? String ?: return null
+        if (!k.startsWith(prefix)) return null
+        return k.substring(prefix.length).toLongOrNull()?.takeIf { it in ids }
+    }
+
+    /** The task the dragged one would sit above (null = the end), and where to draw the line. */
+    fun spot(): Pair<Long?, Float>? {
+        val dragged = task ?: return null
+        val rows = list.layoutInfo.visibleItemsInfo.filter { rowId(it).let { id -> id != null && id != dragged.id } }
+        if (rows.isEmpty()) return null
+        val before = rows.firstOrNull { y < it.offset + it.size / 2f }
+        return if (before != null) rowId(before) to before.offset.toFloat()
+        else {
+            val last = rows.last()
+            // Below the last visible row: the end, unless more rows are scrolled out of view.
+            val lastId = rowId(last)
+            val after = ids.getOrNull(ids.indexOf(lastId) + 1)?.takeIf { it != dragged.id }
+            after to (last.offset + last.size).toFloat()
+        }
+    }
+
+    override fun lineY() = spot()?.second
+
+    /** Finish: the new order, or null if nothing changes. */
+    fun drop(): List<Long>? {
+        val t = task ?: return null
+        val s = spot()
+        task = null
+        s ?: return null
+        val order = placed(ids, t.id, s.first)
+        return order.takeIf { it != ids }
+    }
+}
+
+/** [list] with [id] moved to sit above [beforeId] (null = the end). */
+fun placed(list: List<Long>, id: Long, beforeId: Long?): List<Long> {
+    val rest = list.filter { it != id }.toMutableList()
+    val at = beforeId?.let { rest.indexOf(it) } ?: -1
+    if (at < 0) rest += id else rest.add(at, id)
+    return rest
+}
+
+/**
+ * Long-press a task in Week and drag it to another day, or up and down to reorder.
+ * Item keys: "day<date>" heading, "we<date><id>" appointment, "w<date><id>" task, "add<date>" quick add,
+ * "nodate" and "n<id>" the undated tasks at the bottom.
+ */
+@Stable
+class WeekDrag(list: LazyListState) : TaskDrag(list) {
+    override fun lineY() = spot()?.lineY
 
     fun spot(): DropSpot? {
         val dragged = task ?: return null
@@ -129,30 +191,22 @@ class WeekDrag(private val list: LazyListState) {
         }
     }
 
-    /** Finish: the new day and sort order, or null if nothing changes. */
-    fun drop(all: List<Task>): Pair<LocalDate?, Double>? {
+    /** Finish: the new day and that day's open tasks in their new order, or null if nothing changes. */
+    fun drop(all: List<Task>): Pair<LocalDate?, List<Long>>? {
         val t = task ?: return null
         val s = spot()
         task = null
         s ?: return null
-        val dayTasks = sortTasks(all.filter { it.parent_id == null && it.id != t.id && it.due_date == s.day?.toString() && (s.day != null || !it.done) })
-        val idx = s.beforeTask?.let { b -> dayTasks.indexOfFirst { it.id == b } }?.takeIf { it >= 0 } ?: dayTasks.size
-        val before = dayTasks.getOrNull(idx - 1)?.sort_order
-        val after = dayTasks.getOrNull(idx)?.sort_order
-        val order = when {
-            before == null && after == null -> t.sort_order
-            before == null -> after!! - 1.0
-            after == null -> before + 1.0
-            else -> (before + after) / 2.0
-        }
-        if (s.day?.toString() == t.due_date && order == t.sort_order) return null
+        val dayIds = sortTasks(all.filter { it.parent_id == null && !it.done && it.due_date == s.day?.toString() }).map { it.id }
+        val order = placed(dayIds, t.id, s.beforeTask)
+        if (s.day?.toString() == t.due_date && order == dayIds) return null
         return s.day to order
     }
 }
 
 /** Long press then drag; the row fades while its copy follows the finger. */
 @Composable
-fun Modifier.draggableTask(drag: WeekDrag, t: Task, key: String): Modifier {
+fun Modifier.draggableTask(drag: TaskDrag, t: Task, key: String): Modifier {
     val haptics = LocalHapticFeedback.current
     return this
         .alpha(if (drag.task?.id == t.id) 0.3f else 1f)
@@ -171,7 +225,7 @@ fun Modifier.draggableTask(drag: WeekDrag, t: Task, key: String): Modifier {
 
 /** The floating card and the line showing where it will land, plus scrolling near the edges. */
 @Composable
-fun BoxScope.DragOverlay(drag: WeekDrag, list: LazyListState) {
+fun BoxScope.DragOverlay(drag: TaskDrag, list: LazyListState) {
     val paper = LocalPaper.current
     val t = drag.task ?: return
     val density = LocalDensity.current
@@ -188,10 +242,10 @@ fun BoxScope.DragOverlay(drag: WeekDrag, list: LazyListState) {
             delay(16)
         }
     }
-    drag.spot()?.let { s ->
+    drag.lineY()?.let { lineY ->
         Box(
             Modifier
-                .offset { IntOffset(0, s.lineY.toInt() - 2) }
+                .offset { IntOffset(0, lineY.toInt() - 2) }
                 .padding(start = 18.dp, end = 10.dp)
                 .fillMaxWidth()
                 .height(3.dp)
