@@ -71,6 +71,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                 val token = Tudu.api.login(username.trim(), password)
                 // A different server or a fresh start: begin with a clean copy.
                 Tudu.store.clear()
+                Tudu.prepare.clear()
                 Tudu.calendar.clear()
                 Tudu.prefs.username = username.trim()
                 Tudu.prefs.token = token

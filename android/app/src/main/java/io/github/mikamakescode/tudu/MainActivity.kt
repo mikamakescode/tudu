@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarViewWeek
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.WbSunny
@@ -54,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.splitLines
 import io.github.mikamakescode.tudu.reminders.Reminders
@@ -70,6 +72,7 @@ import io.github.mikamakescode.tudu.ui.ProjectScreen
 import io.github.mikamakescode.tudu.ui.ProjectsScreen
 import io.github.mikamakescode.tudu.ui.PlantScreen
 import io.github.mikamakescode.tudu.ui.PlantsScreen
+import io.github.mikamakescode.tudu.ui.PrepareScreen
 import io.github.mikamakescode.tudu.ui.RowHandlers
 import io.github.mikamakescode.tudu.ui.SettingsScreen
 import io.github.mikamakescode.tudu.ui.TaskEditor
@@ -125,7 +128,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Tab { Inbox, Today, Week, Calendar, Projects, Plants }
+enum class Tab { Inbox, Today, Week, Calendar, Projects, Plants, Prepared }
 
 @Composable
 fun TuduApp(openTask: Long, onOpened: () -> Unit) {
@@ -213,6 +216,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                             Tab.Calendar -> Icons.Outlined.CalendarMonth
                             Tab.Projects -> Icons.Outlined.Folder
                             Tab.Plants -> Icons.Outlined.Eco
+                            Tab.Prepared -> Icons.Outlined.Shield
                         }
                         NavigationBarItem(
                             selected = tab == t && projectId == null && (plantId == null || t == Tab.Plants),
@@ -222,7 +226,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                                     if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
                                 }) { Icon(icon, null) }
                             },
-                            label = { Text(t.name, style = Type.label, maxLines = 1, softWrap = false) },
+                            label = { Text(t.name, style = Type.label.copy(fontSize = 11.sp, letterSpacing = 0.sp), maxLines = 1, softWrap = false) },
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = paper.onHl, selectedTextColor = paper.sideText,
                                 indicatorColor = paper.hl, unselectedIconColor = paper.sideMuted, unselectedTextColor = paper.sideMuted,
@@ -246,6 +250,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) })
                     tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
                     tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
+                    tab == Tab.Prepared -> PrepareScreen(status, data.outbox.size) { settings = true }
                 }
             }
         }

@@ -22,6 +22,7 @@
   import Calendar from './views/Calendar.svelte'
   import Plants from './views/Plants.svelte'
   import PlantView from './views/Plant.svelte'
+  import Prepare from './views/Prepare.svelte'
 
   const SYNC_MS = 30_000
 
@@ -75,6 +76,7 @@
     { key: 'calendar', href: '#/calendar', label: 'Calendar', icon: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z' },
     { key: 'projects', href: '#/projects', label: 'Projects', icon: 'M3 7h7l2 2h9v10H3z' },
     { key: 'plants', href: '#/plants', label: 'Plants', icon: 'M12 21v-9M12 12c0-4 3-7 8-7 0 5-3 8-8 7zM12 14c0-3-2.5-5.5-7-5.5 0 4 2.5 6.5 7 5.5zM7 21h10' },
+    { key: 'prepare', href: '#/prepare', label: 'Prepared', icon: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5' },
   ] as const
 
   const active = $derived(
@@ -160,6 +162,8 @@
         <Plants />
       {:else if router.route.name === 'plant'}
         {#key router.route.id}<PlantView id={router.route.id} />{/key}
+      {:else if router.route.name === 'prepare'}
+        <Prepare />
       {:else if router.route.name === 'settings'}
         <Settings />
       {:else if router.route.name === 'project'}

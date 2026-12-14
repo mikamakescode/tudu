@@ -37,6 +37,7 @@ object Tudu {
     lateinit var store: Store
     lateinit var calendar: CalendarRepo
     lateinit var plants: io.github.mikamakescode.tudu.data.PlantsRepo
+    lateinit var prepare: io.github.mikamakescode.tudu.data.PrepareRepo
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var pendingSync: Job? = null
     private var started = false
@@ -49,6 +50,7 @@ object Tudu {
         store = Store(File(context.filesDir, "tudu.json"), api)
         calendar = CalendarRepo(File(context.filesDir, "calendar.json"), api)
         plants = io.github.mikamakescode.tudu.data.PlantsRepo(api)
+        prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
     }
 
     val loggedIn get() = prefs.token.isNotEmpty()

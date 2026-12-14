@@ -87,7 +87,7 @@ data class ProjectsList(
         private const val DONE_SHOWN = 8
 
         fun of(data: Snapshot, chosenId: Long): ProjectsList {
-            val projects = data.projects.filter { !it.archived && it.kind != "plants" }
+            val projects = data.projects.filter { !it.archived && it.kind.isEmpty() }
             val chosen = projects.find { it.id == chosenId }
             val top = data.tasks.filter { it.parent_id == null }
             fun todo(p: Project) = top.filter { it.project_id == p.id && !it.done }

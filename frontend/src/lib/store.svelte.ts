@@ -31,7 +31,7 @@ class Store {
 
   /** Projects as listed under Projects: plant care lives under Plants instead. */
   get listProjects() {
-    return this.projects.filter((p) => p.kind !== 'plants')
+    return this.projects.filter((p) => !p.kind)
   }
 
   labelById(id: number): Label | undefined {
