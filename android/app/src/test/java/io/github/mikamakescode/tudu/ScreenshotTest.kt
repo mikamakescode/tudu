@@ -178,6 +178,8 @@ class ScreenshotTest {
         }
         compose.mainClock.advanceTimeBy(100)
         compose.onRoot().captureRoboImage("$dir/today-reorder.png")
+        // No server in tests: stay logged out so saving the order doesn't try to sync.
+        Tudu.prefs.token = ""
         compose.onRoot().performTouchInput { up() }
         compose.waitForIdle()
         val order = Tudu.store.data.value.tasks.associate { it.id to it.sort_order }
