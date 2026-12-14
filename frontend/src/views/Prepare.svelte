@@ -133,7 +133,7 @@
         {#each attention as it (it.id)}
           <li>
             <button class="link" onclick={() => { open = it.id; setTimeout(() => document.getElementById(`prep-${it.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })) }}>{it.title}</button>
-            <span class="tag {it.status}">{it.status === 'expired' ? 'Expired' : 'Expires'} {dateLabel(it.expires!)}</span>
+            <span class="due-tag {it.status}">{it.status === 'expired' ? 'Expired' : 'Expires'} {dateLabel(it.expires!)}</span>
           </li>
         {/each}
       </ul>
@@ -394,18 +394,20 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
-  .tag.expired,
+  .due-tag.expired,
   .chip.expired {
     color: var(--danger);
     background: var(--danger-soft);
   }
-  .tag.soon,
+  .due-tag.soon,
   .chip.soon {
     color: var(--prio-2);
     background: color-mix(in srgb, var(--prio-2) 15%, transparent);
   }
-  .tag {
+  .due-tag {
     font-size: 13px;
+    font-weight: 600;
+    font-style: normal;
     padding: 2px 8px;
     border-radius: 999px;
   }
