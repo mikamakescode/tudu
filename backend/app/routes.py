@@ -315,7 +315,7 @@ def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
         task.model_dump(
             include={
                 "title", "notes", "due_time", "duration_min", "priority", "project_id",
-                "sort_order", "recurrence", "recur_every", "user_id", "plant_id", "plant_care",
+                "sort_order", "recurrence", "recur_every", "user_id", "plant_id", "plant_care", "prep_item_id",
             }
         )
     )

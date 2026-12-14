@@ -153,6 +153,8 @@ class Task(TaskFields, table=True):
     # Care tasks made for a plant: which plant, and what kind of care (water, feed...).
     plant_id: int | None = Field(default=None, index=True)
     plant_care: str | None = Field(default=None, max_length=20)
+    # Reminders made for a Preparedness item: which item.
+    prep_item_id: int | None = Field(default=None, index=True)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -200,6 +202,7 @@ class TaskRead(TaskFields):
     label_ids: list[int] = []
     plant_id: int | None = None
     plant_care: str | None = None
+    prep_item_id: int | None = None
 
     @field_serializer(
         "remind_at", "done_at", "reminder_sent_at", "timer_started_at", "created_at", "updated_at"
@@ -396,6 +399,75 @@ class PlantRead(PlantFields):
 
 class PlanChoice(SQLModel):
     plan: str = Field(regex="^(best|good)$")
+
+
+# ---------- Preparedness ----------
+
+class PrepItem(SQLModel, table=True):
+    """One line of the home preparedness checklist: from the authorities' list (key set) or the person's own."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    # The checklist line it is (see prepare.py), or "" for the person's own item.
+    key: str = Field(default="", max_length=40)
+    section: str = Field(default="", max_length=20)
+    title: str = Field(default="", max_length=200)
+    have: bool = False
+    # How much there is, in the item's unit (litres, grams, kroner).
+    amount: float | None = None
+    # Best-before date of the stock: a reminder to swap it comes before then.
+    expires: date | None = None
+    # A repeating reminder to check it (charge the power bank...), every so many months. 0 = none.
+    check_months: int = 0
+    note: str = Field(default="", max_length=1000)
+    # "Doesn't apply to us": hidden from the checklist.
+    hidden: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class PrepHome(SQLModel, table=True):
+    """The person's household for Preparedness: how many, reminders, own numbers and plan."""
+
+    user_id: int = Field(foreign_key="user.id", primary_key=True)
+    people: int = 1
+    pets: int = 0
+    # Days before a best-before date that the swap reminder comes.
+    remind_days: int = 30
+    # Own numbers ([{"name":..,"number":..}]), the local P4 channel and the written plan.
+    contacts_json: str = ""
+    p4: str = Field(default="", max_length=100)
+    plan: str = Field(default="", max_length=4000)
+    project_id: int | None = None
+
+
+class PrepContact(SQLModel):
+    name: str = Field(default="", max_length=100)
+    number: str = Field(default="", max_length=100)
+
+
+class PrepHomeUpdate(SQLModel):
+    people: int | None = Field(default=None, ge=1, le=50)
+    pets: int | None = Field(default=None, ge=0, le=50)
+    remind_days: int | None = Field(default=None, ge=0, le=365)
+    contacts: list[PrepContact] | None = Field(default=None, max_length=50)
+    p4: str | None = Field(default=None, max_length=100)
+    plan: str | None = Field(default=None, max_length=4000)
+
+
+class PrepItemCreate(SQLModel):
+    section: str = Field(min_length=1, max_length=20)
+    title: str = Field(min_length=1, max_length=200)
+
+
+class PrepItemUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    have: bool | None = None
+    amount: float | None = Field(default=None, ge=0, le=10_000_000)
+    expires: date | None = None
+    check_months: int | None = Field(default=None, ge=0, le=60)
+    note: str | None = Field(default=None, max_length=1000)
+    hidden: bool | None = None
 
 
 # ---------- Push notifications ----------

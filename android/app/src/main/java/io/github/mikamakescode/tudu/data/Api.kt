@@ -128,6 +128,15 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun createLabel(name: String): Label =
         json.decodeFromString(call("POST", "/labels", buildJsonObject { put("name", name) }))
 
+    // ---------- Preparedness ----------
+
+    suspend fun prepare(): Prepare = json.decodeFromString(call("GET", "/prepare"))
+    suspend fun saveHousehold(fields: JsonObject): Prepare = json.decodeFromString(call("PATCH", "/prepare/household", fields))
+    suspend fun addPrepItem(section: String, title: String): Prepare =
+        json.decodeFromString(call("POST", "/prepare/items", buildJsonObject { put("section", section); put("title", title) }))
+    suspend fun updatePrepItem(id: Long, fields: JsonObject): Prepare = json.decodeFromString(call("PATCH", "/prepare/items/$id", fields))
+    suspend fun deletePrepItem(id: Long): Prepare = json.decodeFromString(call("DELETE", "/prepare/items/$id"))
+
     // ---------- Plants ----------
 
     suspend fun home(): Home = json.decodeFromString(call("GET", "/plants/home"))

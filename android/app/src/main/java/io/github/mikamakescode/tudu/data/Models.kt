@@ -31,6 +31,8 @@ data class Task(
     /** Care tasks made for a plant: which plant, and what kind of care (water, feed...). */
     val plant_id: Long? = null,
     val plant_care: String? = null,
+    /** Reminders made for a Preparedness item. */
+    val prep_item_id: Long? = null,
 )
 
 /** Seconds logged on a task, counting a timer that's running now. */
@@ -45,7 +47,7 @@ data class Project(
     val archived: Boolean = false,
     val task_count: Int = 0,
     val done_count: Int = 0,
-    /** "plants" for the project that holds plant care: shown under Plants, not Projects. */
+    /** "plants" or "prepare" for the projects behind Plants and Preparedness: not shown under Projects. */
     val kind: String = "",
 )
 

@@ -13,6 +13,9 @@ import type {
   Identified,
   Label,
   Plant,
+  Prepare,
+  PrepHousehold,
+  PrepItemInput,
   PlantInput,
   PlantLogEntry,
   Project,
@@ -116,6 +119,11 @@ export async function plantPhoto(id: number): Promise<string> {
 }
 
 export const api = {
+  prepare: () => request<Prepare>('GET', '/prepare'),
+  saveHousehold: (h: Partial<PrepHousehold>) => request<Prepare>('PATCH', '/prepare/household', h),
+  addPrepItem: (section: string, title: string) => request<Prepare>('POST', '/prepare/items', { section, title }),
+  updatePrepItem: (id: number, p: PrepItemInput) => request<Prepare>('PATCH', `/prepare/items/${id}`, p),
+  deletePrepItem: (id: number) => request<Prepare>('DELETE', `/prepare/items/${id}`),
   home: () => request<Home>('GET', '/plants/home'),
   petCheck: (name: string, species: string) =>
     request<{ pet_warning: PetWarning | null }>('POST', '/plants/pet-check', { name, species }),

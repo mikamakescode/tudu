@@ -201,6 +201,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         runCatching { Tudu.api.logout() }
                         Tudu.prefs.token = ""
                         Tudu.store.clear()
+                        Tudu.prepare.clear()
                         Tudu.calendar.clear()
                         SyncWork.cancelAll(context)
                         Reminders.reschedule(context, emptyList())

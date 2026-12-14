@@ -406,7 +406,7 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
     val paper = LocalPaper.current
     var showArchived by rememberSaveable { mutableStateOf(false) }
     // Plant care has its own tab.
-    val list = data.projects.filter { (showArchived || !it.archived) && it.kind != "plants" }.sortedBy { it.name.lowercase() }
+    val list = data.projects.filter { (showArchived || !it.archived) && it.kind.isEmpty() }.sortedBy { it.name.lowercase() }
     Page(status, data.outbox.size) {
         item("top") { TopButtons(onSettings = onSettings) }
         item("head") {

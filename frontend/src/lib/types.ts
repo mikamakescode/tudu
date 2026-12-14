@@ -46,6 +46,8 @@ export interface Task {
   /** Care tasks made for a plant: which plant, and what kind of care. */
   plant_id?: number | null
   plant_care?: string | null
+  /** Reminders made for a Preparedness item. */
+  prep_item_id?: number | null
 }
 
 export type TaskInput = Partial<
@@ -326,3 +328,60 @@ export interface Home {
   rooms: HomeRoom[]
   suggestions: Suggestion[]
 }
+
+// ---------- Preparedness ----------
+
+export interface PrepItem {
+  id: number
+  key: string
+  custom: boolean
+  title: string
+  detail: string
+  hint: string
+  page: number | null
+  unit: string
+  per_person: number | null
+  target: number | null
+  amount: number | null
+  have: boolean
+  expires: string | null
+  status: '' | 'soon' | 'expired'
+  check_months: number
+  note: string
+  hidden: boolean
+}
+
+export interface PrepSection {
+  key: string
+  title: string
+  icon: string
+  intro: string
+  applies: boolean
+  items: PrepItem[]
+}
+
+export interface PrepContact {
+  name: string
+  number: string
+}
+
+export interface PrepHousehold {
+  people: number
+  pets: number
+  remind_days: number
+  contacts: PrepContact[]
+  p4: string
+  plan: string
+}
+
+export interface Prepare {
+  intro: string
+  source: { title: string; publisher: string; year: number; isbn: string; links: { title: string; url: string }[] }
+  household: PrepHousehold
+  progress: { done: number; total: number }
+  sections: PrepSection[]
+  guide: { key: string; title: string; page: number; lines: string[] }[]
+  numbers: { name: string; number: string; note: string }[]
+}
+
+export type PrepItemInput = Partial<Pick<PrepItem, 'title' | 'have' | 'amount' | 'expires' | 'check_months' | 'note' | 'hidden'>>
