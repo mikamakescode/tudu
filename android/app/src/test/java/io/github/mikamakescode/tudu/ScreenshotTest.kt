@@ -178,7 +178,7 @@ class ScreenshotTest {
         }
         compose.mainClock.advanceTimeBy(100)
         compose.onRoot().captureRoboImage("$dir/today-reorder.png")
-        compose.onNodeWithText("Write the quarterly report").performTouchInput { up() }
+        compose.onRoot().performTouchInput { up() }
         compose.waitForIdle()
         val order = Tudu.store.data.value.tasks.associate { it.id to it.sort_order }
         org.junit.Assert.assertEquals(listOf(1.0, 2.0, 3.0), listOf(order[3L], order[1L], order[2L]))
