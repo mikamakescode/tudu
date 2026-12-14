@@ -4,7 +4,9 @@ import type {
   ApiKey,
   CalEvent,
   CalEventInput,
+  CalendarFeed,
   CalendarSettings,
+  CalendarShare,
   CalendarStatus,
   Care,
   Home,
@@ -177,4 +179,13 @@ export const api = {
     request<void>('POST', '/calendar/events/update', e),
   deleteEvent: (e: { href: string; etag: string; occurrence: string | null; only_this: boolean }) =>
     request<void>('POST', '/calendar/events/delete', e),
+  calendarPeople: () => request<{ id: number; username: string }[]>('GET', '/calendar/people'),
+  calendarShares: () => request<CalendarShare[]>('GET', '/calendar/shares'),
+  shareCalendar: (calendar_url: string, with_user_id: number) =>
+    request<CalendarShare>('POST', '/calendar/shares', { calendar_url, with_user_id }),
+  unshareCalendar: (id: number) => request<void>('DELETE', `/calendar/shares/${id}`),
+  removeSharedCalendar: (calendar_url: string) => request<void>('POST', '/calendar/shared/remove', { calendar_url }),
+  calendarFeeds: () => request<CalendarFeed[]>('GET', '/calendar/feeds'),
+  addCalendarFeed: (f: { url: string; name: string; color: string }) => request<CalendarFeed>('POST', '/calendar/feeds', f),
+  removeCalendarFeed: (id: number) => request<void>('DELETE', `/calendar/feeds/${id}`),
 }

@@ -1,12 +1,17 @@
 <script lang="ts">
   import { calendar, dayOf } from './calendar.svelte'
   import { addDays } from './dates'
-  import type { CalEventInput } from './types'
+  import { store } from './store.svelte'
+  import type { CalEventInput, Guest } from './types'
 
   let dialog: HTMLDialogElement | undefined = $state()
   const editing = $derived(calendar.editing)
   const event = $derived(editing && 'event' in editing ? editing.event : null)
   const readOnly = $derived(!!event && !event.writable)
+  /** New things can be a task or an appointment; tasks need no calendar. */
+  let kind = $state<'event' | 'task'>('event')
+  const isTask = $derived(!event && kind === 'task')
+  const canEvent = $derived(calendar.writable.length > 0)
 
   let title = $state('')
   let allDay = $state(false)
@@ -17,6 +22,14 @@
   let location = $state('')
   let description = $state('')
   let calendarUrl = $state('')
+  let guests = $state<Guest[]>([])
+  let guestInput = $state('')
+  let taskTime = $state('')
+  /** Someone else sent this invitation: only they can change who is invited. */
+  const theirInvite = $derived(
+    !!event?.organizer && !!calendar.email && event.organizer !== calendar.email,
+  )
+  const guestsLocked = $derived(readOnly || theirInvite)
   let scope = $state<'this' | 'all'>('this')
   let confirmDelete = $state(false)
   let saving = $state(false)
@@ -34,8 +47,11 @@
       error = ''
       confirmDelete = false
       scope = 'this'
+      guestInput = ''
+      taskTime = ''
       if ('event' in editing) {
         const e = editing.event
+        guests = (e.attendees ?? []).map((a) => ({ ...a }))
         title = e.title
         allDay = e.all_day
         location = e.location
@@ -53,6 +69,8 @@
           endTime = hm(new Date(e.end))
         }
       } else {
+        kind = editing.kind ?? (calendar.writable.length ? 'event' : 'task')
+        guests = []
         title = ''
         allDay = false
         location = ''
@@ -101,8 +119,36 @@
       location,
       description,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      attendees: guests.map((g) => g.email),
     }
   }
+
+  const EMAIL = /^[^@\s<>,;:"]+@[^@\s<>,;:"]+\.[^@\s<>,;:"]+$/
+
+  /** Add the typed address(es) to the guest list. Returns false when one isn't an email. */
+  function addGuest(): boolean {
+    const parts = guestInput.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean)
+    const bad = parts.filter((x) => !EMAIL.test(x))
+    if (bad.length) {
+      error = `"${bad[0]}" is not an email address.`
+      return false
+    }
+    for (const email of parts)
+      if (email !== calendar.email && !guests.some((g) => g.email === email))
+        guests = [...guests, { email, name: '', answer: 'waiting' }]
+    guestInput = ''
+    error = ''
+    return true
+  }
+
+  function guestKey(e: KeyboardEvent) {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault()
+      addGuest()
+    }
+  }
+
+  const ANSWER: Record<Guest['answer'], string> = { yes: 'going', no: 'not going', maybe: 'maybe', waiting: 'not answered' }
 
   function close() {
     calendar.editing = null
@@ -111,6 +157,20 @@
   async function save(e: SubmitEvent) {
     e.preventDefault()
     if (readOnly || !title.trim()) return
+    if (isTask) {
+      saving = true
+      const ok = await store.addTask({
+        title: title.trim(),
+        due_date: startDate,
+        due_time: taskTime || null,
+        notes: description,
+      })
+      saving = false
+      if (ok) close()
+      else error = store.error || 'The task could not be saved.'
+      return
+    }
+    if (guestInput.trim() && !addGuest()) return
     if (!allDay && `${endDate}T${endTime}` <= `${startDate}T${startTime}`) {
       error = 'The appointment must end after it starts.'
       return
@@ -141,12 +201,45 @@
 <dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()}>
   {#if editing}
     <form onsubmit={save}>
-      <p class="kicker" style:--cal={calendar.writable.find((c) => c.url === calendarUrl)?.color ?? event?.color}>
-        {event ? (calendar.writable.find((c) => c.url === calendarUrl)?.name ?? event.calendar) : 'New appointment'}
-        {#if readOnly}<span class="ro">· read-only calendar</span>{/if}
-      </p>
-      <input class="title" bind:value={title} aria-label="Title" placeholder="What's happening?" maxlength="500" required disabled={readOnly} />
+      {#if !event}
+        <div class="seg" role="group" aria-label="Add a">
+          <button type="button" aria-pressed={kind === 'task'} onclick={() => (kind = 'task')}>Task</button>
+          <button
+            type="button"
+            aria-pressed={kind === 'event'}
+            disabled={!canEvent}
+            title={canEvent ? '' : 'Connect your own calendar in Settings to add appointments'}
+            onclick={() => (kind = 'event')}>Appointment</button
+          >
+        </div>
+      {/if}
+      {#if !isTask}
+        <p class="kicker" style:--cal={calendar.writable.find((c) => c.url === calendarUrl)?.color ?? event?.color}>
+          {event ? (calendar.writable.find((c) => c.url === calendarUrl)?.name ?? event.calendar) : 'New appointment'}
+          {#if event?.owner}<span class="ro">· shared by {event.owner}</span>
+          {:else if event?.source === 'subscribed'}<span class="ro">· subscribed</span>
+          {:else if readOnly}<span class="ro">· read-only calendar</span>{/if}
+        </p>
+      {/if}
+      <input
+        class="title"
+        bind:value={title}
+        aria-label="Title"
+        placeholder={isTask ? 'What needs doing?' : "What's happening?"}
+        maxlength="500"
+        required
+        disabled={readOnly}
+      />
 
+      {#if isTask}
+        <div class="row">
+          <label class="field"><span class="label">Day</span>
+            <input type="date" bind:value={startDate} required /></label>
+          <label class="field"><span class="label">Time (optional)</span>
+            <input type="time" bind:value={taskTime} /></label>
+        </div>
+        <textarea bind:value={description} rows="3" placeholder="Notes"></textarea>
+      {:else}
       <label class="check">
         <input type="checkbox" bind:checked={allDay} disabled={readOnly} /> All day
       </label>
@@ -170,6 +263,50 @@
 
       <input bind:value={location} placeholder="Location" aria-label="Location" maxlength="1000" disabled={readOnly} />
       <textarea bind:value={description} rows="3" placeholder="Notes" disabled={readOnly}></textarea>
+
+      {#if !guestsLocked || guests.length}
+        <div class="field">
+          <span class="label">Guests</span>
+          {#if theirInvite}
+            <span class="hint">Invited by {event?.organizer}. Only they can change who is invited.</span>
+          {/if}
+          {#if guests.length}
+            <ul class="guests">
+              {#each guests as g (g.email)}
+                <li class="guest" data-answer={g.answer}>
+                  <span class="who">{g.name || g.email}</span>
+                  <span class="ans">{ANSWER[g.answer]}</span>
+                  {#if !guestsLocked}
+                    <button type="button" class="ghost x" aria-label="Don't invite {g.email}" onclick={() => (guests = guests.filter((x) => x.email !== g.email))}>×</button>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+          {#if !guestsLocked}
+            <div class="row">
+              <input
+                class="grow"
+                type="email"
+                multiple
+                bind:value={guestInput}
+                onkeydown={guestKey}
+                list="known-guests"
+                placeholder="Invite by email"
+                aria-label="Invite by email"
+                autocomplete="email"
+              />
+              <button type="button" class="ghost small" onclick={addGuest} disabled={!guestInput.trim()}>Invite</button>
+            </div>
+            <datalist id="known-guests">
+              {#each calendar.knownGuests as a (a)}<option value={a}></option>{/each}
+            </datalist>
+            {#if guests.some((g) => !event?.attendees?.some((a) => a.email === g.email))}
+              <span class="hint">Nextcloud emails each new guest an invitation when you save.</span>
+            {/if}
+          {/if}
+        </div>
+      {/if}
 
       {#if !readOnly && calendar.writable.length > 1}
         <label class="field">
@@ -199,6 +336,8 @@
             <label class="check"><input type="radio" bind:group={scope} value="all" /> all repeats</label>
           </div>
         </fieldset>
+      {/if}
+
       {/if}
 
       {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -313,6 +452,72 @@
     background: var(--danger-soft);
     color: var(--danger);
     font-size: 14px;
+  }
+  .seg {
+    display: inline-flex;
+    align-self: flex-start;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 6px 16px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .seg button + button {
+    border-left: 1px solid var(--border);
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .guests {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .guest {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    padding: 4px 4px 4px 10px;
+    border-radius: var(--radius);
+    background: var(--surface-2, color-mix(in srgb, var(--text) 5%, transparent));
+  }
+  .who {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ans {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .guest[data-answer='yes'] .ans {
+    color: var(--ok, #3a7d44);
+    font-weight: 600;
+  }
+  .guest[data-answer='no'] .ans {
+    color: var(--danger);
+  }
+  .x {
+    padding: 0 8px;
+    font-size: 16px;
+    line-height: 1.4;
   }
   .actions {
     display: flex;

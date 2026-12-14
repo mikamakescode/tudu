@@ -22,7 +22,8 @@
   } = $props()
 
   const t = $derived(today())
-  const canAdd = $derived(calendar.writable.length > 0)
+  // A task can always be added; the editor offers an appointment when there's a calendar to put it in.
+  const canAdd = true
   const weeks = $derived(Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7)))
 
   function label(d: string): string {
@@ -78,8 +79,8 @@
             <button
               type="button"
               class="add"
-              aria-label="Add appointment on {weekdayName(d, 'long')} {label(d)}"
-              title="Add appointment"
+              aria-label="Add a task or appointment on {weekdayName(d, 'long')} {label(d)}"
+              title="Add a task or appointment"
               onclick={(e) => {
                 e.stopPropagation()
                 calendar.editing = { day: d }

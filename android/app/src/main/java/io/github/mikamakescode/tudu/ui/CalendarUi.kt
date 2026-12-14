@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -63,7 +64,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +76,7 @@ import io.github.mikamakescode.tudu.data.CalEvent
 import io.github.mikamakescode.tudu.data.CalendarState
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.EventInput
+import io.github.mikamakescode.tudu.data.Guest
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
 import kotlinx.coroutines.launch
@@ -87,7 +91,8 @@ import java.util.Locale
 /** What the appointment editor has open: an appointment, or a new one on a day. */
 sealed interface EventEdit {
     data class Existing(val event: CalEvent) : EventEdit
-    data class New(val day: LocalDate) : EventEdit
+    /** Something new on a day: an appointment, or a task when [task] is set. */
+    data class New(val day: LocalDate, val task: Boolean = false) : EventEdit
 }
 
 fun eventTime(e: CalEvent, day: LocalDate? = null): String {
@@ -165,6 +170,7 @@ fun CalendarScreen(
     h: RowHandlers,
     onEvent: (EventEdit) -> Unit,
     onSettings: () -> Unit,
+    onQuickAdd: (String, LocalDate) -> Unit = { _, _ -> },
 ) {
     val paper = LocalPaper.current
     val today = Dates.today()
@@ -211,8 +217,7 @@ fun CalendarScreen(
                         style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text,
                     )
                     if (cal.checked) Text(
-                        "Your Nextcloud calendar is connected on the TUDU server, in its .env file. " +
-                            "The steps are under \"Connect your Nextcloud calendar\" in TUDU's README on GitHub. " +
+                        "Connect your Nextcloud calendar, or subscribe to a calendar address, under Settings in TUDU on the web. " +
                             "Once it's set up there, it shows here by itself.",
                         style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp),
                     )
@@ -225,7 +230,7 @@ fun CalendarScreen(
                 PaperButton("Month", selected = !agenda) { agenda = false }
                 PaperButton("Agenda", selected = agenda) { agenda = true }
                 Spacer(Modifier.weight(1f))
-                if (cal.writable.isNotEmpty()) PaperButton("New", icon = Icons.Outlined.Add) { onEvent(EventEdit.New(day)) }
+                PaperButton("New", icon = Icons.Outlined.Add) { onEvent(EventEdit.New(day)) }
             }
         }
         if (agenda) {
@@ -264,9 +269,8 @@ fun CalendarScreen(
         item("dayhead") {
             Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${Dates.dayName(day)}, ${Dates.monthDay(day)}", style = Type.heading, color = paper.text, modifier = Modifier.weight(1f))
-                if (cal.writable.isNotEmpty()) {
-                    IconButton(onClick = { onEvent(EventEdit.New(day)) }) { Icon(Icons.Outlined.Add, "New appointment", tint = paper.pen) }
-                }
+                // A task can always be added; the sheet offers an appointment when there's a calendar for it.
+                IconButton(onClick = { onEvent(EventEdit.New(day)) }) { Icon(Icons.Outlined.Add, "Add a task or appointment", tint = paper.pen) }
             }
         }
         if (dayEvents.isEmpty() && dayTasks.isEmpty()) {
@@ -277,6 +281,7 @@ fun CalendarScreen(
             item("tasks") { SectionHead("Tasks") }
             taskItems(dayTasks, data, h, keyPrefix = "t")
         }
+        item("add$day") { QuickAdd("Add a task for ${Dates.dayName(day)}") { onQuickAdd(it, day) } }
     }
 }
 
@@ -349,6 +354,8 @@ private fun MonthGrid(
 
 // ---------- Appointment editor ----------
 
+private val EMAIL = Regex("^[^@\\s<>,;:\"]+@[^@\\s<>,;:\"]+\\.[^@\\s<>,;:\"]+$")
+
 @Composable
 private fun EvField(label: String, content: @Composable () -> Unit) {
     Column(Modifier.padding(top = 14.dp)) {
@@ -365,12 +372,26 @@ private fun SmallChip(text: String, selected: Boolean = false, onClick: () -> Un
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventEditor(edit: EventEdit, cal: CalendarState, onDismiss: () -> Unit) {
+fun EventEditor(
+    edit: EventEdit,
+    cal: CalendarState,
+    onAddTask: (title: String, day: LocalDate, time: LocalTime?, notes: String) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val existing = (edit as? EventEdit.Existing)?.event
     val readOnly = existing != null && !existing.writable
+    // New things can be a task or an appointment; appointments need a calendar of one's own.
+    var asTask by remember { mutableStateOf(existing == null && ((edit as EventEdit.New).task || cal.writable.isEmpty())) }
+    var taskTime by remember { mutableStateOf<LocalTime?>(null) }
+    var guests by remember { mutableStateOf(existing?.attendees ?: emptyList()) }
+    var guestText by remember { mutableStateOf("") }
+    // Someone else sent this invitation: only they can change who is invited.
+    val theirInvite = existing != null && existing.organizer.isNotBlank() && cal.status.email.isNotBlank() &&
+        !existing.organizer.equals(cal.status.email, ignoreCase = true)
+    val guestsLocked = readOnly || theirInvite
 
     val startInit = existing?.startLocal ?: (edit as EventEdit.New).day.atTime(
         LocalTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0).let { if (it.hour == 0) LocalTime.of(9, 0) else it },
@@ -398,7 +419,20 @@ fun EventEditor(edit: EventEdit, cal: CalendarState, onDismiss: () -> Unit) {
         allDay = allDay,
         location = location.trim(),
         description = notes,
+        attendees = guests.map { it.email },
     )
+
+    /** Add the typed address(es). Returns false when one isn't an email. */
+    fun addGuest(): Boolean {
+        val parts = guestText.split(Regex("[\\s,;]+")).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val bad = parts.firstOrNull { !EMAIL.matches(it) }
+        if (bad != null) { error = "\"$bad\" is not an email address."; return false }
+        parts.filter { p -> p != cal.status.email.lowercase() && guests.none { it.email == p } }
+            .forEach { guests = guests + Guest(it) }
+        guestText = ""
+        error = null
+        return true
+    }
 
     fun run(block: suspend () -> String?) {
         busy = true
@@ -412,6 +446,12 @@ fun EventEditor(edit: EventEdit, cal: CalendarState, onDismiss: () -> Unit) {
 
     fun save() {
         if (title.isBlank()) { error = "Give it a title."; return }
+        if (asTask) {
+            onAddTask(title.trim(), startDate, taskTime, notes)
+            onDismiss()
+            return
+        }
+        if (guestText.isNotBlank() && !addGuest()) return
         if (!allDay && !endDate.atTime(endTime).isAfter(startDate.atTime(startTime))) { error = "The appointment must end after it starts."; return }
         run {
             if (existing != null) Tudu.calendar.update(existing, input(), existing.recurring && onlyThis, calendarUrl)
@@ -424,6 +464,12 @@ fun EventEditor(edit: EventEdit, cal: CalendarState, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().navigationBarsPadding()
                 .padding(horizontal = 20.dp).padding(bottom = 24.dp),
         ) {
+            if (existing == null) {
+                Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallChip("Task", asTask) { asTask = true }
+                    if (cal.writable.isNotEmpty()) SmallChip("Appointment", !asTask) { asTask = false }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(
                     value = title,
@@ -433,11 +479,38 @@ fun EventEditor(edit: EventEdit, cal: CalendarState, onDismiss: () -> Unit) {
                     cursorBrush = SolidColor(paper.pen),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.weight(1f),
-                    decorationBox = { inner -> Box { if (title.isEmpty()) Text("New appointment", style = Type.heading, color = paper.muted); inner() } },
+                    decorationBox = { inner -> Box { if (title.isEmpty()) Text(if (asTask) "New task" else "New appointment", style = Type.heading, color = paper.muted); inner() } },
                 )
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close", tint = paper.muted) }
             }
-            if (readOnly) Text("This calendar can't be changed from TUDU.", style = Type.small, color = paper.muted)
+            if (asTask) {
+                EvField("Day") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallChip(Dates.relative(startDate)) { pickDate(context, startDate) { startDate = it } }
+                        SmallChip(taskTime?.let { Dates.time(it.toString().take(5))!! } ?: "No time") {
+                            pickTime(context, taskTime ?: LocalTime.of(9, 0)) { taskTime = it }
+                        }
+                        if (taskTime != null) SmallChip("Clear time") { taskTime = null }
+                    }
+                }
+                EvField("Notes") {
+                    BasicTextField(
+                        value = notes, onValueChange = { notes = it },
+                        textStyle = Type.body.copy(color = paper.text), cursorBrush = SolidColor(paper.pen),
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(12.dp).height(80.dp),
+                    )
+                }
+                if (error != null) Text(error!!, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 12.dp))
+                HorizontalDivider(Modifier.padding(top = 20.dp), color = paper.border)
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = ::save) { Text("Add task", style = Type.label, color = paper.text) }
+                }
+                return@Column
+            }
+            if (existing != null && existing.owner.isNotBlank()) Text("Shared by ${existing.owner}. Read only.", style = Type.small, color = paper.muted)
+            else if (existing?.source == "subscribed") Text("From a subscribed calendar. Read only.", style = Type.small, color = paper.muted)
+            else if (readOnly) Text("This calendar can't be changed from TUDU.", style = Type.small, color = paper.muted)
 
             if (!readOnly && cal.writable.size > 1) {
                 EvField("Calendar") {
@@ -508,6 +581,50 @@ fun EventEditor(edit: EventEdit, cal: CalendarState, onDismiss: () -> Unit) {
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(12.dp).height(80.dp),
                 )
+            }
+            if (!guestsLocked || guests.isNotEmpty()) {
+                EvField("Guests") {
+                    if (theirInvite) Text("Invited by ${existing?.organizer}. Only they can change who is invited.", style = Type.small, color = paper.muted)
+                    guests.forEach { g ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(8.dp)).background(paper.surface2)
+                                .padding(start = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(g.name.ifBlank { g.email }, style = Type.body, color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
+                            Text(
+                                when (g.answer) { "yes" -> "going"; "no" -> "not going"; "maybe" -> "maybe"; else -> "not answered" },
+                                style = Type.small,
+                                color = when (g.answer) { "yes" -> paper.accent; "no" -> paper.danger; else -> paper.muted },
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                            if (!guestsLocked) IconButton(onClick = { guests = guests.filter { it.email != g.email } }) {
+                                Icon(Icons.Outlined.Close, "Don't invite ${g.email}", tint = paper.muted, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                    if (!guestsLocked) {
+                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            BasicTextField(
+                                value = guestText, onValueChange = { guestText = it }, singleLine = true,
+                                textStyle = Type.body.copy(color = paper.text), cursorBrush = SolidColor(paper.pen),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { addGuest() }),
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(12.dp),
+                                decorationBox = { inner -> Box { if (guestText.isEmpty()) Text("Invite by email", style = Type.body, color = paper.muted); inner() } },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            SmallChip("Invite") { addGuest() }
+                        }
+                        val typed = guestText.trim().lowercase()
+                        val ideas = if (typed.length < 1) emptyList() else cal.knownGuests.filter { it.contains(typed) && guests.none { g -> g.email == it } && it != typed }.take(3)
+                        if (ideas.isNotEmpty()) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ideas.forEach { a -> SmallChip(a) { guestText = a; addGuest() } }
+                        }
+                        if (guests.any { g -> existing?.attendees?.none { it.email == g.email } != false })
+                            Text("Nextcloud emails each new guest an invitation when you save.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
             }
             if (existing?.recurring == true && !readOnly) {
                 EvField("This appointment repeats") {

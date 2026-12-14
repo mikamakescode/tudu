@@ -79,6 +79,7 @@ import io.github.mikamakescode.tudu.ui.Type
 import io.github.mikamakescode.tudu.ui.WeekScreen
 import io.github.mikamakescode.tudu.ui.parseColor
 import io.github.mikamakescode.tudu.ui.leather
+import io.github.mikamakescode.tudu.ui.jsonOf
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -242,7 +243,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Inbox -> InboxScreen(data, status, actions, h) { settings = true }
                     tab == Tab.Week -> WeekScreen(data, status, actions, h, onEvent) { settings = true }
-                    tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent) { settings = true }
+                    tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) })
                     tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
                     tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
                 }
@@ -262,7 +263,19 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
             onDismiss = { editing = null },
         )
     }
-    eventEdit?.let { e -> EventEditor(e, cal) { eventEdit = null } }
+    eventEdit?.let { e ->
+        EventEditor(
+            e, cal,
+            onAddTask = { title, day, time, notes ->
+                actions.add(buildMap {
+                    put("title", jsonOf(title))
+                    put("due_date", jsonOf(day))
+                    time?.let { put("due_time", jsonOf(it.toString().take(5))) }
+                    if (notes.isNotBlank()) put("notes", jsonOf(notes))
+                })
+            },
+        ) { eventEdit = null }
+    }
     dating?.let { id ->
         val t = data.tasks.find { it.id == id }
         if (t == null) dating = null

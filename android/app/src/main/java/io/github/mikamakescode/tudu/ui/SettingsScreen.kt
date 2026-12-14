@@ -149,7 +149,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
             val remind by Tudu.prefs.eventRemind.collectAsState()
             Group("Calendar") {
                 if (!cal.status.configured) {
-                    Text("No calendar is connected yet. Connect your Nextcloud calendar under Settings in TUDU on the web.", style = Type.body, color = paper.text)
+                    Text("No calendar is connected yet. Connect your Nextcloud calendar, or subscribe to a calendar, under Settings in TUDU on the web.", style = Type.body, color = paper.text)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Show appointments in Today and Week", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
@@ -161,11 +161,15 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(c.color)))
                             Spacer(Modifier.width(10.dp))
-                            Text(c.name, style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                            Text(c.label, style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
                             Checkbox(checked = c.url !in hidden, onCheckedChange = { Tudu.prefs.setHidden(c.url, !it) },
                                 colors = CheckboxDefaults.colors(checkedColor = paper.accent, checkmarkColor = paper.onAccent))
                         }
                     }
+                    Text(
+                        "Sharing your calendars with other people, and subscribing to calendar addresses, is under Settings in TUDU on the web.",
+                        style = Type.small, color = paper.muted,
+                    )
                     Text("Remind me before appointments", style = Type.label, color = paper.text)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(-1 to "Never", 0 to "At the start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 hour").forEach { (m, label) ->

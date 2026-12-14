@@ -352,8 +352,8 @@ async def list_calendar_events(session: Session, user: User, args: dict[str, Any
     if end < start or end - start > timedelta(days=372):
         raise ToolError("Pick a range of at most a year")
     events = await cal.events(start, end)
-    keep = ("title", "start", "end", "all_day", "location", "description", "calendar")
-    return [{k: e[k] for k in keep if e.get(k) not in (None, "")} for e in events]
+    keep = ("title", "start", "end", "all_day", "location", "description", "calendar", "attendees")
+    return [{k: e[k] for k in keep if e.get(k) not in (None, "", [])} for e in events]
 
 
 @tool(
@@ -369,6 +369,10 @@ async def list_calendar_events(session: Session, user: User, args: dict[str, Any
         "location": {"type": "string"},
         "description": {"type": "string"},
         "calendar": {"type": "string", "description": "Calendar name (default: the first one that can be written to)"},
+        "invite": {
+            "type": "array", "items": {"type": "string"},
+            "description": "Email addresses to invite; the calendar server emails them the invitation",
+        },
     },
     ["title", "start", "end"],
 )
@@ -384,8 +388,12 @@ async def create_calendar_event(session: Session, user: User, args: dict[str, An
     data = EventInput(
         title=args["title"], start=args["start"], end=args["end"], all_day=bool(args.get("all_day", False)),
         location=args.get("location", ""), description=args.get("description", ""), timezone=args.get("timezone"),
+        attendees=list(args.get("invite") or []) or None,
     )
-    await cal.create(target.url, data)
+    try:
+        await cal.create(target.url, data)
+    except CalendarError as e:
+        raise ToolError(str(e))
     return {"created": True, "calendar": target.name, "title": data.title, "start": data.start, "end": data.end}
 
 

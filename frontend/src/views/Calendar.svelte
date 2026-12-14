@@ -90,23 +90,28 @@
   const thisLabel = $derived(view === 'year' ? 'This year' : view === 'month' ? 'This month' : 'This week')
   const unit = $derived(view === 'year' ? 'year' : view === 'month' ? 'month' : 'week')
 
-  const canAdd = $derived(calendar.writable.length > 0)
+  // Tasks can always be added; appointments need a calendar of one's own.
+  const canAdd = true
   const newDay = $derived(view === 'week' ? (period.days.includes(t) ? t : period.start) : selected)
 </script>
 
 {#snippet dayBlock(d: string)}
   {@const list = calendar.eventsOn(d)}
+  {@const tasks = store.top.filter((x) => x.due_date === d)}
   <section class="day" class:today={d === t} class:past={d < t}>
     <h2>
       <span class="wd">{weekdayName(d, 'long')}</span>
       <span class="date">{shortDate(d)}</span>
       {#if canAdd}
-        <button class="ghost small add" aria-label="Add appointment on {weekdayName(d, 'long')}" onclick={() => (calendar.editing = { day: d })}>+</button>
+        <button class="ghost small add" aria-label="Add a task or appointment on {weekdayName(d, 'long')}" title="Add a task or appointment" onclick={() => (calendar.editing = { day: d })}>+</button>
       {/if}
     </h2>
     {#if list.length}
       <EventList events={list} day={d} />
-    {:else}
+    {/if}
+    {#if tasks.length}
+      <TaskList {tasks} showDate={false} />
+    {:else if !list.length}
       <p class="free">{calendar.loading && !(d in calendar.byDay) ? 'Loading…' : 'Free'}</p>
     {/if}
   </section>
@@ -120,8 +125,8 @@
     <div class="picked-head">
       <h2><span class="mark">{weekdayName(d, 'long')}</span></h2>
       <span class="hand">{d === t ? 'Today, ' : ''}{shortDate(d)}</span>
-      {#if canAdd}
-        <button class="ghost small add" onclick={() => (calendar.editing = { day: d })}>+ Appointment</button>
+      {#if calendar.writable.length}
+        <button class="ghost small add" onclick={() => (calendar.editing = { day: d, kind: 'event' })}>+ Appointment</button>
       {/if}
     </div>
     {#if list.length}
@@ -147,7 +152,9 @@
     <button class="ghost small" onclick={() => { picked = null; go(link(view)) }}>{thisLabel}</button>
     <button class="ghost small" aria-label="Next {unit}" onclick={() => step(1)}>›</button>
     {#if canAdd}
-      <button class="primary small" onclick={() => (calendar.editing = { day: newDay })}>New appointment</button>
+      <button class="primary small" onclick={() => (calendar.editing = { day: newDay })}>
+        {calendar.writable.length ? 'New…' : 'New task'}
+      </button>
     {/if}
   </div>
 </header>
@@ -156,9 +163,9 @@
   <section class="setup">
     <h2>Connect your Nextcloud calendar</h2>
     <p>
-      Your calendar isn't connected yet. Whoever runs your TUDU server adds three lines to its <code>.env</code>
-      file: the Nextcloud address, your user name, and an app password made under Nextcloud's
-      <em>Personal settings → Security</em>. The README has the steps.
+      Your calendar isn't connected yet. In <a href="#/settings">Settings</a>, under Calendar, connect your
+      Nextcloud calendar with an app password made under Nextcloud's <em>Personal settings → Security</em>, or
+      subscribe to a calendar address.
     </p>
   </section>
 {:else}
@@ -183,7 +190,7 @@
         {@const on = calendar.isShown(c.url)}
         <li>
           <button class="cal" class:off={!on} aria-pressed={on} title={on ? `Hide ${c.name}` : `Show ${c.name}`} onclick={() => calendar.toggle(c.url)}>
-            <span class="dot" style:--c={c.color}></span>{c.name}
+            <span class="dot" style:--c={c.color}></span>{c.name}{#if c.owner}<span class="by">· {c.owner}</span>{/if}
           </button>
         </li>
       {/each}
@@ -261,6 +268,10 @@
     border-radius: 50%;
     background: var(--c);
     border: 2px solid var(--c);
+  }
+  .by {
+    color: var(--muted);
+    margin-left: 2px;
   }
   .off .dot {
     background: transparent;
