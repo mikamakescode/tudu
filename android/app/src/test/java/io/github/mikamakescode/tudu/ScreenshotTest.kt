@@ -24,10 +24,13 @@ import io.github.mikamakescode.tudu.data.CalendarInfo
 import io.github.mikamakescode.tudu.data.CalendarState
 import io.github.mikamakescode.tudu.data.CalendarStatus
 import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Guest
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.ThemeMode
+import io.github.mikamakescode.tudu.ui.EventEdit
+import io.github.mikamakescode.tudu.ui.EventEditor
 import io.github.mikamakescode.tudu.ui.LoginScreen
 import io.github.mikamakescode.tudu.ui.TuduTheme
 import org.junit.Before
@@ -86,18 +89,25 @@ class ScreenshotTest {
             ),
         )
         fun at(d: java.time.LocalDate, h: Int, m: Int = 0) = CalEvent.withOffset(d, java.time.LocalTime.of(h, m))
-        val cals = listOf(CalendarInfo("Personal", "p", "#0082c9"), CalendarInfo("Family", "f", "#c0392b"))
-        fun ev(id: String, title: String, start: String, end: String, cal: Int = 0, allDay: Boolean = false, loc: String = "") =
+        val cals = listOf(
+            CalendarInfo("Personal", "p", "#0082c9"), CalendarInfo("Family", "f", "#c0392b"),
+            CalendarInfo("Work", "w", "#8e6c8a", writable = false, source = "shared", owner = "sam"),
+        )
+        val guests = listOf(Guest("ida@example.com", "Ida", "yes"), Guest("ole@example.com", answer = "waiting"))
+        fun ev(id: String, title: String, start: String, end: String, cal: Int = 0, allDay: Boolean = false, loc: String = "", people: List<Guest> = emptyList()) =
             CalEvent(id = id, href = id, title = title, start = start, end = end, all_day = allDay, location = loc,
-                calendar = cals[cal].name, calendar_url = cals[cal].url, color = cals[cal].color)
+                calendar = cals[cal].name, calendar_url = cals[cal].url, color = cals[cal].color,
+                writable = cals[cal].writable, source = cals[cal].source, owner = cals[cal].owner,
+                organizer = if (people.isEmpty()) "" else "me@example.com", attendees = people)
         Tudu.calendar.seed(
             CalendarState(
-                status = CalendarStatus(configured = true, calendars = cals),
+                status = CalendarStatus(configured = true, email = "me@example.com", calendars = cals),
                 checked = true,
                 from = today.minusWeeks(4), to = today.plusWeeks(8),
                 events = listOf(
                     ev("1", "Team stand-up", at(today, 9), at(today, 9, 30), loc = "Video call"),
-                    ev("2", "Lunch with Ida", at(today, 12), at(today, 13), cal = 1, loc = "Café Europa"),
+                    ev("2", "Lunch with Ida", at(today, 12), at(today, 13), cal = 1, loc = "Café Europa", people = guests),
+                    ev("7", "Sam: client visit", at(today, 15), at(today, 16), cal = 2),
                     ev("3", "Mum's birthday", "${today.plusDays(2)}", "${today.plusDays(3)}", cal = 1, allDay = true),
                     ev("4", "Dentist", at(today.plusDays(3), 14, 30), at(today.plusDays(3), 15, 15)),
                     ev("5", "Climbing", at(today.plusDays(1), 18), at(today.plusDays(1), 20)),
@@ -162,10 +172,26 @@ class ScreenshotTest {
     @Test fun morningSummaryText() {
         val list = io.github.mikamakescode.tudu.widget.TodayList.of(Tudu.store.data.value, Tudu.calendar.state.value, true, emptySet())
         val (title, lines) = io.github.mikamakescode.tudu.reminders.Morning.content(list)
-        org.junit.Assert.assertEquals(Dates.dayName(Dates.today()) + ": 2 appointments and 4 tasks", title)
-        org.junit.Assert.assertEquals(6, lines.size)
+        org.junit.Assert.assertEquals(Dates.dayName(Dates.today()) + ": 3 appointments and 4 tasks", title)
+        org.junit.Assert.assertEquals(7, lines.size)
         java.io.File("$dir/morning-summary.txt").apply { parentFile?.mkdirs() }.writeText((listOf(title) + lines).joinToString("\n"))
     }
+
+    private fun sheet(name: String, edit: EventEdit) {
+        Tudu.prefs.setTheme(ThemeMode.Light)
+        compose.setContent {
+            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+                EventEditor(edit, Tudu.calendar.state.value, onAddTask = { _, _, _, _ -> }) {}
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("$dir/$name.png")
+    }
+
+    @Test fun eventGuests() = sheet("event-guests", EventEdit.Existing(Tudu.calendar.state.value.events.first { it.id == "2" }))
+    @Test fun eventShared() = sheet("event-shared", EventEdit.Existing(Tudu.calendar.state.value.events.first { it.id == "7" }))
+    @Test fun newTask() = sheet("new-task", EventEdit.New(Dates.today(), task = true))
+    @Test fun newChoice() = sheet("new-appointment", EventEdit.New(Dates.today()))
 
     @Test fun login() {
         compose.setContent {

@@ -9,6 +9,7 @@ meantime is never silently overwritten.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 import uuid
 from dataclasses import dataclass
@@ -25,6 +26,7 @@ NS = {
     "d": "DAV:",
     "c": "urn:ietf:params:xml:ns:caldav",
     "a": "http://apple.com/ns/ical/",
+    "cs": "http://calendarserver.org/ns/",
 }
 
 PROPFIND_PRINCIPAL = """<?xml version="1.0" encoding="utf-8"?>
@@ -32,13 +34,14 @@ PROPFIND_PRINCIPAL = """<?xml version="1.0" encoding="utf-8"?>
 
 PROPFIND_HOME = """<?xml version="1.0" encoding="utf-8"?>
 <d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
-  <d:prop><c:calendar-home-set/></d:prop>
+  <d:prop><c:calendar-home-set/><c:calendar-user-address-set/><d:displayname/></d:prop>
 </d:propfind>"""
 
 PROPFIND_CALENDARS = """<?xml version="1.0" encoding="utf-8"?>
-<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">
+<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/" xmlns:cs="http://calendarserver.org/ns/">
   <d:prop>
     <d:resourcetype/>
+    <cs:source/>
     <d:displayname/>
     <a:calendar-color/>
     <c:supported-calendar-component-set/>
@@ -71,6 +74,33 @@ class Calendar:
     url: str
     color: str
     writable: bool = True
+    # "own": one of the person's calendars. "subscribed": a calendar address (ICS)
+    # they subscribed to, in Nextcloud or in TUDU. "shared": another TUDU user's calendar.
+    source: str = "own"
+    # Who shared it, for "shared" calendars.
+    owner: str = ""
+    # Where a subscribed calendar is read from.
+    feed_url: str = ""
+
+    def info(self) -> dict:
+        return {k: v for k, v in self.__dict__.items() if k != "feed_url"}
+
+
+EMAIL = re.compile(r"^[^@\s<>,;:\"]+@[^@\s<>,;:\"]+\.[^@\s<>,;:\"]+$")
+
+
+def clean_emails(values: list[str]) -> list[str]:
+    """Valid, lower-case addresses, each once, in the order given."""
+    out: list[str] = []
+    for v in values:
+        v = v.strip().lower()
+        if v.startswith("mailto:"):
+            v = v[7:]
+        if not EMAIL.match(v):
+            raise CalendarError(f'"{v}" is not an email address.')
+        if v not in out:
+            out.append(v)
+    return out
 
 
 def _multistatus(text: str) -> list[ET.Element]:
@@ -113,6 +143,10 @@ class CalDAVClient:
         )
         self._calendars: list[Calendar] | None = None
         self._calendars_at = 0.0
+        # The person's own email addresses and name, as the server knows them (for invitations).
+        self.addresses: list[str] = []
+        self.display_name = ""
+        self._login = username
         self._events: dict[tuple[date, date], tuple[float, list[dict]]] = {}
 
     # ---------- HTTP ----------
@@ -162,11 +196,28 @@ class CalDAVClient:
                 for resp2 in _multistatus(r2.text) if r2.status_code == 207 else []:
                     home = _href(resp2, "c:calendar-home-set")
                     if home:
+                        self._who(resp2)
                         return urljoin(str(r2.url), home)
         raise CalendarError(
             "Could not find any calendars at that address. Use your Nextcloud address, "
             "for example https://cloud.example.com"
         )
+
+    def _who(self, resp: ET.Element) -> None:
+        """Remember the person's email addresses (from the principal) for invitations."""
+        found = []
+        for el in resp.findall("d:propstat/d:prop/c:calendar-user-address-set/d:href", NS):
+            v = (el.text or "").strip()
+            if v.lower().startswith("mailto:") and EMAIL.match(v[7:]):
+                found.append(v[7:].lower())
+        if not found and EMAIL.match(self._login.strip()):
+            found.append(self._login.strip().lower())
+        self.addresses = list(dict.fromkeys(found))
+        self.display_name = (resp.findtext("d:propstat/d:prop/d:displayname", namespaces=NS) or "").strip()
+
+    @property
+    def email(self) -> str:
+        return self.addresses[0] if self.addresses else ""
 
     async def calendars(self, client: httpx.AsyncClient | None = None) -> list[Calendar]:
         if self._calendars is not None and time.monotonic() - self._calendars_at < 600:
@@ -180,7 +231,21 @@ class CalDAVClient:
             for resp in _multistatus(r.text):
                 href = resp.findtext("d:href", namespaces=NS)
                 prop = resp.find("d:propstat/d:prop", NS)
-                if not href or prop is None or prop.find("d:resourcetype/c:calendar", NS) is None:
+                if not href or prop is None:
+                    continue
+                if prop.find("d:resourcetype/cs:subscribed", NS) is not None:
+                    # A calendar subscription made in Nextcloud: the server only keeps the
+                    # address, and calendar apps read it from there themselves.
+                    source = _href(resp, "cs:source")
+                    name = (prop.findtext("d:displayname", namespaces=NS) or "").strip() or "Subscription"
+                    if source and not (self.only and name.casefold() not in self.only):
+                        found.append(Calendar(
+                            name=name, url=urljoin(str(r.url), href),
+                            color=_color(prop.findtext("a:calendar-color", namespaces=NS)),
+                            writable=False, source="subscribed", feed_url=feed_address(source),
+                        ))
+                    continue
+                if prop.find("d:resourcetype/c:calendar", NS) is None:
                     continue
                 comps = [e.get("name") for e in prop.findall("c:supported-calendar-component-set/c:comp", NS)]
                 if comps and "VEVENT" not in comps:
@@ -219,13 +284,27 @@ class CalDAVClient:
         async with httpx.AsyncClient(**self._client_args) as client:
             cals = await self.calendars(client)
             lists = await asyncio.gather(*(self._calendar_events(client, cal, start, end) for cal in cals))
-        events = sorted((e for lst in lists for e in lst), key=lambda e: (e["start"][:10], not e["all_day"], e["start"]))
+        events = sort_events(e for lst in lists for e in lst)
         if len(self._events) > 50:
             self._events.clear()
         self._events[key] = (time.monotonic(), events)
         return events
 
+    async def calendar_events(self, calendar_url: str, start: date, end: date) -> tuple[Calendar, list[dict]]:
+        """The appointments of one calendar, for sharing it with someone else."""
+        async with httpx.AsyncClient(**self._client_args) as client:
+            cals = await self.calendars(client)
+            cal = next((c for c in cals if c.url == calendar_url), None)
+            if cal is None:
+                raise CalendarError("A shared calendar is gone. Its owner may have removed it.")
+            return cal, await self._calendar_events(client, cal, start, end)
+
     async def _calendar_events(self, client: httpx.AsyncClient, cal: Calendar, start: date, end: date) -> list[dict]:
+        if cal.feed_url:
+            try:
+                return await feed_events(cal, start, end)
+            except CalendarError:
+                return []  # one unreachable subscription should not hide everything else
         # Ask a day either side so time zones far from UTC still get everything.
         lo = datetime.combine(start - timedelta(days=1), dtime(), timezone.utc)
         hi = datetime.combine(end + timedelta(days=2), dtime(), timezone.utc)
@@ -252,7 +331,7 @@ class CalDAVClient:
     async def _own(self, client: httpx.AsyncClient, url: str) -> None:
         """Only touch addresses inside the user's own calendars."""
         cals = await self.calendars(client)
-        if not any(url.startswith(c.url) for c in cals):
+        if not any(url.startswith(c.url) for c in cals if not c.feed_url):
             raise CalendarError("That appointment is not in one of your calendars.")
 
     async def create(self, calendar_url: str, data: "EventInput") -> None:
@@ -271,6 +350,7 @@ class CalDAVClient:
         ev.add("dtstamp", datetime.now(timezone.utc))
         ev.add("created", datetime.now(timezone.utc))
         _apply(ev, data, None)
+        self._invite(ev, data.attendees)
         cal.add_component(ev)
         _add_timezones(cal)
         url = calendar_url.rstrip("/") + "/" + quote(uid) + ".ics"
@@ -280,6 +360,47 @@ class CalDAVClient:
         )
         _check_write(r)
         return url
+
+    def _invite(self, ev: icalendar.Event, attendees: list[str] | None) -> None:
+        """Set who is invited. The calendar server (Nextcloud) emails the invitations.
+
+        None leaves the guest list as it is. People already invited keep their answer.
+        """
+        if attendees is None:
+            return
+        wanted = [a for a in clean_emails(attendees) if a not in self.addresses]
+        organizer = _address(ev.get("ORGANIZER"))
+        if organizer and organizer not in self.addresses:
+            # Someone else's invitation: its guest list is theirs to change.
+            before = {_address(x) for x in _as_list(ev.get("ATTENDEE"))} - {organizer, ""} - set(self.addresses)
+            if set(wanted) != before:
+                raise CalendarError("Only the person who sent the invitation can change who is invited.")
+            return
+        old = {_address(a): a for a in _as_list(ev.get("ATTENDEE"))}
+        ev.pop("ATTENDEE", None)
+        if not wanted:
+            ev.pop("ORGANIZER", None)
+            return
+        if not self.addresses:
+            raise CalendarError(
+                "TUDU doesn't know your email address, so it can't send invitations. "
+                "Add your email in Nextcloud under Personal settings, Personal info."
+            )
+        if not organizer:
+            org = icalendar.vCalAddress("mailto:" + self.email)
+            if self.display_name:
+                org.params["CN"] = icalendar.vText(self.display_name)
+            ev.add("organizer", org, encode=False)
+        for a in wanted:
+            if a in old:
+                ev.add("attendee", old[a], encode=False)
+                continue
+            new = icalendar.vCalAddress("mailto:" + a)
+            new.params["CUTYPE"] = "INDIVIDUAL"
+            new.params["ROLE"] = "REQ-PARTICIPANT"
+            new.params["PARTSTAT"] = "NEEDS-ACTION"
+            new.params["RSVP"] = "TRUE"
+            ev.add("attendee", new, encode=False)
 
     async def _load(self, client: httpx.AsyncClient, href: str) -> tuple[icalendar.Calendar, str]:
         await self._own(client, href)
@@ -301,7 +422,7 @@ class CalDAVClient:
     async def _calendar_of(self, client: httpx.AsyncClient, url: str) -> Calendar:
         """The calendar an address belongs to (the longest matching one)."""
         cals = await self.calendars(client)
-        matches = [c for c in cals if url.startswith(c.url)]
+        matches = [c for c in cals if url.startswith(c.url) and not c.feed_url]
         if not matches:
             raise CalendarError("That appointment is not in one of your calendars.")
         return max(matches, key=lambda c: len(c.url))
@@ -350,12 +471,15 @@ class CalDAVClient:
             if occurrence and only_this:
                 changed = _override(cal, master, occurrence)
                 _apply(changed, data, None)
+                self._invite(changed, data.attendees)
             elif occurrence:
                 # Moving one repeat moves the whole series by the same amount.
                 shift = _parse_dt(data.start, data.all_day, data.timezone) - _parse_dt(occurrence, data.all_day, data.timezone, master)
                 _apply(master, data, shift)
+                self._invite(master, data.attendees)
             else:
                 _apply(master, data, None)
+                self._invite(master, data.attendees)
             _touch(master)
             if target is None:
                 await self._save(client, href, cal, etag or current)
@@ -412,6 +536,39 @@ class EventInput:
     location: str = ""
     description: str = ""
     timezone: str | None = None  # the browser's time zone, e.g. "Europe/Copenhagen"
+    # Email addresses to invite. None leaves the guest list as it is.
+    attendees: list[str] | None = None
+
+
+def _as_list(value) -> list:
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+
+def _address(value) -> str:
+    v = str(value or "").strip()
+    return v[7:].lower() if v.lower().startswith("mailto:") else v.lower()
+
+
+ANSWERS = {"ACCEPTED": "yes", "DECLINED": "no", "TENTATIVE": "maybe"}
+
+
+def _people(ev) -> tuple[str, list[dict]]:
+    """Who sent the invitation, and who is invited with their answer."""
+    organizer = _address(ev.get("ORGANIZER"))
+    guests = []
+    for a in _as_list(ev.get("ATTENDEE")):
+        email = _address(a)
+        if not email or email == organizer:
+            continue
+        params = getattr(a, "params", {})
+        guests.append({
+            "email": email,
+            "name": str(params.get("CN", "")).strip(),
+            "answer": ANSWERS.get(str(params.get("PARTSTAT", "")).upper(), "waiting"),
+        })
+    return organizer, guests
 
 
 def _zone(name: str | None):
@@ -601,9 +758,11 @@ def parse_events(
             continue
         uid = str(ev.get("UID", ""))
         rid = ev.get("RECURRENCE-ID")
+        organizer, guests = _people(ev)
         out.append(
             {
-                "id": f"{href}#{_iso(s)}",
+                # A subscribed calendar is one file, so its appointments also need their UID.
+                "id": f"{href}#{uid}#{_iso(s)}" if cal.feed_url else f"{href}#{_iso(s)}",
                 "href": href,
                 "etag": etag,
                 "uid": uid,
@@ -612,6 +771,8 @@ def parse_events(
                 "occurrence": _iso(rid.dt) if repeats and rid is not None else None,
                 "calendar": cal.name,
                 "calendar_url": cal.url,
+                "source": cal.source,
+                "owner": cal.owner,
                 "writable": cal.writable,
                 "color": cal.color,
                 "title": str(ev.get("SUMMARY", "")).strip() or "(no title)",
@@ -620,6 +781,67 @@ def parse_events(
                 "all_day": all_day,
                 "location": str(ev.get("LOCATION", "")).strip(),
                 "description": str(ev.get("DESCRIPTION", "")).strip(),
+                "organizer": organizer,
+                "attendees": guests,
             }
         )
     return out
+
+
+def sort_events(events) -> list[dict]:
+    return sorted(events, key=lambda e: (e["start"][:10], not e["all_day"], e["start"]))
+
+
+# ---------- Subscribed calendars (ICS addresses) ----------
+
+FEED_LIMIT = 10 * 1024 * 1024
+_feeds: dict[str, tuple[float, str]] = {}
+# Tests swap this for a fake web.
+feed_transport: httpx.AsyncBaseTransport | None = None
+
+
+def feed_address(url: str) -> str:
+    """webcal:// addresses (what "subscribe" links use) are plain https."""
+    url = url.strip()
+    if url.lower().startswith("webcals://"):
+        return "https://" + url[10:]
+    if url.lower().startswith("webcal://"):
+        return "https://" + url[9:]
+    return url
+
+
+async def fetch_feed(url: str, fresh: bool = False) -> str:
+    """The calendar file at a subscription address, kept for ten minutes."""
+    url = feed_address(url)
+    hit = _feeds.get(url)
+    if hit and not fresh and time.monotonic() - hit[0] < 600:
+        return hit[1]
+    if urlsplit(url).scheme not in ("http", "https"):
+        raise CalendarError("A calendar address starts with https://, http:// or webcal://")
+    try:
+        async with httpx.AsyncClient(
+            timeout=20, follow_redirects=True, transport=feed_transport, headers={"User-Agent": "TUDU"}
+        ) as client:
+            async with client.stream("GET", url) as r:
+                if r.status_code != 200:
+                    raise CalendarError(f"The calendar address answered {r.status_code}.")
+                chunks, size = [], 0
+                async for chunk in r.aiter_bytes():
+                    size += len(chunk)
+                    if size > FEED_LIMIT:
+                        raise CalendarError("That calendar is too big (over 10 MB).")
+                    chunks.append(chunk)
+    except httpx.HTTPError as e:
+        raise CalendarError(f"Could not reach that calendar address ({e.__class__.__name__}).") from e
+    text = b"".join(chunks).decode("utf-8", errors="replace")
+    if "BEGIN:VCALENDAR" not in text[:2000].upper():
+        raise CalendarError("That address is not a calendar (no iCalendar data there).")
+    if len(_feeds) > 100:
+        _feeds.clear()
+    _feeds[url] = (time.monotonic(), text)
+    return text
+
+
+async def feed_events(cal: Calendar, start: date, end: date) -> list[dict]:
+    text = await fetch_feed(cal.feed_url)
+    return parse_events(text, cal, start, end, cal.url)

@@ -8,6 +8,7 @@
   import type { Account as Me } from '../lib/types'
   import Account from '../lib/settings/Account.svelte'
   import CalendarSetup from '../lib/settings/CalendarSetup.svelte'
+  import CalendarSharing from '../lib/settings/CalendarSharing.svelte'
   import People from '../lib/settings/People.svelte'
   import ApiKeys from '../lib/settings/ApiKeys.svelte'
   import { onMount } from 'svelte'
@@ -142,13 +143,14 @@
       {#each calendar.calendars as c (c.url)}
         <label class="toggle">
           <input type="checkbox" checked={calendar.isShown(c.url)} onchange={() => calendar.toggle(c.url)} />
-          <span class="cal-dot" style:background={c.color}></span>{c.name}
+          <span class="cal-dot" style:background={c.color}></span>{c.name}{#if c.owner}&nbsp;<span class="sub-inline">({c.owner})</span>{/if}
         </label>
       {/each}
       </div>
     {/if}
   {/if}
   <CalendarSetup />
+  <CalendarSharing />
   <label class="toggle">
     <input
       type="checkbox"

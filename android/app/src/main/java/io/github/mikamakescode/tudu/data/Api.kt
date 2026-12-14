@@ -186,6 +186,9 @@ class Api(private val server: () -> String, private val token: () -> String) {
         put("location", input.location)
         put("description", input.description)
         put("timezone", java.time.ZoneId.systemDefault().id)
+        input.attendees?.let { list ->
+            put("attendees", kotlinx.serialization.json.buildJsonArray { list.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+        }
         extra()
     }
 

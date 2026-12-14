@@ -23,13 +23,32 @@ data class CalendarInfo(
     val url: String,
     val color: String = "#3b7fc4",
     val writable: Boolean = true,
-)
+    /** "own", "shared" (another TUDU user's) or "subscribed" (a calendar address). */
+    val source: String = "own",
+    /** Who shared it. */
+    val owner: String = "",
+) {
+    /** "Personal · sam" for a calendar someone shared. */
+    val label: String get() = if (owner.isNotBlank()) "$name · $owner" else name
+}
 
 @Serializable
 data class CalendarStatus(
     val configured: Boolean = false,
+    /** Has a calendar login of their own (needed to add appointments). */
+    val own: Boolean = true,
+    /** The person's address, which invitations are sent from. */
+    val email: String = "",
     val calendars: List<CalendarInfo> = emptyList(),
     val error: String = "",
+)
+
+/** Someone invited to an appointment, and their answer: yes, no, maybe or waiting. */
+@Serializable
+data class Guest(
+    val email: String,
+    val name: String = "",
+    val answer: String = "waiting",
 )
 
 /** An appointment from Nextcloud (or any CalDAV server), as TUDU's server sends it. */
@@ -51,6 +70,11 @@ data class CalEvent(
     val all_day: Boolean = false,
     val location: String = "",
     val description: String = "",
+    val source: String = "own",
+    val owner: String = "",
+    /** Who sent the invitation; empty when nobody is invited. */
+    val organizer: String = "",
+    val attendees: List<Guest> = emptyList(),
 ) {
     /** Start in the phone's own time zone (all-day: midnight of the day). */
     val startLocal: LocalDateTime get() = parseMoment(start, all_day)
@@ -93,6 +117,8 @@ data class EventInput(
     val allDay: Boolean,
     val location: String,
     val description: String,
+    /** Email addresses to invite; null keeps the guest list as it is. */
+    val attendees: List<String>? = null,
 )
 
 @Serializable
@@ -113,6 +139,10 @@ data class CalendarState(
     val error: String? = null,
 ) {
     val writable get() = status.calendars.filter { it.writable }
+
+    /** Addresses invited before, to suggest when inviting. */
+    val knownGuests: List<String> get() =
+        events.flatMap { e -> e.attendees.map { it.email } }.distinct().filter { it != status.email }.sorted()
 }
 
 /**

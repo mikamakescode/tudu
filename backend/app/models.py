@@ -485,6 +485,54 @@ class CalendarSettingsRead(SQLModel):
     from_server: bool
 
 
+class CalendarShare(SQLModel, table=True):
+    """One of a person's calendars, shown (read only) to another TUDU user."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    owner_id: int = Field(foreign_key="user.id", index=True)
+    with_user_id: int = Field(foreign_key="user.id", index=True)
+    calendar_url: str = Field(max_length=2000)
+    calendar_name: str = Field(default="", max_length=200)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class CalendarShareCreate(SQLModel):
+    calendar_url: str = Field(max_length=2000)
+    with_user_id: int
+
+
+class CalendarShareRead(SQLModel):
+    id: int
+    calendar_url: str
+    calendar_name: str
+    with_user_id: int
+    with_username: str
+
+
+class CalendarFeed(SQLModel, table=True):
+    """A calendar address (ICS / webcal) a person subscribed to in TUDU."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str = Field(max_length=200)
+    url: str = Field(max_length=2000)
+    color: str = Field(default="#8e6c8a", max_length=9)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class CalendarFeedCreate(SQLModel):
+    name: str = Field(default="", max_length=200)
+    url: str = Field(min_length=1, max_length=2000)
+    color: str = Field(default="#8e6c8a", max_length=9, regex=r"^#[0-9A-Fa-f]{6}$")
+
+
+class CalendarFeedRead(SQLModel):
+    id: int
+    name: str
+    url: str
+    color: str
+
+
 class AuthToken(SQLModel, table=True):
     # For logins this is the token itself. For API keys it is a SHA-256 hash of the
     # key, so a copy of the database can't be used to call the API.

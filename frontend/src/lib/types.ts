@@ -74,6 +74,32 @@ export interface CalendarInfo {
   url: string
   color: string
   writable: boolean
+  /** own: the person's calendar. shared: another TUDU user's. subscribed: a calendar address. */
+  source?: 'own' | 'shared' | 'subscribed'
+  /** Who shared it. */
+  owner?: string
+}
+
+export interface CalendarShare {
+  id: number
+  calendar_url: string
+  calendar_name: string
+  with_user_id: number
+  with_username: string
+}
+
+export interface CalendarFeed {
+  id: number
+  name: string
+  url: string
+  color: string
+}
+
+export interface Guest {
+  email: string
+  name: string
+  /** Their answer to the invitation. */
+  answer: 'yes' | 'no' | 'maybe' | 'waiting'
 }
 
 export interface Account {
@@ -96,6 +122,10 @@ export interface CalendarSettings {
 
 export interface CalendarStatus {
   configured: boolean
+  /** Has a calendar login of their own (needed to add appointments). */
+  own?: boolean
+  /** The address invitations are sent from. */
+  email?: string
   calendars: CalendarInfo[]
   error: string
 }
@@ -118,6 +148,11 @@ export interface CalEvent {
   all_day: boolean
   location: string
   description: string
+  source?: 'own' | 'shared' | 'subscribed'
+  owner?: string
+  /** Who sent the invitation (empty when nobody is invited). */
+  organizer?: string
+  attendees?: Guest[]
 }
 
 export interface CalEventInput {
@@ -128,6 +163,8 @@ export interface CalEventInput {
   location: string
   description: string
   timezone?: string
+  /** Email addresses to invite. Left out keeps the guest list as it is. */
+  attendees?: string[]
 }
 
 export interface ApiKey {

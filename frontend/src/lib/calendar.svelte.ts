@@ -69,13 +69,17 @@ function span(e: CalEvent): [string, string] {
   return [first, last]
 }
 
-/** What the appointment editor has open: an existing appointment, or a new one on a day. */
-export type Editing = { event: CalEvent } | { day: string } | null
+/** What the appointment editor has open: an existing appointment, or something new on a day (an appointment or a task). */
+export type Editing = { event: CalEvent } | { day: string; kind?: 'event' | 'task' } | null
 
 class CalendarStore {
   configured = $state(false)
   checked = $state(false)
   calendars = $state<CalendarInfo[]>([])
+  /** Has a calendar login of their own; without one there's nothing to add appointments to. */
+  own = $state(false)
+  /** The person's own email address, as their calendar server knows it. */
+  email = $state('')
   error = $state('')
   /** Appointments per day, for the days loaded so far. */
   byDay = $state<Record<string, CalEvent[]>>({})
@@ -112,6 +116,15 @@ class CalendarStore {
     save(HIDDEN_KEY, this.hidden)
   }
 
+  /** Addresses invited before, to suggest when inviting. */
+  get knownGuests(): string[] {
+    const seen = new Set<string>()
+    for (const list of Object.values(this.byDay))
+      for (const e of list) for (const a of e.attendees ?? []) seen.add(a.email)
+    seen.delete(this.email)
+    return [...seen].sort()
+  }
+
   get writable(): CalendarInfo[] {
     return this.calendars.filter((c) => c.writable)
   }
@@ -125,6 +138,8 @@ class CalendarStore {
   /** Forget everything loaded, after logging out or changing the calendar login. */
   reset() {
     this.configured = false
+    this.own = false
+    this.email = ''
     this.checked = false
     this.calendars = []
     this.error = ''
@@ -136,6 +151,8 @@ class CalendarStore {
     try {
       const s = await api.calendarStatus()
       this.configured = s.configured
+      this.own = s.own ?? s.configured
+      this.email = s.email ?? ''
       this.calendars = s.calendars
       this.error = s.error
       this.checked = true
