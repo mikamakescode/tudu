@@ -178,11 +178,12 @@ class ScreenshotTest {
         }
         compose.mainClock.advanceTimeBy(100)
         compose.onRoot().captureRoboImage("$dir/today-reorder.png")
-        // No server in tests: stay logged out so saving the order doesn't try to sync.
-        Tudu.prefs.token = ""
+        // Check before the clock reaches the sync that saving starts (there's no server in tests).
+        compose.mainClock.autoAdvance = false
         compose.onRoot().performTouchInput { up() }
-        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(50)
         val order = Tudu.store.data.value.tasks.associate { it.id to it.sort_order }
+        Tudu.prefs.token = ""
         org.junit.Assert.assertEquals("sort orders: $order", listOf(1.0, 2.0, 3.0), listOf(order[3L], order[1L], order[2L]))
     }
 
