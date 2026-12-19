@@ -44,7 +44,13 @@ self.addEventListener('push', (event) => {
       renotify: !!data.tag,
       icon: './icon-192.png',
       badge: './badge-96.png',
-      data: { task: data.task },
+      data: { task: data.task, snooze: data.snooze },
+      actions: data.snooze
+        ? [
+            { action: 'snooze', title: 'Snooze 10 min' },
+            { action: 'dismiss', title: 'Dismiss' },
+          ]
+        : [],
     }),
   )
 })
@@ -52,7 +58,20 @@ self.addEventListener('push', (event) => {
 // Tapping a notification opens TUDU (or brings it to the front) on that task.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const task = event.notification.data && event.notification.data.task
+  const data = event.notification.data || {}
+  if (event.action === 'dismiss') return
+  if (event.action === 'snooze' && data.snooze) {
+    // Comes back in 10 minutes. The code in the notification is the only proof needed.
+    event.waitUntil(
+      fetch(new URL('./api/push/snooze', self.registration.scope).href, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: data.snooze }),
+      }).catch(() => {}),
+    )
+    return
+  }
+  const task = data.task
   const target = new URL(task ? `./#/today?task=${task}` : './#/today', self.registration.scope).href
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {

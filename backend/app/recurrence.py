@@ -48,3 +48,20 @@ def next_due(base: date, rule: str, every: int, today: date) -> date:
     while (nxt := _add_months(base, months * n)) <= today:
         n += 1
     return nxt
+
+
+def per_week(due: date | None, times: int, done_before: int, today: date) -> tuple[date, int]:
+    """The next copy of an "N times a week" task ticked off today, and how many are done this week.
+
+    The rest are spread over what is left of the week; when the week's goal is met,
+    the next one waits for Monday.
+    """
+    times = max(1, min(7, times))
+    monday = today - timedelta(days=today.weekday())
+    done = (done_before if due is not None and due >= monday else 0) + 1
+    left = times - done
+    days_left = 6 - today.weekday()  # after today, up to Sunday
+    if left <= 0 or days_left <= 0:
+        return monday + timedelta(days=7), 0
+    gap = max(1, days_left // left)
+    return today + timedelta(days=gap), done

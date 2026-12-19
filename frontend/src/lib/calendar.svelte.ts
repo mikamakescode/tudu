@@ -1,12 +1,23 @@
 import { api, AuthError } from './api'
 import { addDays } from './dates'
-import type { CalEvent, CalEventInput, CalendarInfo } from './types'
+import { store } from './store.svelte'
+import type { CalEvent, CalEventInput, CalendarInfo, RepeatScope } from './types'
 
 const SHOW_KEY = 'tudu-show-appointments'
 const HIDDEN_KEY = 'tudu-hidden-calendars'
 const VIEW_KEY = 'tudu-calendar-view'
 
-export type CalView = 'week' | 'month' | 'year'
+export type CalView = 'day' | 'week' | 'month' | 'year' | 'agenda'
+export const VIEWS: CalView[] = ['day', 'week', 'month', 'year', 'agenda']
+
+/** What the Calendar is narrowed down to. Empty strings mean "any". */
+export interface CalFilter {
+  q: string
+  category: string
+  status: string
+  guest: string
+}
+const NO_FILTER: CalFilter = { q: '', category: '', status: '', guest: '' }
 export interface ViewPrefs {
   view: CalView
 }
@@ -23,7 +34,7 @@ function loadHidden(): string[] {
 function loadView(): ViewPrefs {
   try {
     const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}')
-    const view: CalView = ['week', 'month', 'year'].includes(v.view) ? v.view : 'week'
+    const view: CalView = VIEWS.includes(v.view) ? v.view : 'week'
     return { view }
   } catch {
     return { view: 'week' }
@@ -70,7 +81,33 @@ function span(e: CalEvent): [string, string] {
 }
 
 /** What the appointment editor has open: an existing appointment, or something new on a day (an appointment or a task). */
-export type Editing = { event: CalEvent } | { day: string; kind?: 'event' | 'task' } | null
+export type Editing =
+  | { event: CalEvent }
+  | { copy: CalEvent }
+  | {
+      day: string
+      kind?: 'event' | 'task'
+      time?: string
+      minutes?: number
+      title?: string
+      notes?: string
+      project_id?: number
+      /** Turning this task into an appointment: it's removed once the appointment is saved. */
+      fromTask?: number
+    }
+  | null
+
+function scopeOf(e: CalEvent, scope: RepeatScope) {
+  return {
+    only_this: e.recurring && scope === 'this',
+    following: e.recurring && scope === 'following',
+  }
+}
+
+/** The colour to draw an appointment in: its own, or its calendar's. */
+export function colorOf(e: CalEvent): string {
+  return e.event_color || e.color
+}
 
 class CalendarStore {
   configured = $state(false)
@@ -129,10 +166,122 @@ class CalendarStore {
     return this.calendars.filter((c) => c.writable)
   }
 
-  /** Appointments on a day, leaving out calendars that are switched off. */
+  /** Appointments picked for a bulk change (by id), when selecting is on. */
+  selecting = $state(false)
+  selected = $state<string[]>([])
+
+  toggleSelected(id: string) {
+    this.selected = this.selected.includes(id) ? this.selected.filter((x) => x !== id) : [...this.selected, id]
+  }
+
+  /** The picked appointments that still exist. */
+  get selectedEvents(): CalEvent[] {
+    const out = new Map<string, CalEvent>()
+    for (const list of Object.values(this.byDay)) for (const e of list) if (this.selected.includes(e.id)) out.set(e.id, e)
+    return [...out.values()]
+  }
+
+  /** Change many appointments at once (one repeat at a time for repeating ones). Returns how many worked. */
+  async bulk(kind: 'delete' | 'shift' | 'calendar' | 'status' | 'category', value: string | number = ''): Promise<number> {
+    let ok = 0
+    for (const e of this.selectedEvents) {
+      if (!e.writable) continue
+      const base: CalEventInput = {
+        title: e.title, start: e.start, end: e.end, all_day: e.all_day,
+        location: e.location, description: e.description, timezone: e.tz || undefined,
+      }
+      let done = false
+      try {
+        if (kind === 'delete') {
+          await api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, 'this'), title: e.title, start: e.start })
+        } else {
+          let input = base
+          let cal: string | null = null
+          if (kind === 'shift') {
+            const n = Number(value)
+            const move = (v: string) => {
+              if (e.all_day) return addDays(v.slice(0, 10), n)
+              const d = new Date(v)
+              d.setDate(d.getDate() + n)
+              const off = -d.getTimezoneOffset()
+              const p2 = (x: number) => String(x).padStart(2, '0')
+              return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:00${off >= 0 ? '+' : '-'}${p2(Math.floor(Math.abs(off) / 60))}:${p2(Math.abs(off) % 60)}`
+            }
+            input = { ...base, start: move(e.start), end: move(e.end) }
+          }
+          if (kind === 'status') input = { ...base, status: value as CalEventInput['status'] }
+          if (kind === 'category') input = { ...base, categories: [...new Set([...(e.categories ?? []), String(value)])] }
+          if (kind === 'calendar') cal = String(value)
+          await api.updateEvent({ ...input, href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, 'this'), calendar_url: cal && cal !== e.calendar_url ? cal : null })
+        }
+        done = true
+      } catch (err) {
+        this.error = err instanceof Error ? err.message : String(err)
+      }
+      if (done) ok++
+    }
+    this.selected = []
+    await this.refresh()
+    return ok
+  }
+
+  /** Narrows what the Calendar shows (search and filters). Only the Calendar sets it. */
+  filter = $state<CalFilter>({ ...NO_FILTER })
+
+  get filtering(): boolean {
+    const f = this.filter
+    return !!(f.q.trim() || f.category || f.status || f.guest)
+  }
+
+  clearFilter() {
+    this.filter = { ...NO_FILTER }
+  }
+
+  matches(e: CalEvent): boolean {
+    const f = this.filter
+    if (f.category && !(e.categories ?? []).includes(f.category)) return false
+    if (f.status && (e.status ?? 'confirmed') !== f.status) return false
+    if (f.guest && !(e.attendees ?? []).some((a) => a.email === f.guest) && e.organizer !== f.guest) return false
+    const q = f.q.trim().toLowerCase()
+    if (q) {
+      const hay = [e.title, e.location, e.description, e.calendar, ...(e.categories ?? []), ...(e.attendees ?? []).map((a) => `${a.name} ${a.email}`)]
+        .join(' ')
+        .toLowerCase()
+      if (!q.split(/\s+/).every((w) => hay.includes(w))) return false
+    }
+    return true
+  }
+
+  /** Appointments on a day, leaving out calendars that are switched off (and, in the Calendar, filtered out). */
   eventsOn(day: string): CalEvent[] {
-    const list = this.byDay[day] ?? []
-    return this.hidden.length ? list.filter((e) => !this.hidden.includes(e.calendar_url)) : list
+    let list = this.byDay[day] ?? []
+    if (this.hidden.length) list = list.filter((e) => !this.hidden.includes(e.calendar_url))
+    if (this.filtering) list = list.filter((e) => this.matches(e))
+    return list
+  }
+
+  /** Every category and guest seen in the loaded appointments, for the filter menus. */
+  get facets(): { categories: string[]; guests: string[] } {
+    const cats = new Set<string>()
+    const guests = new Set<string>()
+    for (const list of Object.values(this.byDay))
+      for (const e of list) {
+        for (const c of e.categories ?? []) cats.add(c)
+        for (const a of e.attendees ?? []) guests.add(a.email)
+      }
+    return { categories: [...cats].sort(), guests: [...guests].sort() }
+  }
+
+  /** Search the year before and after today (not only the days on screen). */
+  searching = $state(false)
+  async searchAround(center: string): Promise<void> {
+    this.searching = true
+    try {
+      await this.load(addDays(center, -186), addDays(center, -1), false)
+      await this.load(center, addDays(center, 185), false)
+    } finally {
+      this.searching = false
+    }
   }
 
   /** Forget everything loaded, after logging out or changing the calendar login. */
@@ -164,10 +313,10 @@ class CalendarStore {
   }
 
   /** Load appointments for the days from start to end (inclusive). */
-  async load(start: string, end: string) {
+  async load(start: string, end: string, remember = true) {
     if (!this.checked) await this.checkStatus()
     if (!this.configured) return
-    if (!this.ranges.some(([a, b]) => a === start && b === end)) {
+    if (remember && !this.ranges.some(([a, b]) => a === start && b === end)) {
       this.ranges = [[start, end] as [string, string], ...this.ranges].slice(0, 4)
     }
     this.loading = true
@@ -210,17 +359,70 @@ class CalendarStore {
     return this.after(() => api.createEvent({ ...input, calendar_url }))
   }
 
-  update(e: CalEvent, input: CalEventInput, onlyThis: boolean, calendarUrl?: string) {
+  /** Change an appointment. For a repeating one, scope says which repeats. */
+  update(e: CalEvent, input: CalEventInput, scope: RepeatScope = 'all', calendarUrl?: string) {
     const calendar_url = calendarUrl && calendarUrl !== e.calendar_url ? calendarUrl : null
+    const s = scopeOf(e, scope)
     return this.after(() =>
-      api.updateEvent({ ...input, href: e.href, etag: e.etag, occurrence: e.occurrence, only_this: onlyThis, calendar_url }),
+      api.updateEvent({ ...input, href: e.href, etag: e.etag, occurrence: e.occurrence, ...s, calendar_url }),
     )
   }
 
-  remove(e: CalEvent, onlyThis: boolean) {
-    return this.after(() =>
-      api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, only_this: onlyThis }),
+  /** Find an appointment again after a reload (its ETag changes on every save). */
+  find(uid: string, start: string): CalEvent | undefined {
+    for (const list of Object.values(this.byDay)) {
+      const hit = list.find((x) => x.uid === uid && new Date(x.start).getTime() === new Date(start).getTime())
+      if (hit) return hit
+    }
+  }
+
+  /**
+   * Move an appointment to new times (by dragging or "postpone"), keeping everything else.
+   * A repeating one only moves that one repeat. Offers Undo.
+   */
+  async reschedule(e: CalEvent, start: string, end: string, allDay = e.all_day): Promise<boolean> {
+    const input: CalEventInput = {
+      title: e.title,
+      start,
+      end,
+      all_day: allDay,
+      location: e.location,
+      description: e.description,
+      timezone: e.tz || Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }
+    const ok = await this.update(e, input, 'this')
+    if (ok) {
+      store.say(`Moved “${e.title.slice(0, 40)}”`, async () => {
+        const now = this.find(e.uid, start)
+        if (now) await this.update(now, { ...input, start: e.start, end: e.end, all_day: e.all_day }, 'this')
+      })
+    }
+    return ok
+  }
+
+  /** Delete an appointment (or repeats of it). It goes in the bin for 30 days; Undo puts it back. */
+  async remove(e: CalEvent, scope: RepeatScope = 'all') {
+    const ok = await this.after(() =>
+      api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, scope), title: e.title, start: e.start }),
     )
+    if (ok)
+      store.say(`Deleted “${e.title.slice(0, 40)}”`, async () => {
+        const bin = await api.trash()
+        const hit = bin.find((x) => x.title === e.title && x.calendar_url === e.calendar_url)
+        if (hit) await this.after(() => api.restoreTrash(hit.id))
+      })
+    return ok
+  }
+
+  async restore(id: number) {
+    return this.after(() => api.restoreTrash(id))
+  }
+
+  /** Calendars changed (made, renamed, deleted): list them again. */
+  async reloadCalendars() {
+    await this.checkStatus()
+    this.byDay = {}
+    await this.refresh()
   }
 }
 

@@ -1,5 +1,7 @@
 /** Dates are handled as local "YYYY-MM-DD" strings, matching the API. */
 
+import { planner } from './planner.svelte'
+
 export function iso(d: Date): string {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
@@ -23,9 +25,16 @@ export function addDays(s: string, n: number): string {
 }
 
 /** Monday of the week containing the given date. */
-export function weekStart(s: string): string {
+export function mondayOf(s: string): string {
   const d = parse(s)
   const offset = (d.getDay() + 6) % 7
+  return addDays(s, -offset)
+}
+
+/** First day of the week containing the date: Monday, or the day picked in Settings. */
+export function weekStart(s: string): string {
+  const first = planner.prefs.firstDay
+  const offset = (parse(s).getDay() - first + 7) % 7
   return addDays(s, -offset)
 }
 
@@ -97,8 +106,9 @@ export function daysBetween(a: string, b: string): number {
 
 /** ISO week number of the week containing the date, as printed in paper planners. */
 export function weekNumber(s: string): number {
-  const d = parse(weekStart(s))
-  d.setDate(d.getDate() + 3) // Thursday of this week decides the year
+  // ISO weeks start on Monday, whatever day the calendar starts on; Thursday decides the year.
+  const d = parse(mondayOf(s))
+  d.setDate(d.getDate() + 3)
   const jan4 = new Date(d.getFullYear(), 0, 4)
   return 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7)
 }

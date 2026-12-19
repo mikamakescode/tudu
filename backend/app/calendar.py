@@ -12,7 +12,7 @@ import asyncio
 import re
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time as dtime, timedelta, timezone
 from urllib.parse import quote, urljoin, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -21,6 +21,8 @@ from xml.etree import ElementTree as ET
 import httpx
 import icalendar
 import recurring_ical_events
+
+from .event_props import PropError, apply_extra, end_series_before, read_extra
 
 NS = {
     "d": "DAV:",
@@ -62,6 +64,31 @@ REPORT_EVENTS = """<?xml version="1.0" encoding="utf-8"?>
 </c:calendar-query>"""
 
 DEFAULT_COLOR = "#0082c9"  # Nextcloud blue
+
+
+REPORT_ALL = """<?xml version="1.0" encoding="utf-8"?>
+<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop><d:getetag/><c:calendar-data/></d:prop>
+  <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"/></c:comp-filter></c:filter>
+</c:calendar-query>"""
+
+MKCALENDAR = """<?xml version="1.0" encoding="utf-8"?>
+<c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">
+ <d:set><d:prop>
+  <d:displayname>{name}</d:displayname>
+  <a:calendar-color>{color}</a:calendar-color>
+  <c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>
+ </d:prop></d:set>
+</c:mkcalendar>"""
+
+PROPPATCH = """<?xml version="1.0" encoding="utf-8"?>
+<d:propertyupdate xmlns:d="DAV:" xmlns:a="http://apple.com/ns/ical/">
+ <d:set><d:prop>{props}</d:prop></d:set>
+</d:propertyupdate>"""
+
+
+def _xml(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
 class CalendarError(Exception):
@@ -323,6 +350,166 @@ class CalDAVClient:
         return out
 
 
+    # ---------- Managing calendars ----------
+
+    def _forget_calendars(self) -> None:
+        self._calendars = None
+        self._events.clear()
+
+    async def make_calendar(self, name: str, color: str) -> Calendar:
+        name = name.strip()[:100]
+        if not name:
+            raise CalendarError("Give the calendar a name.")
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise CalendarError("Pick a colour.")
+        async with httpx.AsyncClient(**self._client_args) as client:
+            home = await self._home(client)
+            slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "calendar"
+            url = home.rstrip("/") + f"/{slug}-{uuid.uuid4().hex[:6]}/"
+            r = await self._dav(client, "MKCALENDAR", url, MKCALENDAR.format(name=_xml(name), color=color))
+            if r.status_code not in (200, 201):
+                raise CalendarError(f"The calendar server answered {r.status_code} when making the calendar.")
+        self._forget_calendars()
+        return Calendar(name=name, url=url, color=color.lower())
+
+    async def change_calendar(self, url: str, name: str | None, color: str | None) -> None:
+        props = ""
+        if name is not None:
+            if not name.strip():
+                raise CalendarError("Give the calendar a name.")
+            props += f"<d:displayname>{_xml(name.strip()[:100])}</d:displayname>"
+        if color is not None:
+            if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                raise CalendarError("Pick a colour.")
+            props += f"<a:calendar-color>{color}</a:calendar-color>"
+        if not props:
+            return
+        async with httpx.AsyncClient(**self._client_args) as client:
+            await self._own_calendar(client, url)
+            r = await self._dav(client, "PROPPATCH", url, PROPPATCH.format(props=props))
+            if r.status_code not in (200, 207):
+                raise CalendarError(f"The calendar server answered {r.status_code} when changing the calendar.")
+        self._forget_calendars()
+
+    async def delete_calendar(self, url: str) -> None:
+        async with httpx.AsyncClient(**self._client_args) as client:
+            await self._own_calendar(client, url)
+            r = await self._dav(client, "DELETE", url)
+            if r.status_code not in (200, 204, 404):
+                raise CalendarError(f"The calendar server answered {r.status_code} when deleting the calendar.")
+        self._forget_calendars()
+
+    async def _own_calendar(self, client: httpx.AsyncClient, url: str) -> Calendar:
+        cals = await self.calendars(client)
+        cal = next((c for c in cals if c.url.rstrip("/") == url.rstrip("/") and c.source == "own"), None)
+        if cal is None:
+            raise CalendarError("That calendar was not found. Reload and try again.")
+        if not cal.writable:
+            raise CalendarError(f'"{cal.name}" is read only.')
+        return cal
+
+    # ---------- Import and export ----------
+
+    async def export(self, url: str) -> tuple[str, str]:
+        """One calendar as a single .ics file: (calendar name, file contents)."""
+        async with httpx.AsyncClient(**self._client_args) as client:
+            cals = await self.calendars(client)
+            cal = next((c for c in cals if c.url.rstrip("/") == url.rstrip("/") and not c.feed_url), None)
+            if cal is None:
+                raise CalendarError("That calendar was not found.")
+            r = await self._dav(client, "REPORT", cal.url, REPORT_ALL, "1")
+            if r.status_code != 207:
+                raise CalendarError(f"The calendar server answered {r.status_code} when reading the calendar.")
+            out = icalendar.Calendar()
+            out.add("prodid", "-//TUDU//EN")
+            out.add("version", "2.0")
+            out.add("x-wr-calname", cal.name)
+            zones: set[str] = set()
+            for resp in _multistatus(r.text):
+                data = resp.findtext("d:propstat/d:prop/c:calendar-data", namespaces=NS)
+                if not data:
+                    continue
+                try:
+                    parsed = icalendar.Calendar.from_ical(data)
+                except Exception:
+                    continue
+                for comp in parsed.subcomponents:
+                    if comp.name == "VTIMEZONE":
+                        tzid = str(comp.get("TZID", ""))
+                        if tzid in zones:
+                            continue
+                        zones.add(tzid)
+                    if comp.name in ("VEVENT", "VTIMEZONE"):
+                        out.add_component(comp)
+        return cal.name, out.to_ical().decode()
+
+    async def import_ics(self, url: str, ics: str) -> dict:
+        """Add the appointments in an .ics file (e.g. an invitation or another app's export) to a calendar.
+
+        Each appointment keeps its UID, so importing the same file twice doesn't make copies.
+        """
+        try:
+            parsed = icalendar.Calendar.from_ical(ics)
+        except Exception as e:
+            raise CalendarError("That file is not a calendar file (.ics).") from e
+        groups: dict[str, list] = {}
+        zones = [c for c in parsed.subcomponents if c.name == "VTIMEZONE"]
+        for comp in parsed.subcomponents:
+            if comp.name != "VEVENT":
+                continue
+            uid = str(comp.get("UID", "")).strip()
+            if not uid:
+                uid = str(uuid.uuid4())
+                comp.add("uid", uid)
+            groups.setdefault(uid, []).append(comp)
+        if not groups:
+            raise CalendarError("There are no appointments in that file.")
+        if len(groups) > 5000:
+            raise CalendarError("That file has too many appointments (over 5000).")
+        added = skipped = 0
+        async with httpx.AsyncClient(**self._client_args) as client:
+            cal = await self._own_calendar(client, url)
+            for uid, comps in groups.items():
+                one = icalendar.Calendar()
+                one.add("prodid", "-//TUDU//EN")
+                one.add("version", "2.0")
+                for z in zones:
+                    one.add_component(z)
+                for comp in comps:
+                    # An invitation's METHOD and our own address are fine to keep; drop nothing else.
+                    one.add_component(comp)
+                safe = re.sub(r"[^A-Za-z0-9._-]", "_", uid)[:120] or uuid.uuid4().hex
+                href = cal.url.rstrip("/") + "/" + safe + ".ics"
+                r = await self._dav(
+                    client, "PUT", href, one.to_ical().decode(),
+                    headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"},
+                )
+                if r.status_code in (200, 201, 204):
+                    added += 1
+                elif r.status_code in (409, 412, 403):
+                    skipped += 1  # already there (same UID)
+                else:
+                    raise CalendarError(f"The calendar server answered {r.status_code} after {added} appointments.")
+        self._forget_events()
+        return {"added": added, "skipped": skipped}
+
+    async def snapshot(self, href: str) -> tuple[str, str]:
+        """The appointment file as it is now (for the bin), and its calendar's address."""
+        async with httpx.AsyncClient(**self._client_args) as client:
+            cal = await self._calendar_of(client, href)
+            r = await self._dav(client, "GET", href)
+            if r.status_code != 200:
+                return "", cal.url
+            return r.text, cal.url
+
+    async def restore(self, href: str, ics: str) -> None:
+        """Put an appointment back from the bin (replacing what is there now, if anything)."""
+        async with httpx.AsyncClient(**self._client_args) as client:
+            await self._calendar_of(client, href)
+            r = await self._dav(client, "PUT", href, ics, headers={"Content-Type": "text/calendar; charset=utf-8"})
+            _check_write(r)
+        self._forget_events()
+
     # ---------- Changes ----------
 
     def _forget_events(self) -> None:
@@ -350,7 +537,7 @@ class CalDAVClient:
         ev.add("dtstamp", datetime.now(timezone.utc))
         ev.add("created", datetime.now(timezone.utc))
         _apply(ev, data, None)
-        self._invite(ev, data.attendees)
+        self._invite(ev, data.attendees, data.optional_guests)
         cal.add_component(ev)
         _add_timezones(cal)
         url = calendar_url.rstrip("/") + "/" + quote(uid) + ".ics"
@@ -361,7 +548,7 @@ class CalDAVClient:
         _check_write(r)
         return url
 
-    def _invite(self, ev: icalendar.Event, attendees: list[str] | None) -> None:
+    def _invite(self, ev: icalendar.Event, attendees: list[str] | None, optional_guests: list[str] | None = None) -> None:
         """Set who is invited. The calendar server (Nextcloud) emails the invitations.
 
         None leaves the guest list as it is. People already invited keep their answer.
@@ -369,6 +556,7 @@ class CalDAVClient:
         if attendees is None:
             return
         wanted = [a for a in clean_emails(attendees) if a not in self.addresses]
+        optional = set(clean_emails(optional_guests)) if optional_guests is not None else None
         organizer = _address(ev.get("ORGANIZER"))
         if organizer and organizer not in self.addresses:
             # Someone else's invitation: its guest list is theirs to change.
@@ -393,14 +581,15 @@ class CalDAVClient:
             ev.add("organizer", org, encode=False)
         for a in wanted:
             if a in old:
-                ev.add("attendee", old[a], encode=False)
-                continue
-            new = icalendar.vCalAddress("mailto:" + a)
-            new.params["CUTYPE"] = "INDIVIDUAL"
-            new.params["ROLE"] = "REQ-PARTICIPANT"
-            new.params["PARTSTAT"] = "NEEDS-ACTION"
-            new.params["RSVP"] = "TRUE"
-            ev.add("attendee", new, encode=False)
+                guest = old[a]
+            else:
+                guest = icalendar.vCalAddress("mailto:" + a)
+                guest.params["CUTYPE"] = "INDIVIDUAL"
+                guest.params["PARTSTAT"] = "NEEDS-ACTION"
+                guest.params["RSVP"] = "TRUE"
+            if optional is not None or a not in old:
+                guest.params["ROLE"] = "OPT-PARTICIPANT" if a in (optional or set()) else "REQ-PARTICIPANT"
+            ev.add("attendee", guest, encode=False)
 
     async def _load(self, client: httpx.AsyncClient, href: str) -> tuple[icalendar.Calendar, str]:
         await self._own(client, href)
@@ -435,11 +624,16 @@ class CalDAVClient:
         occurrence: str | None = None,
         only_this: bool = False,
         calendar_url: str | None = None,
+        following: bool = False,
     ) -> None:
-        """Change an appointment. For a repeating one, change the whole series unless only_this is set.
+        """Change an appointment. For a repeating one, change the whole series unless only_this
+        (just that repeat) or following (that repeat and every one after it) is set.
 
         With calendar_url set to another calendar, the appointment is moved there too.
         """
+        if only_this:
+            # One repeat can't have a repeat rule of its own.
+            data = replace(data, rrule=None)
         async with httpx.AsyncClient(**self._client_args) as client:
             source = await self._calendar_of(client, href)
             target = None
@@ -455,10 +649,14 @@ class CalDAVClient:
             master = _master(cal)
             if master is None:
                 raise CalendarError("TUDU could not read that appointment.")
+            if occurrence and following and not only_this and not _is_first(master, occurrence):
+                await self._split(client, href, etag or current, cal, master, occurrence, data, target or source)
+                self._forget_events()
+                return
             if target is not None and occurrence and only_this:
                 # Moving one repeat: it becomes its own appointment in the other calendar,
                 # and is skipped in the series it came from.
-                new_href = await self._create(client, target.url, data)
+                new_href = await self._create(client, target.url, replace(data, rrule=""))
                 try:
                     _skip(cal, master, occurrence)
                     await self._save(client, href, cal, etag or current)
@@ -471,21 +669,64 @@ class CalDAVClient:
             if occurrence and only_this:
                 changed = _override(cal, master, occurrence)
                 _apply(changed, data, None)
-                self._invite(changed, data.attendees)
+                self._invite(changed, data.attendees, data.optional_guests)
             elif occurrence:
                 # Moving one repeat moves the whole series by the same amount.
                 shift = _parse_dt(data.start, data.all_day, data.timezone) - _parse_dt(occurrence, data.all_day, data.timezone, master)
                 _apply(master, data, shift)
-                self._invite(master, data.attendees)
+                self._invite(master, data.attendees, data.optional_guests)
             else:
                 _apply(master, data, None)
-                self._invite(master, data.attendees)
+                self._invite(master, data.attendees, data.optional_guests)
             _touch(master)
             if target is None:
                 await self._save(client, href, cal, etag or current)
             else:
                 await self._move(client, href, etag or current, cal, target)
         self._forget_events()
+
+    async def _split(
+        self, client: httpx.AsyncClient, href: str, etag: str, cal: icalendar.Calendar,
+        master: icalendar.Event, occurrence: str, data: "EventInput", target: Calendar,
+    ) -> None:
+        """"This and following": the series ends before the repeat, and a new series starts there with the changes."""
+        when = _occ(master, occurrence)
+        new = icalendar.Event.from_ical(master.to_ical())
+        uid = str(uuid.uuid4())
+        for key in ("UID", "RECURRENCE-ID", "RELATED-TO", "DTSTAMP", "CREATED", "SEQUENCE"):
+            new.pop(key, None)
+        new.add("uid", uid)
+        new.add("dtstamp", datetime.now(timezone.utc))
+        new.add("created", datetime.now(timezone.utc))
+        new.add("related-to", str(master.get("UID", "")), parameters={"RELTYPE": "SIBLING"})
+        rule = master.get("RRULE")
+        if rule is not None and rule.get("COUNT"):
+            # Whatever was left of the count goes to the new series.
+            done = len(recurring_ical_events.of(cal).between(_as_dt(master["DTSTART"].dt), _as_dt(when)))
+            rule = icalendar.vRecur(dict(rule))
+            rule["COUNT"] = [max(1, int(rule["COUNT"][0]) - done)]
+            new.pop("RRULE", None)
+            new.add("rrule", rule)
+        _apply(new, data, None)
+        if data.attendees is not None:
+            self._invite(new, data.attendees, data.optional_guests)
+        _cut(cal, master, when)
+        out = icalendar.Calendar()
+        out.add("prodid", "-//TUDU//EN")
+        out.add("version", "2.0")
+        out.add_component(new)
+        _add_timezones(out)
+        new_href = target.url.rstrip("/") + "/" + quote(uid) + ".ics"
+        r = await self._dav(
+            client, "PUT", new_href, out.to_ical().decode(),
+            headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"},
+        )
+        _check_write(r)
+        try:
+            await self._save(client, href, cal, etag)
+        except CalendarError:
+            await self._dav(client, "DELETE", new_href)
+            raise
 
     async def _move(
         self, client: httpx.AsyncClient, href: str, etag: str, cal: icalendar.Calendar, target: Calendar
@@ -509,8 +750,21 @@ class CalDAVClient:
                 raise CalendarError("TUDU can't remove the appointment from its calendar (it may be shared read-only), so it was not moved.")
             _check_write(r)
 
-    async def delete(self, href: str, etag: str, occurrence: str | None = None, only_this: bool = False) -> None:
+    async def delete(
+        self, href: str, etag: str, occurrence: str | None = None, only_this: bool = False, following: bool = False
+    ) -> None:
         async with httpx.AsyncClient(**self._client_args) as client:
+            if occurrence and following and not only_this:
+                cal, current = await self._load(client, href)
+                master = _master(cal)
+                if master is None:
+                    raise CalendarError("TUDU could not read that appointment.")
+                if not _is_first(master, occurrence):
+                    _cut(cal, master, _occ(master, occurrence))
+                    _touch(master)
+                    await self._save(client, href, cal, etag or current)
+                    self._forget_events()
+                    return
             if occurrence and only_this:
                 cal, current = await self._load(client, href)
                 master = _master(cal)
@@ -538,6 +792,24 @@ class EventInput:
     timezone: str | None = None  # the browser's time zone, e.g. "Europe/Copenhagen"
     # Email addresses to invite. None leaves the guest list as it is.
     attendees: list[str] | None = None
+    # Which of those guests are optional (the rest are required).
+    optional_guests: list[str] | None = None
+    # The fields below are optional: None keeps what the appointment has (so older apps
+    # that don't know them never wipe them). See event_props.py for how each is stored.
+    rrule: str | None = None
+    alarms: list[dict] | None = None
+    status: str | None = None
+    priority: int | None = None
+    private: bool | None = None
+    color: str | None = None
+    categories: list[str] | None = None
+    url: str | None = None
+    meeting: str | None = None
+    icon: str | None = None
+    travel_before: int | None = None
+    travel_after: int | None = None
+    project_id: int | None = None
+    attachments: list[dict] | None = None
 
 
 def _as_list(value) -> list:
@@ -567,6 +839,7 @@ def _people(ev) -> tuple[str, list[dict]]:
             "email": email,
             "name": str(params.get("CN", "")).strip(),
             "answer": ANSWERS.get(str(params.get("PARTSTAT", "")).upper(), "waiting"),
+            "optional": str(params.get("ROLE", "")).upper() == "OPT-PARTICIPANT",
         })
     return organizer, guests
 
@@ -623,13 +896,22 @@ def _apply(ev: icalendar.Event, data: EventInput, shift: timedelta | None) -> No
             base = old_start if isinstance(old_start, datetime) else datetime.combine(old_start, dtime(), new_start.tzinfo)
             new_start = base + shift
         new_end = new_start + (_parse_dt(data.end, data.all_day, data.timezone) - _parse_dt(data.start, data.all_day, data.timezone))
-    if not data.all_day:
-        if old_start is not None:
-            new_start, new_end = _in_zone_of(new_start, old_start), _in_zone_of(new_end, old_start)
+    # Times sent with an offset (older apps) keep the appointment's own time zone. Times sent
+    # without one are wall-clock times in the time zone the person picked.
+    if not data.all_day and old_start is not None and _has_offset(data.start):
+        new_start, new_end = _in_zone_of(new_start, old_start), _in_zone_of(new_end, old_start)
     for key in ("DTSTART", "DTEND", "DURATION"):
         ev.pop(key, None)
     ev.add("dtstart", new_start)
     ev.add("dtend", new_end)
+    try:
+        apply_extra(ev, data)
+    except PropError as e:
+        raise CalendarError(str(e)) from e
+
+
+def _has_offset(value: str) -> bool:
+    return bool(re.search(r"(Z|[+-]\d\d:?\d\d)$", value.strip()))
 
 
 def _touch(ev: icalendar.Event) -> None:
@@ -660,6 +942,34 @@ def _skip(cal: icalendar.Calendar, master: icalendar.Event, occurrence: str) -> 
             cal.subcomponents.remove(comp)
     master.add("exdate", when)
     _touch(master)
+
+
+def _occ(master: icalendar.Event, occurrence: str):
+    """One repeat's start, in the series' own time zone."""
+    return _in_zone_of(_parse_dt(occurrence, None, None, master), master["DTSTART"].dt)
+
+
+def _is_first(master: icalendar.Event, occurrence: str) -> bool:
+    return _same(master["DTSTART"].dt, _occ(master, occurrence))
+
+
+def _as_dt(v):
+    return v if isinstance(v, datetime) else datetime.combine(v, dtime())
+
+
+def _cut(cal: icalendar.Calendar, master: icalendar.Event, when) -> None:
+    """End a series just before a repeat, dropping changed repeats from then on."""
+    end_series_before(master, when)
+    for comp in list(cal.subcomponents):
+        rid = comp.get("RECURRENCE-ID") if comp.name == "VEVENT" else None
+        if rid is not None and _not_before(rid.dt, when):
+            cal.subcomponents.remove(comp)
+
+
+def _not_before(a, b) -> bool:
+    if isinstance(a, datetime) and isinstance(b, datetime) and a.tzinfo and b.tzinfo:
+        return a >= b
+    return _as_dt(a).replace(tzinfo=None) >= _as_dt(b).replace(tzinfo=None)
 
 
 def _same(a, b) -> bool:
@@ -734,10 +1044,10 @@ def parse_events(
     except Exception:
         return []  # one broken appointment should not hide the rest
     repeats = any(c.get("RRULE") or c.get("RDATE") or c.get("RECURRENCE-ID") for c in parsed.walk("VEVENT"))
+    masters = {str(c.get("UID", "")): c for c in parsed.walk("VEVENT") if c.get("RECURRENCE-ID") is None}
     out = []
     for ev in occurrences:
-        if str(ev.get("STATUS", "")).upper() == "CANCELLED":
-            continue
+        # Cancelled appointments stay visible (crossed out), so a cancellation isn't missed.
         dtstart = ev.get("DTSTART")
         if dtstart is None:
             continue
@@ -783,6 +1093,7 @@ def parse_events(
                 "description": str(ev.get("DESCRIPTION", "")).strip(),
                 "organizer": organizer,
                 "attendees": guests,
+                **read_extra(ev, masters.get(uid) if repeats else None),
             }
         )
     return out

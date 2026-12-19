@@ -252,6 +252,27 @@ class Store {
     }
   }
 
+  /** Projects whose deadline is on a day (archived ones and plant/prep lists left out). */
+  deadlinesOn(day: string): Project[] {
+    return this.listProjects.filter((p) => p.deadline === day)
+  }
+
+  /** Checklist items belonging to an appointment. */
+  tasksFor(uid: string): Task[] {
+    return this.tasks.filter((t) => t.event_uid === uid)
+  }
+
+  async taskToProject(id: number) {
+    try {
+      const p = await api.taskToProject(id)
+      this.tasks = await api.tasks()
+      await this.refreshProjects()
+      return p
+    } catch (e) {
+      this.fail(e)
+    }
+  }
+
   async addProject(name: string, color: string) {
     try {
       const p = await api.createProject({ name, color })
@@ -262,7 +283,7 @@ class Store {
     }
   }
 
-  async updateProject(id: number, changes: Partial<Pick<Project, 'name' | 'color' | 'archived'>>) {
+  async updateProject(id: number, changes: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline'>>) {
     try {
       const p = await api.updateProject(id, changes)
       this.projects = this.projects.map((x) => (x.id === id ? p : x)).filter((x) => !x.archived)

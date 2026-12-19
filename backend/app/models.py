@@ -3,7 +3,8 @@ from datetime import date, datetime, timezone
 from pydantic import field_serializer, field_validator
 from sqlmodel import Field, SQLModel
 
-RECURRENCES = ("daily", "weekdays", "weekly", "monthly", "yearly")
+# "perweek": recur_every times a week, on whichever days (spread over what is left of the week).
+RECURRENCES = ("daily", "weekdays", "weekly", "monthly", "yearly", "perweek")
 
 
 def utcnow() -> datetime:
@@ -27,6 +28,8 @@ class ProjectBase(SQLModel):
     archived: bool = False
     # "plants" for the project that holds plant care tasks: the apps show it under Plants, not Projects.
     kind: str = Field(default="", max_length=20)
+    # When the project must be finished; shown in Today, Week and the Calendar.
+    deadline: date | None = None
 
 
 class Project(ProjectBase, table=True):
@@ -44,6 +47,7 @@ class ProjectUpdate(SQLModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     color: str | None = Field(default=None, max_length=20)
     archived: bool | None = None
+    deadline: date | None = None
 
 
 class ProjectRead(ProjectBase):
@@ -128,6 +132,12 @@ class TaskFields(SQLModel):
     recur_every: int = Field(default=1, ge=1, le=730)
     # When to send a reminder (UTC). The app works it out from the person's local time.
     remind_at: datetime | None = None
+    # The appointment (its iCalendar UID) this task belongs to, e.g. a checklist item to get ready for it.
+    event_uid: str | None = Field(default=None, max_length=300, index=True)
+    # A project milestone: shown like a deadline in Today, Week and the Calendar.
+    milestone: bool = False
+    # For "perweek" repeats: how many times it was done this week before this copy.
+    week_count: int = Field(default=0, ge=0, le=7)
 
     @field_validator("due_time")
     @classmethod
@@ -178,6 +188,8 @@ class TaskUpdate(SQLModel):
     remind_at: datetime | None = None
     label_ids: list[int] | None = None
     time_spent_sec: int | None = Field(default=None, ge=0)
+    event_uid: str | None = Field(default=None, max_length=300)
+    milestone: bool | None = None
 
     @field_validator("due_time")
     @classmethod
@@ -581,6 +593,33 @@ class CalendarShareRead(SQLModel):
     with_username: str
 
 
+class PlanTemplate(SQLModel, table=True):
+    """A reusable appointment, or a sequence of appointments and tasks placed relative to one day."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str = Field(max_length=200)
+    # JSON list of items, see templates.py.
+    items_json: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class CalendarTrash(SQLModel, table=True):
+    """A deleted appointment, kept 30 days so it can be put back."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    href: str = Field(max_length=2000)
+    calendar_url: str = Field(max_length=2000)
+    title: str = Field(default="", max_length=500)
+    start: str = Field(default="", max_length=40)
+    # "all", "this" (one repeat) or "following".
+    scope: str = Field(default="all", max_length=10)
+    ics: str = ""
+    deleted_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 class CalendarFeed(SQLModel, table=True):
     """A calendar address (ICS / webcal) a person subscribed to in TUDU."""
 
@@ -648,3 +687,39 @@ class LoginRequest(SQLModel):
 
 class LoginResponse(SQLModel):
     token: str
+
+
+class EventAlarmSent(SQLModel, table=True):
+    """An appointment reminder that was pushed, so it's sent once (and can be snoozed)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    # uid|start|kind|minutes before
+    key: str = Field(max_length=700, index=True)
+    sent_at: datetime = Field(default_factory=utcnow)
+    title: str = Field(default="", max_length=600)
+    body: str = Field(default="", max_length=1000)
+    # A random code the notification's Snooze button sends back (it has no login).
+    token: str = Field(default="", max_length=64, index=True)
+    snooze_until: datetime | None = None
+
+
+class EventNotify(SQLModel, table=True):
+    """How a person wants to hear about appointments on their devices with reminders on."""
+
+    user_id: int = Field(foreign_key="user.id", primary_key=True)
+    alarms: bool = True
+    # "HH:MM" in tz for a morning agenda; empty is off.
+    agenda_time: str = Field(default="", max_length=5)
+    # A week-ahead message on Mondays (at agenda_time, or 08:00).
+    weekly: bool = False
+    tz: str = Field(default="UTC", max_length=64)
+    last_agenda: str = Field(default="", max_length=10)
+    last_weekly: str = Field(default="", max_length=10)
+
+
+class EventNotifyBody(SQLModel):
+    alarms: bool = True
+    agenda_time: str = Field(default="", max_length=5)
+    weekly: bool = False
+    tz: str = Field(default="UTC", max_length=64)

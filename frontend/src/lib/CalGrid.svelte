@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { calendar, dayOf } from './calendar.svelte'
+  import { calendar, colorOf, dayOf } from './calendar.svelte'
   import { store } from './store.svelte'
-  import { today, weekdayName, parse } from './dates'
+  import { today, weekdayName, parse, weekNumber, addDays } from './dates'
+  import { planner } from './planner.svelte'
+  import Deadlines from './Deadlines.svelte'
   import type { CalEvent } from './types'
 
   let {
@@ -51,6 +53,7 @@
   </div>
   {#each weeks as week (week[0])}
     <div class="week">
+      {#if planner.prefs.weekNumbers}<a class="wkno" href="#/calendar/week/{week[0]}" title="Week {weekNumber(addDays(week[0], 3))}">{weekNumber(addDays(week[0], 3))}</a>{/if}
       {#each week as d (d)}
         {@const list = calendar.eventsOn(d)}
         {@const tasks = tasksOn(d)}
@@ -87,6 +90,7 @@
               }}>+</button
             >
           {/if}
+          <Deadlines day={d} compact />
           <ul class="chips">
             {#each list.slice(0, room) as e (e.id)}
               <li>
@@ -94,14 +98,16 @@
                   type="button"
                   class="chip"
                   class:allday={e.all_day}
-                  style:--cal={e.color}
+                  style:--cal={colorOf(e)}
+                  class:cancelled={e.status === 'cancelled'}
+                  class:tentative={e.status === 'tentative'}
                   title={e.title}
                   onclick={(ev) => {
                     ev.stopPropagation()
                     calendar.editing = { event: e }
                   }}
                 >
-                  {#if time(e, d)}<span class="t">{time(e, d)}</span>{/if}{e.title}
+                  {#if time(e, d)}<span class="t">{time(e, d)}</span>{/if}{#if e.icon}{e.icon} {/if}{e.title}
                 </button>
               </li>
             {/each}
@@ -114,7 +120,7 @@
           </ul>
           {#if total}
             <span class="dots" aria-hidden="true">
-              {#each list.slice(0, 4) as e (e.id)}<i style:background={e.color}></i>{/each}
+              {#each list.slice(0, 4) as e (e.id)}<i style:background={colorOf(e)}></i>{/each}
               {#each tasks.slice(0, Math.max(0, 4 - list.length)) as x (x.id)}<i class="t-dot" class:done={x.done}></i>{/each}
             </span>
           {/if}
@@ -353,5 +359,30 @@
     .dots .t-dot.done {
       background: var(--muted);
     }
+  }
+  .chip.cancelled {
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+  .chip.tentative {
+    border-left-style: dashed;
+  }
+  .week {
+    position: relative;
+  }
+  /* The week number, pencilled small in the corner of the week's first day. */
+  .wkno {
+    position: absolute;
+    left: 6px;
+    bottom: 4px;
+    z-index: 1;
+    font-size: 10px;
+    color: var(--muted);
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+  }
+  .wkno::before {
+    content: 'W';
   }
 </style>

@@ -5,6 +5,8 @@ export interface Project {
   archived: boolean
   /** "plants" for the project that holds plant care: shown under Plants, not in Projects. */
   kind?: string
+  /** "YYYY-MM-DD" the project must be finished by. */
+  deadline?: string | null
   created_at: string
   updated_at: string
   task_count: number
@@ -17,7 +19,7 @@ export interface Label {
   color: string
 }
 
-export type Recurrence = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly'
+export type Recurrence = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'perweek'
 
 export interface Task {
   id: number
@@ -48,6 +50,10 @@ export interface Task {
   plant_care?: string | null
   /** Reminders made for a Preparedness item. */
   prep_item_id?: number | null
+  /** The appointment (its UID) this task belongs to, e.g. a checklist item to get ready for it. */
+  event_uid?: string | null
+  /** A project milestone. */
+  milestone?: boolean
 }
 
 export type TaskInput = Partial<
@@ -68,6 +74,8 @@ export type TaskInput = Partial<
     | 'remind_at'
     | 'label_ids'
     | 'time_spent_sec'
+    | 'event_uid'
+    | 'milestone'
   >
 >
 
@@ -102,6 +110,8 @@ export interface Guest {
   name: string
   /** Their answer to the invitation. */
   answer: 'yes' | 'no' | 'maybe' | 'waiting'
+  /** An optional guest (the rest are required). */
+  optional?: boolean
 }
 
 export interface Account {
@@ -155,6 +165,45 @@ export interface CalEvent {
   /** Who sent the invitation (empty when nobody is invited). */
   organizer?: string
   attendees?: Guest[]
+  status?: EventStatus
+  /** 0 none, 1 low, 2 medium, 3 high (like tasks). */
+  priority?: number
+  /** Others the calendar is shared with only see "Busy". */
+  private?: boolean
+  /** The appointment's own colour (a CSS name), and its hex value; empty uses the calendar's. */
+  color_name?: string
+  event_color?: string
+  categories?: string[]
+  url?: string
+  meeting?: string
+  icon?: string
+  travel_before?: number
+  travel_after?: number
+  project_id?: number | null
+  attachments?: EventLink[]
+  alarms?: EventAlarm[]
+  /** The repeat rule (RRULE without the "RRULE:"), empty when it doesn't repeat. */
+  rrule?: string
+  /** Repeats that were skipped. */
+  exdates?: string[]
+  /** The appointment's own time zone (empty for all-day ones). */
+  tz?: string
+  /** The series this one was split from ("this and following"). */
+  related?: string
+}
+
+export type EventStatus = 'confirmed' | 'tentative' | 'cancelled' | 'done'
+
+export interface EventAlarm {
+  /** remind: a plain reminder; prep: time to get ready; leave: time to set off (before the travel time). */
+  kind: 'remind' | 'prep' | 'leave'
+  minutes: number
+  note?: string
+}
+
+export interface EventLink {
+  url: string
+  name: string
 }
 
 export interface CalEventInput {
@@ -167,7 +216,25 @@ export interface CalEventInput {
   timezone?: string
   /** Email addresses to invite. Left out keeps the guest list as it is. */
   attendees?: string[]
+  optional_guests?: string[]
+  rrule?: string
+  alarms?: EventAlarm[]
+  status?: EventStatus
+  priority?: number
+  private?: boolean
+  color?: string
+  categories?: string[]
+  url?: string
+  meeting?: string
+  icon?: string
+  travel_before?: number
+  travel_after?: number
+  project_id?: number
+  attachments?: EventLink[]
 }
+
+/** Which repeats a change is for. */
+export type RepeatScope = 'this' | 'following' | 'all'
 
 export interface ApiKey {
   id: string
@@ -385,3 +452,58 @@ export interface Prepare {
 }
 
 export type PrepItemInput = Partial<Pick<PrepItem, 'title' | 'have' | 'amount' | 'expires' | 'check_months' | 'note' | 'hidden'>>
+
+/** A deleted appointment, kept 30 days. */
+export interface TrashItem {
+  id: number
+  title: string
+  start: string
+  scope: 'all' | 'this' | 'following'
+  calendar_url: string
+  deleted_at: string
+}
+
+/** One step of a plan: an appointment or a task, some days before or after the plan's day. */
+export interface PlanItem {
+  type: 'event' | 'task'
+  title: string
+  offset_days: number
+  /** "HH:MM", or empty for all day / no time. */
+  time: string
+  minutes: number
+  location: string
+  description: string
+  /** More appointment fields (colour, tags, reminders, travel...). */
+  extra: Record<string, unknown>
+}
+
+export interface Plan {
+  id: number
+  name: string
+  items: PlanItem[]
+}
+
+/** An appointment found in pasted text, an invitation or a picture (not saved yet). */
+export interface FoundEvent {
+  title: string
+  date: string
+  start: string
+  end: string
+  end_date: string
+  location: string
+  notes: string
+  url: string
+  guests: string[]
+  /** For invitations: the zone the times are in. */
+  timezone?: string
+}
+
+/** Appointment notifications, sent to every device with reminders on. */
+export interface EventNotify {
+  alarms: boolean
+  /** "HH:MM" for a morning agenda; empty is off. */
+  agenda_time: string
+  /** A week-ahead message on Mondays. */
+  weekly: boolean
+  tz: string
+}

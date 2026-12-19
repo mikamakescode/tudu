@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { calendar } from './calendar.svelte'
+  import { calendar, colorOf } from './calendar.svelte'
   import { addDays, addMonths, today, weekStart, weekdayName, monthName, parse } from './dates'
   import { go } from './router.svelte'
 
@@ -7,7 +7,7 @@
 
   const t = $derived(today())
   const months = $derived(Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}-01`))
-  const initials = $derived(Array.from({ length: 7 }, (_, i) => weekdayName(addDays('2024-01-01', i)).slice(0, 2)))
+  const initials = $derived(Array.from({ length: 7 }, (_, i) => weekdayName(addDays(weekStart('2024-01-03'), i)).slice(0, 2)))
 
   /** The boxes of a little month: blanks before the 1st, then each day. */
   function boxes(first: string): (string | null)[] {
@@ -33,7 +33,7 @@
               class="d"
               class:today={d === t}
               class:busy={list.length > 0}
-              style:--cal={list[0]?.color}
+              style:--cal={list[0] ? colorOf(list[0]) : undefined}
               title={list.length ? list.map((e) => e.title).join('\n') : undefined}
               aria-label="{d}, {list.length} appointments"
               onclick={() => go(`/calendar/month/${d}`)}

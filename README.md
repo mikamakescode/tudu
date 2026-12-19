@@ -7,7 +7,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 ## Features
 - Today view as your daily page, with a Done section for finished tasks
 - Week view with drag-and-drop planning
-- Calendar with Week, Month and Year views, including your Nextcloud calendar; add tasks or appointments from any day, invite people, share calendars with others on your TUDU and subscribe to calendar addresses ([how](docs/calendar.md))
+- Calendar on top of your Nextcloud calendar: Day (drag to move), Week, Month, Year and Agenda views; repeats, several reminders sent as notifications, travel time, checklists, tags, colours, time zones; type, say or paste an appointment; plans for things you do often; invite people, share calendars and subscribe to calendar addresses ([how](docs/calendar.md))
 - Projects to group related tasks
 - Recurring tasks, quick add and a built-in timer
 - Light, dark and Analogue (parchment) themes, plus your own accent colour

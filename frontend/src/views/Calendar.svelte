@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { calendar, type CalView } from '../lib/calendar.svelte'
+  import TimeStats from '../lib/TimeStats.svelte'
+  import { onDestroy } from 'svelte'
+  import { calendar, VIEWS, type CalView } from '../lib/calendar.svelte'
+  import { planner } from '../lib/planner.svelte'
+  import DayTimeline from '../lib/DayTimeline.svelte'
   import {
     addDays,
     addMonths,
@@ -14,8 +18,10 @@
   import { go } from '../lib/router.svelte'
   import { store } from '../lib/store.svelte'
   import TaskList from '../lib/TaskList.svelte'
+  import { dayOf } from '../lib/calendar.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
   import EventList from '../lib/EventList.svelte'
+  import Deadlines from '../lib/Deadlines.svelte'
   import CalGrid from '../lib/CalGrid.svelte'
   import YearGrid from '../lib/YearGrid.svelte'
 
@@ -37,7 +43,13 @@
       return { start: `${y}-01-01`, end: `${y}-12-31`, days: [] as string[] }
     }
     let start: string, count: number
-    if (view === 'month') {
+    if (view === 'day') {
+      start = anchor
+      count = 1
+    } else if (view === 'agenda') {
+      start = anchor
+      count = Math.max(1, Math.min(372, agendaLength))
+    } else if (view === 'month') {
       start = weekStart(monthStart(anchor))
       const last = addDays(addMonths(anchor, 1), -1)
       count = Math.round((new Date(addDays(weekStart(last), 7)).getTime() - new Date(start).getTime()) / 86400000)
@@ -49,13 +61,24 @@
     return { start, end: days[days.length - 1], days }
   })
 
+  /** How many days the agenda lists, from the anchor day on. */
+  let agendaLength = $state(30)
   const title = $derived.by(() => {
     if (view === 'year') return anchor.slice(0, 4)
     if (view === 'month') return monthName(anchor, 'long')
-    return `Week ${weekNumber(period.start)}`
+    if (view === 'day') return weekdayName(anchor, 'long')
+    if (view === 'agenda') return 'Agenda'
+    // The middle of the week decides its number, whichever day it starts on.
+    return planner.prefs.weekNumbers ? `Week ${weekNumber(addDays(period.start, 3))}` : 'Week'
   })
   const subtitle = $derived(
-    view === 'week' ? `${shortDate(period.start)} to ${shortDate(period.end)}` : view === 'month' ? anchor.slice(0, 4) : 'Year',
+    view === 'week' || view === 'agenda'
+      ? `${shortDate(period.start)} to ${shortDate(period.end)}`
+      : view === 'day'
+        ? `${shortDate(anchor)} ${anchor.slice(0, 4)}${planner.prefs.weekNumbers ? ` · week ${weekNumber(anchor)}` : ''}`
+        : view === 'month'
+          ? anchor.slice(0, 4)
+          : 'Year',
   )
 
   $effect(() => {
@@ -78,8 +101,44 @@
     picked = null
     if (view === 'year') go(link('year', `${Number(anchor.slice(0, 4)) + n}-01-01`))
     else if (view === 'month') go(link('month', addMonths(anchor, n)))
+    else if (view === 'day') go(link('day', addDays(anchor, n)))
+    else if (view === 'agenda') go(link('agenda', addDays(anchor, n * agendaLength)))
     else go(link('week', addDays(period.start, 7 * n)))
   }
+  function jump(d: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return
+    picked = d
+    go(link(view === 'year' ? 'day' : view, d))
+  }
+
+  // Search and filters belong to the Calendar only: leaving it shows everything again.
+  onDestroy(() => calendar.clearFilter())
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  function searchInput(v: string) {
+    calendar.filter = { ...calendar.filter, q: v }
+    clearTimeout(searchTimer)
+    if (v.trim().length >= 2) searchTimer = setTimeout(() => calendar.searchAround(t), 400)
+  }
+  /** While searching, every day (in the year around today) with a match, in order. */
+  const results = $derived.by(() => {
+    if (!calendar.filtering) return []
+    return Object.keys(calendar.byDay)
+      .sort()
+      .map((d) => ({ d, list: calendar.eventsOn(d).filter((e) => dayOf(e.start, e.all_day) === d || d === period.start) }))
+      .filter((x) => x.list.length)
+  })
+  let showFilters = $state(false)
+  let confirmBulk = $state(false)
+  async function bulk(kind: 'delete' | 'shift' | 'calendar' | 'status' | 'category', value: string | number = '') {
+    const n = calendar.selected.length
+    confirmBulk = false
+    const ok = await calendar.bulk(kind, value)
+    store.say(ok === n ? `Changed ${ok} appointment${ok === 1 ? '' : 's'}` : `Changed ${ok} of ${n}; see the message above`)
+  }
+  onDestroy(() => {
+    calendar.selecting = false
+    calendar.selected = []
+  })
   function switchTo(v: CalView) {
     picked = null
     calendar.setPrefs({ view: v })
@@ -87,12 +146,16 @@
     const keep = view === 'year' ? (date ?? (t.startsWith(anchor.slice(0, 4)) ? t : anchor)) : selected
     go(link(v, keep === t ? undefined : keep))
   }
-  const thisLabel = $derived(view === 'year' ? 'This year' : view === 'month' ? 'This month' : 'This week')
-  const unit = $derived(view === 'year' ? 'year' : view === 'month' ? 'month' : 'week')
+  const thisLabel = $derived(
+    { year: 'This year', month: 'This month', week: 'This week', day: 'Today', agenda: 'From today' }[view],
+  )
+  const unit = $derived({ year: 'year', month: 'month', week: 'week', day: 'day', agenda: 'page' }[view])
 
   // Tasks can always be added; appointments need a calendar of one's own.
   const canAdd = true
-  const newDay = $derived(view === 'week' ? (period.days.includes(t) ? t : period.start) : selected)
+  const newDay = $derived(
+    view === 'week' || view === 'agenda' ? (period.days.includes(t) ? t : period.start) : view === 'day' ? anchor : selected,
+  )
 </script>
 
 {#snippet dayBlock(d: string)}
@@ -106,6 +169,7 @@
         <button class="ghost small add" aria-label="Add a task or appointment on {weekdayName(d, 'long')}" title="Add a task or appointment" onclick={() => (calendar.editing = { day: d })}>+</button>
       {/if}
     </h2>
+    <Deadlines day={d} />
     {#if list.length}
       <EventList events={list} day={d} />
     {/if}
@@ -129,6 +193,7 @@
         <button class="ghost small add" onclick={() => (calendar.editing = { day: d, kind: 'event' })}>+ Appointment</button>
       {/if}
     </div>
+    <Deadlines day={d} />
     {#if list.length}
       <EventList events={list} day={d} />
     {:else if calendar.loading && !(d in calendar.byDay)}
@@ -151,6 +216,10 @@
     <button class="ghost small" aria-label="Previous {unit}" onclick={() => step(-1)}>‹</button>
     <button class="ghost small" onclick={() => { picked = null; go(link(view)) }}>{thisLabel}</button>
     <button class="ghost small" aria-label="Next {unit}" onclick={() => step(1)}>›</button>
+    <label class="jump" title="Go to a date">
+      <span class="sr">Go to a date</span>
+      <input type="date" value={view === 'year' ? t : (picked ?? anchor)} onchange={(e) => jump(e.currentTarget.value)} />
+    </label>
     {#if canAdd}
       <button class="primary small" onclick={() => (calendar.editing = { day: newDay })}>
         {calendar.writable.length ? 'New…' : 'New task'}
@@ -171,11 +240,79 @@
 {:else}
   <div class="bar">
     <div class="seg" role="group" aria-label="View">
-      {#each ['week', 'month', 'year'] as const as v (v)}
+      {#each VIEWS as v (v)}
         <button aria-pressed={view === v} onclick={() => switchTo(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
       {/each}
     </div>
+    <div class="search">
+      <input
+        type="search"
+        placeholder="Search appointments"
+        aria-label="Search appointments"
+        value={calendar.filter.q}
+        oninput={(e) => searchInput(e.currentTarget.value)}
+      />
+      <button class="ghost small" aria-expanded={showFilters} onclick={() => (showFilters = !showFilters)}>
+        Filter{#if calendar.filter.category || calendar.filter.status || calendar.filter.guest} •{/if}
+      </button>
+    </div>
+    {#if view === 'agenda'}
+      <label class="check">Show
+        <select bind:value={agendaLength} aria-label="How many days">
+          <option value={7}>7 days</option><option value={14}>14 days</option><option value={30}>30 days</option>
+          <option value={90}>3 months</option><option value={182}>6 months</option><option value={365}>a year</option>
+        </select>
+      </label>
+    {/if}
   </div>
+  {#if (view === 'agenda' || view === 'week' || calendar.filter.q.trim()) && calendar.writable.length}
+    <div class="filters">
+      <button class="ghost small" aria-pressed={calendar.selecting} onclick={() => ((calendar.selecting = !calendar.selecting), (calendar.selected = []))}>
+        {calendar.selecting ? 'Done selecting' : 'Select several'}
+      </button>
+      {#if calendar.selecting}
+        <span>{calendar.selected.length} picked</span>
+        {#if calendar.selected.length}
+          <button class="ghost small" onclick={() => bulk('shift', 1)}>+1 day</button>
+          <button class="ghost small" onclick={() => bulk('shift', 7)}>+1 week</button>
+          <button class="ghost small" onclick={() => bulk('shift', -1)}>−1 day</button>
+          <select aria-label="Move to calendar" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('calendar', v) }}>
+            <option value="">Move to…</option>
+            {#each calendar.writable as c (c.url)}<option value={c.url}>{c.name}</option>{/each}
+          </select>
+          <select aria-label="Set status" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('status', v) }}>
+            <option value="">Status…</option><option value="confirmed">Confirmed</option><option value="tentative">Maybe</option>
+            <option value="done">Done</option><option value="cancelled">Cancelled</option>
+          </select>
+          <input class="tagin" placeholder="Add tag" aria-label="Add a tag to the picked appointments" onkeydown={(e) => { if (e.key === 'Enter' && e.currentTarget.value.trim()) { bulk('category', e.currentTarget.value.trim()); e.currentTarget.value = '' } }} />
+          <button class="ghost small danger-text" onclick={() => (confirmBulk ? bulk('delete') : (confirmBulk = true))}>{confirmBulk ? `Delete ${calendar.selected.length}?` : 'Delete'}</button>
+        {/if}
+      {/if}
+    </div>
+  {/if}
+  {#if showFilters}
+    <div class="filters">
+      <label>Category
+        <select value={calendar.filter.category} onchange={(e) => (calendar.filter = { ...calendar.filter, category: e.currentTarget.value })}>
+          <option value="">Any</option>
+          {#each calendar.facets.categories as c (c)}<option value={c}>{c}</option>{/each}
+        </select>
+      </label>
+      <label>Status
+        <select value={calendar.filter.status} onchange={(e) => (calendar.filter = { ...calendar.filter, status: e.currentTarget.value })}>
+          <option value="">Any</option><option value="confirmed">Confirmed</option><option value="tentative">Maybe</option>
+          <option value="done">Done</option><option value="cancelled">Cancelled</option>
+        </select>
+      </label>
+      <label>Guest
+        <select value={calendar.filter.guest} onchange={(e) => (calendar.filter = { ...calendar.filter, guest: e.currentTarget.value })}>
+          <option value="">Anyone</option>
+          {#each calendar.facets.guests as g (g)}<option value={g}>{g}</option>{/each}
+        </select>
+      </label>
+      {#if calendar.filtering}<button class="ghost small" onclick={() => calendar.clearFilter()}>Clear</button>{/if}
+    </div>
+  {/if}
 
   {#if calendar.error}
     <div class="error-bar" role="alert">
@@ -197,9 +334,40 @@
     </ul>
   {/if}
 
-  {#if view === 'year'}
+  {#if calendar.filter.q.trim()}
+    <section class="agenda results" aria-live="polite">
+      {#if calendar.searching && !results.length}
+        <p class="free">Searching…</p>
+      {:else if !results.length}
+        <p class="free">Nothing matches “{calendar.filter.q}” in the year around today.</p>
+      {/if}
+      {#each results as r (r.d)}
+        <div class="day" class:today={r.d === t} class:past={r.d < t}>
+          <h2><a class="wd" href="#/calendar/day/{r.d}">{weekdayName(r.d, 'long')}</a><span class="date">{shortDate(r.d)} {r.d.slice(0, 4)}</span></h2>
+          <EventList events={r.list} day={r.d} />
+        </div>
+      {/each}
+    </section>
+  {:else if view === 'year'}
     <YearGrid year={Number(anchor.slice(0, 4))} />
+  {:else if view === 'day'}
+    <DayTimeline days={[anchor]} />
+    <section class="picked day-tasks" aria-label="Tasks without a time">
+      {#key anchor}<QuickAdd due_date={anchor} placeholder="Write a task for this day" />{/key}
+      <TaskList tasks={store.top.filter((x) => x.due_date === anchor && !x.due_time)} showDate={false} empty="" />
+    </section>
+  {:else if view === 'agenda'}
+    {@const busy = period.days.filter((d) => calendar.eventsOn(d).length || store.top.some((x) => x.due_date === d) || store.deadlinesOn(d).length)}
+    <TimeStats days={period.days} />
+    <div class="agenda">
+      {#each busy as d (d)}
+        {@render dayBlock(d)}
+      {:else}
+        <p class="free">{calendar.loading ? 'Loading…' : 'Nothing planned in these days.'}</p>
+      {/each}
+    </div>
   {:else if view === 'week'}
+    <TimeStats days={period.days} />
     <div class="agenda">
       {#each period.days as d (d)}
         {@render dayBlock(d)}
@@ -306,6 +474,78 @@
     background: var(--accent);
     color: var(--on-accent);
     font-weight: 600;
+  }
+  .search {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex: 1 1 220px;
+    max-width: 360px;
+  }
+  .search input {
+    flex: 1;
+    min-width: 0;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    margin: -4px 0 12px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .filters label,
+  .check {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .filters select,
+  .check select {
+    width: auto;
+  }
+  .tagin {
+    width: 120px;
+  }
+  .filters select {
+    width: auto;
+  }
+  .jump {
+    position: relative;
+    display: inline-grid;
+  }
+  .jump input {
+    width: 40px;
+    padding: 4px;
+    font-size: 13px;
+    color: transparent;
+    cursor: pointer;
+  }
+  .jump input::-webkit-datetime-edit {
+    display: none;
+  }
+  .jump::after {
+    content: '📅';
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    font-size: 14px;
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .results .wd {
+    color: inherit;
+    text-decoration: none;
   }
   .agenda {
     max-width: 760px;

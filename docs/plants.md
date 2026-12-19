@@ -62,12 +62,13 @@ and sources.
 
 ## Connect your own AI
 
-Care advice comes from an AI server you run yourself. Anything that speaks the OpenAI chat API
+Care advice, and reading appointments from text and pictures in the Calendar, come from an AI server you run yourself. Anything that speaks the OpenAI chat API
 works: llama.cpp, Ollama, LM Studio, LocalAI, vLLM, Open WebUI. Add to the `.env` file next to
 `docker-compose.yml`:
 
 ```
-TUDU_AI_URL=http://10.0.10.23:8080/v1
+TUDU_AI_URL=https://fastai.tdgs.org/v1
+TUDU_AI_MODEL=currentmodel
 TUDU_PLANT_REGION=Denmark
 ```
 
@@ -76,7 +77,7 @@ Then restart: `docker compose up -d`.
 | Setting | What it does |
 |---|---|
 | `TUDU_AI_URL` | The server's address, ending in `/v1` (Ollama: `http://host:11434/v1`). |
-| `TUDU_AI_MODEL` | Which model to use. Leave it out to use the first model the server lists. |
+| `TUDU_AI_MODEL` | Which model (or model alias, such as `currentmodel`) to use. Leave it out to use the first model the server lists. |
 | `TUDU_AI_KEY` | A key, if your server asks for one. |
 | `TUDU_AI_VISION_MODEL` | A model that can see pictures, for "Which plant is this?". Defaults to `TUDU_AI_MODEL`. |
 | `TUDU_AI_TIMEOUT` | Seconds to wait for an answer (default 300). |

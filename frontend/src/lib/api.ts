@@ -3,7 +3,13 @@ import type {
   Account,
   ApiKey,
   CalEvent,
+  FoundEvent,
+  EventNotify,
   CalEventInput,
+  CalendarInfo,
+  TrashItem,
+  Plan,
+  PlanItem,
   CalendarFeed,
   CalendarSettings,
   CalendarShare,
@@ -154,7 +160,8 @@ export const api = {
   reorderTasks: (ids: number[]) => request<Task[]>('POST', '/tasks/reorder', { ids }),
   projects: () => request<Project[]>('GET', '/projects'),
   createProject: (p: { name: string; color?: string }) => request<Project>('POST', '/projects', p),
-  updateProject: (id: number, p: Partial<Pick<Project, 'name' | 'color' | 'archived'>>) =>
+  taskToProject: (id: number) => request<Project>('POST', `/tasks/${id}/to-project`),
+  updateProject: (id: number, p: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline'>>) =>
     request<Project>('PATCH', `/projects/${id}`, p),
   deleteProject: (id: number) => request<void>('DELETE', `/projects/${id}`),
   labels: () => request<Label[]>('GET', '/labels'),
@@ -184,10 +191,37 @@ export const api = {
   events: (start: string, end: string) =>
     request<CalEvent[]>('GET', `/calendar/events?start=${start}&end=${end}`),
   createEvent: (e: CalEventInput & { calendar_url: string }) => request<void>('POST', '/calendar/events', e),
-  updateEvent: (e: CalEventInput & { href: string; etag: string; occurrence: string | null; only_this: boolean; calendar_url?: string | null }) =>
+  updateEvent: (e: CalEventInput & { href: string; etag: string; occurrence: string | null; only_this: boolean; following?: boolean; calendar_url?: string | null }) =>
     request<void>('POST', '/calendar/events/update', e),
-  deleteEvent: (e: { href: string; etag: string; occurrence: string | null; only_this: boolean }) =>
+  deleteEvent: (e: { href: string; etag: string; occurrence: string | null; only_this: boolean; following?: boolean; title?: string; start?: string }) =>
     request<void>('POST', '/calendar/events/delete', e),
+  plans: () => request<Plan[]>('GET', '/templates'),
+  addPlan: (p: { name: string; items: PlanItem[] }) => request<Plan>('POST', '/templates', p),
+  changePlan: (id: number, p: { name: string; items: PlanItem[] }) => request<Plan>('PUT', `/templates/${id}`, p),
+  deletePlan: (id: number) => request<void>('DELETE', `/templates/${id}`),
+  trash: () => request<TrashItem[]>('GET', '/calendar/trash'),
+  restoreTrash: (id: number) => request<void>('POST', `/calendar/trash/${id}/restore`),
+  forgetTrash: (id: number) => request<void>('DELETE', `/calendar/trash/${id}`),
+  makeCalendar: (name: string, color: string) => request<CalendarInfo>('POST', '/calendar/calendars', { name, color }),
+  changeCalendar: (url: string, c: { name?: string; color?: string }) =>
+    request<void>('POST', '/calendar/calendars/update', { url, ...c }),
+  deleteCalendar: (url: string) => request<void>('POST', '/calendar/calendars/delete', { url }),
+  importIcs: (calendar_url: string, ics: string) =>
+    request<{ added: number; skipped: number }>('POST', '/calendar/import', { calendar_url, ics }),
+  eventNotify: () => request<EventNotify>('GET', '/calendar/notify'),
+  setEventNotify: (n: EventNotify) => request<EventNotify>('PUT', '/calendar/notify', n),
+  calendarAi: () => request<{ configured: boolean }>('GET', '/calendar/ai'),
+  extractEvents: (body: { text: string; image?: string; today: string; timezone: string }) =>
+    request<{ events: FoundEvent[] }>('POST', '/calendar/extract', body),
+  /** A calendar as an .ics file (fetched with the login, so it can be saved). */
+  exportIcs: async (url: string): Promise<Blob> => {
+    const base = getServer().replace(/\/+$/, '')
+    const res = await fetch(`${base}/api/calendar/export?url=${encodeURIComponent(url)}`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    })
+    if (!res.ok) throw new Error(`Export failed (${res.status})`)
+    return res.blob()
+  },
   calendarPeople: () => request<{ id: number; username: string }[]>('GET', '/calendar/people'),
   calendarShares: () => request<CalendarShare[]>('GET', '/calendar/shares'),
   shareCalendar: (calendar_url: string, with_user_id: number) =>

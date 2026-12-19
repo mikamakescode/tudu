@@ -1,6 +1,6 @@
 <script lang="ts">
   import { store, spentSeconds } from './store.svelte'
-  import { addDays, at, durationLabel, shortDuration, toLocalInput, today, weekStart } from './dates'
+  import { addDays, at, durationLabel, shortDuration, toLocalInput, today, mondayOf } from './dates'
   import { splitLines } from './quickparse'
   import { REPEATS } from './repeat'
   import { push } from './push.svelte'
@@ -19,6 +19,7 @@
   let duration = $state<number | null>(null)
   let priority = $state(0)
   let project = $state('')
+  let milestone = $state(false)
   let repeat = $state<Recurrence | ''>('')
   let every = $state(1)
   /** Minutes before the start, 'custom' for a set time, or '' for none. */
@@ -45,6 +46,7 @@
       duration = task.duration_min
       priority = task.priority
       project = task.project_id == null ? '' : String(task.project_id)
+      milestone = !!task.milestone
       repeat = task.recurrence ?? ''
       every = task.recur_every
       labelIds = [...task.label_ids]
@@ -94,8 +96,9 @@
       duration_min: duration && duration > 0 ? Math.round(duration) : null,
       priority,
       project_id: project ? Number(project) : null,
+      milestone: !!project && milestone,
       recurrence: repeat || null,
-      recur_every: Math.max(1, Math.round(every || 1)),
+      recur_every: Math.max(1, Math.min(repeat === 'perweek' ? 7 : 730, Math.round(every || 1))),
       remind_at: remindAt(),
       label_ids: labelIds,
     }
@@ -212,7 +215,7 @@
     if (sub && v && v !== sub.title) store.updateTask(id, { title: v })
   }
 
-  const nextMonday = $derived(addDays(weekStart(today()), 7))
+  const nextMonday = $derived(addDays(mondayOf(today()), 7))
   const spent = $derived(task ? (task.timer_started_at ? spentSeconds(task, tick.now) : task.time_spent_sec) : 0)
   const repeatUnit = $derived(REPEATS.find((r) => r.value === repeat)?.unit ?? '')
 </script>
@@ -338,10 +341,17 @@
             {/each}
           </select>
           {#if repeat && repeatUnit}
-            <span class="every">
-              every <input type="number" min="1" max="365" bind:value={every} aria-label="Repeat every" />
-              {repeatUnit}
-            </span>
+            {#if repeat === 'perweek'}
+              <span class="every">
+                <input type="number" min="1" max="7" bind:value={every} aria-label="Times a week" />
+                {repeatUnit}
+              </span>
+            {:else}
+              <span class="every">
+                every <input type="number" min="1" max="365" bind:value={every} aria-label="Repeat every" />
+                {repeatUnit}
+              </span>
+            {/if}
           {/if}
         </label>
         <label class="field">
@@ -361,6 +371,9 @@
               <option value={String(p.id)}>{p.name}</option>
             {/each}
           </select>
+          {#if project}
+            <span class="ms"><input type="checkbox" bind:checked={milestone} /> A milestone of this project</span>
+          {/if}
         </label>
       </div>
 
@@ -749,5 +762,16 @@
   }
   :global(:root[data-theme='dark']) .tag.on {
     background: linear-gradient(transparent 35%, color-mix(in srgb, var(--tag) 40%, transparent) 35%);
+  }
+  .ms {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .ms input {
+    width: auto;
+    margin: 0;
   }
 </style>

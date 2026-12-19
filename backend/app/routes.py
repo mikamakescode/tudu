@@ -30,7 +30,7 @@ from .models import (
     as_utc,
     utcnow,
 )
-from .recurrence import next_due
+from .recurrence import next_due, per_week
 from . import push
 
 public = APIRouter(prefix="/api")
@@ -326,7 +326,11 @@ def _stop_timer(task: Task) -> None:
 def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
     """Make the next copy of a repeating task that was just ticked off."""
     base = task.due_date or today
-    due = next_due(base, task.recurrence, task.recur_every, today)
+    week_count = 0
+    if task.recurrence == "perweek":
+        due, week_count = per_week(task.due_date, task.recur_every, task.week_count, today)
+    else:
+        due = next_due(base, task.recurrence, task.recur_every, today)
     every = task.recur_every
     if task.plant_id:
         # Plant care counts from the day it was done, with longer gaps in winter.
@@ -345,6 +349,7 @@ def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
     )
     nxt.due_date = due
     nxt.recur_every = every
+    nxt.week_count = week_count
     if task.remind_at is not None:
         nxt.remind_at = as_utc(task.remind_at) + timedelta(days=(due - base).days)
     session.add(nxt)
@@ -404,6 +409,29 @@ def update_task(
     session.commit()
     session.refresh(task)
     return _read_one(session, task)
+
+
+@api.post("/tasks/{task_id}/to-project", response_model=ProjectRead, status_code=201)
+def task_to_project(task_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Turn a task into a project: its subtasks become the project's tasks, its notes a "Notes" task."""
+    task = _get_task(session, user, task_id)
+    if task.parent_id is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A subtask can't become a project")
+    project = Project(name=task.title[:200], user_id=user.id, deadline=task.due_date)
+    session.add(project)
+    session.flush()
+    for sub in session.exec(select(Task).where(Task.parent_id == task.id, Task.user_id == user.id)).all():
+        sub.parent_id = None
+        sub.project_id = project.id
+        sub.updated_at = utcnow()
+        session.add(sub)
+    if task.notes.strip():
+        session.add(Task(title="Notes", notes=task.notes, project_id=project.id, user_id=user.id))
+    session.flush()
+    session.delete(task)
+    session.commit()
+    session.refresh(project)
+    return _project_read(session, project)
 
 
 @api.delete("/tasks/{task_id}", status_code=204)

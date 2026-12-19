@@ -26,6 +26,7 @@
       (showProject && !!project) ||
       !!task.notes ||
       !!task.plant_id ||
+      !!task.event_uid ||
       !!task.plant_care ||
       !!task.duration_min ||
       !!task.recurrence ||
@@ -58,12 +59,15 @@
   <button class="body" onclick={() => (store.editing = task.id)}>
     <span class="title">
       {#if task.due_time}<span class="time">{timeLabel(task.due_time)}</span>{/if}
-      {task.title}
+      {#if task.milestone}<span class="ms" title="Milestone">◆</span>{/if}{task.title}
     </span>
     {#if hasMeta}
       <span class="meta">
         {#if task.plant_id || task.plant_care}
           <span class="chip" title="Plant care">🌱</span>
+        {/if}
+        {#if task.event_uid}
+          <span class="chip" title="For an appointment">📅</span>
         {/if}
         {#if showDate && task.due_date}
           <span class="chip" class:overdue>{relativeLabel(task.due_date)}</span>
@@ -354,5 +358,9 @@
   }
   :global(:root[data-theme='dark']) .tag {
     box-shadow: inset 0 -0.55em color-mix(in srgb, var(--tag) 35%, transparent);
+  }
+  .ms {
+    color: var(--pen);
+    margin-right: 4px;
   }
 </style>
