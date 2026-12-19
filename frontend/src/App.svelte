@@ -23,6 +23,10 @@
   import Plants from './views/Plants.svelte'
   import PlantView from './views/Plant.svelte'
   import Prepare from './views/Prepare.svelte'
+  import Goals from './views/Goals.svelte'
+  import GoalView from './views/Goal.svelte'
+  import ProjectMark from './lib/ProjectMark.svelte'
+  import { goals } from './lib/goals.svelte'
 
   const SYNC_MS = 30_000
 
@@ -62,10 +66,13 @@
   $effect(() => {
     if (store.loggedIn && !calendar.checked) calendar.checkStatus()
   })
+  $effect(() => {
+    if (store.loggedIn && !goals.loaded) goals.refresh()
+  })
 
   const t = $derived(today())
   const counts = $derived({
-    inbox: store.top.filter((x) => !x.done && !x.due_date && x.project_id == null).length,
+    inbox: store.top.filter((x) => !x.done && !x.due_date && x.project_id == null && x.goal_id == null).length,
     today: store.top.filter((x) => !x.done && x.due_date && x.due_date <= t).length,
   })
 
@@ -80,7 +87,8 @@
     { key: 'calendar', href: '#/calendar', label: 'Calendar' },
     { key: 'projects', href: '#/projects', label: 'Projects' },
     { key: 'plants', href: '#/plants', label: 'Plants' },
-    { key: 'prepare', href: '#/prepare', label: 'Prepared' },
+    { key: 'goals', href: '#/goals', label: 'Goals' },
+    { key: 'prepare', href: '#/prepare', label: 'SHTF' },
   ] as const
 
   const active = $derived(
@@ -88,7 +96,9 @@
       ? 'projects'
       : router.route.name === 'plant'
         ? 'plants'
-        : router.route.name,
+        : router.route.name === 'goal'
+          ? 'goals'
+          : router.route.name,
   )
   const gear =
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
@@ -121,7 +131,7 @@
               href="#/projects/{p.id}"
               class:active={router.route.name === 'project' && router.route.id === p.id}
             >
-              <span class="dot" style:background={p.color}></span>
+              <span class="mark"><ProjectMark icon={p.icon} color={p.color} /></span>
               <span class="label">{p.name}</span>
               {#if p.task_count - p.done_count}<span class="badge">{p.task_count - p.done_count}</span>{/if}
             </a>
@@ -171,6 +181,10 @@
         {#key router.route.id}<PlantView id={router.route.id} />{/key}
       {:else if router.route.name === 'prepare'}
         <Prepare />
+      {:else if router.route.name === 'goals'}
+        <Goals />
+      {:else if router.route.name === 'goal'}
+        {#key router.route.id}<GoalView id={router.route.id} />{/key}
       {:else if router.route.name === 'settings'}
         <Settings />
       {:else if router.route.name === 'project'}
@@ -323,11 +337,10 @@
       transition: none;
     }
   }
-  .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    margin: 0 5px;
+  .mark {
+    width: 20px;
+    display: inline-flex;
+    justify-content: center;
     flex: none;
   }
   .hash {

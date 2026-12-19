@@ -2,17 +2,22 @@
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
   import { COLORS } from '../lib/colors'
+  import EmojiPicker from '../lib/EmojiPicker.svelte'
+  import ProjectMark from '../lib/ProjectMark.svelte'
 
   let name = $state('')
   let color = $state(COLORS[0])
+  let icon = $state('')
+  let picking = $state(false)
 
   async function create(e: SubmitEvent) {
     e.preventDefault()
     const n = name.trim()
     if (!n) return
-    const p = await store.addProject(n, color)
+    const p = await store.addProject(n, color, icon)
     if (p) {
       name = ''
+      icon = ''
       color = COLORS[store.projects.length % COLORS.length]
     }
   }
@@ -24,6 +29,9 @@
 </header>
 
 <form class="new" onsubmit={create}>
+  <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an emoji" title="Choose an emoji">
+    {#if icon}{icon}{:else}<span class="plus" aria-hidden="true">☺︎</span>{/if}
+  </button>
   <input bind:value={name} placeholder="New project name" aria-label="New project name" maxlength="200" />
   <div class="swatches" role="radiogroup" aria-label="Color">
     {#each COLORS as c (c)}
@@ -41,6 +49,7 @@
   </div>
   <button class="primary" disabled={!name.trim()}>Create</button>
 </form>
+<EmojiPicker bind:open={picking} value={icon} title="Project emoji" onpick={(e) => (icon = e)} />
 
 {#if store.listProjects.length}
   <ul class="cards">
@@ -48,7 +57,7 @@
       {@const pct = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0}
       <li>
         <button class="card" onclick={() => go(`/projects/${p.id}`)}>
-          <span class="name"><span class="dot" style:background={p.color}></span>{p.name}</span>
+          <span class="name"><ProjectMark icon={p.icon} color={p.color} />{p.name}</span>
           <span class="bar"><span style:width="{pct}%" style:background={p.color}></span></span>
           <span class="stats">{p.done_count} of {p.task_count} done</span>
         </button>
@@ -80,6 +89,21 @@
     gap: 10px;
     align-items: center;
     margin-bottom: 20px;
+  }
+  .icon-btn {
+    font-size: 22px;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 10px;
+    border: 1px dashed var(--border-strong);
+    background: var(--surface-2);
+    flex: none;
+    line-height: 1;
+  }
+  .plus {
+    color: var(--muted);
+    font-size: 20px;
   }
   .new input {
     flex: 1 1 220px;
@@ -130,11 +154,6 @@
     align-items: center;
     gap: 8px;
     font-weight: 600;
-  }
-  .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
   }
   .bar {
     height: 6px;

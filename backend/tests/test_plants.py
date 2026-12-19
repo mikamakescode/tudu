@@ -150,6 +150,26 @@ def test_watered_button_and_snooze(client, ai):
     assert "repot" in kinds
 
 
+def test_belated_care_counts_from_that_day(client, ai):
+    p = _plant(client)
+    client.post(f"/api/plants/{p['id']}/care", headers=SUMMER)
+    p = client.post(f"/api/plants/{p['id']}/plan", json={"plan": "best"}, headers=SUMMER).json()
+    water_id = next(n["task_id"] for n in p["next"] if n["kind"] == "water")
+
+    # Watered on the 12th, but only noted on the 15th: next watering is 7 days after the 12th.
+    late = {"X-Local-Date": "2026-06-15"}
+    p = client.post(f"/api/plants/{p['id']}/log", json={"kind": "water", "day": "2026-06-12"}, headers=late).json()
+    assert p["last_watered"] == "2026-06-12"
+    assert client.get(f"/api/tasks/{water_id}").json()["done"] is True
+    assert next(n for n in p["next"] if n["kind"] == "water")["due_date"] == "2026-06-19"
+
+    # An even older watering only goes in the log; the schedule stays.
+    p = client.post(f"/api/plants/{p['id']}/log", json={"kind": "water", "day": "2026-06-01"}, headers=late).json()
+    assert next(n for n in p["next"] if n["kind"] == "water")["due_date"] == "2026-06-19"
+    days = [e["day"] for e in client.get(f"/api/plants/{p['id']}/log").json() if e["kind"] == "water"]
+    assert days == ["2026-06-12", "2026-06-01"]
+
+
 def test_edit_care_reschedules(client, ai):
     p = _plant(client)
     p = client.post(f"/api/plants/{p['id']}/care", headers=SUMMER).json()

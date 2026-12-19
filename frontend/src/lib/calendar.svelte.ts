@@ -86,7 +86,7 @@ export type Editing =
   | { copy: CalEvent }
   | {
       day: string
-      kind?: 'event' | 'task'
+      kind?: 'event' | 'task' | 'care'
       time?: string
       minutes?: number
       title?: string

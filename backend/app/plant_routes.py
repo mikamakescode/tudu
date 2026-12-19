@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import delete
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from . import pet_safety
 from . import plant_sources as sources
@@ -635,9 +635,13 @@ def add_log(
         select(Task).where(Task.plant_id == plant.id, Task.plant_care == body.kind, Task.done == False)  # noqa: E712
         .order_by(col(Task.due_date))
     ).first()
-    if task is not None and day == today:
-        # Ticking it logs it too.
-        routes.update_task(task.id, routes.TaskUpdate(done=True), session=session, x_local_date=x_local_date, user=user)
+    latest = session.exec(
+        select(func.max(PlantLog.day)).where(PlantLog.plant_id == plant.id, PlantLog.kind == body.kind)
+    ).one()
+    if task is not None and day <= today and (latest is None or day >= latest):
+        # Ticking it logs it too. Care noted for an earlier day (forgot to tick it)
+        # counts from that day, so the next one is due when it really is.
+        routes.update_task(task.id, routes.TaskUpdate(done=True), session=session, x_local_date=day.isoformat(), user=user)
         if body.note:
             entry = session.exec(select(PlantLog).where(PlantLog.plant_id == plant.id).order_by(col(PlantLog.id).desc())).first()
             if entry:

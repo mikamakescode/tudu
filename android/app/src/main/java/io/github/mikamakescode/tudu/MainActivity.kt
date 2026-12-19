@@ -59,6 +59,10 @@ import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.splitLines
 import io.github.mikamakescode.tudu.reminders.Reminders
 import io.github.mikamakescode.tudu.ui.Actions
+import io.github.mikamakescode.tudu.ui.EmojiPicker
+import io.github.mikamakescode.tudu.ui.GoalScreen
+import io.github.mikamakescode.tudu.ui.GoalsScreen
+import androidx.compose.ui.draw.clip
 import io.github.mikamakescode.tudu.ui.DateSheet
 import io.github.mikamakescode.tudu.ui.CalendarScreen
 import io.github.mikamakescode.tudu.ui.EventEdit
@@ -129,9 +133,9 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class Tab {
-    Inbox, Today, Week, Calendar, Projects, Plants, Prepared;
+    Inbox, Today, Week, Calendar, Projects, Plants, Goals, Prepared;
 
-    val title: String get() = name
+    val title: String get() = if (this == Prepared) "SHTF" else name
 }
 
 /** The hand-painted tab pictures, in their day (parchment) or night (forest) version. */
@@ -142,6 +146,7 @@ fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
     Tab.Calendar -> if (dark) R.drawable.nav_calendar_dark else R.drawable.nav_calendar_light
     Tab.Projects -> if (dark) R.drawable.nav_projects_dark else R.drawable.nav_projects_light
     Tab.Plants -> if (dark) R.drawable.nav_plants_dark else R.drawable.nav_plants_light
+    Tab.Goals -> if (dark) R.drawable.nav_goals_dark else R.drawable.nav_goals_light
     Tab.Prepared -> if (dark) R.drawable.nav_prepare_dark else R.drawable.nav_prepare_light
 }
 
@@ -171,11 +176,11 @@ fun TuduApp(openTask: Long, onOpened: () -> Unit) {
 
 /** For screenshots: start on [tab], optionally with a task open. */
 @Composable
-fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null) =
-    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant)
+fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null) =
+    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal)
 
 @Composable
-fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null) {
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null) {
     val context = LocalContext.current
     val paper = LocalPaper.current
     val data by Tudu.store.data.collectAsState()
@@ -192,6 +197,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     var settings by rememberSaveable { mutableStateOf(false) }
     var projectId by rememberSaveable { mutableStateOf<Long?>(null) }
     var plantId by rememberSaveable { mutableStateOf(startPlant) }
+    var goalId by rememberSaveable { mutableStateOf(startGoal) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var dating by rememberSaveable { mutableStateOf<Long?>(null) }
     var editProject by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -222,10 +228,11 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         delete = ::delete,
     )
 
-    BackHandler(enabled = settings || projectId != null || plantId != null) {
+    BackHandler(enabled = settings || projectId != null || plantId != null || goalId != null) {
         when {
             settings -> settings = false
             plantId != null -> plantId = null
+            goalId != null -> goalId = null
             else -> projectId = null
         }
     }
@@ -242,16 +249,16 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                 NavigationBar(containerColor = if (paper.analogue) Color.Transparent else paper.side, tonalElevation = 0.dp, modifier = Modifier.leather(paper)) {
                     Tab.entries.forEach { t ->
                         val icon = navIcon(t, paper.dark)
-                        val selected = tab == t && projectId == null && (plantId == null || t == Tab.Plants)
+                        val selected = tab == t && projectId == null && (plantId == null || t == Tab.Plants) && (goalId == null || t == Tab.Goals)
                         NavigationBarItem(
                             selected = selected,
-                            onClick = { tab = t; projectId = null; plantId = null },
+                            onClick = { tab = t; projectId = null; plantId = null; goalId = null },
                             icon = {
                                 BadgedBox(badge = {
                                     if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
                                 }) { NavTile(icon, selected, paper) }
                             },
-                            // Seven pictures say enough; only the open tab spells out its name.
+                            // Eight pictures say enough; only the open tab spells out its name.
                             label = { Text(t.title, style = Type.label.copy(fontSize = 10.sp, letterSpacing = 0.sp), maxLines = 1, softWrap = false) },
                             alwaysShowLabel = false,
                             modifier = Modifier.semantics { contentDescription = t.title },
@@ -271,6 +278,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                 when {
                     settings -> SettingsScreen(data, status, onBack = { settings = false }, onLoggedOut = { settings = false })
                     plantId != null -> PlantScreen(plantId!!, status, data.outbox.size, onBack = { plantId = null })
+                    goalId != null -> GoalScreen(goalId!!, data, status, actions, h, onBack = { goalId = null })
                     project != null -> ProjectScreen(project, data, status, actions, h, onBack = { projectId = null }, onEdit = { editProject = project.id })
                     tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Inbox -> InboxScreen(data, status, actions, h) { settings = true }
@@ -278,6 +286,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) })
                     tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
                     tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
+                    tab == Tab.Goals -> GoalsScreen(data, status, onOpen = { goalId = it }) { settings = true }
                     tab == Tab.Prepared -> PrepareScreen(status, data.outbox.size) { settings = true }
                 }
             }
@@ -307,6 +316,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     if (notes.isNotBlank()) put("notes", jsonOf(notes))
                 })
             },
+            onSaid = { said -> scope.launch { snack.showSnackbar(said) } },
         ) { eventEdit = null }
     }
     dating?.let { id ->
@@ -340,12 +350,22 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         else {
             var name by remember(id) { mutableStateOf(p.name) }
             var color by remember(id) { mutableStateOf(p.color) }
+            var icon by remember(id) { mutableStateOf(p.icon) }
+            var picking by remember(id) { mutableStateOf(false) }
+            if (picking) EmojiPicker(icon, "Project emoji", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
             AlertDialog(
                 onDismissRequest = { editProject = null },
                 title = { Text("Project") },
                 text = {
                     Column {
-                        OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") })
+                        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Box(
+                                Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp))
+                                    .background(paper.surface2).clickable { picking = true },
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                            ) { Text(icon.ifEmpty { "☺" }, fontSize = 26.sp, color = if (icon.isEmpty()) paper.muted else paper.text) }
+                            OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") })
+                        }
                         androidx.compose.foundation.layout.Row(Modifier.padding(top = 16.dp)) {
                             PROJECT_COLORS.forEach { c ->
                                 Box(
@@ -359,7 +379,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        if (name.isNotBlank()) actions.renameProject(id, name.trim(), color)
+                        if (name.isNotBlank()) actions.renameProject(id, name.trim(), color, icon.takeIf { it != p.icon })
                         editProject = null
                     }) { Text("Save") }
                 },

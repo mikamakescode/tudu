@@ -1,6 +1,6 @@
-# Prepared (crisis preparedness)
+# SHTF (crisis preparedness)
 
-The **Prepared** tab (web and Android) turns the Danish authorities' home preparedness
+The **SHTF** tab (called Prepared before v1.9) (web and Android) turns the Danish authorities' home preparedness
 checklist into a list you tick off. The authorities recommend that every household can manage
 on its own for three days.
 
@@ -20,4 +20,4 @@ The text lives in `backend/app/prepare.py`.
   *What to do if…* guide (sirens, air raid alarm, power cut, toilet, payment) are kept on the
   phone too, so the Android app shows them without internet.
 
-The reminders sit in a hidden "Preparedness" project, so they don't show under Projects.
+The reminders sit in a hidden "SHTF" project, so they don't show under Projects.

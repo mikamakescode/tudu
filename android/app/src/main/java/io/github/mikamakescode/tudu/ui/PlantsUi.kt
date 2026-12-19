@@ -123,7 +123,7 @@ private fun CoroutineScope.plantCall(
 }
 
 @Composable
-private fun PlantPhoto(p: Plant, photos: Map<String, ImageBitmap>, modifier: Modifier, emoji: Int = 30) {
+internal fun PlantPhoto(p: Plant, photos: Map<String, ImageBitmap>, modifier: Modifier, emoji: Int = 30) {
     val paper = LocalPaper.current
     LaunchedEffect(p.id, p.photo_version) { Tudu.plants.photo(p) }
     val img = photos[Tudu.plants.key(p)]

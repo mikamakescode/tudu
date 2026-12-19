@@ -214,7 +214,7 @@
       <div class="mini block">
         <span>From your crisis preparedness list</span>
         <div class="chips">
-          <a class="chip plant-link" href="#/prepare" onclick={close}>🛡️ Prepared</a>
+          <a class="chip plant-link" href="#/prepare" onclick={close}>🛡️ SHTF</a>
         </div>
       </div>
     {/if}
