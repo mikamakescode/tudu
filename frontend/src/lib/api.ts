@@ -3,6 +3,7 @@ import type {
   Account,
   ApiKey,
   CalEvent,
+  FoundEvent,
   CalEventInput,
   CalendarInfo,
   TrashItem,
@@ -206,6 +207,9 @@ export const api = {
   deleteCalendar: (url: string) => request<void>('POST', '/calendar/calendars/delete', { url }),
   importIcs: (calendar_url: string, ics: string) =>
     request<{ added: number; skipped: number }>('POST', '/calendar/import', { calendar_url, ics }),
+  calendarAi: () => request<{ configured: boolean }>('GET', '/calendar/ai'),
+  extractEvents: (body: { text: string; image?: string; today: string; timezone: string }) =>
+    request<{ events: FoundEvent[] }>('POST', '/calendar/extract', body),
   /** A calendar as an .ics file (fetched with the login, so it can be saved). */
   exportIcs: async (url: string): Promise<Blob> => {
     const base = getServer().replace(/\/+$/, '')

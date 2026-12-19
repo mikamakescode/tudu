@@ -4,7 +4,9 @@
   import { store } from './store.svelte'
   import { clashes, freeSlots, type Slot } from './freetime'
   import { plans } from './plans.svelte'
-  import type { Plan, PlanItem } from './types'
+  import type { FoundEvent, Plan, PlanItem } from './types'
+  import SmartAdd from './SmartAdd.svelte'
+  import type { ParsedEvent } from './eventparse'
   import { planner } from './planner.svelte'
   import { timeOf } from './calendar.svelte'
   import { buildRule, describe, parseRule, presets, WEEKDAYS, type Repeat } from './rrule'
@@ -135,6 +137,7 @@
   function reset() {
     error = ''
     sequence = null
+    found = []
     naming = false
     slots = null
     confirmDelete = false
@@ -301,6 +304,86 @@
       if (x.private !== undefined) isPrivate = x.private
     } else sequence = p
   }
+  /** Fill the form from words typed or said. */
+  function applyParsed(p: ParsedEvent) {
+    title = p.title
+    if (p.date) startDate = endDate = p.date
+    if (p.allDay) allDay = true
+    else if (p.start) {
+      allDay = false
+      startTime = p.start
+      if (p.end) {
+        endDate = p.end < p.start ? addDays(startDate, 1) : startDate
+        endTime = p.end
+      } else setLength(p.minutes ?? 60)
+    } else if (p.minutes) {
+      allDay = false
+      setLength(p.minutes)
+    }
+    lastStart = `${startDate}T${startTime}`
+    if (p.location) location = p.location
+    if (p.rrule) repeat = parseRule(p.rrule, startDate)
+    if (p.remind) alarms = [{ kind: 'remind', minutes: p.remind }]
+    for (const c of p.categories) if (!categories.includes(c)) categories = [...categories, c]
+  }
+
+  /** Appointments the AI (or an invitation) gave, waiting to be used or added. */
+  let found = $state<FoundEvent[]>([])
+  function foundInput(f: FoundEvent): CalEventInput {
+    const z = f.timezone && zones.includes(f.timezone) ? f.timezone : zone
+    const timed = !!f.start
+    const end = timed ? (f.end ? `${f.end_date}T${f.end}:00` : '') : addDays(f.end_date || f.date, 1)
+    let endAt = end
+    if (timed && !f.end) {
+      const d = new Date(`${f.date}T${f.start}:00`)
+      d.setMinutes(d.getMinutes() + 60)
+      endAt = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`
+    }
+    return {
+      title: f.title,
+      all_day: !timed,
+      start: timed ? `${f.date}T${f.start}:00` : f.date,
+      end: endAt,
+      location: f.location,
+      description: f.notes,
+      timezone: z,
+      url: f.url,
+      attendees: f.guests,
+    }
+  }
+  function useFound(f: FoundEvent) {
+    found = found.filter((x) => x !== f)
+    title = f.title
+    startDate = f.date
+    endDate = f.end_date || f.date
+    allDay = !f.start
+    if (f.start) {
+      startTime = f.start
+      if (f.end) endTime = f.end
+      else setLength(60)
+    }
+    lastStart = `${startDate}T${startTime}`
+    location = f.location
+    description = f.notes
+    url = f.url
+    if (f.timezone && zones.includes(f.timezone)) zone = f.timezone
+    guests = f.guests.map((email): Guest => ({ email, name: '', answer: 'waiting' }))
+  }
+  async function addFound() {
+    if (!calendarUrl) return
+    saving = true
+    let n = 0
+    for (const f of found) if (await calendar.create(calendarUrl, foundInput(f))) n++
+    saving = false
+    store.say(`Added ${n} appointment${n === 1 ? '' : 's'}`)
+    found = []
+    close()
+  }
+  function gotFound(list: FoundEvent[]) {
+    if (list.length === 1) useFound(list[0])
+    else found = list
+  }
+
   async function addSequence() {
     if (!sequence) return
     saving = true
@@ -647,6 +730,26 @@
               {#each plans.list as p (p.id)}<option value={String(p.id)}>{p.name}{p.items.length > 1 ? ` (${p.items.length} steps)` : ''}</option>{/each}
             </select>
           </label>
+        {/if}
+        {#if !event && !readOnly && !sequence}
+          <SmartAdd onparsed={applyParsed} onfound={gotFound} />
+        {/if}
+        {#if found.length}
+          <div class="seqbox">
+            <p><strong>Found {found.length} appointments</strong></p>
+            <ul>
+              {#each found as f, i (i)}
+                <li>
+                  📅 {f.title} · {new Date(`${f.date}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}{f.start ? ` ${f.start}` : ''}{f.location ? ` · ${f.location}` : ''}
+                  <button type="button" class="ghost small" onclick={() => useFound(f)}>Use</button>
+                </li>
+              {/each}
+            </ul>
+            <div class="row">
+              <button type="button" class="primary small" onclick={addFound} disabled={saving}>Add all {found.length}</button>
+              <button type="button" class="ghost small" onclick={() => (found = [])}>Not now</button>
+            </div>
+          </div>
         {/if}
         {#if sequence}
           <div class="seqbox">

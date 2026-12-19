@@ -482,3 +482,18 @@ export interface Plan {
   name: string
   items: PlanItem[]
 }
+
+/** An appointment found in pasted text, an invitation or a picture (not saved yet). */
+export interface FoundEvent {
+  title: string
+  date: string
+  start: string
+  end: string
+  end_date: string
+  location: string
+  notes: string
+  url: string
+  guests: string[]
+  /** For invitations: the zone the times are in. */
+  timezone?: string
+}

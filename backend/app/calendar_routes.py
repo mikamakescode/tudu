@@ -607,3 +607,38 @@ async def import_calendar(body: ImportBody, cal: CalDAVClient | None = Depends(g
         return await _need(cal).import_ics(body.calendar_url, body.ics)
     except CalendarError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
+
+
+class ExtractBody(BaseModel):
+    text: str = Field(default="", max_length=50_000)
+    # A picture as a data: URL (a screenshot, a photo of a poster or ticket).
+    image: str = Field(default="", max_length=12 * 1024 * 1024)
+    today: str = Field(default="", max_length=10)
+    timezone: str = Field(default="UTC", max_length=64)
+
+    @field_validator("image")
+    @classmethod
+    def _image(cls, v: str) -> str:
+        if v and not re.match(r"^data:image/(png|jpe?g|webp|gif|heic|heif);base64,", v):
+            raise ValueError("The picture must be a PNG, JPEG, WebP or GIF")
+        return v
+
+
+@calendar_api.get("/ai")
+def ai_status():
+    """Whether appointments can be read from text and pictures by the AI."""
+    from .plants import ai_configured
+    return {"configured": ai_configured()}
+
+
+@calendar_api.post("/extract")
+async def extract(body: ExtractBody):
+    """Find appointments in pasted text, an email, an .ics invitation or a picture. Saves nothing."""
+    from . import event_ai
+    from .plants import AIError
+    if not body.text.strip() and not body.image:
+        raise HTTPException(422, "Paste some text or add a picture")
+    try:
+        return {"events": await event_ai.extract(body.text, body.image, body.today, body.timezone)}
+    except AIError as e:
+        raise HTTPException(502, str(e))
