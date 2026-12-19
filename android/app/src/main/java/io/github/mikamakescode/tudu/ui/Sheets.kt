@@ -336,7 +336,9 @@ fun TaskEditor(
             }
             Field("Repeat") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(null to "Never", "daily" to "Daily", "weekdays" to "Weekdays", "weekly" to "Weekly", "monthly" to "Monthly", "yearly" to "Yearly")
+                    (listOf(null to "Never", "daily" to "Daily", "weekdays" to "Weekdays", "weekly" to "Weekly", "monthly" to "Monthly", "yearly" to "Yearly") +
+                        // Set on the web: N times a week on any days. Shown so it can be kept or changed.
+                        (if (task.recurrence == "perweek") listOf("perweek" to "${task.recur_every}× a week") else emptyList()))
                         .forEach { (v, label) -> Chip(label, repeat == v) { repeat = v } }
                 }
             }

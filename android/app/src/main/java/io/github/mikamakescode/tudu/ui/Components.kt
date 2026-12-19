@@ -163,7 +163,7 @@ fun TaskRow(
                 if (showDate && due != null) add { Meta(Icons.Outlined.CalendarToday, Dates.relative(due), if (overdue) paper.danger else paper.muted) }
                 Dates.duration(task.duration_min)?.let { add { Meta(Icons.Outlined.Schedule, it) } }
                 if (task.remind_at != null && !task.done) add { Meta(Icons.Outlined.NotificationsNone, Dates.localDateTime(task.remind_at)?.let { Dates.time("%02d:%02d".format(it.hour, it.minute)) } ?: "") }
-                if (task.recurrence != null) add { Meta(Icons.Outlined.Repeat, task.recurrence.replaceFirstChar { it.uppercase() }) }
+                if (task.recurrence != null) add { Meta(Icons.Outlined.Repeat, if (task.recurrence == "perweek") "${task.recur_every}× a week" else task.recurrence.replaceFirstChar { it.uppercase() }) }
                 if (task.notes.isNotBlank()) add { Meta(Icons.Outlined.Notes, "Notes") }
                 subtasks?.let { (done, all) -> if (all > 0) add { Meta(Icons.Outlined.Check, "$done/$all") } }
                 if (showProject && project != null) add {

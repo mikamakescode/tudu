@@ -19,7 +19,7 @@ export interface Label {
   color: string
 }
 
-export type Recurrence = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly'
+export type Recurrence = 'daily' | 'weekdays' | 'weekly' | 'monthly' | 'yearly' | 'perweek'
 
 export interface Task {
   id: number

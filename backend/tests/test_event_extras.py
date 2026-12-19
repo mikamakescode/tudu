@@ -248,3 +248,38 @@ def test_plans(client):
     assert [x["name"] for x in client.get("/api/templates").json()] == ["Holiday abroad"]
     assert client.delete(f"/api/templates/{t['id']}").status_code == 204
     assert client.get("/api/templates").json() == []
+
+
+def test_three_times_a_week_spreads_over_the_week(client):
+    from datetime import date
+
+    from app.recurrence import per_week
+
+    mon = date(2026, 12, 21)
+    assert per_week(mon, 3, 0, mon) == (date(2026, 12, 24), 1)  # Thursday
+    assert per_week(date(2026, 12, 24), 3, 1, date(2026, 12, 24)) == (date(2026, 12, 27), 2)  # Sunday
+    assert per_week(date(2026, 12, 27), 3, 2, date(2026, 12, 27)) == (date(2026, 12, 28), 0)  # goal met: Monday
+    assert per_week(date(2026, 12, 14), 3, 2, mon) == (date(2026, 12, 24), 1)  # last week's count doesn't carry over
+    assert per_week(mon, 7, 0, date(2026, 12, 27)) == (date(2026, 12, 28), 0)  # Sunday: next week
+
+    t = client.post("/api/tasks", json={"title": "Exercise", "due_date": "2026-12-21", "recurrence": "perweek", "recur_every": 3}).json()
+    client.patch(f"/api/tasks/{t['id']}", json={"done": True}, headers={"X-Local-Date": "2026-12-21"})
+    nxt = [x for x in client.get("/api/tasks").json() if x["title"] == "Exercise" and not x["done"]]
+    assert [(x["due_date"], x["week_count"], x["recurrence"]) for x in nxt] == [("2026-12-24", 1, "perweek")]
+
+
+def test_assistant_can_add_a_full_appointment(server, monkeypatch):
+    from app import mcp
+
+    cal, _ = _cal(server)
+    monkeypatch.setattr(mcp, "_calendar", lambda user: cal)
+    out = run(mcp.create_calendar_event(None, None, {
+        "title": "Yoga", "start": "2027-01-04T18:00", "end": "2027-01-04T19:30", "timezone": "Europe/Copenhagen",
+        "rrule": "FREQ=WEEKLY;COUNT=4", "reminders": [30], "tags": ["Health"], "travel_before": 15,
+    }))
+    assert out["created"]
+    evs = run(mcp.list_calendar_events(None, None, {"start": "2027-01-01", "end": "2027-01-31"}))
+    assert len(evs) == 4 and evs[0]["categories"] == ["Health"] and evs[0]["travel_before"] == 15
+    assert evs[0]["alarms"][0]["minutes"] == 30 and evs[0]["rrule"].startswith("FREQ=WEEKLY")
+    with pytest.raises(mcp.ToolError):
+        run(mcp.create_calendar_event(None, None, {"title": "x", "start": "2027-01-04T18:00", "end": "2027-01-04T19:00", "rrule": "FREQ=SOMETIMES"}))

@@ -3,7 +3,8 @@ from datetime import date, datetime, timezone
 from pydantic import field_serializer, field_validator
 from sqlmodel import Field, SQLModel
 
-RECURRENCES = ("daily", "weekdays", "weekly", "monthly", "yearly")
+# "perweek": recur_every times a week, on whichever days (spread over what is left of the week).
+RECURRENCES = ("daily", "weekdays", "weekly", "monthly", "yearly", "perweek")
 
 
 def utcnow() -> datetime:
@@ -135,6 +136,8 @@ class TaskFields(SQLModel):
     event_uid: str | None = Field(default=None, max_length=300, index=True)
     # A project milestone: shown like a deadline in Today, Week and the Calendar.
     milestone: bool = False
+    # For "perweek" repeats: how many times it was done this week before this copy.
+    week_count: int = Field(default=0, ge=0, le=7)
 
     @field_validator("due_time")
     @classmethod

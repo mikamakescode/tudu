@@ -30,7 +30,7 @@ from .models import (
     as_utc,
     utcnow,
 )
-from .recurrence import next_due
+from .recurrence import next_due, per_week
 from . import push
 
 public = APIRouter(prefix="/api")
@@ -326,7 +326,11 @@ def _stop_timer(task: Task) -> None:
 def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
     """Make the next copy of a repeating task that was just ticked off."""
     base = task.due_date or today
-    due = next_due(base, task.recurrence, task.recur_every, today)
+    week_count = 0
+    if task.recurrence == "perweek":
+        due, week_count = per_week(task.due_date, task.recur_every, task.week_count, today)
+    else:
+        due = next_due(base, task.recurrence, task.recur_every, today)
     every = task.recur_every
     if task.plant_id:
         # Plant care counts from the day it was done, with longer gaps in winter.
@@ -345,6 +349,7 @@ def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
     )
     nxt.due_date = due
     nxt.recur_every = every
+    nxt.week_count = week_count
     if task.remind_at is not None:
         nxt.remind_at = as_utc(task.remind_at) + timedelta(days=(due - base).days)
     session.add(nxt)

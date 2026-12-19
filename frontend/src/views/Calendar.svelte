@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TimeStats from '../lib/TimeStats.svelte'
   import { onDestroy } from 'svelte'
   import { calendar, VIEWS, type CalView } from '../lib/calendar.svelte'
   import { planner } from '../lib/planner.svelte'
@@ -357,6 +358,7 @@
     </section>
   {:else if view === 'agenda'}
     {@const busy = period.days.filter((d) => calendar.eventsOn(d).length || store.top.some((x) => x.due_date === d) || store.deadlinesOn(d).length)}
+    <TimeStats days={period.days} />
     <div class="agenda">
       {#each busy as d (d)}
         {@render dayBlock(d)}
@@ -365,6 +367,7 @@
       {/each}
     </div>
   {:else if view === 'week'}
+    <TimeStats days={period.days} />
     <div class="agenda">
       {#each period.days as d (d)}
         {@render dayBlock(d)}

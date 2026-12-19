@@ -98,7 +98,7 @@
       project_id: project ? Number(project) : null,
       milestone: !!project && milestone,
       recurrence: repeat || null,
-      recur_every: Math.max(1, Math.round(every || 1)),
+      recur_every: Math.max(1, Math.min(repeat === 'perweek' ? 7 : 730, Math.round(every || 1))),
       remind_at: remindAt(),
       label_ids: labelIds,
     }
@@ -341,10 +341,17 @@
             {/each}
           </select>
           {#if repeat && repeatUnit}
-            <span class="every">
-              every <input type="number" min="1" max="365" bind:value={every} aria-label="Repeat every" />
-              {repeatUnit}
-            </span>
+            {#if repeat === 'perweek'}
+              <span class="every">
+                <input type="number" min="1" max="7" bind:value={every} aria-label="Times a week" />
+                {repeatUnit}
+              </span>
+            {:else}
+              <span class="every">
+                every <input type="number" min="1" max="365" bind:value={every} aria-label="Repeat every" />
+                {repeatUnit}
+              </span>
+            {/if}
           {/if}
         </label>
         <label class="field">

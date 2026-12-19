@@ -192,8 +192,8 @@ TASK_PROPS: dict[str, Any] = {
     "priority": {"type": "string", "enum": ["none", "low", "medium", "high"]},
     "project": {"type": ["string", "integer", "null"], "description": "Project name or id; null takes it out of its project"},
     "labels": {"type": "array", "items": {"type": "string"}, "description": "Label names (new ones are made); replaces the task's labels"},
-    "recurrence": {"type": ["string", "null"], "enum": ["daily", "weekdays", "weekly", "monthly", "yearly", None]},
-    "recur_every": {"type": "integer", "description": "Repeat every N days/weeks/months/years (default 1)"},
+    "recurrence": {"type": ["string", "null"], "enum": ["daily", "weekdays", "weekly", "monthly", "yearly", "perweek", None]},
+    "recur_every": {"type": "integer", "description": "Repeat every N days/weeks/months/years (default 1); for perweek, how many times a week (1-7, any days)"},
     "remind_at": {"type": ["string", "null"], "description": "When to send a reminder: ISO date-time with time zone, e.g. 2026-12-24T08:00:00+01:00"},
 }
 
@@ -352,7 +352,8 @@ async def list_calendar_events(session: Session, user: User, args: dict[str, Any
     if end < start or end - start > timedelta(days=372):
         raise ToolError("Pick a range of at most a year")
     events = await cal.events(start, end)
-    keep = ("title", "start", "end", "all_day", "location", "description", "calendar", "attendees")
+    keep = ("title", "start", "end", "all_day", "location", "description", "calendar", "attendees", "status",
+            "categories", "rrule", "alarms", "url", "meeting", "travel_before", "travel_after", "private", "recurring")
     return [{k: e[k] for k in keep if e.get(k) not in (None, "", [])} for e in events]
 
 
@@ -373,6 +374,14 @@ async def list_calendar_events(session: Session, user: User, args: dict[str, Any
             "type": "array", "items": {"type": "string"},
             "description": "Email addresses to invite; the calendar server emails them the invitation",
         },
+        "rrule": {"type": "string", "description": "iCalendar repeat rule, e.g. FREQ=WEEKLY;BYDAY=MO,TH or FREQ=MONTHLY;COUNT=6"},
+        "reminders": {"type": "array", "items": {"type": "integer"}, "description": "Reminders, in minutes before the start"},
+        "status": {"type": "string", "enum": ["confirmed", "tentative", "cancelled"]},
+        "tags": {"type": "array", "items": {"type": "string"}},
+        "url": {"type": "string", "description": "A link with details"},
+        "meeting": {"type": "string", "description": "A video meeting link"},
+        "travel_before": {"type": "integer", "description": "Minutes of travel before (blocked out, with a time-to-leave reminder)"},
+        "private": {"type": "boolean", "description": "Shown only as busy to people the calendar is shared with"},
     },
     ["title", "start", "end"],
 )
@@ -389,10 +398,18 @@ async def create_calendar_event(session: Session, user: User, args: dict[str, An
         title=args["title"], start=args["start"], end=args["end"], all_day=bool(args.get("all_day", False)),
         location=args.get("location", ""), description=args.get("description", ""), timezone=args.get("timezone"),
         attendees=list(args.get("invite") or []) or None,
+        rrule=args.get("rrule") or None,
+        alarms=[{"kind": "remind", "minutes": int(m)} for m in args.get("reminders") or []] or None,
+        status=args.get("status") or None,
+        categories=list(args.get("tags") or []) or None,
+        url=args.get("url") or None,
+        meeting=args.get("meeting") or None,
+        travel_before=args.get("travel_before"),
+        private=args.get("private"),
     )
     try:
         await cal.create(target.url, data)
-    except CalendarError as e:
+    except (CalendarError, ValueError) as e:
         raise ToolError(str(e))
     return {"created": True, "calendar": target.name, "title": data.title, "start": data.start, "end": data.end}
 
