@@ -1,5 +1,13 @@
 package io.github.mikamakescode.tudu
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -18,18 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarViewWeek
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Eco
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -66,6 +65,7 @@ import io.github.mikamakescode.tudu.ui.EventEdit
 import io.github.mikamakescode.tudu.ui.EventEditor
 import io.github.mikamakescode.tudu.ui.InboxScreen
 import io.github.mikamakescode.tudu.ui.LocalPaper
+import io.github.mikamakescode.tudu.ui.Paper
 import io.github.mikamakescode.tudu.ui.LoginScreen
 import io.github.mikamakescode.tudu.ui.PROJECT_COLORS
 import io.github.mikamakescode.tudu.ui.ProjectScreen
@@ -128,7 +128,39 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Tab { Inbox, Today, Week, Calendar, Projects, Plants, Prepared }
+enum class Tab {
+    Inbox, Today, Week, Calendar, Projects, Plants, Prepared;
+
+    val title: String get() = name
+}
+
+/** The hand-painted tab pictures, in their day (parchment) or night (forest) version. */
+fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
+    Tab.Inbox -> if (dark) R.drawable.nav_inbox_dark else R.drawable.nav_inbox_light
+    Tab.Today -> if (dark) R.drawable.nav_today_dark else R.drawable.nav_today_light
+    Tab.Week -> if (dark) R.drawable.nav_week_dark else R.drawable.nav_week_light
+    Tab.Calendar -> if (dark) R.drawable.nav_calendar_dark else R.drawable.nav_calendar_light
+    Tab.Projects -> if (dark) R.drawable.nav_projects_dark else R.drawable.nav_projects_light
+    Tab.Plants -> if (dark) R.drawable.nav_plants_dark else R.drawable.nav_plants_light
+    Tab.Prepared -> if (dark) R.drawable.nav_prepare_dark else R.drawable.nav_prepare_light
+}
+
+/**
+ * One tab picture. The open tab sits a little larger in a highlighter ring; the others are
+ * shown unchanged but a touch quieter, so the pictures keep their own colours.
+ */
+@Composable
+fun NavTile(res: Int, selected: Boolean, paper: Paper) {
+    val scale by animateFloatAsState(if (selected) 1.08f else 1f, label = "tab")
+    val ring = if (paper.analogue) Color(0xFFC99D4E) else paper.hl
+    Image(
+        painterResource(res), null,
+        modifier = Modifier
+            .size(width = 36.dp, height = 39.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (selected) 1f else 0.82f }
+            .then(if (selected) Modifier.border(2.dp, ring, RoundedCornerShape(9.dp)) else Modifier),
+    )
+}
 
 @Composable
 fun TuduApp(openTask: Long, onOpened: () -> Unit) {
@@ -209,27 +241,23 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
             if (!settings) {
                 NavigationBar(containerColor = if (paper.analogue) Color.Transparent else paper.side, tonalElevation = 0.dp, modifier = Modifier.leather(paper)) {
                     Tab.entries.forEach { t ->
-                        val icon = when (t) {
-                            Tab.Inbox -> Icons.Outlined.Inbox
-                            Tab.Today -> Icons.Outlined.WbSunny
-                            Tab.Week -> Icons.Outlined.CalendarViewWeek
-                            Tab.Calendar -> Icons.Outlined.CalendarMonth
-                            Tab.Projects -> Icons.Outlined.Folder
-                            Tab.Plants -> Icons.Outlined.Eco
-                            Tab.Prepared -> Icons.Outlined.Shield
-                        }
+                        val icon = navIcon(t, paper.dark)
+                        val selected = tab == t && projectId == null && (plantId == null || t == Tab.Plants)
                         NavigationBarItem(
-                            selected = tab == t && projectId == null && (plantId == null || t == Tab.Plants),
+                            selected = selected,
                             onClick = { tab = t; projectId = null; plantId = null },
                             icon = {
                                 BadgedBox(badge = {
                                     if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
-                                }) { Icon(icon, null) }
+                                }) { NavTile(icon, selected, paper) }
                             },
-                            label = { Text(t.name, style = Type.label.copy(fontSize = 11.sp, letterSpacing = 0.sp), maxLines = 1, softWrap = false) },
+                            // Seven pictures say enough; only the open tab spells out its name.
+                            label = { Text(t.title, style = Type.label.copy(fontSize = 10.sp, letterSpacing = 0.sp), maxLines = 1, softWrap = false) },
+                            alwaysShowLabel = false,
+                            modifier = Modifier.semantics { contentDescription = t.title },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = paper.onHl, selectedTextColor = paper.sideText,
-                                indicatorColor = paper.hl, unselectedIconColor = paper.sideMuted, unselectedTextColor = paper.sideMuted,
+                                selectedTextColor = paper.sideText, indicatorColor = Color.Transparent,
+                                unselectedTextColor = paper.sideMuted,
                             ),
                         )
                     }

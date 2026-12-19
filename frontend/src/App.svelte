@@ -69,14 +69,18 @@
     today: store.top.filter((x) => !x.done && x.due_date && x.due_date <= t).length,
   })
 
+  // The hand-painted tab pictures: parchment by day, forest green at night.
+  const art = import.meta.glob('./assets/nav/*.webp', { eager: true, import: 'default' }) as Record<string, string>
+  const pic = (key: string, v: 'light' | 'dark') => art[`./assets/nav/${key}-${v}.webp`]
+
   const nav = [
-    { key: 'inbox', href: '#/inbox', label: 'Inbox', icon: 'M4 13h4l2 3h4l2-3h4M5 5h14l1 8v6H4v-6z' },
-    { key: 'today', href: '#/today', label: 'Today', icon: 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z' },
-    { key: 'week', href: '#/week', label: 'Week', icon: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4' },
-    { key: 'calendar', href: '#/calendar', label: 'Calendar', icon: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z' },
-    { key: 'projects', href: '#/projects', label: 'Projects', icon: 'M3 7h7l2 2h9v10H3z' },
-    { key: 'plants', href: '#/plants', label: 'Plants', icon: 'M12 21v-9M12 12c0-4 3-7 8-7 0 5-3 8-8 7zM12 14c0-3-2.5-5.5-7-5.5 0 4 2.5 6.5 7 5.5zM7 21h10' },
-    { key: 'prepare', href: '#/prepare', label: 'Prepared', icon: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5' },
+    { key: 'inbox', href: '#/inbox', label: 'Inbox' },
+    { key: 'today', href: '#/today', label: 'Today' },
+    { key: 'week', href: '#/week', label: 'Week' },
+    { key: 'calendar', href: '#/calendar', label: 'Calendar' },
+    { key: 'projects', href: '#/projects', label: 'Projects' },
+    { key: 'plants', href: '#/plants', label: 'Plants' },
+    { key: 'prepare', href: '#/prepare', label: 'Prepared' },
   ] as const
 
   const active = $derived(
@@ -98,8 +102,11 @@
       <div class="brand"><img src="./icon-192.png" alt="" width="30" height="30" />TUDU</div>
       <nav>
         {#each nav as item (item.key)}
-          <a href={item.href} class:active={active === item.key}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={item.icon} /></svg>
+          <a href={item.href} class="tab" class:active={active === item.key} aria-current={active === item.key ? 'page' : undefined}>
+            <span class="pic" aria-hidden="true">
+              <img class="day" src={pic(item.key, 'light')} alt="" width="33" height="36" />
+              <img class="night" src={pic(item.key, 'dark')} alt="" width="33" height="36" />
+            </span>
             <span class="label">{item.label}</span>
             {#if item.key === 'inbox' && counts.inbox}<span class="badge">{counts.inbox}</span>{/if}
             {#if item.key === 'today' && counts.today}<span class="badge">{counts.today}</span>{/if}
@@ -268,6 +275,54 @@
     stroke-linejoin: round;
     flex: none;
   }
+  /* Tab pictures: the same size and spacing everywhere, the night version in dark mode. */
+  .pic {
+    position: relative;
+    flex: none;
+    width: 33px;
+    height: 36px;
+    display: grid;
+    border-radius: 8px;
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease;
+  }
+  .pic img {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    display: block;
+    filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.28));
+  }
+  .pic .night,
+  :global(:root[data-theme='dark']) .pic .day {
+    display: none;
+  }
+  :global(:root[data-theme='dark']) .pic .night {
+    display: block;
+  }
+  .side a.tab {
+    padding: 5px 10px;
+  }
+  .side a.tab:not(.active) .pic {
+    opacity: 0.88;
+  }
+  .side a.tab:hover .pic {
+    opacity: 1;
+    transform: translateY(-1px);
+  }
+  /* The open tab: lifted a little, in a highlighter ring, the picture itself unchanged. */
+  .side a.tab.active .pic {
+    transform: scale(1.06);
+    box-shadow:
+      0 0 0 2px var(--side),
+      0 0 0 4px var(--tab-ring, var(--hl));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pic {
+      transition: none;
+    }
+  }
   .dot {
     width: 10px;
     height: 10px;
@@ -321,7 +376,7 @@
       position: fixed;
       inset: auto 0 0 0;
       height: auto;
-      padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+      padding: 6px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
       flex-direction: row;
       z-index: 10;
     }
@@ -335,12 +390,42 @@
       width: 100%;
       justify-content: space-around;
     }
-    .side a {
+    .side a,
+    .side a.tab {
       flex-direction: column;
-      gap: 2px;
-      font-size: 11px;
-      padding: 6px 8px;
+      gap: 3px;
+      font-size: 10px;
+      line-height: 1.1;
+      padding: 4px 2px 2px;
+      min-width: 44px;
+      flex: 1 1 0;
+      max-width: 72px;
       position: relative;
+      border-radius: 10px;
+    }
+    .side a.tab.active {
+      background: none;
+      color: var(--side-text);
+    }
+    .pic {
+      width: 36px;
+      height: 39px;
+    }
+    .side a.tab.active .pic {
+      transform: translateY(-2px) scale(1.06);
+    }
+    /* Seven pictures say enough on a phone; only the open tab spells out its name. */
+    .side a.tab:not(.active) .label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .side a.tab .label {
+      flex: none;
+      max-width: 100%;
     }
     .side a .badge {
       position: absolute;
@@ -399,6 +484,9 @@
     font-family: var(--font-head);
     font-style: italic;
     font-size: 17px;
+  }
+  :global(:root[data-theme='analogue']) .side {
+    --tab-ring: #c99d4e;
   }
   /* The page you're on is picked out in gilt, with a gold rule beside it. */
   :global(:root[data-theme='analogue']) .side a.active {
