@@ -1,0 +1,485 @@
+package io.github.mikamakescode.tudu.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Goal
+import io.github.mikamakescode.tudu.data.GoalEntry
+import io.github.mikamakescode.tudu.data.Goals
+import io.github.mikamakescode.tudu.data.Snapshot
+import io.github.mikamakescode.tudu.data.SyncStatus
+import io.github.mikamakescode.tudu.data.num
+import io.github.mikamakescode.tudu.data.progressOf
+import io.github.mikamakescode.tudu.data.steps
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.LocalDate
+
+private val GOLD = Color(0xFFE0A526)
+private val GOLD_LIGHT = Color(0xFFF3C74F)
+
+/** Fetch the goals again (and the tasks, which hold their steps). */
+private suspend fun reloadGoals(): String? = try {
+    Goals.set(Tudu.api.goals())
+    null
+} catch (e: Exception) {
+    e.message ?: "Couldn't reach the server"
+}
+
+@Composable
+private fun GoalBar(value: Float, modifier: Modifier = Modifier) {
+    val paper = LocalPaper.current
+    Box(modifier.height(7.dp).clip(RoundedCornerShape(4.dp)).background(paper.border)) {
+        Box(
+            Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(7.dp).clip(RoundedCornerShape(4.dp))
+                .background(Brush.horizontalGradient(listOf(GOLD, GOLD_LIGHT))),
+        )
+    }
+}
+
+private fun whenLabel(g: Goal): String {
+    val d = Dates.parse(g.target_date) ?: return ""
+    val left = d.toEpochDay() - Dates.today().toEpochDay()
+    return when {
+        left == 0L -> "target today"
+        left < 0 -> "target was ${Dates.monthDay(d)}"
+        left < 60 -> "$left day${if (left == 1L) "" else "s"} left"
+        else -> "by ${Dates.monthDay(d)}"
+    }
+}
+
+@Composable
+fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
+    val paper = LocalPaper.current
+    val goals by Goals.list.collectAsState()
+    var error by remember { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var showDropped by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { error = reloadGoals() }
+
+    val active = goals.filter { it.status == "active" }
+    val achieved = goals.filter { it.status == "achieved" }.sortedByDescending { it.achieved_on ?: "" }
+    val dropped = goals.filter { it.status == "dropped" }
+
+    Page(status, data.outbox.size) {
+        item("top") { TopButtons(onSettings = onSettings) }
+        item("head") {
+            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
+                Highlighted("Goals")
+                Text("The bigger things you're working towards, one step at a time.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+        item("new") {
+            Row(Modifier.padding(vertical = 6.dp)) { PaperButton("New goal", icon = Icons.Outlined.Add) { adding = true } }
+        }
+        error?.let { e -> if (goals.isEmpty()) item("err") { Text(e, style = Type.small, color = paper.danger) } }
+        if (goals.isEmpty() && error == null) {
+            item("empty") {
+                Text(
+                    "No goals yet. Pick something you'd love to have done in a few months, and break it into small steps. The steps show up in Today and Week once they have a day.",
+                    style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 12.dp),
+                )
+            }
+        }
+        items(active, key = { "g" + it.id }) { g -> GoalCard(g, data) { onOpen(g.id) } }
+        if (achieved.isNotEmpty()) {
+            item("shelf") { SectionHead("🏆 Trophy shelf") }
+            items(achieved, key = { "a" + it.id }) { g -> GoalCard(g, data) { onOpen(g.id) } }
+        }
+        if (dropped.isNotEmpty()) {
+            item("drop") {
+                Text(
+                    if (showDropped) "Hide ${dropped.size} set aside" else "Show ${dropped.size} set aside",
+                    style = Type.handSmall, color = paper.muted,
+                    modifier = Modifier.clickable { showDropped = !showDropped }.padding(12.dp),
+                )
+            }
+            if (showDropped) items(dropped, key = { "d" + it.id }) { g -> GoalCard(g, data) { onOpen(g.id) } }
+        }
+    }
+    if (adding) NewGoalDialog(data, onDismiss = { adding = false }, onCreated = { adding = false; onOpen(it) })
+}
+
+@Composable
+private fun GoalCard(g: Goal, data: Snapshot, onClick: () -> Unit) {
+    val paper = LocalPaper.current
+    val (value, label) = g.progressOf(data.tasks)
+    val won = g.status == "achieved"
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(end = 8.dp, top = 6.dp, bottom = 6.dp).clip(shape)
+            .background(if (won) GOLD_LIGHT.copy(alpha = 0.16f).compositeOver(paper.surface) else paper.surface)
+            .border(BorderStroke(1.dp, if (won) GOLD.copy(alpha = 0.6f) else paper.border), shape)
+            .clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(g.icon.ifEmpty { "🏆" }, fontSize = 32.sp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(g.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+            GoalBar(value, Modifier.fillMaxWidth().padding(vertical = 6.dp))
+            val extra = if (won && g.achieved_on != null) " · achieved ${Dates.monthDay(Dates.parse(g.achieved_on)!!)}" else whenLabel(g).let { if (it.isEmpty()) "" else " · $it" }
+            Text(label + extra, style = Type.small, color = paper.muted)
+        }
+    }
+}
+
+private fun Color.compositeOver(bg: Color): Color = Color(
+    red = red * alpha + bg.red * (1 - alpha),
+    green = green * alpha + bg.green * (1 - alpha),
+    blue = blue * alpha + bg.blue * (1 - alpha),
+)
+
+@Composable
+private fun NewGoalDialog(data: Snapshot, onDismiss: () -> Unit, onCreated: (Long) -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var title by remember { mutableStateOf("") }
+    var icon by remember { mutableStateOf("") }
+    var number by remember { mutableStateOf(false) }
+    var target by remember { mutableStateOf("") }
+    var unit by remember { mutableStateOf("") }
+    var steps by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf<LocalDate?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val targetValue = target.replace(',', '.').toDoubleOrNull()
+    val ok = title.isNotBlank() && (!number || (targetValue != null && targetValue > 0))
+
+    if (picking) EmojiPicker(icon, "Goal icon", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New goal") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable { picking = true },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(icon.ifEmpty { "🏆" }, fontSize = 26.sp) }
+                    OutlinedTextField(
+                        title, { title = it }, singleLine = true, label = { Text("What do you want to achieve?") },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    )
+                }
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PaperButton("Steps", selected = !number) { number = false }
+                    PaperButton("A number", selected = number) { number = true }
+                }
+                if (number) {
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(target, { target = it }, singleLine = true, label = { Text("Target") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
+                        OutlinedTextField(unit, { unit = it.take(30) }, singleLine = true, label = { Text("Unit") }, modifier = Modifier.weight(1f))
+                    }
+                } else {
+                    OutlinedTextField(
+                        steps, { steps = it }, label = { Text("First steps, one per line") }, minLines = 3,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                }
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PaperButton(date?.let { "By ${Dates.monthDay(it)}" } ?: "Target date") { pickDate(context, date ?: Dates.today().plusMonths(3)) { date = it } }
+                    if (date != null) TextButton(onClick = { date = null }) { Text("Clear") }
+                }
+                error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = ok && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val g = Tudu.api.createGoal(buildJsonObject {
+                            put("title", title.trim())
+                            put("icon", icon)
+                            put("kind", if (number) "number" else "steps")
+                            if (number) { put("target", targetValue); put("unit", unit.trim()) }
+                            put("target_date", date?.toString()?.let { JsonPrimitive(it) } ?: JsonNull)
+                            if (!number) put("steps", buildJsonArray { steps.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(JsonPrimitive(it)) } })
+                        })
+                        Goals.put(g)
+                        Tudu.syncNow(context)
+                        onCreated(g.id)
+                    } catch (e: Exception) {
+                        error = e.message ?: "Couldn't reach the server"
+                    } finally {
+                        busy = false
+                    }
+                }
+            }) { Text(if (busy) "Saving…" else "Create") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onBack: () -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val goals by Goals.list.collectAsState()
+    val g = goals.find { it.id == goalId }
+    var menu by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var entries by remember { mutableStateOf<List<GoalEntry>>(emptyList()) }
+    var amount by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var cheer by remember { mutableStateOf(false) }
+
+    fun change(fields: JsonObject, then: (Goal) -> Unit = {}) = scope.launch {
+        try {
+            val saved = Tudu.api.updateGoal(goalId, fields)
+            Goals.put(saved)
+            then(saved)
+        } catch (e: Exception) {
+            error = e.message ?: "Couldn't reach the server"
+        }
+    }
+
+    LaunchedEffect(goalId, g?.kind) {
+        if (g?.kind == "number") runCatching { entries = Tudu.api.goalEntries(goalId) }
+    }
+
+    if (g == null) {
+        Page(status, data.outbox.size) {
+            item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack) }
+            item("gone") { Text("This goal no longer exists.", style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
+        }
+        return
+    }
+    val steps = g.steps(data.tasks)
+    val open = sortTasks(steps.filter { !it.done })
+    val done = steps.filter { it.done }.sortedByDescending { it.done_at }
+    val (value, label) = g.progressOf(data.tasks)
+
+    Page(status, data.outbox.size) {
+        item("top") {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                Spacer(Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; editing = true })
+                        DropdownMenuItem(text = { Text("Change icon") }, onClick = { menu = false; picking = true })
+                        DropdownMenuItem(text = { Text(if (g.target_date == null) "Set a target date" else "Change target date") }, onClick = {
+                            menu = false
+                            pickDate(context, Dates.parse(g.target_date) ?: Dates.today().plusMonths(3)) { d -> change(buildJsonObject { put("target_date", d.toString()) }) }
+                        })
+                        if (g.target_date != null) DropdownMenuItem(text = { Text("Clear target date") }, onClick = { menu = false; change(buildJsonObject { put("target_date", JsonNull) }) })
+                        if (g.status == "active") {
+                            DropdownMenuItem(text = { Text("🏆 Achieved") }, onClick = { menu = false; change(buildJsonObject { put("status", "achieved") }) { cheer = true } })
+                            DropdownMenuItem(text = { Text("Set aside") }, onClick = { menu = false; change(buildJsonObject { put("status", "dropped") }) })
+                        } else {
+                            DropdownMenuItem(text = { Text("Work on it again") }, onClick = { menu = false; change(buildJsonObject { put("status", "active") }) })
+                        }
+                        DropdownMenuItem(text = { Text("Delete goal", color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
+                    }
+                }
+            }
+        }
+        item("head") {
+            Column(Modifier.padding(top = 14.dp, bottom = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(g.icon.ifEmpty { "🏆" }, fontSize = 34.sp, modifier = Modifier.clickable { picking = true }.padding(end = 10.dp))
+                    Highlighted(g.title, Type.title.copy(fontSize = Type.title.fontSize * 0.75f, lineHeight = Type.title.lineHeight * 0.8f))
+                }
+                if (g.why.isNotBlank()) Text(g.why, style = Type.body, color = paper.text, modifier = Modifier.padding(top = 8.dp))
+                GoalBar(value, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp, end = 8.dp))
+                val extra = if (g.status == "achieved" && g.achieved_on != null) " · achieved ${Dates.monthDay(Dates.parse(g.achieved_on)!!)} 🏆" else whenLabel(g).let { if (it.isEmpty()) "" else " · $it" }
+                Text(label + extra, style = Type.hand, color = paper.pen)
+            }
+        }
+        error?.let { e -> item("err") { Text(e, style = Type.small, color = paper.danger) } }
+        if (cheer || (g.status == "active" && value >= 1f && (g.kind == "number" || steps.isNotEmpty()))) {
+            item("cheer") {
+                val shape = RoundedCornerShape(12.dp)
+                Row(
+                    Modifier.fillMaxWidth().padding(end = 8.dp, top = 6.dp, bottom = 6.dp).clip(shape)
+                        .background(GOLD_LIGHT.copy(alpha = 0.2f).compositeOver(paper.surface))
+                        .border(BorderStroke(1.dp, GOLD.copy(alpha = 0.6f)), shape).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("🏆", fontSize = 30.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (g.status == "achieved") "Goal achieved!" else "Everything's done.", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+                        Text(if (g.status == "achieved") "It's on the trophy shelf. Well done." else "Ready to call it achieved?", style = Type.small, color = paper.muted)
+                    }
+                    if (g.status == "active") TextButton(onClick = { change(buildJsonObject { put("status", "achieved") }) { cheer = true } }) { Text("Achieved") }
+                    else TextButton(onClick = { cheer = false }) { Text("Close") }
+                }
+            }
+        }
+        if (g.kind == "number") {
+            if (g.status == "active") item("amount") {
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        amount, { amount = it }, singleLine = true,
+                        label = { Text(if (g.unit.isNotEmpty()) "Add ${g.unit}" else "Add") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    val n = amount.replace(',', '.').toDoubleOrNull()
+                    PaperButton("Add") {
+                        if (n == null || n == 0.0) return@PaperButton
+                        scope.launch {
+                            try {
+                                val before = g.amount
+                                val saved = Tudu.api.addGoalEntry(goalId, n)
+                                Goals.put(saved)
+                                amount = ""
+                                entries = Tudu.api.goalEntries(goalId)
+                                if (saved.target != null && before < saved.target && saved.amount >= saved.target) cheer = true
+                            } catch (e: Exception) {
+                                error = e.message ?: "Couldn't reach the server"
+                            }
+                        }
+                    }
+                }
+            }
+            if (entries.isEmpty()) item("noentries") {
+                Text("Nothing added yet. Each time you make progress, add it here.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 8.dp))
+            }
+            items(entries, key = { "e" + it.id }) { e ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(Dates.parse(e.day)?.let { Dates.monthDay(it) } ?: e.day, style = Type.small, color = paper.muted, modifier = Modifier.width(80.dp))
+                    Text((if (e.amount > 0) "+" else "") + num(e.amount) + if (g.unit.isNotEmpty()) " ${g.unit}" else "", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+                    Text(e.note, style = Type.small, color = paper.muted, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                    TextButton(onClick = {
+                        scope.launch {
+                            runCatching { Goals.put(Tudu.api.deleteGoalEntry(goalId, e.id)); entries = entries.filter { it.id != e.id } }
+                                .onFailure { error = it.message }
+                        }
+                    }) { Text("✕", color = paper.muted) }
+                }
+            }
+        } else {
+            item("stepshead") { SectionHead("Steps") }
+            item("add") { QuickAdd("Add a step") { actions.quickAdd(it, goalId = goalId) } }
+            taskItems(open, data, h, showDate = true, keyPrefix = "o")
+            if (open.isEmpty()) item("nosteps") {
+                Text("No open steps. Add the next small thing you can do.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 8.dp))
+            }
+            if (done.isNotEmpty()) {
+                item("done") { SectionHead("Done") }
+                taskItems(done, data, h, keyPrefix = "d")
+            }
+        }
+        item("lines") { RuledLines(2) }
+    }
+
+    if (picking) EmojiPicker(g.icon, "Goal icon", onPick = { icon -> picking = false; change(buildJsonObject { put("icon", icon) }) }, onDismiss = { picking = false })
+    if (editing) {
+        var title by remember { mutableStateOf(g.title) }
+        var why by remember { mutableStateOf(g.why) }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Goal") },
+            text = {
+                Column {
+                    OutlinedTextField(title, { title = it }, singleLine = true, label = { Text("Goal") })
+                    OutlinedTextField(why, { why = it }, label = { Text("Why it matters") }, minLines = 2, modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (title.isNotBlank()) change(buildJsonObject { put("title", title.trim()); put("why", why.trim()) })
+                    editing = false
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
+        )
+    }
+    if (confirmDelete) {
+        val own = steps.any { it.goal_id == goalId }
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete “${g.title}”?") },
+            text = { Text(if (own) "Its steps can be deleted with it, or kept as ordinary tasks." else "This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    scope.launch {
+                        runCatching { Tudu.api.deleteGoal(goalId, false); Goals.remove(goalId); Tudu.syncNow(context); onBack() }
+                            .onFailure { error = it.message }
+                    }
+                }) { Text(if (own) "Delete with steps" else "Delete", color = paper.danger) }
+            },
+            dismissButton = {
+                Row {
+                    if (own) TextButton(onClick = {
+                        confirmDelete = false
+                        scope.launch {
+                            runCatching { Tudu.api.deleteGoal(goalId, true); Goals.remove(goalId); Tudu.syncNow(context); onBack() }
+                                .onFailure { error = it.message }
+                        }
+                    }) { Text("Keep steps") }
+                    TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+                }
+            },
+        )
+    }
+}

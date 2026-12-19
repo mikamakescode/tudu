@@ -28,7 +28,7 @@ class Actions(private val context: Context) {
     private val store get() = Tudu.store
 
     /** Add from the quick-add line, understanding "Dentist 14:30 45m #health". */
-    fun quickAdd(text: String, date: LocalDate? = null, projectId: Long? = null, parentId: Long? = null) {
+    fun quickAdd(text: String, date: LocalDate? = null, projectId: Long? = null, parentId: Long? = null, goalId: Long? = null) {
         val p = parseQuick(text)
         val labels = store.data.value.labels
         val labelIds = p.labels.mapNotNull { name -> labels.find { it.name.equals(name, true) }?.id }
@@ -40,6 +40,7 @@ class Actions(private val context: Context) {
             date?.let { put("due_date", jsonOf(it)) }
             projectId?.let { put("project_id", jsonOf(it)) }
             parentId?.let { put("parent_id", jsonOf(it)) }
+            goalId?.let { put("goal_id", jsonOf(it)) }
             p.dueTime?.let { put("due_time", jsonOf(it)) }
             p.durationMin?.let { put("duration_min", jsonOf(it)) }
             if (labelIds.isNotEmpty()) put("label_ids", jsonOf(labelIds))
@@ -91,8 +92,8 @@ class Actions(private val context: Context) {
     }
 
     fun addProject(name: String, color: String) = store.addProject(name, color).also { Tudu.syncSoon(context) }
-    fun renameProject(id: Long, name: String, color: String) {
-        store.updateProject(id, name = name, color = color); Tudu.syncSoon(context)
+    fun renameProject(id: Long, name: String, color: String, icon: String? = null) {
+        store.updateProject(id, name = name, color = color, icon = icon); Tudu.syncSoon(context)
     }
     fun archiveProject(id: Long, archived: Boolean) {
         store.updateProject(id, archived = archived); Tudu.syncSoon(context)

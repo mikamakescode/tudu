@@ -191,11 +191,12 @@ class Store(private val file: File, private val api: Api) {
         return newId
     }
 
-    fun updateProject(id: Long, name: String? = null, color: String? = null, archived: Boolean? = null) {
+    fun updateProject(id: Long, name: String? = null, color: String? = null, archived: Boolean? = null, icon: String? = null) {
         val fields = buildMap<String, JsonElement> {
             name?.let { put("name", JsonPrimitive(it)) }
             color?.let { put("color", JsonPrimitive(it)) }
             archived?.let { put("archived", JsonPrimitive(it)) }
+            icon?.let { put("icon", JsonPrimitive(it)) }
         }
         edit { s ->
             val outbox = s.outbox.toMutableList()
@@ -204,13 +205,14 @@ class Store(private val file: File, private val api: Api) {
                 val c = outbox[create] as Change.CreateProject
                 outbox[create] = c.copy(name = name ?: c.name, color = color ?: c.color)
                 if (archived != null) outbox += Change.UpdateProject(id, mapOf("archived" to JsonPrimitive(archived)))
+                if (icon != null) outbox += Change.UpdateProject(id, mapOf("icon" to JsonPrimitive(icon)))
             } else {
                 outbox += Change.UpdateProject(id, fields)
             }
             s.copy(
                 projects = s.projects.map {
                     if (it.id != id) it
-                    else it.copy(name = name ?: it.name, color = color ?: it.color, archived = archived ?: it.archived)
+                    else it.copy(name = name ?: it.name, color = color ?: it.color, archived = archived ?: it.archived, icon = icon ?: it.icon)
                 },
                 outbox = outbox,
             )
@@ -369,7 +371,7 @@ class Store(private val file: File, private val api: Api) {
 
         private val EDITABLE = setOf(
             "title", "notes", "due_date", "due_time", "duration_min", "priority", "project_id",
-            "parent_id", "sort_order", "recurrence", "recur_every", "remind_at", "label_ids",
+            "parent_id", "sort_order", "recurrence", "recur_every", "remind_at", "label_ids", "goal_id",
         )
 
         fun applyFields(t: Task, fields: Fields): Task {

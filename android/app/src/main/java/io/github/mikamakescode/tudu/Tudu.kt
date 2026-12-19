@@ -51,6 +51,7 @@ object Tudu {
         calendar = CalendarRepo(File(context.filesDir, "calendar.json"), api)
         plants = io.github.mikamakescode.tudu.data.PlantsRepo(api)
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
+        io.github.mikamakescode.tudu.data.Goals.init(context)
     }
 
     val loggedIn get() = prefs.token.isNotEmpty()

@@ -128,6 +128,19 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun createLabel(name: String): Label =
         json.decodeFromString(call("POST", "/labels", buildJsonObject { put("name", name) }))
 
+    // ---------- Goals ----------
+
+    suspend fun goals(): List<Goal> = json.decodeFromString(call("GET", "/goals"))
+    suspend fun createGoal(fields: JsonObject): Goal = json.decodeFromString(call("POST", "/goals", fields))
+    suspend fun updateGoal(id: Long, fields: JsonObject): Goal = json.decodeFromString(call("PATCH", "/goals/$id", fields))
+    suspend fun deleteGoal(id: Long, keepSteps: Boolean) {
+        call("DELETE", "/goals/$id" + if (keepSteps) "?keep_steps=true" else "")
+    }
+    suspend fun goalEntries(id: Long): List<GoalEntry> = json.decodeFromString(call("GET", "/goals/$id/entries"))
+    suspend fun addGoalEntry(id: Long, amount: Double, note: String = ""): Goal =
+        json.decodeFromString(call("POST", "/goals/$id/entries", buildJsonObject { put("amount", amount); put("note", note) }))
+    suspend fun deleteGoalEntry(id: Long, entryId: Long): Goal = json.decodeFromString(call("DELETE", "/goals/$id/entries/$entryId"))
+
     // ---------- Preparedness ----------
 
     suspend fun prepare(): Prepare = json.decodeFromString(call("GET", "/prepare"))
@@ -158,8 +171,11 @@ class Api(private val server: () -> String, private val token: () -> String) {
         json.decodeFromString(call("POST", "/plants/$id/plan", buildJsonObject { put("plan", plan) }))
     suspend fun stopPlan(id: Long): Plant = json.decodeFromString(call("DELETE", "/plants/$id/plan"))
     suspend fun plantLog(id: Long): List<PlantLogEntry> = json.decodeFromString(call("GET", "/plants/$id/log"))
-    suspend fun logCare(id: Long, kind: String, note: String = ""): Plant =
-        json.decodeFromString(call("POST", "/plants/$id/log", buildJsonObject { put("kind", kind); put("note", note) }))
+    /** Care that was done; [day] for care done on an earlier day but not ticked off then. */
+    suspend fun logCare(id: Long, kind: String, note: String = "", day: LocalDate? = null): Plant =
+        json.decodeFromString(call("POST", "/plants/$id/log", buildJsonObject {
+            put("kind", kind); put("note", note); day?.let { put("day", it.toString()) }
+        }))
     suspend fun uploadPlantPhoto(id: Long, jpeg: ByteArray): Plant =
         json.decodeFromString(call("PUT", "/plants/$id/photo", raw = jpeg to "image/jpeg"))
     suspend fun identifyPlant(jpeg: ByteArray): Identified =

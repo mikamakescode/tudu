@@ -439,8 +439,8 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
                 Modifier.fillMaxWidth().clickable { onOpen(p) }.padding(vertical = 14.dp, horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(14.dp).clip(CircleShape).background(parseColor(p.color)))
-                Spacer(Modifier.width(14.dp))
+                Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) { ProjectMark(p) }
+                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.name + if (p.archived) " (archived)" else "", style = Type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = paper.text)
                     Spacer(Modifier.height(6.dp))
@@ -483,7 +483,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Rename or recolour") }, onClick = { menu = false; onEdit() })
+                        DropdownMenuItem(text = { Text("Rename, emoji or colour") }, onClick = { menu = false; onEdit() })
                         DropdownMenuItem(text = { Text(if (project.archived) "Bring back" else "Archive") }, onClick = { menu = false; actions.archiveProject(project.id, !project.archived) })
                         DropdownMenuItem(text = { Text("Delete project", color = paper.danger) }, onClick = { menu = false; actions.deleteProject(project.id); onBack() })
                     }
@@ -492,7 +492,12 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
         }
         item("head") {
             Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Highlighted(project.name, Type.title.copy(fontSize = Type.title.fontSize * 0.85f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (project.icon.isNotEmpty()) {
+                        Text(project.icon, style = Type.title.copy(fontSize = Type.title.fontSize * 0.75f), modifier = Modifier.clickable(onClick = onEdit).padding(end = 10.dp))
+                    }
+                    Highlighted(project.name, Type.title.copy(fontSize = Type.title.fontSize * 0.85f))
+                }
                 Spacer(Modifier.height(6.dp))
                 Text("${open.size} to go · ${done.size} done", style = Type.hand, color = paper.pen)
             }

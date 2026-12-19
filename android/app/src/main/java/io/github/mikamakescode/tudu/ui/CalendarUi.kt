@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -270,7 +271,7 @@ fun CalendarScreen(
             Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${Dates.dayName(day)}, ${Dates.monthDay(day)}", style = Type.heading, color = paper.text, modifier = Modifier.weight(1f))
                 // A task can always be added; the sheet offers an appointment when there's a calendar for it.
-                IconButton(onClick = { onEvent(EventEdit.New(day)) }) { Icon(Icons.Outlined.Add, "Add a task or appointment", tint = paper.pen) }
+                IconButton(onClick = { onEvent(EventEdit.New(day)) }) { Icon(Icons.Outlined.Add, "Add a task, appointment or plant care", tint = paper.pen) }
             }
         }
         if (dayEvents.isEmpty() && dayTasks.isEmpty()) {
@@ -376,6 +377,7 @@ fun EventEditor(
     edit: EventEdit,
     cal: CalendarState,
     onAddTask: (title: String, day: LocalDate, time: LocalTime?, notes: String) -> Unit,
+    onSaid: (String) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val paper = LocalPaper.current
@@ -386,6 +388,8 @@ fun EventEditor(
     // New things can be a task or an appointment; appointments need a calendar of one's own.
     var asTask by remember { mutableStateOf(existing == null && ((edit as EventEdit.New).task || cal.writable.isEmpty())) }
     var taskTime by remember { mutableStateOf<LocalTime?>(null) }
+    /** Note watering or other plant care, also for an earlier day. */
+    var plantCare by remember { mutableStateOf(false) }
     var guests by remember { mutableStateOf(existing?.attendees ?: emptyList()) }
     var guestText by remember { mutableStateOf("") }
     // Someone else sent this invitation: only they can change who is invited.
@@ -465,10 +469,19 @@ fun EventEditor(
                 .padding(horizontal = 20.dp).padding(bottom = 24.dp),
         ) {
             if (existing == null) {
-                Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallChip("Task", asTask) { asTask = true }
-                    if (cal.writable.isNotEmpty()) SmallChip("Appointment", !asTask) { asTask = false }
+                Row(Modifier.padding(bottom = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SmallChip("Task", asTask && !plantCare) { asTask = true; plantCare = false }
+                    if (cal.writable.isNotEmpty()) SmallChip("Appointment", !asTask && !plantCare) { asTask = false; plantCare = false }
+                    SmallChip("Plant care", plantCare) { plantCare = true }
                 }
+            }
+            if (plantCare) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Plant care", style = Type.heading, color = paper.text, modifier = Modifier.weight(1f))
+                    IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close", tint = paper.muted) }
+                }
+                PlantCareForm((edit as EventEdit.New).day) { said -> onSaid(said); onDismiss() }
+                return@Column
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(
