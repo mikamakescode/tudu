@@ -1,0 +1,162 @@
+"""Richer appointments: repeat rules, reminders, status, colours, links, travel time, time zones,
+"this and following" changes, and private appointments in shared calendars."""
+
+from datetime import date
+
+import httpx
+import pytest
+
+from app.calendar import CalDAVClient, CalendarError, EventInput
+from app.calendar_routes import hide_private
+from tests.test_calendar import PASSWORD, USER, WEEKLY, put_ics, run, server  # noqa: F401  (fixture)
+
+
+def _cal(server):
+    cal = CalDAVClient(server, USER, PASSWORD)
+    return cal, run(cal.calendars())[0].url
+
+
+def _raw(server, href):
+    return httpx.get(href, auth=(USER, PASSWORD)).text
+
+
+def test_extras_round_trip_and_survive_older_apps(server):
+    cal, home = _cal(server)
+    run(cal.create(home, EventInput(
+        title="Dentist", start="2026-12-03T14:00:00", end="2026-12-03T15:00:00", timezone="Europe/Copenhagen",
+        status="tentative", priority=3, private=True, color="seagreen", categories=["Health", "health", "Me"],
+        url="example.com/booking", meeting="https://meet.example.com/abc", icon="🦷",
+        travel_before=20, travel_after=15, project_id=7,
+        alarms=[{"kind": "remind", "minutes": 60}, {"kind": "leave", "minutes": 5}, {"kind": "prep", "minutes": 1440, "note": "floss"}],
+        attachments=[{"url": "https://example.com/letter.pdf", "name": "Letter"}],
+    )))
+    (e,) = run(cal.events(date(2026, 12, 3), date(2026, 12, 3)))
+    assert e["start"] == "2026-12-03T14:00:00+01:00" and e["tz"] == "Europe/Copenhagen"
+    assert e["status"] == "tentative" and e["priority"] == 3 and e["private"]
+    assert e["color_name"] == "seagreen" and e["event_color"] == "#2e8b57"
+    assert e["categories"] == ["Health", "Me"]
+    assert e["url"] == "https://example.com/booking" and e["meeting"] == "https://meet.example.com/abc"
+    assert e["icon"] == "🦷" and e["travel_before"] == 20 and e["travel_after"] == 15 and e["project_id"] == 7
+    assert e["attachments"] == [{"url": "https://example.com/letter.pdf", "name": "Letter"}]
+    assert e["alarms"] == [
+        {"kind": "prep", "minutes": 1440, "note": "floss"},
+        {"kind": "remind", "minutes": 60, "note": ""},
+        {"kind": "leave", "minutes": 5, "note": ""},
+    ]
+    raw = _raw(server, e["href"])
+    # Standard properties, so other calendar apps see the same thing.
+    assert "TRIGGER:-PT25M" in raw  # leave 5 minutes before the 20 minute journey
+    assert "CLASS:PRIVATE" in raw and "PRIORITY:1" in raw and "COLOR:seagreen" in raw
+    assert "STATUS:TENTATIVE" in raw and "CATEGORIES:Health,Me" in raw
+
+    # An older app (or the Android app) saves without the new fields: nothing is lost.
+    run(cal.update(e["href"], e["etag"], EventInput(
+        title="Dentist!", start="2026-12-03T14:00:00+01:00", end="2026-12-03T15:30:00+01:00",
+    )))
+    (e,) = run(cal.events(date(2026, 12, 3), date(2026, 12, 3)))
+    assert e["title"] == "Dentist!" and e["end"] == "2026-12-03T15:30:00+01:00"
+    assert e["color_name"] == "seagreen" and e["private"] and len(e["alarms"]) == 3
+    assert "Time to leave: Dentist!" in _raw(server, e["href"])
+
+    # Done, then cleared extras.
+    run(cal.update(e["href"], e["etag"], EventInput(
+        title="Dentist!", start=e["start"], end=e["end"], status="done", alarms=[], categories=[], color="",
+        private=False, travel_before=0,
+    )))
+    (e,) = run(cal.events(date(2026, 12, 3), date(2026, 12, 3)))
+    assert e["status"] == "done" and e["alarms"] == [] and e["categories"] == [] and not e["private"]
+    assert e["color_name"] == "" and e["travel_before"] == 0
+
+
+def test_bad_values_are_refused(server):
+    cal, home = _cal(server)
+    for bad in (
+        dict(rrule="FREQ=HOURLY"), dict(rrule="FREQ=DAILY;COUNT=3;UNTIL=20270101"), dict(url="javascript:alert(1)"),
+        dict(color="not a colour!"), dict(alarms=[{"kind": "nag", "minutes": 5}]),
+    ):
+        with pytest.raises(CalendarError):
+            run(cal.create(home, EventInput(title="x", start="2026-12-03", end="2026-12-04", all_day=True, **bad)))
+
+
+def test_custom_repeat_rule_with_end_and_time_zone(server):
+    cal, home = _cal(server)
+    # Every other Monday and Wednesday at 9:00 New York time, until the end of January.
+    run(cal.create(home, EventInput(
+        title="Call", start="2026-12-07T09:00:00", end="2026-12-07T09:30:00", timezone="America/New_York",
+        rrule="FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;UNTIL=20270131",
+    )))
+    events = run(cal.events(date(2026, 12, 1), date(2027, 3, 1)))
+    assert [e["start"] for e in events][:4] == [
+        "2026-12-07T09:00:00-05:00", "2026-12-09T09:00:00-05:00",
+        "2026-12-21T09:00:00-05:00", "2026-12-23T09:00:00-05:00",
+    ]
+    assert events[-1]["start"].startswith("2027-01-20")
+    assert all(e["rrule"].startswith("FREQ=WEEKLY") and "UNTIL=20270201T045959Z" in e["rrule"] for e in events)
+    assert events[0]["tz"] == "America/New_York"
+
+
+def test_daylight_saving_keeps_wall_clock_time(server):
+    cal, home = _cal(server)
+    run(cal.create(home, EventInput(
+        title="Swim", start="2027-03-25T07:00:00", end="2027-03-25T08:00:00", timezone="Europe/Copenhagen",
+        rrule="FREQ=DAILY;COUNT=4",
+    )))
+    events = run(cal.events(date(2027, 3, 25), date(2027, 3, 31)))
+    # Summer time starts on 28 March: still 7:00 local, the offset changes.
+    assert [e["start"] for e in events] == [
+        "2027-03-25T07:00:00+01:00", "2027-03-26T07:00:00+01:00",
+        "2027-03-27T07:00:00+01:00", "2027-03-28T07:00:00+02:00",
+    ]
+
+
+def test_this_and_following(server):
+    put_ics(server, "weekly", WEEKLY)  # Standup every Monday 9:00 from 30 November
+    cal, home = _cal(server)
+    events = run(cal.events(date(2026, 11, 30), date(2026, 12, 28)))
+    third = events[2]  # 14 December
+    run(cal.update(third["href"], third["etag"], EventInput(
+        title="Standup (new time)", start="2026-12-14T10:00:00", end="2026-12-14T10:30:00",
+        timezone="Europe/Copenhagen",
+    ), occurrence=third["occurrence"], following=True))
+    events = run(cal.events(date(2026, 11, 30), date(2026, 12, 28)))
+    assert [(e["start"][:16], e["title"]) for e in events] == [
+        ("2026-11-30T09:00", "Standup"), ("2026-12-07T09:00", "Standup"),
+        ("2026-12-14T10:00", "Standup (new time)"), ("2026-12-21T10:00", "Standup (new time)"),
+        ("2026-12-28T10:00", "Standup (new time)"),
+    ]
+    assert events[2]["related"] == "weekly-1"
+
+    # Delete the new series from 28 December on: it ends on the 21st.
+    last = events[-1]
+    run(cal.delete(last["href"], last["etag"], occurrence=last["occurrence"], following=True))
+    events = run(cal.events(date(2026, 11, 30), date(2027, 1, 31)))
+    assert [e["start"][:10] for e in events] == ["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"]
+
+
+def test_following_from_the_first_repeat_changes_everything(server):
+    put_ics(server, "weekly", WEEKLY)
+    cal, _ = _cal(server)
+    first = run(cal.events(date(2026, 11, 30), date(2026, 11, 30)))[0]
+    run(cal.update(first["href"], first["etag"], EventInput(
+        title="Daily", start=first["start"], end=first["end"], rrule="FREQ=DAILY;COUNT=3",
+    ), occurrence=first["occurrence"], following=True))
+    events = run(cal.events(date(2026, 11, 30), date(2026, 12, 31)))
+    assert [e["start"][:10] for e in events] == ["2026-11-30", "2026-12-01", "2026-12-02"]
+
+
+def test_optional_guests(server):
+    cal, home = _cal(server)
+    cal.addresses = ["mika@example.com"]
+    run(cal.create(home, EventInput(
+        title="Party", start="2026-12-24", end="2026-12-25", all_day=True,
+        attendees=["a@example.com", "b@example.com"], optional_guests=["b@example.com"],
+    )))
+    (e,) = run(cal.events(date(2026, 12, 24), date(2026, 12, 24)))
+    assert {g["email"]: g["optional"] for g in e["attendees"]} == {"a@example.com": False, "b@example.com": True}
+
+
+def test_private_appointments_show_as_busy_to_others():
+    ev = {"title": "Lunch", "private": False}
+    assert hide_private(ev) is ev
+    hidden = hide_private({"title": "Therapy", "private": True, "location": "x", "start": "s", "description": "d"})
+    assert hidden["title"] == "Busy" and hidden["location"] == "" and hidden["start"] == "s"

@@ -4,7 +4,9 @@ from urllib.parse import urlsplit
 
 import icalendar
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from pydantic import BaseModel, Field
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
 
 from sqlmodel import Session, select
 
@@ -20,6 +22,7 @@ from .calendar import (
     sort_events,
 )
 from .config import settings
+from .event_props import zone_ok
 from .db import get_session
 from .models import (
     CalendarFeed,
@@ -135,6 +138,22 @@ def _shared_info(owner: User, cal: Calendar) -> dict:
     }
 
 
+# What other people may see of a private appointment in a calendar shared with them.
+_PRIVATE_KEEP = {
+    "id", "href", "etag", "uid", "recurring", "occurrence", "calendar", "calendar_url", "source", "owner",
+    "writable", "color", "start", "end", "all_day", "status", "private", "tz", "travel_before", "travel_after",
+}
+
+
+def hide_private(e: dict) -> dict:
+    """A private appointment shows only as busy time to the people a calendar is shared with."""
+    if not e.get("private"):
+        return e
+    out = {k: v for k, v in e.items() if k in _PRIVATE_KEEP}
+    out.update(title="Busy", location="", description="", attendees=[], organizer="", categories=[], alarms=[])
+    return out
+
+
 def _need(cal: CalDAVClient | None) -> CalDAVClient:
     if cal is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No calendar is set up")
@@ -143,6 +162,17 @@ def _need(cal: CalDAVClient | None) -> CalDAVClient:
 
 def _fail(e: CalendarError):
     return HTTPException(status.HTTP_502_BAD_GATEWAY, str(e))
+
+
+class Alarm(BaseModel):
+    kind: Literal["remind", "prep", "leave"] = "remind"
+    minutes: int = Field(ge=0, le=60 * 24 * 90)
+    note: str = Field(default="", max_length=200)
+
+
+class Attachment(BaseModel):
+    url: str = Field(max_length=2000)
+    name: str = Field(default="", max_length=200)
 
 
 class EventBody(BaseModel):
@@ -155,9 +185,37 @@ class EventBody(BaseModel):
     timezone: str | None = None
     # Email addresses to invite; left out keeps the guest list as it is.
     attendees: list[str] | None = Field(default=None, max_length=100)
+    optional_guests: list[str] | None = Field(default=None, max_length=100)
+    # Optional extras; left out keeps what the appointment has. See event_props.py.
+    rrule: str | None = Field(default=None, max_length=500)
+    alarms: list[Alarm] | None = Field(default=None, max_length=20)
+    status: Literal["confirmed", "tentative", "cancelled", "done"] | None = None
+    priority: int | None = Field(default=None, ge=0, le=3)
+    private: bool | None = None
+    color: str | None = Field(default=None, max_length=30)
+    categories: list[str] | None = Field(default=None, max_length=30)
+    url: str | None = Field(default=None, max_length=2000)
+    meeting: str | None = Field(default=None, max_length=2000)
+    icon: str | None = Field(default=None, max_length=16)
+    travel_before: int | None = Field(default=None, ge=0, le=24 * 60)
+    travel_after: int | None = Field(default=None, ge=0, le=24 * 60)
+    project_id: int | None = Field(default=None, ge=0)
+    attachments: list[Attachment] | None = Field(default=None, max_length=30)
+
+    @field_validator("timezone")
+    @classmethod
+    def _zone(cls, v: str | None) -> str | None:
+        if v and not zone_ok(v):
+            raise ValueError("Unknown time zone")
+        return v
 
     def input(self) -> EventInput:
-        return EventInput(**self.model_dump(include=set(EventInput.__dataclass_fields__)))
+        fields = set(EventInput.__dataclass_fields__)
+        values = {k: getattr(self, k) for k in fields if hasattr(self, k)}
+        for k in ("alarms", "attachments"):
+            if values.get(k) is not None:
+                values[k] = [x.model_dump() for x in values[k]]
+        return EventInput(**values)
 
 
 class NewEvent(EventBody):
@@ -169,6 +227,8 @@ class EventRef(BaseModel):
     etag: str = ""
     occurrence: str | None = None
     only_this: bool = False
+    # This repeat and every one after it.
+    following: bool = False
 
 
 class EventChange(EventBody, EventRef):
@@ -229,7 +289,7 @@ async def list_events(
             _, events = await client.calendar_events(c.url, start, end)
         except CalendarError:
             return []  # the owner's calendar is unreachable: show the rest
-        return [{**e, "source": "shared", "owner": owner.username, "writable": False} for e in events]
+        return [hide_private({**e, "source": "shared", "owner": owner.username, "writable": False}) for e in events]
 
     async def one_feed(f: CalendarFeed) -> list[dict]:
         try:
@@ -387,7 +447,7 @@ async def create_event(body: NewEvent, cal: CalDAVClient | None = Depends(get_ca
 @calendar_api.post("/events/update", status_code=204)
 async def update_event(body: EventChange, cal: CalDAVClient | None = Depends(get_calendar)):
     try:
-        await _need(cal).update(body.href, body.etag, body.input(), body.occurrence, body.only_this, body.calendar_url)
+        await _need(cal).update(body.href, body.etag, body.input(), body.occurrence, body.only_this, body.calendar_url, body.following)
     except CalendarError as e:
         raise _fail(e)
     return Response(status_code=204)
@@ -396,7 +456,7 @@ async def update_event(body: EventChange, cal: CalDAVClient | None = Depends(get
 @calendar_api.post("/events/delete", status_code=204)
 async def delete_event(body: EventRef, cal: CalDAVClient | None = Depends(get_calendar)):
     try:
-        await _need(cal).delete(body.href, body.etag, body.occurrence, body.only_this)
+        await _need(cal).delete(body.href, body.etag, body.occurrence, body.only_this, body.following)
     except CalendarError as e:
         raise _fail(e)
     return Response(status_code=204)
