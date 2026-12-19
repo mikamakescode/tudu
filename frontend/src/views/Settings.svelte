@@ -10,6 +10,7 @@
   import CalendarSetup from '../lib/settings/CalendarSetup.svelte'
   import MyCalendars from '../lib/settings/MyCalendars.svelte'
   import Plans from '../lib/settings/Plans.svelte'
+  import EventNotifyOpts from '../lib/settings/EventNotify.svelte'
   import { planner } from '../lib/planner.svelte'
   import CalendarSharing from '../lib/settings/CalendarSharing.svelte'
   import People from '../lib/settings/People.svelte'
@@ -100,6 +101,7 @@
       <button class="ghost small" disabled={push.busy} onclick={() => push.test()}>Send a test</button>
       <button class="ghost small" disabled={push.busy} onclick={() => push.disable()}>Turn off</button>
     </div>
+    {#if calendar.own}<EventNotifyOpts />{/if}
   {:else if push.state === 'off'}
     <p class="sub">
       Off. Turn this on for every phone and computer you want reminders on. Your browser will ask for permission.

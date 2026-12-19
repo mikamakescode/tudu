@@ -684,3 +684,39 @@ class LoginRequest(SQLModel):
 
 class LoginResponse(SQLModel):
     token: str
+
+
+class EventAlarmSent(SQLModel, table=True):
+    """An appointment reminder that was pushed, so it's sent once (and can be snoozed)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    # uid|start|kind|minutes before
+    key: str = Field(max_length=700, index=True)
+    sent_at: datetime = Field(default_factory=utcnow)
+    title: str = Field(default="", max_length=600)
+    body: str = Field(default="", max_length=1000)
+    # A random code the notification's Snooze button sends back (it has no login).
+    token: str = Field(default="", max_length=64, index=True)
+    snooze_until: datetime | None = None
+
+
+class EventNotify(SQLModel, table=True):
+    """How a person wants to hear about appointments on their devices with reminders on."""
+
+    user_id: int = Field(foreign_key="user.id", primary_key=True)
+    alarms: bool = True
+    # "HH:MM" in tz for a morning agenda; empty is off.
+    agenda_time: str = Field(default="", max_length=5)
+    # A week-ahead message on Mondays (at agenda_time, or 08:00).
+    weekly: bool = False
+    tz: str = Field(default="UTC", max_length=64)
+    last_agenda: str = Field(default="", max_length=10)
+    last_weekly: str = Field(default="", max_length=10)
+
+
+class EventNotifyBody(SQLModel):
+    alarms: bool = True
+    agenda_time: str = Field(default="", max_length=5)
+    weekly: bool = False
+    tz: str = Field(default="UTC", max_length=64)

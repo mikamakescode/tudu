@@ -497,3 +497,13 @@ export interface FoundEvent {
   /** For invitations: the zone the times are in. */
   timezone?: string
 }
+
+/** Appointment notifications, sent to every device with reminders on. */
+export interface EventNotify {
+  alarms: boolean
+  /** "HH:MM" for a morning agenda; empty is off. */
+  agenda_time: string
+  /** A week-ahead message on Mondays. */
+  weekly: boolean
+  tz: string
+}

@@ -4,6 +4,7 @@ import type {
   ApiKey,
   CalEvent,
   FoundEvent,
+  EventNotify,
   CalEventInput,
   CalendarInfo,
   TrashItem,
@@ -207,6 +208,8 @@ export const api = {
   deleteCalendar: (url: string) => request<void>('POST', '/calendar/calendars/delete', { url }),
   importIcs: (calendar_url: string, ics: string) =>
     request<{ added: number; skipped: number }>('POST', '/calendar/import', { calendar_url, ics }),
+  eventNotify: () => request<EventNotify>('GET', '/calendar/notify'),
+  setEventNotify: (n: EventNotify) => request<EventNotify>('PUT', '/calendar/notify', n),
   calendarAi: () => request<{ configured: boolean }>('GET', '/calendar/ai'),
   extractEvents: (body: { text: string; image?: string; today: string; timezone: string }) =>
     request<{ events: FoundEvent[] }>('POST', '/calendar/extract', body),

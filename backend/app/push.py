@@ -137,4 +137,9 @@ async def run_forever() -> None:
             await asyncio.to_thread(check_once)
         except Exception:
             log.exception("Reminder check failed")
+        try:
+            from . import event_push
+            await event_push.check()
+        except Exception:
+            log.exception("Appointment reminder check failed")
         await asyncio.sleep(CHECK_EVERY_SEC)

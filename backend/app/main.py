@@ -11,6 +11,7 @@ from .config import settings
 from .accounts import accounts, admin
 from .calendar_routes import calendar_api
 from .templates import templates_api
+from .event_push import notify_api, snooze_api
 from .mcp import mcp
 from .plant_routes import plants_api
 from .prepare_routes import prepare_api
@@ -43,6 +44,8 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(api)
     app.include_router(calendar_api)
     app.include_router(templates_api)
+    app.include_router(notify_api)
+    app.include_router(snooze_api)
     app.include_router(plants_api)
     app.include_router(prepare_api)
     app.include_router(accounts)
