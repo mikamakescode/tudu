@@ -2,20 +2,29 @@
   /** Project deadlines and milestones falling on a day, as small flags. */
   import { store } from './store.svelte'
   import { today } from './dates'
+  import { goals } from './goals.svelte'
 
   let { day, compact = false }: { day: string; compact?: boolean } = $props()
 
   const projects = $derived(store.deadlinesOn(day))
   const milestones = $derived(store.tasks.filter((t) => t.milestone && t.due_date === day && !t.parent_id))
   const late = $derived(day < today())
+  const goalsDue = $derived(goals.active.filter((g) => g.target_date === day))
 </script>
 
-{#if projects.length || (compact && milestones.length)}
+{#if projects.length || goalsDue.length || (compact && milestones.length)}
   <ul class="flags" class:compact>
     {#each projects as p (p.id)}
       <li>
         <a class="flag" class:late style:--p={p.color} href="#/projects/{p.id}" title="Deadline: {p.name}">
           <span aria-hidden="true">⚑</span>{#if !compact} Deadline:{/if} {p.name}
+        </a>
+      </li>
+    {/each}
+    {#each goalsDue as g (g.id)}
+      <li>
+        <a class="flag" class:late style:--p={g.color || 'var(--prio-2)'} href="#/goals/{g.id}" title="Goal: {g.title}">
+          <span aria-hidden="true">{g.icon || '🏆'}</span>{#if !compact} Goal:{/if} {g.title}
         </a>
       </li>
     {/each}

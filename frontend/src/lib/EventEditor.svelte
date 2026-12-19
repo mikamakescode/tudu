@@ -6,6 +6,7 @@
   import { plans } from './plans.svelte'
   import type { FoundEvent, Plan, PlanItem } from './types'
   import SmartAdd from './SmartAdd.svelte'
+  import PlantCareForm from './PlantCareForm.svelte'
   import type { ParsedEvent } from './eventparse'
   import { planner } from './planner.svelte'
   import { timeOf } from './calendar.svelte'
@@ -17,8 +18,10 @@
   const event = $derived(editing && 'event' in editing ? editing.event : null)
   const readOnly = $derived(!!event && !event.writable)
   /** New things can be a task or an appointment; tasks need no calendar. */
-  let kind = $state<'event' | 'task'>('event')
+  let kind = $state<'event' | 'task' | 'care'>('event')
   const isTask = $derived(!event && kind === 'task')
+  /** Plant care done (maybe on an earlier day) but not ticked off. */
+  const isCare = $derived(!event && kind === 'care')
   const canEvent = $derived(calendar.writable.length > 0)
 
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -707,19 +710,28 @@
 </script>
 
 <dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()}>
-  {#if editing}
+  {#snippet addSeg()}
+    <div class="seg" role="group" aria-label="Add a">
+      <button type="button" aria-pressed={kind === 'task'} onclick={() => (kind = 'task')}>Task</button>
+      <button
+        type="button"
+        aria-pressed={kind === 'event'}
+        disabled={!canEvent}
+        title={canEvent ? '' : 'Connect your own calendar in Settings to add appointments'}
+        onclick={() => (kind = 'event')}>Appointment</button
+      >
+      <button type="button" aria-pressed={kind === 'care'} onclick={() => ((kind = 'care'), startDate > today() && (startDate = today()))} title="Note watering or other plant care, also for an earlier day">Plant care</button>
+    </div>
+  {/snippet}
+  {#if editing && isCare}
+    <div class="care-wrap">
+      {@render addSeg()}
+      <PlantCareForm bind:day={startDate} onsaved={close} oncancel={close} />
+    </div>
+  {:else if editing}
     <form onsubmit={save}>
       {#if !event && !('copy' in editing)}
-        <div class="seg" role="group" aria-label="Add a">
-          <button type="button" aria-pressed={kind === 'task'} onclick={() => (kind = 'task')}>Task</button>
-          <button
-            type="button"
-            aria-pressed={kind === 'event'}
-            disabled={!canEvent}
-            title={canEvent ? '' : 'Connect your own calendar in Settings to add appointments'}
-            onclick={() => (kind = 'event')}>Appointment</button
-          >
-        </div>
+        {@render addSeg()}
       {/if}
       {#if !isTask}
         {#if !event && plans.list.length}
@@ -1293,6 +1305,11 @@
     background: var(--danger-soft);
     color: var(--danger);
     font-size: 14px;
+  }
+  .care-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
   .seg {
     display: inline-flex;

@@ -30,6 +30,8 @@ class ProjectBase(SQLModel):
     kind: str = Field(default="", max_length=20)
     # When the project must be finished; shown in Today, Week and the Calendar.
     deadline: date | None = None
+    # An emoji shown next to the project's name, or "" for the coloured dot.
+    icon: str = Field(default="", max_length=32)
 
 
 class Project(ProjectBase, table=True):
@@ -48,6 +50,7 @@ class ProjectUpdate(SQLModel):
     color: str | None = Field(default=None, max_length=20)
     archived: bool | None = None
     deadline: date | None = None
+    icon: str | None = Field(default=None, max_length=32)
 
 
 class ProjectRead(ProjectBase):
@@ -138,6 +141,8 @@ class TaskFields(SQLModel):
     milestone: bool = False
     # For "perweek" repeats: how many times it was done this week before this copy.
     week_count: int = Field(default=0, ge=0, le=7)
+    # A step towards a goal (see Goals).
+    goal_id: int | None = Field(default=None, index=True)
 
     @field_validator("due_time")
     @classmethod
@@ -190,6 +195,7 @@ class TaskUpdate(SQLModel):
     time_spent_sec: int | None = Field(default=None, ge=0)
     event_uid: str | None = Field(default=None, max_length=300)
     milestone: bool | None = None
+    goal_id: int | None = None
 
     @field_validator("due_time")
     @classmethod
@@ -723,3 +729,114 @@ class EventNotifyBody(SQLModel):
     agenda_time: str = Field(default="", max_length=5)
     weekly: bool = False
     tz: str = Field(default="UTC", max_length=64)
+
+
+# ---------- Goals ----------
+
+GOAL_KINDS = ("steps", "number")
+GOAL_STATUSES = ("active", "achieved", "dropped")
+
+
+class GoalFields(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    icon: str = Field(default="", max_length=32)
+    # Why it matters, or what "done" looks like.
+    why: str = Field(default="", max_length=4000)
+    target_date: date | None = None
+    # "steps": progress = steps ticked off; "number": progress = amounts added up to target.
+    kind: str = Field(default="steps", max_length=10)
+    target: float | None = Field(default=None, ge=0, le=1e12)
+    unit: str = Field(default="", max_length=30)
+    # Tasks in this project count as steps too.
+    project_id: int | None = None
+    color: str = Field(default="", max_length=20)
+
+    @field_validator("kind")
+    @classmethod
+    def _v_kind(cls, v):
+        if v not in GOAL_KINDS:
+            raise ValueError(f"kind must be one of {', '.join(GOAL_KINDS)}")
+        return v
+
+
+class Goal(GoalFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    status: str = Field(default="active", max_length=10)
+    achieved_on: date | None = None
+    sort_order: float = 0
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class GoalCreate(GoalFields):
+    # First steps, one per line, made as tasks.
+    steps: list[str] = Field(default=[], max_length=100)
+
+
+class GoalUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    icon: str | None = Field(default=None, max_length=32)
+    why: str | None = Field(default=None, max_length=4000)
+    target_date: date | None = None
+    kind: str | None = None
+    target: float | None = Field(default=None, ge=0, le=1e12)
+    unit: str | None = Field(default=None, max_length=30)
+    project_id: int | None = None
+    color: str | None = Field(default=None, max_length=20)
+    status: str | None = None
+    sort_order: float | None = None
+
+    @field_validator("kind")
+    @classmethod
+    def _v_kind(cls, v):
+        if v is not None and v not in GOAL_KINDS:
+            raise ValueError(f"kind must be one of {', '.join(GOAL_KINDS)}")
+        return v
+
+    @field_validator("status")
+    @classmethod
+    def _v_status(cls, v):
+        if v is not None and v not in GOAL_STATUSES:
+            raise ValueError(f"status must be one of {', '.join(GOAL_STATUSES)}")
+        return v
+
+
+class GoalRead(GoalFields):
+    id: int
+    status: str
+    achieved_on: date | None
+    sort_order: float
+    created_at: datetime
+    updated_at: datetime
+    steps_total: int = 0
+    steps_done: int = 0
+    # For "number" goals: everything added so far.
+    amount: float = 0
+    # 0..1
+    progress: float = 0
+
+
+class GoalEntry(SQLModel, table=True):
+    """An amount added to a "number" goal, such as "ran 5 km"."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    goal_id: int = Field(index=True)
+    day: date
+    amount: float
+    note: str = Field(default="", max_length=300)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class GoalEntryCreate(SQLModel):
+    amount: float = Field(ge=-1e12, le=1e12)
+    day: date | None = None
+    note: str = Field(default="", max_length=300)
+
+
+class GoalEntryRead(SQLModel):
+    id: int
+    goal_id: int
+    day: date
+    amount: float
+    note: str

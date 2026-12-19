@@ -321,7 +321,7 @@ fun TimerBar(t: Task, actions: Actions, onOpen: () -> Unit) {
 @Composable
 fun InboxScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onSettings: () -> Unit) {
     val paper = LocalPaper.current
-    val inbox = sortTasks(data.tasks.filter { it.parent_id == null && !it.done && it.due_date == null && it.project_id == null })
+    val inbox = sortTasks(data.tasks.filter { it.parent_id == null && !it.done && it.due_date == null && it.project_id == null && it.goal_id == null })
     val listState = rememberLazyListState()
     val drag = rememberListDrag(listState, "i", inbox, actions)
     Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {

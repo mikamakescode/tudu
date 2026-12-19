@@ -7,6 +7,8 @@
   import EventList from '../lib/EventList.svelte'
   import { calendar, dayOf } from '../lib/calendar.svelte'
   import { addDays, today, shortDate, daysBetween } from '../lib/dates'
+  import EmojiPicker from '../lib/EmojiPicker.svelte'
+  import ProjectMark from '../lib/ProjectMark.svelte'
 
   let { id }: { id: number } = $props()
 
@@ -34,6 +36,7 @@
   const milestones = $derived(tasks.filter((x) => x.milestone))
   const left = $derived(project?.deadline ? daysBetween(t, project.deadline) : null)
   let editing = $state(false)
+  let picking = $state(false)
   let name = $state('')
 
   function startRename() {
@@ -74,7 +77,9 @@
       </form>
     {:else}
       <h1 class="title">
-        <span class="dot" style:background={project.color}></span>{project.name}
+        <button class="mark-btn" onclick={() => (picking = true)} aria-label="Choose an emoji" title="Choose an emoji">
+          <ProjectMark icon={project.icon} color={project.color} size={16} />
+        </button>{project.name}
       </h1>
     {/if}
     <p class="sub">
@@ -133,6 +138,7 @@
       {/each}
     </div>
     <span class="spacer"></span>
+    <button class="ghost small" onclick={() => (picking = true)}>{project.icon ? 'Change emoji' : 'Add emoji'}</button>
     <button class="ghost small" onclick={startRename}>Rename</button>
     <button class="ghost small" onclick={archive}>Archive</button>
     {#if confirmDelete}
@@ -142,6 +148,7 @@
       <button class="ghost small danger-text" onclick={() => (confirmDelete = true)}>Delete</button>
     {/if}
   </footer>
+  <EmojiPicker bind:open={picking} value={project.icon ?? ''} title="Project emoji" onpick={(e) => store.updateProject(project.id, { icon: e })} />
 {/if}
 
 <style>
@@ -155,11 +162,19 @@
     align-items: center;
     gap: 10px;
   }
-  .dot {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    flex: none;
+  .mark-btn {
+    all: unset;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: 8px;
+  }
+  .mark-btn:hover,
+  .mark-btn:focus-visible {
+    background: var(--surface-2);
   }
   .rename {
     display: flex;

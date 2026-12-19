@@ -227,7 +227,7 @@ def list_tasks(session: Session, user: User, args: dict[str, Any]):
         else:
             q = q.where((Task.done == False) | (Task.due_date == today))  # noqa: E712
     elif view == "inbox":
-        q = q.where(Task.due_date == None, Task.project_id == None, Task.parent_id == None)  # noqa: E711
+        q = q.where(Task.due_date == None, Task.project_id == None, Task.parent_id == None, Task.goal_id == None)  # noqa: E711
     elif view == "upcoming":
         q = q.where(Task.due_date >= today, Task.due_date <= today + timedelta(days=int(args.get("days", 7))))
     elif view == "range":

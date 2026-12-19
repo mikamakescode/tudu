@@ -228,7 +228,7 @@ def list_tasks(
 ):
     q = select(Task).where(Task.user_id == user.id)
     if inbox:
-        q = q.where(Task.due_date == None, Task.project_id == None, Task.parent_id == None)  # noqa: E711
+        q = q.where(Task.due_date == None, Task.project_id == None, Task.parent_id == None, Task.goal_id == None)  # noqa: E711
     if project_id is not None:
         q = q.where(Task.project_id == project_id)
     if parent_id is not None:
@@ -252,6 +252,16 @@ def list_tasks(
     return _read(session, list(session.exec(q).all()))
 
 
+def _check_goal(session: Session, user: User, goal_id: int | None) -> None:
+    if goal_id is None:
+        return
+    from .models import Goal
+
+    goal = session.get(Goal, goal_id)
+    if goal is None or goal.user_id != user.id:
+        raise HTTPException(404, "Goal not found")
+
+
 def _check_parent(session: Session, user: User, parent_id: int | None, task_id: int | None = None) -> None:
     if parent_id is None:
         return
@@ -267,6 +277,7 @@ def create_task(body: TaskCreate, session: Session = Depends(get_session), user:
     if body.project_id is not None:
         _get_project(session, user, body.project_id)
     _check_parent(session, user, body.parent_id)
+    _check_goal(session, user, body.goal_id)
     data = body.model_dump(exclude={"label_ids"})
     data["user_id"] = user.id
     data["remind_at"] = as_utc(data.get("remind_at"))
@@ -344,6 +355,7 @@ def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
             include={
                 "title", "notes", "due_time", "duration_min", "priority", "project_id",
                 "sort_order", "recurrence", "recur_every", "user_id", "plant_id", "plant_care", "prep_item_id",
+                "goal_id",
             }
         )
     )
@@ -376,6 +388,7 @@ def update_task(
     label_ids = changes.pop("label_ids", None)
     if changes.get("project_id") is not None:
         _get_project(session, user, changes["project_id"])
+    _check_goal(session, user, changes.get("goal_id"))
     if "remind_at" in changes:
         changes["remind_at"] = as_utc(changes["remind_at"])
         if changes["remind_at"] != as_utc(task.remind_at):
