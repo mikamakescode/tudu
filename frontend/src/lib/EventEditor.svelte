@@ -3,6 +3,8 @@
   import { addDays, today } from './dates'
   import { store } from './store.svelte'
   import { clashes, freeSlots, type Slot } from './freetime'
+  import { plans } from './plans.svelte'
+  import type { Plan, PlanItem } from './types'
   import { planner } from './planner.svelte'
   import { timeOf } from './calendar.svelte'
   import { buildRule, describe, parseRule, presets, WEEKDAYS, type Repeat } from './rrule'
@@ -132,6 +134,9 @@
 
   function reset() {
     error = ''
+    sequence = null
+    naming = false
+    slots = null
     confirmDelete = false
     scope = 'this'
     guestInput = ''
@@ -259,6 +264,77 @@
   const days = $derived(
     allDay ? Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1 : 0,
   )
+
+  // ---------- Plans (templates) ----------
+
+  $effect(() => {
+    if (editing && !plans.loaded) plans.load()
+  })
+  /** A plan with several steps, waiting to be added around the picked day. */
+  let sequence = $state<Plan | null>(null)
+  let planName = $state('')
+  let naming = $state(false)
+  function usePlan(id: string) {
+    const p = plans.list.find((x) => String(x.id) === id)
+    sequence = null
+    if (!p) return
+    if (p.items.length === 1 && p.items[0].type === 'event') {
+      const it = p.items[0]
+      title = it.title
+      location = it.location
+      description = it.description
+      allDay = !it.time
+      if (it.time) {
+        startTime = it.time
+        setLength(it.minutes)
+      }
+      const x = it.extra as Record<string, never>
+      if (x.alarms) alarms = x.alarms
+      if (x.color !== undefined) color = x.color
+      if (x.icon !== undefined) icon = x.icon
+      if (x.categories) categories = x.categories
+      if (x.travel_before !== undefined) travelBefore = x.travel_before
+      if (x.travel_after !== undefined) travelAfter = x.travel_after
+      if (x.url !== undefined) url = x.url
+      if (x.meeting !== undefined) meeting = x.meeting
+      if (x.priority !== undefined) priority = x.priority
+      if (x.private !== undefined) isPrivate = x.private
+    } else sequence = p
+  }
+  async function addSequence() {
+    if (!sequence) return
+    saving = true
+    const n = await plans.apply(sequence, startDate, calendarUrl, projectId)
+    saving = false
+    store.say(`Added ${n} of ${sequence.items.length} from “${sequence.name}”`)
+    close()
+  }
+  function asPlanItem(): PlanItem {
+    return {
+      type: 'event',
+      title: title.trim() || 'Appointment',
+      offset_days: 0,
+      time: allDay ? '' : startTime,
+      minutes: allDay ? Math.max(1, days) * 1440 : Math.max(5, length || 60),
+      location,
+      description,
+      extra: {
+        alarms: alarms.map((a) => ({ ...a })), color, icon, categories: [...categories], travel_before: travelBefore,
+        travel_after: travelAfter, url, meeting, priority, private: isPrivate,
+      },
+    }
+  }
+  async function saveAsPlan() {
+    const name = planName.trim() || title.trim()
+    if (!name) return
+    try {
+      await plans.save({ name, items: [asPlanItem()] })
+      store.say(`Saved “${name}” as a plan`)
+      naming = false
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e)
+    }
+  }
 
   // ---------- Clashes and free time ----------
 
@@ -563,6 +639,29 @@
         </div>
       {/if}
       {#if !isTask}
+        {#if !event && plans.list.length}
+          <label class="field">
+            <span class="label">Start from a plan</span>
+            <select onchange={(e) => usePlan(e.currentTarget.value)}>
+              <option value="">— none —</option>
+              {#each plans.list as p (p.id)}<option value={String(p.id)}>{p.name}{p.items.length > 1 ? ` (${p.items.length} steps)` : ''}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        {#if sequence}
+          <div class="seqbox">
+            <p><strong>{sequence.name}</strong> around <input type="date" bind:value={startDate} onfocus={() => (lastStart = `${startDate}T${startTime}`)} onchange={startChanged} aria-label="The plan's day" /></p>
+            <ul>
+              {#each sequence.items as it, i (i)}
+                <li>{it.type === 'task' ? '☐' : '📅'} {it.title} · {new Date(`${addDays(startDate, it.offset_days)}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}{it.time ? ` ${it.time}` : ''}</li>
+              {/each}
+            </ul>
+            <div class="row">
+              <button type="button" class="primary small" onclick={addSequence} disabled={saving}>Add these {sequence.items.length}</button>
+              <button type="button" class="ghost small" onclick={() => (sequence = null)}>Not now</button>
+            </div>
+          </div>
+        {/if}
         <p class="kicker" style:--cal={summaryColor}>
           {event ? (calendar.writable.find((c) => c.url === calendarUrl)?.name ?? event.calendar) : 'New appointment'}
           {#if event?.owner}<span class="ro">· shared by {event.owner}</span>
@@ -979,6 +1078,14 @@
         {#if event && !readOnly && (!event.recurring || scope === 'this')}
           <button type="button" class="ghost" onclick={saveForLater} disabled={saving} title="Take it off the calendar and keep it in the Inbox until there's a date">Save for later</button>
         {/if}
+        {#if !isTask && !readOnly}
+          {#if naming}
+            <input class="planname" bind:value={planName} placeholder="Plan name" aria-label="Plan name" onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), saveAsPlan())} />
+            <button type="button" class="ghost small" onclick={saveAsPlan}>Save plan</button>
+          {:else}
+            <button type="button" class="ghost" onclick={() => ((naming = true), (planName = title))} title="Keep this as a reusable plan">Save as plan</button>
+          {/if}
+        {/if}
         <span class="spacer"></span>
         <button type="button" class="ghost" onclick={close}>{readOnly ? 'Close' : 'Cancel'}</button>
         {#if !readOnly}<button type="submit" class="primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>{/if}
@@ -1301,6 +1408,29 @@
     box-shadow:
       inset 0 0 0 2px var(--surface),
       0 0 0 1px var(--text);
+  }
+  .seqbox {
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius);
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+  .seqbox p {
+    margin: 0 0 6px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .seqbox input {
+    width: auto;
+  }
+  .seqbox ul {
+    margin: 0 0 8px;
+    padding-left: 18px;
+  }
+  .planname {
+    width: 140px;
   }
   .clash {
     margin: -4px 0 0;

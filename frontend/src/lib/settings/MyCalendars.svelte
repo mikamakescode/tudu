@@ -15,6 +15,9 @@
   let renameTo = $state('')
   let importTo = $state('')
   let bin = $state<TrashItem[] | null>(null)
+  $effect(() => {
+    if (!own.some((c) => c.url === importTo) && own.length) importTo = own[0].url
+  })
 
   async function act(fn: () => Promise<unknown>, done: string) {
     busy = true

@@ -462,3 +462,23 @@ export interface TrashItem {
   calendar_url: string
   deleted_at: string
 }
+
+/** One step of a plan: an appointment or a task, some days before or after the plan's day. */
+export interface PlanItem {
+  type: 'event' | 'task'
+  title: string
+  offset_days: number
+  /** "HH:MM", or empty for all day / no time. */
+  time: string
+  minutes: number
+  location: string
+  description: string
+  /** More appointment fields (colour, tags, reminders, travel...). */
+  extra: Record<string, unknown>
+}
+
+export interface Plan {
+  id: number
+  name: string
+  items: PlanItem[]
+}

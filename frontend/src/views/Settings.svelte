@@ -9,6 +9,7 @@
   import Account from '../lib/settings/Account.svelte'
   import CalendarSetup from '../lib/settings/CalendarSetup.svelte'
   import MyCalendars from '../lib/settings/MyCalendars.svelte'
+  import Plans from '../lib/settings/Plans.svelte'
   import { planner } from '../lib/planner.svelte'
   import CalendarSharing from '../lib/settings/CalendarSharing.svelte'
   import People from '../lib/settings/People.svelte'
@@ -163,6 +164,11 @@
     Show appointments in Today and Week
   </label>
   <p class="sub">This only affects Today and Week, not the Calendar view. These choices are saved on this device.</p>
+</section>
+
+<section class="block">
+  <h2>Plans</h2>
+  <Plans />
 </section>
 
 <section class="block">

@@ -233,3 +233,18 @@ def test_deleted_appointments_can_be_restored(client, server, monkeypatch):
     assert client.post(f"/api/calendar/trash/{t['id']}/restore").status_code == 204
     assert [x["title"] for x in client.get("/api/calendar/events?start=2026-12-05&end=2026-12-05").json()] == ["Oops"]
     assert client.get("/api/calendar/trash").json() == []
+
+
+def test_plans(client):
+    body = {"name": "Holiday", "items": [
+        {"type": "task", "title": "Pack", "offset_days": -2},
+        {"type": "event", "title": "Flight", "time": "10:00", "minutes": 180, "extra": {"icon": "✈️", "evil": 1}},
+    ]}
+    t = client.post("/api/templates", json=body).json()
+    assert t["name"] == "Holiday" and t["items"][1]["extra"] == {"icon": "✈️"}
+    assert client.post("/api/templates", json={"name": "x", "items": [{"title": "a", "time": "25:00"}]}).status_code == 422
+    body["name"] = "Holiday abroad"
+    assert client.put(f"/api/templates/{t['id']}", json=body).json()["name"] == "Holiday abroad"
+    assert [x["name"] for x in client.get("/api/templates").json()] == ["Holiday abroad"]
+    assert client.delete(f"/api/templates/{t['id']}").status_code == 204
+    assert client.get("/api/templates").json() == []

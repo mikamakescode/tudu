@@ -590,6 +590,18 @@ class CalendarShareRead(SQLModel):
     with_username: str
 
 
+class PlanTemplate(SQLModel, table=True):
+    """A reusable appointment, or a sequence of appointments and tasks placed relative to one day."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str = Field(max_length=200)
+    # JSON list of items, see templates.py.
+    items_json: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
 class CalendarTrash(SQLModel, table=True):
     """A deleted appointment, kept 30 days so it can be put back."""
 
