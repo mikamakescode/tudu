@@ -84,7 +84,17 @@ function span(e: CalEvent): [string, string] {
 export type Editing =
   | { event: CalEvent }
   | { copy: CalEvent }
-  | { day: string; kind?: 'event' | 'task'; time?: string; minutes?: number; title?: string; project_id?: number }
+  | {
+      day: string
+      kind?: 'event' | 'task'
+      time?: string
+      minutes?: number
+      title?: string
+      notes?: string
+      project_id?: number
+      /** Turning this task into an appointment: it's removed once the appointment is saved. */
+      fromTask?: number
+    }
   | null
 
 function scopeOf(e: CalEvent, scope: RepeatScope) {

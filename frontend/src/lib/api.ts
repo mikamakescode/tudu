@@ -154,7 +154,8 @@ export const api = {
   reorderTasks: (ids: number[]) => request<Task[]>('POST', '/tasks/reorder', { ids }),
   projects: () => request<Project[]>('GET', '/projects'),
   createProject: (p: { name: string; color?: string }) => request<Project>('POST', '/projects', p),
-  updateProject: (id: number, p: Partial<Pick<Project, 'name' | 'color' | 'archived'>>) =>
+  taskToProject: (id: number) => request<Project>('POST', `/tasks/${id}/to-project`),
+  updateProject: (id: number, p: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline'>>) =>
     request<Project>('PATCH', `/projects/${id}`, p),
   deleteProject: (id: number) => request<void>('DELETE', `/projects/${id}`),
   labels: () => request<Label[]>('GET', '/labels'),

@@ -406,6 +406,29 @@ def update_task(
     return _read_one(session, task)
 
 
+@api.post("/tasks/{task_id}/to-project", response_model=ProjectRead, status_code=201)
+def task_to_project(task_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Turn a task into a project: its subtasks become the project's tasks, its notes a "Notes" task."""
+    task = _get_task(session, user, task_id)
+    if task.parent_id is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A subtask can't become a project")
+    project = Project(name=task.title[:200], user_id=user.id, deadline=task.due_date)
+    session.add(project)
+    session.flush()
+    for sub in session.exec(select(Task).where(Task.parent_id == task.id, Task.user_id == user.id)).all():
+        sub.parent_id = None
+        sub.project_id = project.id
+        sub.updated_at = utcnow()
+        session.add(sub)
+    if task.notes.strip():
+        session.add(Task(title="Notes", notes=task.notes, project_id=project.id, user_id=user.id))
+    session.flush()
+    session.delete(task)
+    session.commit()
+    session.refresh(project)
+    return _project_read(session, project)
+
+
 @api.delete("/tasks/{task_id}", status_code=204)
 def delete_task(task_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     task = _get_task(session, user, task_id)

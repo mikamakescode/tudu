@@ -10,6 +10,7 @@
   import { store } from './store.svelte'
   import { minuteClock } from './tick.svelte'
   import type { CalEvent, Task } from './types'
+  import Deadlines from './Deadlines.svelte'
 
   let { days }: { days: string[] } = $props()
 
@@ -233,6 +234,7 @@
     {#each days as d, i (d)}
       <div class="head" class:today={d === t}>
         {#if days.length > 1}<a href="#/calendar/day/{d}" class="dname">{weekdayName(d)} <b>{Number(d.slice(8))}</b></a>{/if}
+        <Deadlines day={d} compact />
         {#if allDay[i].length}
           <ul class="allday">
             {#each allDay[i] as e (e.id)}
@@ -345,7 +347,7 @@
     grid-template-columns: 52px repeat(var(--days), minmax(0, 1fr));
     border-bottom: 1px solid var(--border);
   }
-  .heads:not(.multi):not(:has(.allday)) {
+  .heads:not(.multi):not(:has(.allday)):not(:has(.flags)) {
     display: none;
   }
   .head {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { calendar, colorOf, timeOf, dayOf } from './calendar.svelte'
   import { minuteClock as tick } from './tick.svelte'
+  import { store } from './store.svelte'
   import type { CalEvent } from './types'
 
   let { events, day, compact = false }: { events: CalEvent[]; day: string; compact?: boolean } = $props()
@@ -56,6 +57,10 @@
               {#if e.status === 'tentative'}<span class="st">maybe</span>{/if}
               {#if e.status === 'cancelled'}<span class="st">cancelled</span>{/if}
               {#if e.status === 'done'}<span class="st">done ✓</span>{/if}
+              {#if store.tasksFor(e.uid).length}
+                {@const list = store.tasksFor(e.uid)}
+                <span class="prep" class:all={list.every((x) => x.done)} title="Checklist">☑ {list.filter((x) => x.done).length}/{list.length}</span>
+              {/if}
             </span>
             {#if !compact}
               {#if e.location}<span class="where">{e.location}{#if e.travel_before} · leave {e.travel_before} min before{/if}</span>{/if}
@@ -172,6 +177,15 @@
     font-weight: 600;
     color: var(--cal);
     filter: brightness(0.8);
+  }
+  .prep {
+    margin-left: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .prep.all {
+    color: var(--ok, #3a7d44);
   }
   .ic {
     margin-right: 4px;

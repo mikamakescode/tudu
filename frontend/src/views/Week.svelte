@@ -2,6 +2,7 @@
   import { store } from '../lib/store.svelte'
   import { calendar } from '../lib/calendar.svelte'
   import EventList from '../lib/EventList.svelte'
+  import Deadlines from '../lib/Deadlines.svelte'
   import { addDays, today, weekStart, weekdayName, shortDate } from '../lib/dates'
   import { go } from '../lib/router.svelte'
   import TaskList from '../lib/TaskList.svelte'
@@ -91,6 +92,7 @@
         <span class="date">{shortDate(d)}</span>
         {#if list.length}<span class="count">{list.filter((x) => !x.done).length}</span>{/if}
       </h2>
+      <Deadlines day={d} compact />
       {#if showEvents}<EventList events={calendar.eventsOn(d)} day={d} compact />{/if}
       <QuickAdd due_date={d} placeholder="Add" compact />
       <TaskList tasks={list} showDate={false} zone={false} compact />

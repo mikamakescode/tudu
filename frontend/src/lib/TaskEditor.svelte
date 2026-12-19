@@ -19,6 +19,7 @@
   let duration = $state<number | null>(null)
   let priority = $state(0)
   let project = $state('')
+  let milestone = $state(false)
   let repeat = $state<Recurrence | ''>('')
   let every = $state(1)
   /** Minutes before the start, 'custom' for a set time, or '' for none. */
@@ -45,6 +46,7 @@
       duration = task.duration_min
       priority = task.priority
       project = task.project_id == null ? '' : String(task.project_id)
+      milestone = !!task.milestone
       repeat = task.recurrence ?? ''
       every = task.recur_every
       labelIds = [...task.label_ids]
@@ -94,6 +96,7 @@
       duration_min: duration && duration > 0 ? Math.round(duration) : null,
       priority,
       project_id: project ? Number(project) : null,
+      milestone: !!project && milestone,
       recurrence: repeat || null,
       recur_every: Math.max(1, Math.round(every || 1)),
       remind_at: remindAt(),
@@ -361,6 +364,9 @@
               <option value={String(p.id)}>{p.name}</option>
             {/each}
           </select>
+          {#if project}
+            <span class="ms"><input type="checkbox" bind:checked={milestone} /> A milestone of this project</span>
+          {/if}
         </label>
       </div>
 
@@ -749,5 +755,16 @@
   }
   :global(:root[data-theme='dark']) .tag.on {
     background: linear-gradient(transparent 35%, color-mix(in srgb, var(--tag) 40%, transparent) 35%);
+  }
+  .ms {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .ms input {
+    width: auto;
+    margin: 0;
   }
 </style>

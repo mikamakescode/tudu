@@ -4,6 +4,9 @@
   import { COLORS } from '../lib/colors'
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
+  import EventList from '../lib/EventList.svelte'
+  import { calendar, dayOf } from '../lib/calendar.svelte'
+  import { addDays, today, shortDate, daysBetween } from '../lib/dates'
 
   let { id }: { id: number } = $props()
 
@@ -12,6 +15,24 @@
   const open = $derived(tasks.filter((x) => !x.done))
   const done = $derived(tasks.filter((x) => x.done))
   let showDone = $state(false)
+  const t = today()
+  // Appointments linked to this project in the coming three months.
+  $effect(() => {
+    calendar.load(t, addDays(t, 92))
+  })
+  const appointments = $derived.by(() => {
+    const seen = new Set<string>()
+    const out = []
+    for (let d = t; d <= addDays(t, 92); d = addDays(d, 1))
+      for (const e of calendar.byDay[d] ?? [])
+        if (e.project_id === id && !seen.has(e.id)) {
+          seen.add(e.id)
+          out.push(e)
+        }
+    return out
+  })
+  const milestones = $derived(tasks.filter((x) => x.milestone))
+  const left = $derived(project?.deadline ? daysBetween(t, project.deadline) : null)
   let editing = $state(false)
   let name = $state('')
 
@@ -56,8 +77,35 @@
         <span class="dot" style:background={project.color}></span>{project.name}
       </h1>
     {/if}
-    <p class="sub">{project.done_count} of {project.task_count} done</p>
+    <p class="sub">
+      {project.done_count} of {project.task_count} done
+      {#if project.deadline}
+        · <span class:danger-text={left !== null && left < 0}>due {shortDate(project.deadline)}{left === 0 ? ' (today)' : left !== null && left > 0 ? ` (in ${left} day${left === 1 ? '' : 's'})` : left !== null ? ` (${-left} day${left === -1 ? '' : 's'} late)` : ''}</span>
+      {/if}
+    </p>
+    {#if project.task_count}
+      <div class="bar" aria-hidden="true"><span style:width="{(project.done_count / project.task_count) * 100}%" style:background={project.color}></span></div>
+    {/if}
   </header>
+
+  {#if milestones.length}
+    <section class="miles" aria-label="Milestones">
+      {#each milestones as m (m.id)}
+        <button type="button" class="mile" class:done={m.done} onclick={() => (store.editing = m.id)}>
+          <span aria-hidden="true">◆</span> {m.title}{#if m.due_date}<span class="when"> · {shortDate(m.due_date)}</span>{/if}
+        </button>
+      {/each}
+    </section>
+  {/if}
+
+  {#if appointments.length}
+    <section class="appts">
+      <h2 class="section-title">Appointments</h2>
+      {#each appointments as e (e.id)}
+        <EventList events={[e]} day={dayOf(e.start, e.all_day)} />
+      {/each}
+    </section>
+  {/if}
 
   <QuickAdd project_id={project.id} placeholder="Add a task to {project.name}" />
   <TaskList tasks={open} showProject={false} empty="No open tasks." />
@@ -70,6 +118,9 @@
   {/if}
 
   <footer class="settings">
+    <label class="deadline">Deadline
+      <input type="date" value={project.deadline ?? ''} onchange={(e) => store.updateProject(project.id, { deadline: e.currentTarget.value || null })} />
+    </label>
     <div class="swatches" aria-label="Color">
       {#each COLORS as c (c)}
         <button
@@ -150,5 +201,54 @@
   }
   .spacer {
     flex: 1;
+  }
+  .bar {
+    height: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    overflow: hidden;
+    max-width: 420px;
+    margin-top: 6px;
+  }
+  .bar span {
+    display: block;
+    height: 100%;
+  }
+  .miles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 14px;
+  }
+  .mile {
+    font-size: 13px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+  }
+  .mile.done {
+    opacity: 0.55;
+    text-decoration: line-through;
+  }
+  .when {
+    color: var(--muted);
+  }
+  .appts {
+    margin: 0 0 18px;
+    max-width: 760px;
+  }
+  .section-title {
+    font-size: 15px;
+    margin: 0 0 6px;
+  }
+  .deadline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .deadline input {
+    width: auto;
   }
 </style>

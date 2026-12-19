@@ -1,6 +1,6 @@
 <script lang="ts">
   import { calendar, colorOf, dayOf } from './calendar.svelte'
-  import { addDays } from './dates'
+  import { addDays, today } from './dates'
   import { store } from './store.svelte'
   import { buildRule, describe, parseRule, presets, WEEKDAYS, type Repeat } from './rrule'
   import type { CalEvent, CalEventInput, EventAlarm, EventLink, EventStatus, Guest, RepeatScope } from './types'
@@ -52,6 +52,24 @@
   let travelBefore = $state(0)
   let travelAfter = $state(0)
   let projectId = $state<number | null>(null)
+  let checkInput = $state('')
+  let checkBefore = $state(0)
+  /** The appointment's checklist: tasks linked to it, the same tasks shown in Today and Week. */
+  const checklist = $derived(event ? store.tasksFor(event.uid) : [])
+  const eventDay = $derived(event ? dayOf(event.start, event.all_day) : startDate)
+  async function addCheck() {
+    const t = checkInput.trim()
+    if (!t || !event) return
+    checkInput = ''
+    await store.addTask({
+      title: t,
+      // Never in the past: something to do for a day that's close is due today.
+      due_date: [addDays(eventDay, -checkBefore), today()].sort()[1],
+      event_uid: event.uid,
+      project_id: projectId ?? null,
+    })
+  }
+
   /** Which advanced sections are open. Closed by default: a simple appointment stays simple. */
   let open = $state<Record<string, boolean>>({})
 
@@ -175,7 +193,7 @@
         title = editing.title ?? ''
         allDay = false
         location = ''
-        description = ''
+        description = editing.notes ?? ''
         zone = here
         // Nextcloud's own default calendar is called Personal; start there if it exists.
         calendarUrl =
@@ -399,6 +417,11 @@
       ? await calendar.update(event, input(), event.recurring ? scope : 'all', calendarUrl)
       : await calendar.create(calendarUrl, input())
     saving = false
+    if (ok && editing && 'fromTask' in editing && editing.fromTask) {
+      // The task became this appointment.
+      await store.deleteTask(editing.fromTask, false)
+      store.say(`“${title.trim().slice(0, 40)}” is now an appointment`)
+    }
     if (ok) close()
     else error = calendar.error
   }
@@ -414,6 +437,45 @@
     saving = false
     if (ok) close()
     else error = calendar.error
+  }
+
+  /**
+   * "Save for later": the appointment becomes an undated task in the Inbox, keeping its details,
+   * to be scheduled again when there's a date (from the task's menu: "Make it an appointment").
+   */
+  async function saveForLater() {
+    if (!event) return
+    const notes = [
+      description.trim(),
+      location.trim() && `📍 ${location.trim()}`,
+      meeting.trim() && `🎥 ${meeting.trim()}`,
+      url.trim() && `🔗 ${url.trim()}`,
+    ]
+      .filter(Boolean)
+      .join('\n')
+    saving = true
+    const task = await store.addTask({
+      title: title.trim() || event.title,
+      notes,
+      due_date: null,
+      duration_min: !allDay && length > 0 && length <= 1440 ? length : null,
+      priority,
+      project_id: projectId ?? null,
+    })
+    if (!task) {
+      saving = false
+      error = store.error || 'Could not make the task.'
+      return
+    }
+    const ok = await calendar.remove(event, event.recurring ? 'this' : 'all')
+    saving = false
+    if (!ok) {
+      await store.deleteTask(task.id, false)
+      error = calendar.error
+      return
+    }
+    store.say(`“${task.title.slice(0, 40)}” saved for later in the Inbox`)
+    close()
   }
 
   const mapLink = $derived(
@@ -640,6 +702,37 @@
           </div>
         </details>
 
+        {#if event && !readOnly}
+          <details class="more" bind:open={open.checklist}>
+            <summary>Checklist <span class="sum">{checklist.length ? `${checklist.filter((x) => x.done).length} of ${checklist.length} ready` : 'things to do for it'}</span></summary>
+            <div class="inner">
+              {#if checklist.length}
+                <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={checklist.length} aria-valuenow={checklist.filter((x) => x.done).length}>
+                  <span style:width="{(checklist.filter((x) => x.done).length / checklist.length) * 100}%"></span>
+                </div>
+                <ul class="guests">
+                  {#each checklist as c (c.id)}
+                    <li class="guest">
+                      <label class="check who"><input type="checkbox" checked={c.done} onchange={(e) => store.updateTask(c.id, { done: e.currentTarget.checked })} /> <span class:struck={c.done}>{c.title}</span></label>
+                      <span class="ans">{c.due_date === eventDay ? 'on the day' : c.due_date ? new Date(`${c.due_date}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}</span>
+                      <button type="button" class="ghost x" aria-label="Remove {c.title}" onclick={() => store.deleteTask(c.id)}>×</button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              <div class="row">
+                <input class="grow" bind:value={checkInput} placeholder="Add something to do, e.g. Buy a gift" aria-label="Checklist item" onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addCheck())} />
+                <select bind:value={checkBefore} aria-label="When">
+                  <option value={0}>on the day</option><option value={1}>1 day before</option><option value={2}>2 days before</option>
+                  <option value={3}>3 days before</option><option value={7}>a week before</option><option value={14}>2 weeks before</option>
+                </select>
+                <button type="button" class="ghost small" onclick={addCheck} disabled={!checkInput.trim()}>Add</button>
+              </div>
+              <span class="hint">Checklist items are tasks: they show up in Today and Week on their day.</span>
+            </div>
+          </details>
+        {/if}
+
         <details class="more" bind:open={open.travel}>
           <summary>Travel time <span class="sum">{travelBefore || travelAfter ? `${duration(travelBefore) || '0'} there, ${duration(travelAfter) || '0'} back` : 'none'}</span></summary>
           <div class="inner row">
@@ -819,6 +912,9 @@
         {/if}
         {#if event && calendar.writable.length}
           <button type="button" class="ghost" onclick={duplicate} disabled={saving}>Duplicate</button>
+        {/if}
+        {#if event && !readOnly && (!event.recurring || scope === 'this')}
+          <button type="button" class="ghost" onclick={saveForLater} disabled={saving} title="Take it off the calendar and keep it in the Inbox until there's a date">Save for later</button>
         {/if}
         <span class="spacer"></span>
         <button type="button" class="ghost" onclick={close}>{readOnly ? 'Close' : 'Cancel'}</button>
@@ -1142,6 +1238,25 @@
     box-shadow:
       inset 0 0 0 2px var(--surface),
       0 0 0 1px var(--text);
+  }
+  .progress {
+    height: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+    overflow: hidden;
+  }
+  .progress span {
+    display: block;
+    height: 100%;
+    background: var(--ok, #3a7d44);
+    transition: width 0.2s ease;
+  }
+  .struck {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+  .actions {
+    flex-wrap: wrap;
   }
   .opt {
     font-size: 12px;

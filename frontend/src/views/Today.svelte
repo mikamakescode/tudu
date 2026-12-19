@@ -2,6 +2,7 @@
   import { store } from '../lib/store.svelte'
   import { calendar } from '../lib/calendar.svelte'
   import EventList from '../lib/EventList.svelte'
+  import Deadlines from '../lib/Deadlines.svelte'
   import { today, relativeLabel, parse, localDate, durationLabel, addDays } from '../lib/dates'
   import { go } from '../lib/router.svelte'
   import TaskList from '../lib/TaskList.svelte'
@@ -71,6 +72,7 @@
     {/if}
   </header>
 
+  <Deadlines day={t} />
   {#if appointments.length}
     <section class="appointments" aria-label="Appointments today">
       <EventList events={appointments} day={t} />

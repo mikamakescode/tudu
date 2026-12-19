@@ -20,6 +20,7 @@
   import { dayOf } from '../lib/calendar.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
   import EventList from '../lib/EventList.svelte'
+  import Deadlines from '../lib/Deadlines.svelte'
   import CalGrid from '../lib/CalGrid.svelte'
   import YearGrid from '../lib/YearGrid.svelte'
 
@@ -156,6 +157,7 @@
         <button class="ghost small add" aria-label="Add a task or appointment on {weekdayName(d, 'long')}" title="Add a task or appointment" onclick={() => (calendar.editing = { day: d })}>+</button>
       {/if}
     </h2>
+    <Deadlines day={d} />
     {#if list.length}
       <EventList events={list} day={d} />
     {/if}
@@ -179,6 +181,7 @@
         <button class="ghost small add" onclick={() => (calendar.editing = { day: d, kind: 'event' })}>+ Appointment</button>
       {/if}
     </div>
+    <Deadlines day={d} />
     {#if list.length}
       <EventList events={list} day={d} />
     {:else if calendar.loading && !(d in calendar.byDay)}
@@ -317,7 +320,7 @@
       <TaskList tasks={store.top.filter((x) => x.due_date === anchor && !x.due_time)} showDate={false} empty="" />
     </section>
   {:else if view === 'agenda'}
-    {@const busy = period.days.filter((d) => calendar.eventsOn(d).length || store.top.some((x) => x.due_date === d))}
+    {@const busy = period.days.filter((d) => calendar.eventsOn(d).length || store.top.some((x) => x.due_date === d) || store.deadlinesOn(d).length)}
     <div class="agenda">
       {#each busy as d (d)}
         {@render dayBlock(d)}

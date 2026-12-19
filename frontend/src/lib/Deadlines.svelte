@@ -1,0 +1,80 @@
+<script lang="ts">
+  /** Project deadlines and milestones falling on a day, as small flags. */
+  import { store } from './store.svelte'
+  import { today } from './dates'
+
+  let { day, compact = false }: { day: string; compact?: boolean } = $props()
+
+  const projects = $derived(store.deadlinesOn(day))
+  const milestones = $derived(store.tasks.filter((t) => t.milestone && t.due_date === day && !t.parent_id))
+  const late = $derived(day < today())
+</script>
+
+{#if projects.length || (compact && milestones.length)}
+  <ul class="flags" class:compact>
+    {#each projects as p (p.id)}
+      <li>
+        <a class="flag" class:late style:--p={p.color} href="#/projects/{p.id}" title="Deadline: {p.name}">
+          <span aria-hidden="true">⚑</span>{#if !compact} Deadline:{/if} {p.name}
+        </a>
+      </li>
+    {/each}
+    {#if compact}
+      {#each milestones as m (m.id)}
+        <li><button type="button" class="flag" class:done={m.done} onclick={() => (store.editing = m.id)} title="Milestone"><span aria-hidden="true">◆</span> {m.title}</button></li>
+      {/each}
+    {/if}
+  </ul>
+{/if}
+
+<style>
+  .flags {
+    list-style: none;
+    margin: 0 0 6px;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .flags.compact {
+    flex-direction: column;
+    margin: 0 0 2px;
+  }
+  .flag {
+    all: unset;
+    box-sizing: border-box;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    border: 1.5px solid var(--p, var(--pen));
+    background: color-mix(in srgb, var(--p, var(--pen)) 12%, var(--surface));
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .compact .flag {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+  .flag span {
+    color: var(--p, var(--pen));
+  }
+  .flag.late {
+    border-color: var(--danger);
+  }
+  .flag.done {
+    opacity: 0.55;
+    text-decoration: line-through;
+  }
+  .flag:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+</style>

@@ -3,6 +3,7 @@
   import { store } from './store.svelte'
   import { today, weekdayName, parse, weekNumber, addDays } from './dates'
   import { planner } from './planner.svelte'
+  import Deadlines from './Deadlines.svelte'
   import type { CalEvent } from './types'
 
   let {
@@ -89,6 +90,7 @@
               }}>+</button
             >
           {/if}
+          <Deadlines day={d} compact />
           <ul class="chips">
             {#each list.slice(0, room) as e (e.id)}
               <li>

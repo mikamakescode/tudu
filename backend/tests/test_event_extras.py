@@ -160,3 +160,29 @@ def test_private_appointments_show_as_busy_to_others():
     assert hide_private(ev) is ev
     hidden = hide_private({"title": "Therapy", "private": True, "location": "x", "start": "s", "description": "d"})
     assert hidden["title"] == "Busy" and hidden["location"] == "" and hidden["start"] == "s"
+
+
+def test_tasks_link_to_appointments_and_projects_have_deadlines(client):
+    p = client.post("/api/projects", json={"name": "Move house", "deadline": "2027-02-01"}).json()
+    assert p["deadline"] == "2027-02-01"
+    t = client.post("/api/tasks", json={"title": "Pack books", "event_uid": "abc-123", "due_date": "2027-01-30"}).json()
+    assert t["event_uid"] == "abc-123" and t["milestone"] is False
+    m = client.post("/api/tasks", json={"title": "Keys handed over", "project_id": p["id"], "milestone": True, "due_date": "2027-02-01"}).json()
+    assert m["milestone"]
+    # Changing something else leaves the link alone.
+    t = client.patch(f"/api/tasks/{t['id']}", json={"title": "Pack all books"}).json()
+    assert t["event_uid"] == "abc-123"
+    p = client.patch(f"/api/projects/{p['id']}", json={"deadline": None}).json()
+    assert p["deadline"] is None
+
+
+def test_task_becomes_a_project_with_its_subtasks(client):
+    t = client.post("/api/tasks", json={"title": "Plan the garden", "notes": "South side", "due_date": "2027-04-01"}).json()
+    a = client.post("/api/tasks", json={"title": "Buy seeds", "parent_id": t["id"]}).json()
+    p = client.post(f"/api/tasks/{t['id']}/to-project").json()
+    assert p["name"] == "Plan the garden" and p["deadline"] == "2027-04-01" and p["task_count"] == 2
+    tasks = {x["title"]: x for x in client.get("/api/tasks").json()}
+    assert "Plan the garden" not in tasks
+    assert tasks["Buy seeds"]["project_id"] == p["id"] and tasks["Buy seeds"]["parent_id"] is None
+    assert tasks["Notes"]["notes"] == "South side"
+    assert a["id"] == tasks["Buy seeds"]["id"]

@@ -27,6 +27,8 @@ class ProjectBase(SQLModel):
     archived: bool = False
     # "plants" for the project that holds plant care tasks: the apps show it under Plants, not Projects.
     kind: str = Field(default="", max_length=20)
+    # When the project must be finished; shown in Today, Week and the Calendar.
+    deadline: date | None = None
 
 
 class Project(ProjectBase, table=True):
@@ -44,6 +46,7 @@ class ProjectUpdate(SQLModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     color: str | None = Field(default=None, max_length=20)
     archived: bool | None = None
+    deadline: date | None = None
 
 
 class ProjectRead(ProjectBase):
@@ -128,6 +131,10 @@ class TaskFields(SQLModel):
     recur_every: int = Field(default=1, ge=1, le=730)
     # When to send a reminder (UTC). The app works it out from the person's local time.
     remind_at: datetime | None = None
+    # The appointment (its iCalendar UID) this task belongs to, e.g. a checklist item to get ready for it.
+    event_uid: str | None = Field(default=None, max_length=300, index=True)
+    # A project milestone: shown like a deadline in Today, Week and the Calendar.
+    milestone: bool = False
 
     @field_validator("due_time")
     @classmethod
@@ -178,6 +185,8 @@ class TaskUpdate(SQLModel):
     remind_at: datetime | None = None
     label_ids: list[int] | None = None
     time_spent_sec: int | None = Field(default=None, ge=0)
+    event_uid: str | None = Field(default=None, max_length=300)
+    milestone: bool | None = None
 
     @field_validator("due_time")
     @classmethod

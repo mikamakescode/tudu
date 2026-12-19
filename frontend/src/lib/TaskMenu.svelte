@@ -1,5 +1,7 @@
 <script lang="ts">
   import { store } from './store.svelte'
+  import { calendar } from './calendar.svelte'
+  import { go } from './router.svelte'
   import { addDays, relativeLabel, today, mondayOf, parse, shortDuration } from './dates'
 
   const task = $derived(store.menu ? store.tasks.find((t) => t.id === store.menu!.id) : undefined)
@@ -25,6 +27,34 @@
     }
     if (!m && dialog?.open) dialog.close()
   })
+
+  /** Turn the task into an appointment: the editor opens with its details; the task goes once it's saved. */
+  function toAppointment() {
+    if (!task) return
+    const t = task
+    close()
+    calendar.editing = {
+      day: t.due_date ?? today(),
+      kind: 'event',
+      title: t.title,
+      notes: t.notes,
+      time: t.due_time ?? undefined,
+      minutes: t.duration_min ?? 60,
+      project_id: t.project_id ?? undefined,
+      fromTask: t.id,
+    }
+  }
+
+  /** Turn the task into a project, with its subtasks as the project's tasks. */
+  async function toProject() {
+    if (!task) return
+    const t = task
+    close()
+    const p = await store.taskToProject(t.id)
+    if (!p) return
+    store.say(`“${p.name}” is now a project`)
+    go(`/projects/${p.id}`)
+  }
 
   function close() {
     store.menu = null
@@ -188,6 +218,19 @@
         </div>
       </div>
     {/if}
+    {#if !task.plant_id && !task.prep_item_id && (calendar.writable.length || (!task.project_id && !task.parent_id))}
+      <div class="turn">
+        <span>Turn into</span>
+        <div class="chips">
+          {#if calendar.writable.length}
+            <button class="chip" onclick={toAppointment} title="Put it in your calendar as an appointment">📅 Appointment</button>
+          {/if}
+          {#if !task.project_id && !task.parent_id}
+            <button class="chip" onclick={toProject} title="Turn it into a project">🗂️ Project</button>
+          {/if}
+        </div>
+      </div>
+    {/if}
     <div class="actions">
       <button class="ghost small danger" onclick={remove}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
@@ -322,6 +365,21 @@
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  .turn {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .turn > span {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
   }
   .actions {
     display: flex;

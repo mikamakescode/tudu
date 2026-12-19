@@ -5,6 +5,8 @@ export interface Project {
   archived: boolean
   /** "plants" for the project that holds plant care: shown under Plants, not in Projects. */
   kind?: string
+  /** "YYYY-MM-DD" the project must be finished by. */
+  deadline?: string | null
   created_at: string
   updated_at: string
   task_count: number
@@ -48,6 +50,10 @@ export interface Task {
   plant_care?: string | null
   /** Reminders made for a Preparedness item. */
   prep_item_id?: number | null
+  /** The appointment (its UID) this task belongs to, e.g. a checklist item to get ready for it. */
+  event_uid?: string | null
+  /** A project milestone. */
+  milestone?: boolean
 }
 
 export type TaskInput = Partial<
@@ -68,6 +74,8 @@ export type TaskInput = Partial<
     | 'remind_at'
     | 'label_ids'
     | 'time_spent_sec'
+    | 'event_uid'
+    | 'milestone'
   >
 >
 
