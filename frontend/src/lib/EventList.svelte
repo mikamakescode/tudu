@@ -45,7 +45,7 @@
           class:past
           class:now={soon === 'now'}
           style:--cal={colorOf(e)}
-          onclick={() => (calendar.editing = { event: e })}
+          onclick={() => (calendar.selecting && e.writable ? calendar.toggleSelected(e.id) : (calendar.editing = { event: e }))}
         >
           <span class="time">{when(e)}{#if soon}<span class="soon">{soon}</span>{/if}</span>
           <span class="what">
@@ -68,6 +68,11 @@
             {/if}
           </span>
         </button>
+        {#if calendar.selecting && e.writable}
+          <label class="pick" title="Select">
+            <input type="checkbox" checked={calendar.selected.includes(e.id)} onchange={() => calendar.toggleSelected(e.id)} aria-label="Select {e.title}" />
+          </label>
+        {/if}
         {#if e.meeting && !compact && e.status !== 'cancelled'}
           <a class="join" href={e.meeting} target="_blank" rel="noopener noreferrer">Join</a>
         {/if}
@@ -177,6 +182,17 @@
     font-weight: 600;
     color: var(--cal);
     filter: brightness(0.8);
+  }
+  .pick {
+    display: grid;
+    place-items: center;
+    padding: 0 6px;
+  }
+  .pick input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
   }
   .prep {
     margin-left: 6px;

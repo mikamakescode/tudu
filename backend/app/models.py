@@ -590,6 +590,21 @@ class CalendarShareRead(SQLModel):
     with_username: str
 
 
+class CalendarTrash(SQLModel, table=True):
+    """A deleted appointment, kept 30 days so it can be put back."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    href: str = Field(max_length=2000)
+    calendar_url: str = Field(max_length=2000)
+    title: str = Field(default="", max_length=500)
+    start: str = Field(default="", max_length=40)
+    # "all", "this" (one repeat) or "following".
+    scope: str = Field(default="all", max_length=10)
+    ics: str = ""
+    deleted_at: datetime = Field(default_factory=utcnow, index=True)
+
+
 class CalendarFeed(SQLModel, table=True):
     """A calendar address (ICS / webcal) a person subscribed to in TUDU."""
 

@@ -8,6 +8,7 @@
   import type { Account as Me } from '../lib/types'
   import Account from '../lib/settings/Account.svelte'
   import CalendarSetup from '../lib/settings/CalendarSetup.svelte'
+  import MyCalendars from '../lib/settings/MyCalendars.svelte'
   import { planner } from '../lib/planner.svelte'
   import CalendarSharing from '../lib/settings/CalendarSharing.svelte'
   import People from '../lib/settings/People.svelte'
@@ -151,6 +152,7 @@
     {/if}
   {/if}
   <CalendarSetup />
+  <MyCalendars />
   <CalendarSharing />
   <label class="toggle">
     <input

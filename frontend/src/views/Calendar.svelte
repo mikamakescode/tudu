@@ -127,6 +127,17 @@
       .filter((x) => x.list.length)
   })
   let showFilters = $state(false)
+  let confirmBulk = $state(false)
+  async function bulk(kind: 'delete' | 'shift' | 'calendar' | 'status' | 'category', value: string | number = '') {
+    const n = calendar.selected.length
+    confirmBulk = false
+    const ok = await calendar.bulk(kind, value)
+    store.say(ok === n ? `Changed ${ok} appointment${ok === 1 ? '' : 's'}` : `Changed ${ok} of ${n}; see the message above`)
+  }
+  onDestroy(() => {
+    calendar.selecting = false
+    calendar.selected = []
+  })
   function switchTo(v: CalView) {
     picked = null
     calendar.setPrefs({ view: v })
@@ -253,6 +264,31 @@
       </label>
     {/if}
   </div>
+  {#if (view === 'agenda' || view === 'week' || calendar.filter.q.trim()) && calendar.writable.length}
+    <div class="filters">
+      <button class="ghost small" aria-pressed={calendar.selecting} onclick={() => ((calendar.selecting = !calendar.selecting), (calendar.selected = []))}>
+        {calendar.selecting ? 'Done selecting' : 'Select several'}
+      </button>
+      {#if calendar.selecting}
+        <span>{calendar.selected.length} picked</span>
+        {#if calendar.selected.length}
+          <button class="ghost small" onclick={() => bulk('shift', 1)}>+1 day</button>
+          <button class="ghost small" onclick={() => bulk('shift', 7)}>+1 week</button>
+          <button class="ghost small" onclick={() => bulk('shift', -1)}>−1 day</button>
+          <select aria-label="Move to calendar" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('calendar', v) }}>
+            <option value="">Move to…</option>
+            {#each calendar.writable as c (c.url)}<option value={c.url}>{c.name}</option>{/each}
+          </select>
+          <select aria-label="Set status" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('status', v) }}>
+            <option value="">Status…</option><option value="confirmed">Confirmed</option><option value="tentative">Maybe</option>
+            <option value="done">Done</option><option value="cancelled">Cancelled</option>
+          </select>
+          <input class="tagin" placeholder="Add tag" aria-label="Add a tag to the picked appointments" onkeydown={(e) => { if (e.key === 'Enter' && e.currentTarget.value.trim()) { bulk('category', e.currentTarget.value.trim()); e.currentTarget.value = '' } }} />
+          <button class="ghost small danger-text" onclick={() => (confirmBulk ? bulk('delete') : (confirmBulk = true))}>{confirmBulk ? `Delete ${calendar.selected.length}?` : 'Delete'}</button>
+        {/if}
+      {/if}
+    </div>
+  {/if}
   {#if showFilters}
     <div class="filters">
       <label>Category
@@ -466,6 +502,12 @@
   }
   .filters select,
   .check select {
+    width: auto;
+  }
+  .tagin {
+    width: 120px;
+  }
+  .filters select {
     width: auto;
   }
   .jump {

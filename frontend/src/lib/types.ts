@@ -452,3 +452,13 @@ export interface Prepare {
 }
 
 export type PrepItemInput = Partial<Pick<PrepItem, 'title' | 'have' | 'amount' | 'expires' | 'check_months' | 'note' | 'hidden'>>
+
+/** A deleted appointment, kept 30 days. */
+export interface TrashItem {
+  id: number
+  title: string
+  start: string
+  scope: 'all' | 'this' | 'following'
+  calendar_url: string
+  deleted_at: string
+}

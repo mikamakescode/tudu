@@ -4,6 +4,8 @@ import type {
   ApiKey,
   CalEvent,
   CalEventInput,
+  CalendarInfo,
+  TrashItem,
   CalendarFeed,
   CalendarSettings,
   CalendarShare,
@@ -187,8 +189,26 @@ export const api = {
   createEvent: (e: CalEventInput & { calendar_url: string }) => request<void>('POST', '/calendar/events', e),
   updateEvent: (e: CalEventInput & { href: string; etag: string; occurrence: string | null; only_this: boolean; following?: boolean; calendar_url?: string | null }) =>
     request<void>('POST', '/calendar/events/update', e),
-  deleteEvent: (e: { href: string; etag: string; occurrence: string | null; only_this: boolean; following?: boolean }) =>
+  deleteEvent: (e: { href: string; etag: string; occurrence: string | null; only_this: boolean; following?: boolean; title?: string; start?: string }) =>
     request<void>('POST', '/calendar/events/delete', e),
+  trash: () => request<TrashItem[]>('GET', '/calendar/trash'),
+  restoreTrash: (id: number) => request<void>('POST', `/calendar/trash/${id}/restore`),
+  forgetTrash: (id: number) => request<void>('DELETE', `/calendar/trash/${id}`),
+  makeCalendar: (name: string, color: string) => request<CalendarInfo>('POST', '/calendar/calendars', { name, color }),
+  changeCalendar: (url: string, c: { name?: string; color?: string }) =>
+    request<void>('POST', '/calendar/calendars/update', { url, ...c }),
+  deleteCalendar: (url: string) => request<void>('POST', '/calendar/calendars/delete', { url }),
+  importIcs: (calendar_url: string, ics: string) =>
+    request<{ added: number; skipped: number }>('POST', '/calendar/import', { calendar_url, ics }),
+  /** A calendar as an .ics file (fetched with the login, so it can be saved). */
+  exportIcs: async (url: string): Promise<Blob> => {
+    const base = getServer().replace(/\/+$/, '')
+    const res = await fetch(`${base}/api/calendar/export?url=${encodeURIComponent(url)}`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    })
+    if (!res.ok) throw new Error(`Export failed (${res.status})`)
+    return res.blob()
+  },
   calendarPeople: () => request<{ id: number; username: string }[]>('GET', '/calendar/people'),
   calendarShares: () => request<CalendarShare[]>('GET', '/calendar/shares'),
   shareCalendar: (calendar_url: string, with_user_id: number) =>

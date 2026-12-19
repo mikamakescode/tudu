@@ -1,5 +1,6 @@
 import asyncio
-from datetime import date, timedelta
+import re
+from datetime import date, timedelta, timezone
 from urllib.parse import urlsplit
 
 import icalendar
@@ -33,7 +34,9 @@ from .models import (
     CalendarShare,
     CalendarShareCreate,
     CalendarShareRead,
+    CalendarTrash,
     User,
+    utcnow,
 )
 
 calendar_api = APIRouter(prefix="/api/calendar", dependencies=[Depends(require_auth)])
@@ -453,10 +456,154 @@ async def update_event(body: EventChange, cal: CalDAVClient | None = Depends(get
     return Response(status_code=204)
 
 
+class DeleteRef(EventRef):
+    title: str = Field(default="", max_length=500)
+    start: str = Field(default="", max_length=40)
+
+
+TRASH_DAYS = 30
+
+
 @calendar_api.post("/events/delete", status_code=204)
-async def delete_event(body: EventRef, cal: CalDAVClient | None = Depends(get_calendar)):
+async def delete_event(
+    body: DeleteRef,
+    user: User = Depends(require_auth),
+    session: Session = Depends(get_session),
+    cal: CalDAVClient | None = Depends(get_calendar),
+):
+    """Delete an appointment (or repeats of it). A copy goes in the bin for 30 days."""
     try:
-        await _need(cal).delete(body.href, body.etag, body.occurrence, body.only_this, body.following)
+        ics, cal_url = await _need(cal).snapshot(body.href)
+        await cal.delete(body.href, body.etag, body.occurrence, body.only_this, body.following)
+    except CalendarError as e:
+        raise _fail(e)
+    if ics:
+        scope = "this" if body.only_this else "following" if body.following else "all"
+        session.add(CalendarTrash(
+            user_id=user.id, href=body.href, calendar_url=cal_url, title=body.title[:500],
+            start=body.start or (body.occurrence or ""), scope=scope, ics=ics,
+        ))
+        session.commit()
+    return Response(status_code=204)
+
+
+def _prune(session: Session, user: User) -> None:
+    old = utcnow() - timedelta(days=TRASH_DAYS)
+    for row in session.exec(select(CalendarTrash).where(CalendarTrash.user_id == user.id, CalendarTrash.deleted_at < old)):
+        session.delete(row)
+    session.commit()
+
+
+@calendar_api.get("/trash")
+def list_trash(user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    """Appointments deleted in the last 30 days, newest first."""
+    _prune(session, user)
+    rows = session.exec(
+        select(CalendarTrash).where(CalendarTrash.user_id == user.id).order_by(CalendarTrash.deleted_at.desc())
+    ).all()
+    return [
+        {"id": r.id, "title": r.title, "start": r.start, "scope": r.scope, "calendar_url": r.calendar_url,
+         "deleted_at": r.deleted_at.replace(tzinfo=timezone.utc).isoformat()}
+        for r in rows
+    ]
+
+
+@calendar_api.post("/trash/{trash_id}/restore", status_code=204)
+async def restore_trash(
+    trash_id: int,
+    user: User = Depends(require_auth),
+    session: Session = Depends(get_session),
+    cal: CalDAVClient | None = Depends(get_calendar),
+):
+    row = session.get(CalendarTrash, trash_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    try:
+        await _need(cal).restore(row.href, row.ics)
+    except CalendarError as e:
+        raise _fail(e)
+    session.delete(row)
+    session.commit()
+    return Response(status_code=204)
+
+
+@calendar_api.delete("/trash/{trash_id}", status_code=204)
+def forget_trash(trash_id: int, user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    row = session.get(CalendarTrash, trash_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    session.delete(row)
+    session.commit()
+    return Response(status_code=204)
+
+
+# ---------- Managing calendars, import and export ----------
+
+
+class NewCalendar(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    color: str = Field(default="#0082c9", max_length=7)
+
+
+class CalendarChange(BaseModel):
+    url: str = Field(max_length=2000)
+    name: str | None = Field(default=None, max_length=100)
+    color: str | None = Field(default=None, max_length=7)
+
+
+class CalendarRef(BaseModel):
+    url: str = Field(max_length=2000)
+
+
+@calendar_api.post("/calendars", status_code=201)
+async def make_calendar(body: NewCalendar, cal: CalDAVClient | None = Depends(get_calendar)):
+    try:
+        return (await _need(cal).make_calendar(body.name, body.color)).info()
+    except CalendarError as e:
+        raise _fail(e)
+
+
+@calendar_api.post("/calendars/update", status_code=204)
+async def change_calendar(body: CalendarChange, cal: CalDAVClient | None = Depends(get_calendar)):
+    try:
+        await _need(cal).change_calendar(body.url, body.name, body.color)
     except CalendarError as e:
         raise _fail(e)
     return Response(status_code=204)
+
+
+@calendar_api.post("/calendars/delete", status_code=204)
+async def delete_calendar(body: CalendarRef, cal: CalDAVClient | None = Depends(get_calendar)):
+    try:
+        await _need(cal).delete_calendar(body.url)
+    except CalendarError as e:
+        raise _fail(e)
+    return Response(status_code=204)
+
+
+@calendar_api.get("/export")
+async def export_calendar(url: str, cal: CalDAVClient | None = Depends(get_calendar)):
+    """Download one of your calendars as an .ics file."""
+    try:
+        name, text = await _need(cal).export(url)
+    except CalendarError as e:
+        raise _fail(e)
+    safe = re.sub(r"[^A-Za-z0-9 _-]", "", name).strip() or "calendar"
+    return Response(
+        text, media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{safe}.ics"'},
+    )
+
+
+class ImportBody(BaseModel):
+    calendar_url: str = Field(max_length=2000)
+    ics: str = Field(max_length=10 * 1024 * 1024)
+
+
+@calendar_api.post("/import")
+async def import_calendar(body: ImportBody, cal: CalDAVClient | None = Depends(get_calendar)):
+    """Add the appointments in an .ics file (an invitation, or another calendar's export) to a calendar."""
+    try:
+        return await _need(cal).import_ics(body.calendar_url, body.ics)
+    except CalendarError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))

@@ -2,6 +2,9 @@
   import { calendar, colorOf, dayOf } from './calendar.svelte'
   import { addDays, today } from './dates'
   import { store } from './store.svelte'
+  import { clashes, freeSlots, type Slot } from './freetime'
+  import { planner } from './planner.svelte'
+  import { timeOf } from './calendar.svelte'
   import { buildRule, describe, parseRule, presets, WEEKDAYS, type Repeat } from './rrule'
   import type { CalEvent, CalEventInput, EventAlarm, EventLink, EventStatus, Guest, RepeatScope } from './types'
 
@@ -256,6 +259,45 @@
   const days = $derived(
     allDay ? Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1 : 0,
   )
+
+  // ---------- Clashes and free time ----------
+
+  const notSelf = (e: CalEvent) => !!event && e.id === event.id
+  const clashing = $derived.by(() => {
+    if (isTask || allDay || !startDate || !endDate || zone !== here || status === 'cancelled') return []
+    const s = new Date(`${startDate}T${startTime}:00`).getTime() - travelBefore * 60000
+    const e = new Date(`${endDate}T${endTime}:00`).getTime() + travelAfter * 60000
+    if (!(e > s)) return []
+    const list: CalEvent[] = []
+    for (let d = startDate; d <= endDate; d = addDays(d, 1)) list.push(...(calendar.byDay[d] ?? []))
+    return clashes(list.filter((x) => calendar.isShown(x.calendar_url)), s, e, notSelf)
+  })
+  let slots = $state<Slot[] | null>(null)
+  let finding = $state(false)
+  async function findFree() {
+    finding = true
+    const from = startDate < today() ? today() : startDate
+    const days = Array.from({ length: 14 }, (_, i) => addDays(from, i))
+    await calendar.load(days[0], days[13], false)
+    slots = freeSlots(
+      days,
+      (d) => (calendar.byDay[d] ?? []).filter((x) => calendar.isShown(x.calendar_url)),
+      Math.max(15, length || 60) + travelBefore + travelAfter,
+      planner.prefs,
+      Date.now(),
+      4,
+      notSelf,
+    )
+    finding = false
+  }
+  function useSlot(sl: Slot) {
+    const s = new Date(sl.start.getTime() + travelBefore * 60000)
+    const len = Math.max(15, length || 60)
+    startDate = `${s.getFullYear()}-${pad(s.getMonth() + 1)}-${pad(s.getDate())}`
+    startTime = `${pad(s.getHours())}:${pad(s.getMinutes())}`
+    setLength(len)
+    slots = null
+  }
 
   function duration(min: number): string {
     if (min <= 0) return ''
@@ -591,6 +633,27 @@
             </div>
           </div>
         </div>
+
+        {#if clashing.length}
+          <p class="clash" role="status">
+            ⚠ Clashes with {clashing.map((c) => `${c.title} (${timeOf(c.start)}–${timeOf(c.end)})`).join(', ')}
+          </p>
+        {/if}
+        {#if !readOnly && !allDay}
+          <div class="row free">
+            <button type="button" class="ghost small" onclick={findFree} disabled={finding}>{finding ? 'Looking…' : 'Find a free time'}</button>
+            {#if slots}
+              {#each slots as sl (sl.start.getTime())}
+                <button type="button" class="chip" onclick={() => useSlot(sl)}>
+                  {sl.start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                  {sl.start.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                </button>
+              {:else}
+                <span class="hint">No free time of that length in the next two weeks.</span>
+              {/each}
+            {/if}
+          </div>
+        {/if}
 
         <div class="row">
           <input class="grow" bind:value={location} placeholder="Location" aria-label="Location" maxlength="1000" disabled={readOnly} />
@@ -1238,6 +1301,16 @@
     box-shadow:
       inset 0 0 0 2px var(--surface),
       0 0 0 1px var(--text);
+  }
+  .clash {
+    margin: -4px 0 0;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, orange 16%, var(--surface));
+    font-size: 13px;
+  }
+  .free {
+    margin-top: -6px;
   }
   .progress {
     height: 6px;

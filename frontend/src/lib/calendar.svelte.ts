@@ -166,6 +166,65 @@ class CalendarStore {
     return this.calendars.filter((c) => c.writable)
   }
 
+  /** Appointments picked for a bulk change (by id), when selecting is on. */
+  selecting = $state(false)
+  selected = $state<string[]>([])
+
+  toggleSelected(id: string) {
+    this.selected = this.selected.includes(id) ? this.selected.filter((x) => x !== id) : [...this.selected, id]
+  }
+
+  /** The picked appointments that still exist. */
+  get selectedEvents(): CalEvent[] {
+    const out = new Map<string, CalEvent>()
+    for (const list of Object.values(this.byDay)) for (const e of list) if (this.selected.includes(e.id)) out.set(e.id, e)
+    return [...out.values()]
+  }
+
+  /** Change many appointments at once (one repeat at a time for repeating ones). Returns how many worked. */
+  async bulk(kind: 'delete' | 'shift' | 'calendar' | 'status' | 'category', value: string | number = ''): Promise<number> {
+    let ok = 0
+    for (const e of this.selectedEvents) {
+      if (!e.writable) continue
+      const base: CalEventInput = {
+        title: e.title, start: e.start, end: e.end, all_day: e.all_day,
+        location: e.location, description: e.description, timezone: e.tz || undefined,
+      }
+      let done = false
+      try {
+        if (kind === 'delete') {
+          await api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, 'this'), title: e.title, start: e.start })
+        } else {
+          let input = base
+          let cal: string | null = null
+          if (kind === 'shift') {
+            const n = Number(value)
+            const move = (v: string) => {
+              if (e.all_day) return addDays(v.slice(0, 10), n)
+              const d = new Date(v)
+              d.setDate(d.getDate() + n)
+              const off = -d.getTimezoneOffset()
+              const p2 = (x: number) => String(x).padStart(2, '0')
+              return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:00${off >= 0 ? '+' : '-'}${p2(Math.floor(Math.abs(off) / 60))}:${p2(Math.abs(off) % 60)}`
+            }
+            input = { ...base, start: move(e.start), end: move(e.end) }
+          }
+          if (kind === 'status') input = { ...base, status: value as CalEventInput['status'] }
+          if (kind === 'category') input = { ...base, categories: [...new Set([...(e.categories ?? []), String(value)])] }
+          if (kind === 'calendar') cal = String(value)
+          await api.updateEvent({ ...input, href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, 'this'), calendar_url: cal && cal !== e.calendar_url ? cal : null })
+        }
+        done = true
+      } catch (err) {
+        this.error = err instanceof Error ? err.message : String(err)
+      }
+      if (done) ok++
+    }
+    this.selected = []
+    await this.refresh()
+    return ok
+  }
+
   /** Narrows what the Calendar shows (search and filters). Only the Calendar sets it. */
   filter = $state<CalFilter>({ ...NO_FILTER })
 
@@ -341,10 +400,29 @@ class CalendarStore {
     return ok
   }
 
-  remove(e: CalEvent, scope: RepeatScope = 'all') {
-    return this.after(() =>
-      api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, scope) }),
+  /** Delete an appointment (or repeats of it). It goes in the bin for 30 days; Undo puts it back. */
+  async remove(e: CalEvent, scope: RepeatScope = 'all') {
+    const ok = await this.after(() =>
+      api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, scope), title: e.title, start: e.start }),
     )
+    if (ok)
+      store.say(`Deleted “${e.title.slice(0, 40)}”`, async () => {
+        const bin = await api.trash()
+        const hit = bin.find((x) => x.title === e.title && x.calendar_url === e.calendar_url)
+        if (hit) await this.after(() => api.restoreTrash(hit.id))
+      })
+    return ok
+  }
+
+  async restore(id: number) {
+    return this.after(() => api.restoreTrash(id))
+  }
+
+  /** Calendars changed (made, renamed, deleted): list them again. */
+  async reloadCalendars() {
+    await this.checkStatus()
+    this.byDay = {}
+    await this.refresh()
   }
 }
 

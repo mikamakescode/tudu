@@ -186,3 +186,50 @@ def test_task_becomes_a_project_with_its_subtasks(client):
     assert tasks["Buy seeds"]["project_id"] == p["id"] and tasks["Buy seeds"]["parent_id"] is None
     assert tasks["Notes"]["notes"] == "South side"
     assert a["id"] == tasks["Buy seeds"]["id"]
+
+
+def test_make_rename_delete_calendar_and_import_export(server):
+    cal, home = _cal(server)
+    made = run(cal.make_calendar("Family & friends", "#aa3355"))
+    names = {c.name: c for c in run(cal.calendars())}
+    assert "Family & friends" in names and names["Family & friends"].color == "#aa3355"
+    run(cal.change_calendar(made.url, "Family", "#112233"))
+    names = {c.name: c for c in run(cal.calendars())}
+    assert "Family" in names and names["Family"].color == "#112233"
+
+    run(cal.create(home, EventInput(title="Exported", start="2026-12-03", end="2026-12-04", all_day=True, rrule="FREQ=YEARLY")))
+    name, text = run(cal.export(home))
+    assert "SUMMARY:Exported" in text and "RRULE:FREQ=YEARLY" in text
+
+    # Import that file into the new calendar, twice: no copies the second time.
+    assert run(cal.import_ics(made.url, text)) == {"added": 1, "skipped": 0}
+    assert run(cal.import_ics(made.url, text)) == {"added": 0, "skipped": 1}
+    titles = [(e["title"], e["calendar"]) for e in run(cal.events(date(2026, 12, 3), date(2026, 12, 3)))]
+    assert ("Exported", "Family") in titles and ("Exported", "Personal") in titles
+    with pytest.raises(CalendarError):
+        run(cal.import_ics(made.url, "not a calendar"))
+
+    run(cal.delete_calendar(made.url))
+    assert "Family" not in {c.name for c in run(cal.calendars())}
+
+
+def test_deleted_appointments_can_be_restored(client, server, monkeypatch):
+    from app import calendar_routes
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "caldav_url", server)
+    monkeypatch.setattr(settings, "caldav_user", USER)
+    monkeypatch.setattr(settings, "caldav_password", PASSWORD)
+    calendar_routes._clients.clear()
+    home = client.get("/api/calendar").json()["calendars"][0]["url"]
+    r = client.post("/api/calendar/events", json={"calendar_url": home, "title": "Oops", "start": "2026-12-05", "end": "2026-12-06", "all_day": True})
+    assert r.status_code == 204, r.text
+    (e,) = client.get("/api/calendar/events?start=2026-12-05&end=2026-12-05").json()
+    r = client.post("/api/calendar/events/delete", json={"href": e["href"], "etag": e["etag"], "title": e["title"], "start": e["start"]})
+    assert r.status_code == 204
+    assert client.get("/api/calendar/events?start=2026-12-05&end=2026-12-05").json() == []
+    (t,) = client.get("/api/calendar/trash").json()
+    assert t["title"] == "Oops" and t["scope"] == "all"
+    assert client.post(f"/api/calendar/trash/{t['id']}/restore").status_code == 204
+    assert [x["title"] for x in client.get("/api/calendar/events?start=2026-12-05&end=2026-12-05").json()] == ["Oops"]
+    assert client.get("/api/calendar/trash").json() == []

@@ -66,6 +66,31 @@ REPORT_EVENTS = """<?xml version="1.0" encoding="utf-8"?>
 DEFAULT_COLOR = "#0082c9"  # Nextcloud blue
 
 
+REPORT_ALL = """<?xml version="1.0" encoding="utf-8"?>
+<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop><d:getetag/><c:calendar-data/></d:prop>
+  <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"/></c:comp-filter></c:filter>
+</c:calendar-query>"""
+
+MKCALENDAR = """<?xml version="1.0" encoding="utf-8"?>
+<c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">
+ <d:set><d:prop>
+  <d:displayname>{name}</d:displayname>
+  <a:calendar-color>{color}</a:calendar-color>
+  <c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>
+ </d:prop></d:set>
+</c:mkcalendar>"""
+
+PROPPATCH = """<?xml version="1.0" encoding="utf-8"?>
+<d:propertyupdate xmlns:d="DAV:" xmlns:a="http://apple.com/ns/ical/">
+ <d:set><d:prop>{props}</d:prop></d:set>
+</d:propertyupdate>"""
+
+
+def _xml(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 class CalendarError(Exception):
     """Something went wrong talking to the calendar server. The message is shown to the user."""
 
@@ -324,6 +349,166 @@ class CalDAVClient:
                 out.extend(parse_events(data, cal, start, end, urljoin(str(r.url), href), etag))
         return out
 
+
+    # ---------- Managing calendars ----------
+
+    def _forget_calendars(self) -> None:
+        self._calendars = None
+        self._events.clear()
+
+    async def make_calendar(self, name: str, color: str) -> Calendar:
+        name = name.strip()[:100]
+        if not name:
+            raise CalendarError("Give the calendar a name.")
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            raise CalendarError("Pick a colour.")
+        async with httpx.AsyncClient(**self._client_args) as client:
+            home = await self._home(client)
+            slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "calendar"
+            url = home.rstrip("/") + f"/{slug}-{uuid.uuid4().hex[:6]}/"
+            r = await self._dav(client, "MKCALENDAR", url, MKCALENDAR.format(name=_xml(name), color=color))
+            if r.status_code not in (200, 201):
+                raise CalendarError(f"The calendar server answered {r.status_code} when making the calendar.")
+        self._forget_calendars()
+        return Calendar(name=name, url=url, color=color.lower())
+
+    async def change_calendar(self, url: str, name: str | None, color: str | None) -> None:
+        props = ""
+        if name is not None:
+            if not name.strip():
+                raise CalendarError("Give the calendar a name.")
+            props += f"<d:displayname>{_xml(name.strip()[:100])}</d:displayname>"
+        if color is not None:
+            if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                raise CalendarError("Pick a colour.")
+            props += f"<a:calendar-color>{color}</a:calendar-color>"
+        if not props:
+            return
+        async with httpx.AsyncClient(**self._client_args) as client:
+            await self._own_calendar(client, url)
+            r = await self._dav(client, "PROPPATCH", url, PROPPATCH.format(props=props))
+            if r.status_code not in (200, 207):
+                raise CalendarError(f"The calendar server answered {r.status_code} when changing the calendar.")
+        self._forget_calendars()
+
+    async def delete_calendar(self, url: str) -> None:
+        async with httpx.AsyncClient(**self._client_args) as client:
+            await self._own_calendar(client, url)
+            r = await self._dav(client, "DELETE", url)
+            if r.status_code not in (200, 204, 404):
+                raise CalendarError(f"The calendar server answered {r.status_code} when deleting the calendar.")
+        self._forget_calendars()
+
+    async def _own_calendar(self, client: httpx.AsyncClient, url: str) -> Calendar:
+        cals = await self.calendars(client)
+        cal = next((c for c in cals if c.url.rstrip("/") == url.rstrip("/") and c.source == "own"), None)
+        if cal is None:
+            raise CalendarError("That calendar was not found. Reload and try again.")
+        if not cal.writable:
+            raise CalendarError(f'"{cal.name}" is read only.')
+        return cal
+
+    # ---------- Import and export ----------
+
+    async def export(self, url: str) -> tuple[str, str]:
+        """One calendar as a single .ics file: (calendar name, file contents)."""
+        async with httpx.AsyncClient(**self._client_args) as client:
+            cals = await self.calendars(client)
+            cal = next((c for c in cals if c.url.rstrip("/") == url.rstrip("/") and not c.feed_url), None)
+            if cal is None:
+                raise CalendarError("That calendar was not found.")
+            r = await self._dav(client, "REPORT", cal.url, REPORT_ALL, "1")
+            if r.status_code != 207:
+                raise CalendarError(f"The calendar server answered {r.status_code} when reading the calendar.")
+            out = icalendar.Calendar()
+            out.add("prodid", "-//TUDU//EN")
+            out.add("version", "2.0")
+            out.add("x-wr-calname", cal.name)
+            zones: set[str] = set()
+            for resp in _multistatus(r.text):
+                data = resp.findtext("d:propstat/d:prop/c:calendar-data", namespaces=NS)
+                if not data:
+                    continue
+                try:
+                    parsed = icalendar.Calendar.from_ical(data)
+                except Exception:
+                    continue
+                for comp in parsed.subcomponents:
+                    if comp.name == "VTIMEZONE":
+                        tzid = str(comp.get("TZID", ""))
+                        if tzid in zones:
+                            continue
+                        zones.add(tzid)
+                    if comp.name in ("VEVENT", "VTIMEZONE"):
+                        out.add_component(comp)
+        return cal.name, out.to_ical().decode()
+
+    async def import_ics(self, url: str, ics: str) -> dict:
+        """Add the appointments in an .ics file (e.g. an invitation or another app's export) to a calendar.
+
+        Each appointment keeps its UID, so importing the same file twice doesn't make copies.
+        """
+        try:
+            parsed = icalendar.Calendar.from_ical(ics)
+        except Exception as e:
+            raise CalendarError("That file is not a calendar file (.ics).") from e
+        groups: dict[str, list] = {}
+        zones = [c for c in parsed.subcomponents if c.name == "VTIMEZONE"]
+        for comp in parsed.subcomponents:
+            if comp.name != "VEVENT":
+                continue
+            uid = str(comp.get("UID", "")).strip()
+            if not uid:
+                uid = str(uuid.uuid4())
+                comp.add("uid", uid)
+            groups.setdefault(uid, []).append(comp)
+        if not groups:
+            raise CalendarError("There are no appointments in that file.")
+        if len(groups) > 5000:
+            raise CalendarError("That file has too many appointments (over 5000).")
+        added = skipped = 0
+        async with httpx.AsyncClient(**self._client_args) as client:
+            cal = await self._own_calendar(client, url)
+            for uid, comps in groups.items():
+                one = icalendar.Calendar()
+                one.add("prodid", "-//TUDU//EN")
+                one.add("version", "2.0")
+                for z in zones:
+                    one.add_component(z)
+                for comp in comps:
+                    # An invitation's METHOD and our own address are fine to keep; drop nothing else.
+                    one.add_component(comp)
+                safe = re.sub(r"[^A-Za-z0-9._-]", "_", uid)[:120] or uuid.uuid4().hex
+                href = cal.url.rstrip("/") + "/" + safe + ".ics"
+                r = await self._dav(
+                    client, "PUT", href, one.to_ical().decode(),
+                    headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"},
+                )
+                if r.status_code in (200, 201, 204):
+                    added += 1
+                elif r.status_code in (409, 412, 403):
+                    skipped += 1  # already there (same UID)
+                else:
+                    raise CalendarError(f"The calendar server answered {r.status_code} after {added} appointments.")
+        self._forget_events()
+        return {"added": added, "skipped": skipped}
+
+    async def snapshot(self, href: str) -> tuple[str, str]:
+        """The appointment file as it is now (for the bin), and its calendar's address."""
+        async with httpx.AsyncClient(**self._client_args) as client:
+            cal = await self._calendar_of(client, href)
+            r = await self._dav(client, "GET", href)
+            if r.status_code != 200:
+                return "", cal.url
+            return r.text, cal.url
+
+    async def restore(self, href: str, ics: str) -> None:
+        """Put an appointment back from the bin (replacing what is there now, if anything)."""
+        async with httpx.AsyncClient(**self._client_args) as client:
+            await self._calendar_of(client, href)
+            r = await self._dav(client, "PUT", href, ics, headers={"Content-Type": "text/calendar; charset=utf-8"})
+            _check_write(r)
+        self._forget_events()
 
     # ---------- Changes ----------
 
