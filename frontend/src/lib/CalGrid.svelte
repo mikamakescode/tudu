@@ -1,7 +1,8 @@
 <script lang="ts">
   import { calendar, colorOf, dayOf } from './calendar.svelte'
   import { store } from './store.svelte'
-  import { today, weekdayName, parse } from './dates'
+  import { today, weekdayName, parse, weekNumber, addDays } from './dates'
+  import { planner } from './planner.svelte'
   import type { CalEvent } from './types'
 
   let {
@@ -51,6 +52,7 @@
   </div>
   {#each weeks as week (week[0])}
     <div class="week">
+      {#if planner.prefs.weekNumbers}<a class="wkno" href="#/calendar/week/{week[0]}" title="Week {weekNumber(addDays(week[0], 3))}">{weekNumber(addDays(week[0], 3))}</a>{/if}
       {#each week as d (d)}
         {@const list = calendar.eventsOn(d)}
         {@const tasks = tasksOn(d)}
@@ -362,5 +364,23 @@
   }
   .chip.tentative {
     border-left-style: dashed;
+  }
+  .week {
+    position: relative;
+  }
+  /* The week number, pencilled small in the corner of the week's first day. */
+  .wkno {
+    position: absolute;
+    left: 6px;
+    bottom: 4px;
+    z-index: 1;
+    font-size: 10px;
+    color: var(--muted);
+    text-decoration: none;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+  }
+  .wkno::before {
+    content: 'W';
   }
 </style>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { store, spentSeconds } from './store.svelte'
-  import { addDays, at, durationLabel, shortDuration, toLocalInput, today, weekStart } from './dates'
+  import { addDays, at, durationLabel, shortDuration, toLocalInput, today, mondayOf } from './dates'
   import { splitLines } from './quickparse'
   import { REPEATS } from './repeat'
   import { push } from './push.svelte'
@@ -212,7 +212,7 @@
     if (sub && v && v !== sub.title) store.updateTask(id, { title: v })
   }
 
-  const nextMonday = $derived(addDays(weekStart(today()), 7))
+  const nextMonday = $derived(addDays(mondayOf(today()), 7))
   const spent = $derived(task ? (task.timer_started_at ? spentSeconds(task, tick.now) : task.time_spent_sec) : 0)
   const repeatUnit = $derived(REPEATS.find((r) => r.value === repeat)?.unit ?? '')
 </script>

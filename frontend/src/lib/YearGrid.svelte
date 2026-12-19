@@ -7,7 +7,7 @@
 
   const t = $derived(today())
   const months = $derived(Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}-01`))
-  const initials = $derived(Array.from({ length: 7 }, (_, i) => weekdayName(addDays('2024-01-01', i)).slice(0, 2)))
+  const initials = $derived(Array.from({ length: 7 }, (_, i) => weekdayName(addDays(weekStart('2024-01-03'), i)).slice(0, 2)))
 
   /** The boxes of a little month: blanks before the 1st, then each day. */
   function boxes(first: string): (string | null)[] {

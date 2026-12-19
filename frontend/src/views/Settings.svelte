@@ -8,6 +8,7 @@
   import type { Account as Me } from '../lib/types'
   import Account from '../lib/settings/Account.svelte'
   import CalendarSetup from '../lib/settings/CalendarSetup.svelte'
+  import { planner } from '../lib/planner.svelte'
   import CalendarSharing from '../lib/settings/CalendarSharing.svelte'
   import People from '../lib/settings/People.svelte'
   import ApiKeys from '../lib/settings/ApiKeys.svelte'
@@ -162,7 +163,62 @@
   <p class="sub">This only affects Today and Week, not the Calendar view. These choices are saved on this device.</p>
 </section>
 
+<section class="block">
+  <h2>Weeks and working hours</h2>
+  <div class="prefs">
+    <label>Weeks start on
+      <select value={planner.prefs.firstDay} onchange={(e) => planner.set({ firstDay: Number(e.currentTarget.value) })}>
+        {#each [1, 0, 6] as d (d)}<option value={d}>{['Sunday', 'Monday', '', '', '', '', 'Saturday'][d]}</option>{/each}
+      </select>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" checked={planner.prefs.weekNumbers} onchange={(e) => planner.set({ weekNumbers: e.currentTarget.checked })} />
+      Show week numbers
+    </label>
+    <label>Working hours
+      <input type="time" value={planner.prefs.workStart} onchange={(e) => e.currentTarget.value && planner.set({ workStart: e.currentTarget.value })} />
+      to
+      <input type="time" value={planner.prefs.workEnd} onchange={(e) => e.currentTarget.value && planner.set({ workEnd: e.currentTarget.value })} />
+    </label>
+    <div class="days" role="group" aria-label="Working days">
+      {#each [1, 2, 3, 4, 5, 6, 0] as d (d)}
+        {@const on = planner.prefs.workDays.includes(d)}
+        <button type="button" class="ghost small" aria-pressed={on}
+          onclick={() => planner.set({ workDays: on ? planner.prefs.workDays.filter((x) => x !== d) : [...planner.prefs.workDays, d] })}
+        >{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]}</button>
+      {/each}
+    </div>
+  </div>
+  <p class="sub">Working hours are shaded in the Day view and used when TUDU suggests free time. Saved on this device.</p>
+</section>
+
 <style>
+  .prefs {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .prefs > label:not(.toggle) {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .prefs select,
+  .prefs input[type='time'] {
+    width: auto;
+  }
+  .days {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .days button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
+  }
   :global(.block) {
     max-width: 640px;
     padding: 18px 0;

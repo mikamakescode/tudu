@@ -1,6 +1,6 @@
 <script lang="ts">
   import { store } from './store.svelte'
-  import { addDays, relativeLabel, today, weekStart, parse, shortDuration } from './dates'
+  import { addDays, relativeLabel, today, mondayOf, parse, shortDuration } from './dates'
 
   const task = $derived(store.menu ? store.tasks.find((t) => t.id === store.menu!.id) : undefined)
 
@@ -32,13 +32,13 @@
 
   const t = $derived(today())
   const options = $derived.by(() => {
-    const sat = addDays(weekStart(t), 5)
+    const sat = addDays(mondayOf(t), 5)
     const list: { label: string; hint: string; date: string | null }[] = [
       { label: 'Today', hint: weekday(t), date: t },
       { label: 'Tomorrow', hint: weekday(addDays(t, 1)), date: addDays(t, 1) },
     ]
     if (sat > addDays(t, 1)) list.push({ label: 'This weekend', hint: weekday(sat), date: sat })
-    const mon = addDays(weekStart(t), 7)
+    const mon = addDays(mondayOf(t), 7)
     list.push({ label: 'Next week', hint: weekday(mon), date: mon })
     if (task?.due_date && task.due_date >= t)
       list.push({ label: 'One day later', hint: relativeLabel(addDays(task.due_date, 1)), date: addDays(task.due_date, 1) })

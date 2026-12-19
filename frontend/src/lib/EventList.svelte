@@ -34,7 +34,7 @@
     {#each events as e (e.id)}
       {@const soon = countdown(e, tick.now)}
       {@const past = !e.all_day && new Date(e.end).getTime() < tick.now}
-      <li>
+      <li style:--cal={colorOf(e)}>
         <button
           type="button"
           class="event"
