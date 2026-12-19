@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { calendar, dayOf } from './calendar.svelte'
+  import { calendar, colorOf, dayOf } from './calendar.svelte'
   import { addDays } from './dates'
   import { store } from './store.svelte'
-  import type { CalEventInput, Guest } from './types'
+  import { buildRule, describe, parseRule, presets, WEEKDAYS, type Repeat } from './rrule'
+  import type { CalEvent, CalEventInput, EventAlarm, EventLink, EventStatus, Guest, RepeatScope } from './types'
 
   let dialog: HTMLDialogElement | undefined = $state()
   const editing = $derived(calendar.editing)
@@ -13,77 +14,199 @@
   const isTask = $derived(!event && kind === 'task')
   const canEvent = $derived(calendar.writable.length > 0)
 
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const zones: string[] = (() => {
+    try {
+      return (Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf('timeZone')
+    } catch {
+      return [here]
+    }
+  })()
+
   let title = $state('')
   let allDay = $state(false)
   let startDate = $state('')
   let startTime = $state('')
   let endDate = $state('')
   let endTime = $state('')
+  let zone = $state(here)
   let location = $state('')
   let description = $state('')
   let calendarUrl = $state('')
   let guests = $state<Guest[]>([])
   let guestInput = $state('')
   let taskTime = $state('')
+  let repeat = $state<Repeat>(parseRule('', ''))
+  let alarms = $state<EventAlarm[]>([])
+  let status = $state<EventStatus>('confirmed')
+  let priority = $state(0)
+  let isPrivate = $state(false)
+  let color = $state('')
+  let icon = $state('')
+  let categories = $state<string[]>([])
+  let catInput = $state('')
+  let url = $state('')
+  let meeting = $state('')
+  let links = $state<EventLink[]>([])
+  let linkInput = $state('')
+  let travelBefore = $state(0)
+  let travelAfter = $state(0)
+  let projectId = $state<number | null>(null)
+  /** Which advanced sections are open. Closed by default: a simple appointment stays simple. */
+  let open = $state<Record<string, boolean>>({})
+
   /** Someone else sent this invitation: only they can change who is invited. */
-  const theirInvite = $derived(
-    !!event?.organizer && !!calendar.email && event.organizer !== calendar.email,
-  )
+  const theirInvite = $derived(!!event?.organizer && !!calendar.email && event.organizer !== calendar.email)
   const guestsLocked = $derived(readOnly || theirInvite)
-  let scope = $state<'this' | 'all'>('this')
+  let scope = $state<RepeatScope>('this')
   let confirmDelete = $state(false)
   let saving = $state(false)
   let error = $state('')
   let loaded: unknown = null
   const moving = $derived(!!event && calendarUrl !== event.calendar_url)
 
+  /** The colours offered (CSS names, stored as the appointment's COLOR). */
+  const COLORS = [
+    ['tomato', '#ff6347'],
+    ['orange', '#ffa500'],
+    ['goldenrod', '#daa520'],
+    ['olivedrab', '#6b8e23'],
+    ['seagreen', '#2e8b57'],
+    ['teal', '#008080'],
+    ['steelblue', '#4682b4'],
+    ['slateblue', '#6a5acd'],
+    ['mediumorchid', '#ba55d3'],
+    ['palevioletred', '#db7093'],
+    ['sienna', '#a0522d'],
+    ['slategray', '#708090'],
+  ] as const
+  const ICONS = ['', '📅', '🎂', '🎉', '✈️', '🏥', '🦷', '💼', '📞', '🎓', '🏋️', '🍽️', '🛒', '🌱', '🐈', '❤️', '⭐']
+  const STATUS: [EventStatus, string][] = [
+    ['confirmed', 'Confirmed'],
+    ['tentative', 'Maybe (tentative)'],
+    ['done', 'Done'],
+    ['cancelled', 'Cancelled'],
+  ]
+  const REMINDER_TIMES = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080]
+
   const pad = (n: number) => String(n).padStart(2, '0')
-  const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
+
+  /** The date and time an instant shows as in a time zone. */
+  function wallIn(iso: string, tz: string): { date: string; time: string } {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: tz,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      })
+        .formatToParts(new Date(iso))
+        .map((p) => [p.type, p.value]),
+    )
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
+  }
+
+  function reset() {
+    error = ''
+    confirmDelete = false
+    scope = 'this'
+    guestInput = ''
+    catInput = ''
+    linkInput = ''
+    taskTime = ''
+    open = {}
+  }
+
+  function fill(e: CalEvent, asCopy = false) {
+    guests = asCopy ? [] : (e.attendees ?? []).map((a) => ({ ...a }))
+    title = e.title
+    allDay = e.all_day
+    location = e.location
+    description = e.description
+    calendarUrl = e.writable ? e.calendar_url : (calendar.writable[0]?.url ?? '')
+    zone = e.tz && zones.includes(e.tz) ? e.tz : here
+    if (e.all_day) {
+      startDate = dayOf(e.start, true)
+      endDate = addDays(e.end.slice(0, 10), -1)
+      if (endDate < startDate) endDate = startDate
+      startTime = '09:00'
+      endTime = '10:00'
+    } else {
+      const a = wallIn(e.start, zone)
+      const b = wallIn(e.end, zone)
+      startDate = a.date
+      startTime = a.time
+      endDate = b.date
+      endTime = b.time
+    }
+    repeat = parseRule(e.rrule, startDate)
+    alarms = (e.alarms ?? []).map((a) => ({ ...a }))
+    status = e.status ?? 'confirmed'
+    priority = e.priority ?? 0
+    isPrivate = !!e.private
+    color = e.color_name ?? ''
+    icon = e.icon ?? ''
+    categories = [...(e.categories ?? [])]
+    url = e.url ?? ''
+    meeting = e.meeting ?? ''
+    links = (e.attachments ?? []).map((l) => ({ ...l }))
+    travelBefore = e.travel_before ?? 0
+    travelAfter = e.travel_after ?? 0
+    projectId = e.project_id ?? null
+  }
 
   // Copy the appointment into the form when the editor opens.
   $effect(() => {
     if (editing && editing !== loaded) {
       loaded = editing
-      error = ''
-      confirmDelete = false
-      scope = 'this'
-      guestInput = ''
-      taskTime = ''
+      reset()
       if ('event' in editing) {
-        const e = editing.event
-        guests = (e.attendees ?? []).map((a) => ({ ...a }))
-        title = e.title
-        allDay = e.all_day
-        location = e.location
-        description = e.description
-        calendarUrl = e.calendar_url
-        startDate = dayOf(e.start, e.all_day)
-        if (e.all_day) {
-          endDate = addDays(e.end.slice(0, 10), -1)
-          if (endDate < startDate) endDate = startDate
-          startTime = '09:00'
-          endTime = '10:00'
-        } else {
-          endDate = dayOf(e.end, false)
-          startTime = hm(new Date(e.start))
-          endTime = hm(new Date(e.end))
-        }
+        fill(editing.event)
+      } else if ('copy' in editing) {
+        kind = 'event'
+        fill(editing.copy, true)
+        title = editing.copy.title
       } else {
         kind = editing.kind ?? (calendar.writable.length ? 'event' : 'task')
         guests = []
-        title = ''
+        title = editing.title ?? ''
         allDay = false
         location = ''
         description = ''
+        zone = here
         // Nextcloud's own default calendar is called Personal; start there if it exists.
-        calendarUrl = (calendar.writable.find((c) => c.name.toLowerCase() === 'personal') ?? calendar.writable[0])?.url ?? ''
+        calendarUrl =
+          (calendar.writable.find((c) => c.name.toLowerCase() === 'personal') ?? calendar.writable[0])?.url ?? ''
         startDate = endDate = editing.day
-        const next = new Date()
-        next.setHours(next.getHours() + 1, 0, 0, 0)
-        startTime = hm(next)
-        next.setHours(next.getHours() + 1)
-        endTime = hm(next)
-        if (startTime > endTime) endTime = '23:59'
+        if (editing.time) {
+          startTime = editing.time
+          const d = new Date(`${editing.day}T${editing.time}:00`)
+          d.setMinutes(d.getMinutes() + (editing.minutes ?? 60))
+          endDate = dayOf(d.toISOString(), false)
+          endTime = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+        } else {
+          const next = new Date()
+          next.setHours(next.getHours() + 1, 0, 0, 0)
+          startTime = `${pad(next.getHours())}:00`
+          next.setHours(next.getHours() + 1)
+          endTime = `${pad(next.getHours())}:00`
+          if (startTime > endTime) endTime = '23:59'
+        }
+        repeat = parseRule('', editing.day)
+        alarms = []
+        status = 'confirmed'
+        priority = 0
+        isPrivate = false
+        color = ''
+        icon = ''
+        categories = []
+        url = meeting = ''
+        links = []
+        travelBefore = travelAfter = 0
+        projectId = editing.project_id ?? null
       }
     }
     if (!editing) loaded = null
@@ -91,43 +214,87 @@
     if (!editing && dialog?.open) dialog.close()
   })
 
-  /** Local date and time as ISO with this device's UTC offset, e.g. 2026-12-03T14:00:00+01:00. */
-  function withOffset(date: string, time: string): string {
-    const d = new Date(`${date}T${time}:00`)
-    const off = -d.getTimezoneOffset()
-    const sign = off >= 0 ? '+' : '-'
-    return `${date}T${time}:00${sign}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`
+  // Keep the end after the start when the start moves (keeping the length).
+  let lastStart = ''
+  function startChanged() {
+    const before = lastStart || `${startDate}T${startTime}`
+    if (endDate < startDate) endDate = startDate
+    if (!allDay) {
+      const len = minutesBetween(before, `${endDate}T${endTime}`)
+      if (len > 0 || `${endDate}T${endTime}` <= `${startDate}T${startTime}`) setLength(len > 0 ? len : 60)
+    }
+    lastStart = `${startDate}T${startTime}`
+  }
+  function minutesBetween(a: string, b: string): number {
+    return Math.round((new Date(`${b}:00`).getTime() - new Date(`${a}:00`).getTime()) / 60000)
+  }
+  function setLength(min: number) {
+    const d = new Date(`${startDate}T${startTime}:00`)
+    d.setMinutes(d.getMinutes() + min)
+    endDate = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    endTime = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+  const length = $derived(allDay ? 0 : minutesBetween(`${startDate}T${startTime}`, `${endDate}T${endTime}`))
+  const days = $derived(
+    allDay ? Math.round((new Date(endDate).getTime() - new Date(startDate).getTime()) / 86400000) + 1 : 0,
+  )
+
+  function duration(min: number): string {
+    if (min <= 0) return ''
+    const d = Math.floor(min / 1440)
+    const h = Math.floor((min % 1440) / 60)
+    const m = min % 60
+    return [d && `${d} d`, h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ')
   }
 
-  // Keep the end after the start when the start moves.
-  function startChanged() {
-    if (endDate < startDate) endDate = startDate
-    if (!allDay && endDate === startDate && endTime <= startTime) {
-      const d = new Date(`${startDate}T${startTime}:00`)
-      d.setHours(d.getHours() + 1)
-      endDate = dayOf(d.toISOString(), false)
-      endTime = hm(d)
-    }
+  function before(min: number): string {
+    if (min === 0) return 'At the start'
+    if (min % 10080 === 0) return `${min / 10080} week${min === 10080 ? '' : 's'} before`
+    if (min % 1440 === 0) return `${min / 1440} day${min === 1440 ? '' : 's'} before`
+    if (min % 60 === 0) return `${min / 60} hour${min === 60 ? '' : 's'} before`
+    return `${min} minutes before`
   }
 
   function input(): CalEventInput {
-    return {
+    const out: CalEventInput = {
       title: title.trim(),
       all_day: allDay,
-      start: allDay ? startDate : withOffset(startDate, startTime),
-      end: allDay ? addDays(endDate, 1) : withOffset(endDate, endTime),
+      // Wall-clock times in the picked time zone; the server stores them in that zone.
+      start: allDay ? startDate : `${startDate}T${startTime}:00`,
+      end: allDay ? addDays(endDate, 1) : `${endDate}T${endTime}:00`,
       location,
       description,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      attendees: guests.map((g) => g.email),
+      timezone: zone,
+      rrule: buildRule(repeat, startDate),
+      alarms: alarms.map((a) => ({ kind: a.kind, minutes: a.minutes, note: a.note ?? '' })),
+      status,
+      priority,
+      private: isPrivate,
+      color,
+      icon,
+      categories,
+      url,
+      meeting,
+      attachments: links,
+      travel_before: travelBefore,
+      travel_after: travelAfter,
+      project_id: projectId ?? 0,
     }
+    if (!guestsLocked) {
+      out.attendees = guests.map((g) => g.email)
+      out.optional_guests = guests.filter((g) => g.optional).map((g) => g.email)
+    }
+    return out
   }
 
   const EMAIL = /^[^@\s<>,;:"]+@[^@\s<>,;:"]+\.[^@\s<>,;:"]+$/
 
   /** Add the typed address(es) to the guest list. Returns false when one isn't an email. */
   function addGuest(): boolean {
-    const parts = guestInput.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean)
+    const parts = guestInput
+      .split(/[\s,;]+/)
+      .map((x) => x.trim().toLowerCase())
+      .filter(Boolean)
     const bad = parts.filter((x) => !EMAIL.test(x))
     if (bad.length) {
       error = `"${bad[0]}" is not an email address.`
@@ -148,10 +315,53 @@
     }
   }
 
-  const ANSWER: Record<Guest['answer'], string> = { yes: 'going', no: 'not going', maybe: 'maybe', waiting: 'not answered' }
+  function addCategory() {
+    for (const c of catInput.split(',').map((x) => x.trim()).filter(Boolean))
+      if (!categories.some((x) => x.toLowerCase() === c.toLowerCase())) categories = [...categories, c.slice(0, 60)]
+    catInput = ''
+  }
+  function catKey(e: KeyboardEvent) {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault()
+      addCategory()
+    }
+  }
+
+  function addLink() {
+    let u = linkInput.trim()
+    if (!u) return
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u
+    try {
+      const parsed = new URL(u)
+      links = [...links, { url: parsed.href, name: decodeURIComponent(parsed.pathname.split('/').pop() || parsed.hostname) }]
+      linkInput = ''
+      error = ''
+    } catch {
+      error = 'That is not a web address.'
+    }
+  }
+
+  const ANSWER: Record<Guest['answer'], string> = {
+    yes: 'going',
+    no: 'not going',
+    maybe: 'maybe',
+    waiting: 'not answered',
+  }
+
+  const knownCategories = $derived.by(() => {
+    const seen = new Set<string>()
+    for (const list of Object.values(calendar.byDay)) for (const e of list) for (const c of e.categories ?? []) seen.add(c)
+    return [...seen].sort()
+  })
 
   function close() {
     calendar.editing = null
+  }
+
+  /** Open a copy of this appointment as a new one. */
+  function duplicate() {
+    if (!event) return
+    calendar.editing = { copy: { ...event, writable: true } }
   }
 
   async function save(e: SubmitEvent) {
@@ -171,13 +381,22 @@
       return
     }
     if (guestInput.trim() && !addGuest()) return
+    if (catInput.trim()) addCategory()
     if (!allDay && `${endDate}T${endTime}` <= `${startDate}T${startTime}`) {
       error = 'The appointment must end after it starts.'
       return
     }
+    if (event?.recurring && scope === 'this' && buildRule(repeat, startDate) !== buildRule(parseRule(event.rrule, startDate), startDate)) {
+      error = 'A new repeat pattern can only apply to "this and later ones" or "all repeats".'
+      return
+    }
+    if (repeat.freq && repeat.ends === 'on' && repeat.until && repeat.until < startDate) {
+      error = 'The repeat must end after the first time.'
+      return
+    }
     saving = true
     const ok = event
-      ? await calendar.update(event, input(), event.recurring && scope === 'this', calendarUrl)
+      ? await calendar.update(event, input(), event.recurring ? scope : 'all', calendarUrl)
       : await calendar.create(calendarUrl, input())
     saving = false
     if (ok) close()
@@ -191,17 +410,43 @@
       return
     }
     saving = true
-    const ok = await calendar.remove(event, event.recurring && scope === 'this')
+    const ok = await calendar.remove(event, event.recurring ? scope : 'all')
     saving = false
     if (ok) close()
     else error = calendar.error
   }
+
+  const mapLink = $derived(
+    location.trim() ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(location.trim())}` : '',
+  )
+  const preset = $derived(presets(startDate || '2026-01-05'))
+  const repeatLabel = $derived(describe(repeat, startDate || '2026-01-05'))
+  /** Index of the quick repeat that matches, or -1 for a custom one. */
+  const presetIndex = $derived(
+    preset.findIndex((p) => buildRule(p.rule, startDate) === buildRule(repeat, startDate)),
+  )
+  function pickPreset(v: string) {
+    if (v === 'custom') {
+      if (!repeat.freq) repeat = { ...repeat, freq: 'WEEKLY' }
+      open = { ...open, repeat: true }
+      return
+    }
+    repeat = { ...preset[Number(v)].rule }
+  }
+  function toggleDay(d: (typeof WEEKDAYS)[number]) {
+    repeat = { ...repeat, days: repeat.days.includes(d) ? repeat.days.filter((x) => x !== d) : [...repeat.days, d] }
+  }
+  const summaryColor = $derived(
+    COLORS.find(([n]) => n === color)?.[1] ??
+      calendar.writable.find((c) => c.url === calendarUrl)?.color ??
+      (event ? colorOf(event) : undefined),
+  )
 </script>
 
 <dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()}>
   {#if editing}
     <form onsubmit={save}>
-      {#if !event}
+      {#if !event && !('copy' in editing)}
         <div class="seg" role="group" aria-label="Add a">
           <button type="button" aria-pressed={kind === 'task'} onclick={() => (kind = 'task')}>Task</button>
           <button
@@ -214,130 +459,348 @@
         </div>
       {/if}
       {#if !isTask}
-        <p class="kicker" style:--cal={calendar.writable.find((c) => c.url === calendarUrl)?.color ?? event?.color}>
+        <p class="kicker" style:--cal={summaryColor}>
           {event ? (calendar.writable.find((c) => c.url === calendarUrl)?.name ?? event.calendar) : 'New appointment'}
           {#if event?.owner}<span class="ro">· shared by {event.owner}</span>
           {:else if event?.source === 'subscribed'}<span class="ro">· subscribed</span>
           {:else if readOnly}<span class="ro">· read-only calendar</span>{/if}
+          {#if event?.private}<span class="ro">· private</span>{/if}
         </p>
       {/if}
-      <input
-        class="title"
-        bind:value={title}
-        aria-label="Title"
-        placeholder={isTask ? 'What needs doing?' : "What's happening?"}
-        maxlength="500"
-        required
-        disabled={readOnly}
-      />
+      <div class="title-row">
+        {#if !isTask && (icon || !readOnly)}
+          <label class="icon-pick" title="Icon">
+            <span aria-hidden="true">{icon || '＋'}</span>
+            <select bind:value={icon} aria-label="Icon" disabled={readOnly}>
+              {#each ICONS as i (i)}<option value={i}>{i || 'No icon'}</option>{/each}
+            </select>
+          </label>
+        {/if}
+        <input
+          class="title"
+          bind:value={title}
+          aria-label="Title"
+          placeholder={isTask ? 'What needs doing?' : "What's happening?"}
+          maxlength="500"
+          required
+          disabled={readOnly}
+        />
+      </div>
 
       {#if isTask}
         <div class="row">
-          <label class="field"><span class="label">Day</span>
-            <input type="date" bind:value={startDate} required /></label>
-          <label class="field"><span class="label">Time (optional)</span>
-            <input type="time" bind:value={taskTime} /></label>
+          <label class="field"
+            ><span class="label">Day</span>
+            <input type="date" bind:value={startDate} required /></label
+          >
+          <label class="field"
+            ><span class="label">Time (optional)</span>
+            <input type="time" bind:value={taskTime} /></label
+          >
         </div>
         <textarea bind:value={description} rows="3" placeholder="Notes"></textarea>
       {:else}
-      <label class="check">
-        <input type="checkbox" bind:checked={allDay} disabled={readOnly} /> All day
-      </label>
-
-      <div class="grid">
-        <div class="field">
-          <span class="label">Starts</span>
-          <div class="row">
-            <input type="date" bind:value={startDate} onchange={startChanged} aria-label="Start date" required disabled={readOnly} />
-            {#if !allDay}<input type="time" bind:value={startTime} onchange={startChanged} aria-label="Start time" required disabled={readOnly} />{/if}
-          </div>
-        </div>
-        <div class="field">
-          <span class="label">Ends</span>
-          <div class="row">
-            <input type="date" bind:value={endDate} min={startDate} aria-label="End date" required disabled={readOnly} />
-            {#if !allDay}<input type="time" bind:value={endTime} aria-label="End time" required disabled={readOnly} />{/if}
-          </div>
-        </div>
-      </div>
-
-      <input bind:value={location} placeholder="Location" aria-label="Location" maxlength="1000" disabled={readOnly} />
-      <textarea bind:value={description} rows="3" placeholder="Notes" disabled={readOnly}></textarea>
-
-      {#if !guestsLocked || guests.length}
-        <div class="field">
-          <span class="label">Guests</span>
-          {#if theirInvite}
-            <span class="hint">Invited by {event?.organizer}. Only they can change who is invited.</span>
-          {/if}
-          {#if guests.length}
-            <ul class="guests">
-              {#each guests as g (g.email)}
-                <li class="guest" data-answer={g.answer}>
-                  <span class="who">{g.name || g.email}</span>
-                  <span class="ans">{ANSWER[g.answer]}</span>
-                  {#if !guestsLocked}
-                    <button type="button" class="ghost x" aria-label="Don't invite {g.email}" onclick={() => (guests = guests.filter((x) => x.email !== g.email))}>×</button>
-                  {/if}
-                </li>
+        <div class="row between">
+          <label class="check">
+            <input type="checkbox" bind:checked={allDay} disabled={readOnly} /> All day
+          </label>
+          {#if !readOnly && !allDay}
+            <span class="chips" role="group" aria-label="Length">
+              {#each [15, 30, 60, 90, 120] as m (m)}
+                <button type="button" class="chip" aria-pressed={length === m} onclick={() => setLength(m)}>{duration(m)}</button>
               {/each}
-            </ul>
-          {/if}
-          {#if !guestsLocked}
-            <div class="row">
-              <input
-                class="grow"
-                type="email"
-                multiple
-                bind:value={guestInput}
-                onkeydown={guestKey}
-                list="known-guests"
-                placeholder="Invite by email"
-                aria-label="Invite by email"
-                autocomplete="email"
-              />
-              <button type="button" class="ghost small" onclick={addGuest} disabled={!guestInput.trim()}>Invite</button>
-            </div>
-            <datalist id="known-guests">
-              {#each calendar.knownGuests as a (a)}<option value={a}></option>{/each}
-            </datalist>
-            {#if guests.some((g) => !event?.attendees?.some((a) => a.email === g.email))}
-              <span class="hint">Nextcloud emails each new guest an invitation when you save.</span>
-            {/if}
-          {/if}
-        </div>
-      {/if}
-
-      {#if !readOnly && calendar.writable.length > 1}
-        <label class="field">
-          <span class="label">Calendar</span>
-          <select bind:value={calendarUrl}>
-            {#each calendar.writable as c (c.url)}
-              <option value={c.url}>{c.name}</option>
-            {/each}
-          </select>
-          {#if moving}
-            <span class="hint">
-              {event?.recurring
-                ? scope === 'this'
-                  ? 'Only this repeat moves to the new calendar.'
-                  : 'Every repeat moves to the new calendar.'
-                : 'The appointment moves to the new calendar when you save.'}
             </span>
           {/if}
-        </label>
-      {/if}
+        </div>
 
-      {#if event?.recurring && !readOnly}
-        <fieldset class="field">
-          <legend class="label">This appointment repeats. Change…</legend>
-          <div class="row">
-            <label class="check"><input type="radio" bind:group={scope} value="this" /> only this one</label>
-            <label class="check"><input type="radio" bind:group={scope} value="all" /> all repeats</label>
+        <div class="grid">
+          <div class="field">
+            <span class="label">Starts</span>
+            <div class="row">
+              <input type="date" bind:value={startDate} onfocus={() => (lastStart = `${startDate}T${startTime}`)} onchange={startChanged} aria-label="Start date" required disabled={readOnly} />
+              {#if !allDay}<input type="time" bind:value={startTime} onfocus={() => (lastStart = `${startDate}T${startTime}`)} onchange={startChanged} aria-label="Start time" required disabled={readOnly} />{/if}
+            </div>
           </div>
-        </fieldset>
-      {/if}
+          <div class="field">
+            <span class="label">Ends {#if length > 0}<span class="len">· {duration(length)}</span>{:else if days > 1}<span class="len">· {days} days</span>{/if}</span>
+            <div class="row">
+              <input type="date" bind:value={endDate} min={startDate} aria-label="End date" required disabled={readOnly} />
+              {#if !allDay}<input type="time" bind:value={endTime} aria-label="End time" required disabled={readOnly} />{/if}
+            </div>
+          </div>
+        </div>
 
+        <div class="row">
+          <input class="grow" bind:value={location} placeholder="Location" aria-label="Location" maxlength="1000" disabled={readOnly} />
+          {#if mapLink}<a class="small-link" href={mapLink} target="_blank" rel="noopener noreferrer">Map ↗</a>{/if}
+        </div>
+
+        <div class="row">
+          <label class="field grow">
+            <span class="label">Repeats</span>
+            <select value={presetIndex >= 0 ? String(presetIndex) : 'custom'} onchange={(e) => pickPreset(e.currentTarget.value)} disabled={readOnly}>
+              {#each preset as p, i (p.label)}<option value={String(i)}>{p.label}</option>{/each}
+              <option value="custom">{presetIndex >= 0 ? 'Custom…' : repeatLabel}</option>
+            </select>
+          </label>
+          <label class="field grow">
+            <span class="label">Reminder</span>
+            <select
+              value={alarms.length === 0 ? 'none' : alarms.length === 1 && alarms[0].kind === 'remind' && REMINDER_TIMES.includes(alarms[0].minutes) ? String(alarms[0].minutes) : 'more'}
+              onchange={(e) => {
+                const v = e.currentTarget.value
+                if (v === 'none') alarms = []
+                else if (v === 'more') open = { ...open, alarms: true }
+                else alarms = [{ kind: 'remind', minutes: Number(v), note: '' }]
+              }}
+              disabled={readOnly}
+            >
+              <option value="none">None</option>
+              {#each REMINDER_TIMES as m (m)}<option value={String(m)}>{before(m)}</option>{/each}
+              <option value="more">{alarms.length > 1 || (alarms[0] && alarms[0].kind !== 'remind') ? `${alarms.length} reminders` : 'More…'}</option>
+            </select>
+          </label>
+        </div>
+
+        <textarea bind:value={description} rows="2" placeholder="Notes" disabled={readOnly}></textarea>
+
+        <!-- Everything below is tucked away until it's wanted. -->
+        <details class="more" bind:open={open.repeat}>
+          <summary>Repeat <span class="sum">{repeatLabel}</span></summary>
+          <div class="inner">
+            <div class="row">
+              <label class="check"
+                >Every
+                <input class="num" type="number" min="1" max="999" bind:value={repeat.interval} disabled={readOnly || !repeat.freq} /></label
+              >
+              <select bind:value={repeat.freq} aria-label="Unit" disabled={readOnly}>
+                <option value="">— doesn't repeat —</option>
+                <option value="DAILY">{repeat.interval > 1 ? 'days' : 'day'}</option>
+                <option value="WEEKLY">{repeat.interval > 1 ? 'weeks' : 'week'}</option>
+                <option value="MONTHLY">{repeat.interval > 1 ? 'months' : 'month'}</option>
+                <option value="YEARLY">{repeat.interval > 1 ? 'years' : 'year'}</option>
+              </select>
+            </div>
+            {#if repeat.freq === 'WEEKLY'}
+              <div class="chips" role="group" aria-label="On these days">
+                {#each WEEKDAYS as d (d)}
+                  <button type="button" class="chip" aria-pressed={repeat.days.includes(d)} onclick={() => toggleDay(d)} disabled={readOnly}>{d[0]}{d[1].toLowerCase()}</button>
+                {/each}
+              </div>
+            {/if}
+            {#if repeat.freq === 'MONTHLY'}
+              <select bind:value={repeat.monthly} aria-label="Which day of the month" disabled={readOnly}>
+                <option value="date">On the same date</option>
+                <option value="weekday">On the same weekday (e.g. 2nd Tuesday)</option>
+                <option value="last">On the last such weekday</option>
+              </select>
+            {/if}
+            {#if repeat.freq}
+              <div class="row">
+                <span class="label">Ends</span>
+                <select bind:value={repeat.ends} aria-label="Ends" disabled={readOnly}>
+                  <option value="never">Never</option>
+                  <option value="on">On a date</option>
+                  <option value="after">After a number of times</option>
+                </select>
+                {#if repeat.ends === 'on'}<input type="date" bind:value={repeat.until} min={startDate} aria-label="Last day" disabled={readOnly} />{/if}
+                {#if repeat.ends === 'after'}<input class="num" type="number" min="1" max="5000" bind:value={repeat.count} aria-label="Times" disabled={readOnly} /> times{/if}
+              </div>
+            {/if}
+            {#if event?.exdates?.length}
+              <p class="hint">Skipped: {event.exdates.map((d) => new Date(d.length > 10 ? d : `${d}T12:00`).toLocaleDateString()).join(', ')}</p>
+            {/if}
+          </div>
+        </details>
+
+        <details class="more" bind:open={open.alarms}>
+          <summary>Reminders <span class="sum">{alarms.length ? alarms.map((a) => before(a.minutes).toLowerCase()).join(', ') : 'none'}</span></summary>
+          <div class="inner">
+            {#each alarms as a, i (i)}
+              <div class="row">
+                <select bind:value={a.kind} aria-label="Kind of reminder" disabled={readOnly}>
+                  <option value="remind">Reminder</option>
+                  <option value="prep">Get ready</option>
+                  <option value="leave">Time to leave</option>
+                </select>
+                <input class="num" type="number" min="0" bind:value={a.minutes} aria-label="Minutes before" disabled={readOnly} />
+                <span class="hint">min {a.kind === 'leave' ? 'before setting off' : 'before'}{a.minutes >= 60 ? ` (${duration(a.minutes)})` : ''}</span>
+                <input class="grow" bind:value={a.note} placeholder="Note (optional)" maxlength="200" disabled={readOnly} />
+                {#if !readOnly}<button type="button" class="ghost x" aria-label="Remove reminder" onclick={() => (alarms = alarms.filter((_, j) => j !== i))}>×</button>{/if}
+              </div>
+            {/each}
+            {#if !readOnly}
+              <div class="row">
+                <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'remind', minutes: 15, note: '' }])}>+ Reminder</button>
+                <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'prep', minutes: 1440, note: '' }])}>+ Get ready</button>
+                <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'leave', minutes: 10, note: '' }])}>+ Time to leave</button>
+              </div>
+              <span class="hint">Reminders are saved in the appointment, so your phone's calendar app and Nextcloud remind you too.</span>
+            {/if}
+          </div>
+        </details>
+
+        <details class="more" bind:open={open.travel}>
+          <summary>Travel time <span class="sum">{travelBefore || travelAfter ? `${duration(travelBefore) || '0'} there, ${duration(travelAfter) || '0'} back` : 'none'}</span></summary>
+          <div class="inner row">
+            <label class="check">To get there <input class="num" type="number" min="0" max="1440" step="5" bind:value={travelBefore} disabled={readOnly} /> min</label>
+            <label class="check">To get back <input class="num" type="number" min="0" max="1440" step="5" bind:value={travelAfter} disabled={readOnly} /> min</label>
+            <span class="hint">Travel time is blocked out before and after in the calendar. A "Time to leave" reminder counts back from when you need to set off.</span>
+          </div>
+        </details>
+
+        <details class="more" bind:open={open.links}>
+          <summary>Links and files <span class="sum">{[url && 'web page', meeting && 'video call', links.length && `${links.length} file${links.length > 1 ? 's' : ''}`].filter(Boolean).join(', ') || 'none'}</span></summary>
+          <div class="inner">
+            <input type="url" bind:value={meeting} placeholder="Video meeting link (Zoom, Meet, Teams, Jitsi…)" aria-label="Video meeting link" disabled={readOnly} />
+            {#if meeting && !readOnly}<a class="small-link" href={meeting} target="_blank" rel="noopener noreferrer">Join ↗</a>{/if}
+            <input type="url" bind:value={url} placeholder="Web page" aria-label="Web page" disabled={readOnly} />
+            {#if links.length}
+              <ul class="guests">
+                {#each links as l, i (l.url + i)}
+                  <li class="guest">
+                    <a class="who" href={l.url} target="_blank" rel="noopener noreferrer">📎 {l.name || l.url}</a>
+                    {#if !readOnly}<button type="button" class="ghost x" aria-label="Remove {l.name}" onclick={() => (links = links.filter((_, j) => j !== i))}>×</button>{/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            {#if !readOnly}
+              <div class="row">
+                <input class="grow" bind:value={linkInput} placeholder="Link to a file or picture (e.g. in Nextcloud Files)" aria-label="Attachment link" onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addLink())} />
+                <button type="button" class="ghost small" onclick={addLink} disabled={!linkInput.trim()}>Attach</button>
+              </div>
+            {/if}
+          </div>
+        </details>
+
+        <details class="more" bind:open={open.look}>
+          <summary>Colour, tags and status <span class="sum">{[STATUS.find(([s]) => s === status)?.[1], priority ? ['', 'low', 'medium', 'high'][priority] + ' priority' : '', isPrivate && 'private', ...categories].filter(Boolean).join(', ')}</span></summary>
+          <div class="inner">
+            <div class="swatches" role="radiogroup" aria-label="Colour">
+              <button type="button" class="sw none" role="radio" aria-checked={!color} aria-label="Calendar's colour" onclick={() => (color = '')} disabled={readOnly}></button>
+              {#each COLORS as [n, hex] (n)}
+                <button type="button" class="sw" role="radio" aria-checked={color === n} aria-label={n} style:background={hex} onclick={() => (color = n)} disabled={readOnly}></button>
+              {/each}
+            </div>
+            <div class="row">
+              <label class="field grow"><span class="label">Status</span>
+                <select bind:value={status} disabled={readOnly}>
+                  {#each STATUS as [v, l] (v)}<option value={v}>{l}</option>{/each}
+                </select>
+              </label>
+              <label class="field grow"><span class="label">Priority</span>
+                <select bind:value={priority} disabled={readOnly}>
+                  <option value={0}>None</option><option value={1}>Low</option><option value={2}>Medium</option><option value={3}>High</option>
+                </select>
+              </label>
+            </div>
+            <div class="field">
+              <span class="label">Categories and tags</span>
+              {#if categories.length}
+                <div class="chips">
+                  {#each categories as c (c)}
+                    <span class="chip on">{c}{#if !readOnly}<button type="button" class="ghost x" aria-label="Remove {c}" onclick={() => (categories = categories.filter((x) => x !== c))}>×</button>{/if}</span>
+                  {/each}
+                </div>
+              {/if}
+              {#if !readOnly}
+                <input bind:value={catInput} onkeydown={catKey} onblur={addCategory} list="known-cats" placeholder="Add a tag, e.g. Work, Health, Family" aria-label="Add a tag" />
+                <datalist id="known-cats">{#each knownCategories as c (c)}<option value={c}></option>{/each}</datalist>
+              {/if}
+            </div>
+            <label class="check"><input type="checkbox" bind:checked={isPrivate} disabled={readOnly} /> Private: people you share this calendar with only see "Busy"</label>
+          </div>
+        </details>
+
+        {#if !guestsLocked || guests.length}
+          <details class="more" bind:open={open.guests}>
+            <summary>Guests <span class="sum">{guests.length ? `${guests.length} invited, ${guests.filter((g) => g.answer === 'yes').length} going` : 'none'}</span></summary>
+            <div class="inner">
+              {#if theirInvite}
+                <span class="hint">Invited by {event?.organizer}. Only they can change who is invited.</span>
+              {/if}
+              {#if guests.length}
+                <ul class="guests">
+                  {#each guests as g (g.email)}
+                    <li class="guest" data-answer={g.answer}>
+                      <span class="who">{g.name || g.email}</span>
+                      {#if !guestsLocked}
+                        <label class="check opt"><input type="checkbox" bind:checked={g.optional} /> optional</label>
+                      {:else if g.optional}<span class="ans">optional</span>{/if}
+                      <span class="ans">{ANSWER[g.answer]}</span>
+                      {#if !guestsLocked}
+                        <button type="button" class="ghost x" aria-label="Don't invite {g.email}" onclick={() => (guests = guests.filter((x) => x.email !== g.email))}>×</button>
+                      {/if}
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if !guestsLocked}
+                <div class="row">
+                  <input class="grow" type="email" multiple bind:value={guestInput} onkeydown={guestKey} list="known-guests" placeholder="Invite by email" aria-label="Invite by email" autocomplete="email" />
+                  <button type="button" class="ghost small" onclick={addGuest} disabled={!guestInput.trim()}>Invite</button>
+                </div>
+                <datalist id="known-guests">
+                  {#each calendar.knownGuests as a (a)}<option value={a}></option>{/each}
+                </datalist>
+                {#if guests.some((g) => !event?.attendees?.some((a) => a.email === g.email))}
+                  <span class="hint">Nextcloud emails each new guest an invitation when you save, and tells them about changes and cancellations.</span>
+                {/if}
+              {/if}
+            </div>
+          </details>
+        {/if}
+
+        <details class="more" bind:open={open.where}>
+          <summary>Calendar, project and time zone <span class="sum">{[calendar.writable.find((c) => c.url === calendarUrl)?.name, store.projects.find((p) => p.id === projectId)?.name, zone !== here && zone].filter(Boolean).join(', ')}</span></summary>
+          <div class="inner">
+            {#if !readOnly && calendar.writable.length > 1}
+              <label class="field">
+                <span class="label">Calendar</span>
+                <select bind:value={calendarUrl}>
+                  {#each calendar.writable as c (c.url)}<option value={c.url}>{c.name}</option>{/each}
+                </select>
+                {#if moving}
+                  <span class="hint">
+                    {event?.recurring
+                      ? scope === 'this'
+                        ? 'Only this repeat moves to the new calendar.'
+                        : 'Every repeat moves to the new calendar.'
+                      : 'The appointment moves to the new calendar when you save.'}
+                  </span>
+                {/if}
+              </label>
+            {/if}
+            <label class="field">
+              <span class="label">Project</span>
+              <select bind:value={projectId} disabled={readOnly}>
+                <option value={null}>None</option>
+                {#each store.listProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+              </select>
+            </label>
+            {#if !allDay}
+              <label class="field">
+                <span class="label">Time zone</span>
+                <select bind:value={zone} disabled={readOnly}>
+                  {#each zones as z (z)}<option value={z}>{z.replaceAll('_', ' ')}{z === here ? ' (yours)' : ''}</option>{/each}
+                </select>
+                {#if zone !== here}<span class="hint">The times above are {zone.replaceAll('_', ' ')} time.</span>{/if}
+              </label>
+            {/if}
+          </div>
+        </details>
+
+        {#if event?.recurring && !readOnly}
+          <fieldset class="field">
+            <legend class="label">This appointment repeats. Change…</legend>
+            <div class="row">
+              <label class="check"><input type="radio" bind:group={scope} value="this" /> only this one</label>
+              <label class="check"><input type="radio" bind:group={scope} value="following" /> this and later ones</label>
+              <label class="check"><input type="radio" bind:group={scope} value="all" /> all repeats</label>
+            </div>
+          </fieldset>
+        {/if}
       {/if}
 
       {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -345,8 +808,17 @@
       <div class="actions">
         {#if event && !readOnly}
           <button type="button" class="danger ghost" onclick={remove} disabled={saving}>
-            {confirmDelete ? (event.recurring && scope === 'all' ? 'Delete every repeat?' : 'Really delete?') : 'Delete'}
+            {confirmDelete
+              ? event.recurring && scope === 'all'
+                ? 'Delete every repeat?'
+                : event.recurring && scope === 'following'
+                  ? 'Delete this and later?'
+                  : 'Really delete?'
+              : 'Delete'}
           </button>
+        {/if}
+        {#if event && calendar.writable.length}
+          <button type="button" class="ghost" onclick={duplicate} disabled={saving}>Duplicate</button>
         {/if}
         <span class="spacer"></span>
         <button type="button" class="ghost" onclick={close}>{readOnly ? 'Close' : 'Cancel'}</button>
@@ -526,5 +998,157 @@
   }
   .spacer {
     flex: 1;
+  }
+  .title-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .title-row .title {
+    flex: 1;
+    min-width: 0;
+  }
+  .icon-pick {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    border: 1px dashed var(--border-strong);
+    border-radius: 10px;
+    font-size: 20px;
+    color: var(--muted);
+  }
+  .icon-pick select {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .between {
+    justify-content: space-between;
+  }
+  .len {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 500;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 10px;
+    font-size: 13px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+  }
+  .chip[aria-pressed='true'],
+  .chip.on {
+    background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .chip .x {
+    padding: 0 2px 0 4px;
+  }
+  .num {
+    width: 72px;
+  }
+  .small-link {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  details.more {
+    border-top: 1px dashed var(--border);
+    padding-top: 8px;
+  }
+  details.more summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    list-style: none;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  details.more summary::before {
+    content: '▸';
+    color: var(--muted);
+    transition: transform 0.15s ease;
+  }
+  details.more[open] summary::before {
+    transform: rotate(90deg);
+  }
+  details.more summary::-webkit-details-marker {
+    display: none;
+  }
+  .sum {
+    flex: 1;
+    min-width: 0;
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .inner {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px 0 4px 18px;
+  }
+  .inner.row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .inner .row > select,
+  .inner .row > input:not(.grow),
+  .inner .check > input.num {
+    width: auto;
+    flex: 0 1 auto;
+  }
+  .inner .num {
+    width: 80px;
+  }
+  .swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .sw {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  }
+  .sw.none {
+    background: linear-gradient(135deg, transparent 45%, var(--muted) 45% 55%, transparent 55%);
+    border-color: var(--border);
+  }
+  .sw[aria-checked='true'] {
+    border-color: var(--text);
+    box-shadow:
+      inset 0 0 0 2px var(--surface),
+      0 0 0 1px var(--text);
+  }
+  .opt {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  dialog {
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
   }
 </style>

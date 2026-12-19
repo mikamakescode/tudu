@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { calendar, dayOf } from './calendar.svelte'
+  import { calendar, colorOf, dayOf } from './calendar.svelte'
   import { store } from './store.svelte'
   import { today, weekdayName, parse } from './dates'
   import type { CalEvent } from './types'
@@ -94,14 +94,16 @@
                   type="button"
                   class="chip"
                   class:allday={e.all_day}
-                  style:--cal={e.color}
+                  style:--cal={colorOf(e)}
+                  class:cancelled={e.status === 'cancelled'}
+                  class:tentative={e.status === 'tentative'}
                   title={e.title}
                   onclick={(ev) => {
                     ev.stopPropagation()
                     calendar.editing = { event: e }
                   }}
                 >
-                  {#if time(e, d)}<span class="t">{time(e, d)}</span>{/if}{e.title}
+                  {#if time(e, d)}<span class="t">{time(e, d)}</span>{/if}{#if e.icon}{e.icon} {/if}{e.title}
                 </button>
               </li>
             {/each}
@@ -114,7 +116,7 @@
           </ul>
           {#if total}
             <span class="dots" aria-hidden="true">
-              {#each list.slice(0, 4) as e (e.id)}<i style:background={e.color}></i>{/each}
+              {#each list.slice(0, 4) as e (e.id)}<i style:background={colorOf(e)}></i>{/each}
               {#each tasks.slice(0, Math.max(0, 4 - list.length)) as x (x.id)}<i class="t-dot" class:done={x.done}></i>{/each}
             </span>
           {/if}
@@ -353,5 +355,12 @@
     .dots .t-dot.done {
       background: var(--muted);
     }
+  }
+  .chip.cancelled {
+    text-decoration: line-through;
+    opacity: 0.6;
+  }
+  .chip.tentative {
+    border-left-style: dashed;
   }
 </style>

@@ -184,9 +184,9 @@ export const api = {
   events: (start: string, end: string) =>
     request<CalEvent[]>('GET', `/calendar/events?start=${start}&end=${end}`),
   createEvent: (e: CalEventInput & { calendar_url: string }) => request<void>('POST', '/calendar/events', e),
-  updateEvent: (e: CalEventInput & { href: string; etag: string; occurrence: string | null; only_this: boolean; calendar_url?: string | null }) =>
+  updateEvent: (e: CalEventInput & { href: string; etag: string; occurrence: string | null; only_this: boolean; following?: boolean; calendar_url?: string | null }) =>
     request<void>('POST', '/calendar/events/update', e),
-  deleteEvent: (e: { href: string; etag: string; occurrence: string | null; only_this: boolean }) =>
+  deleteEvent: (e: { href: string; etag: string; occurrence: string | null; only_this: boolean; following?: boolean }) =>
     request<void>('POST', '/calendar/events/delete', e),
   calendarPeople: () => request<{ id: number; username: string }[]>('GET', '/calendar/people'),
   calendarShares: () => request<CalendarShare[]>('GET', '/calendar/shares'),

@@ -102,6 +102,8 @@ export interface Guest {
   name: string
   /** Their answer to the invitation. */
   answer: 'yes' | 'no' | 'maybe' | 'waiting'
+  /** An optional guest (the rest are required). */
+  optional?: boolean
 }
 
 export interface Account {
@@ -155,6 +157,45 @@ export interface CalEvent {
   /** Who sent the invitation (empty when nobody is invited). */
   organizer?: string
   attendees?: Guest[]
+  status?: EventStatus
+  /** 0 none, 1 low, 2 medium, 3 high (like tasks). */
+  priority?: number
+  /** Others the calendar is shared with only see "Busy". */
+  private?: boolean
+  /** The appointment's own colour (a CSS name), and its hex value; empty uses the calendar's. */
+  color_name?: string
+  event_color?: string
+  categories?: string[]
+  url?: string
+  meeting?: string
+  icon?: string
+  travel_before?: number
+  travel_after?: number
+  project_id?: number | null
+  attachments?: EventLink[]
+  alarms?: EventAlarm[]
+  /** The repeat rule (RRULE without the "RRULE:"), empty when it doesn't repeat. */
+  rrule?: string
+  /** Repeats that were skipped. */
+  exdates?: string[]
+  /** The appointment's own time zone (empty for all-day ones). */
+  tz?: string
+  /** The series this one was split from ("this and following"). */
+  related?: string
+}
+
+export type EventStatus = 'confirmed' | 'tentative' | 'cancelled' | 'done'
+
+export interface EventAlarm {
+  /** remind: a plain reminder; prep: time to get ready; leave: time to set off (before the travel time). */
+  kind: 'remind' | 'prep' | 'leave'
+  minutes: number
+  note?: string
+}
+
+export interface EventLink {
+  url: string
+  name: string
 }
 
 export interface CalEventInput {
@@ -167,7 +208,25 @@ export interface CalEventInput {
   timezone?: string
   /** Email addresses to invite. Left out keeps the guest list as it is. */
   attendees?: string[]
+  optional_guests?: string[]
+  rrule?: string
+  alarms?: EventAlarm[]
+  status?: EventStatus
+  priority?: number
+  private?: boolean
+  color?: string
+  categories?: string[]
+  url?: string
+  meeting?: string
+  icon?: string
+  travel_before?: number
+  travel_after?: number
+  project_id?: number
+  attachments?: EventLink[]
 }
+
+/** Which repeats a change is for. */
+export type RepeatScope = 'this' | 'following' | 'all'
 
 export interface ApiKey {
   id: string

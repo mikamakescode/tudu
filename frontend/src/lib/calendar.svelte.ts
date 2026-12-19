@@ -1,6 +1,6 @@
 import { api, AuthError } from './api'
 import { addDays } from './dates'
-import type { CalEvent, CalEventInput, CalendarInfo } from './types'
+import type { CalEvent, CalEventInput, CalendarInfo, RepeatScope } from './types'
 
 const SHOW_KEY = 'tudu-show-appointments'
 const HIDDEN_KEY = 'tudu-hidden-calendars'
@@ -70,7 +70,23 @@ function span(e: CalEvent): [string, string] {
 }
 
 /** What the appointment editor has open: an existing appointment, or something new on a day (an appointment or a task). */
-export type Editing = { event: CalEvent } | { day: string; kind?: 'event' | 'task' } | null
+export type Editing =
+  | { event: CalEvent }
+  | { copy: CalEvent }
+  | { day: string; kind?: 'event' | 'task'; time?: string; minutes?: number; title?: string; project_id?: number }
+  | null
+
+function scopeOf(e: CalEvent, scope: RepeatScope) {
+  return {
+    only_this: e.recurring && scope === 'this',
+    following: e.recurring && scope === 'following',
+  }
+}
+
+/** The colour to draw an appointment in: its own, or its calendar's. */
+export function colorOf(e: CalEvent): string {
+  return e.event_color || e.color
+}
 
 class CalendarStore {
   configured = $state(false)
@@ -210,16 +226,18 @@ class CalendarStore {
     return this.after(() => api.createEvent({ ...input, calendar_url }))
   }
 
-  update(e: CalEvent, input: CalEventInput, onlyThis: boolean, calendarUrl?: string) {
+  /** Change an appointment. For a repeating one, scope says which repeats. */
+  update(e: CalEvent, input: CalEventInput, scope: RepeatScope = 'all', calendarUrl?: string) {
     const calendar_url = calendarUrl && calendarUrl !== e.calendar_url ? calendarUrl : null
+    const s = scopeOf(e, scope)
     return this.after(() =>
-      api.updateEvent({ ...input, href: e.href, etag: e.etag, occurrence: e.occurrence, only_this: onlyThis, calendar_url }),
+      api.updateEvent({ ...input, href: e.href, etag: e.etag, occurrence: e.occurrence, ...s, calendar_url }),
     )
   }
 
-  remove(e: CalEvent, onlyThis: boolean) {
+  remove(e: CalEvent, scope: RepeatScope = 'all') {
     return this.after(() =>
-      api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, only_this: onlyThis }),
+      api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, scope) }),
     )
   }
 }
