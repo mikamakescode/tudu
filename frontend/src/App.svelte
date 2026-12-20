@@ -26,6 +26,7 @@
   import Prepare from './views/Prepare.svelte'
   import Goals from './views/Goals.svelte'
   import GoalView from './views/Goal.svelte'
+  import Journal from './views/Journal.svelte'
   import ProjectMark from './lib/ProjectMark.svelte'
   import { goals } from './lib/goals.svelte'
 
@@ -89,6 +90,7 @@
     { key: 'projects', href: '#/projects', label: 'Projects' },
     { key: 'plants', href: '#/plants', label: 'Plants' },
     { key: 'goals', href: '#/goals', label: 'Goals' },
+    { key: 'journal', href: '#/journal', label: 'Journal' },
     { key: 'prepare', href: '#/prepare', label: 'SHTF' },
   ] as const
 
@@ -186,6 +188,8 @@
         <Goals />
       {:else if router.route.name === 'goal'}
         {#key router.route.id}<GoalView id={router.route.id} />{/key}
+      {:else if router.route.name === 'journal'}
+        <Journal day={router.route.date} />
       {:else if router.route.name === 'settings'}
         <Settings />
       {:else if router.route.name === 'project'}
@@ -410,8 +414,8 @@
       gap: 3px;
       font-size: 10px;
       line-height: 1.1;
-      padding: 4px 2px 2px;
-      min-width: 44px;
+      padding: 4px 1px 2px;
+      min-width: 0;
       flex: 1 1 0;
       max-width: 72px;
       position: relative;
@@ -421,14 +425,15 @@
       background: none;
       color: var(--side-text);
     }
+    /* Nine pictures share the bar: they shrink a little on narrow phones. */
     .pic {
-      width: 36px;
-      height: 39px;
+      width: min(36px, 9vw);
+      height: min(39px, 9.75vw);
     }
     .side a.tab.active .pic {
       transform: translateY(-2px) scale(1.06);
     }
-    /* Seven pictures say enough on a phone; only the open tab spells out its name. */
+    /* The pictures say enough on a phone; only the open tab spells out its name. */
     .side a.tab:not(.active) .label {
       position: absolute;
       width: 1px;

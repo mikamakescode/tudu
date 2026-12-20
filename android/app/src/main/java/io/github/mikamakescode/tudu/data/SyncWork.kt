@@ -21,7 +21,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // New appointments made elsewhere get their reminders set too.
         Tudu.calendar.refresh()
         return when (val r = Tudu.store.sync()) {
-            Store.Result.Done -> Result.success()
+            Store.Result.Done -> {
+                runCatching { Journal.flush(Tudu.api) }
+                if (Journal.unsent.value.isEmpty()) Result.success() else Result.retry()
+            }
             Store.Result.Offline -> Result.retry()
             Store.Result.LoggedOut -> Result.success()
             is Store.Result.Later -> {
