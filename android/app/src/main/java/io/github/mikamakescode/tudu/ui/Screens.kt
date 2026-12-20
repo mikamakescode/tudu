@@ -506,7 +506,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
             Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (project.icon.isNotEmpty()) {
-                        Text(project.icon, style = Type.title.copy(fontSize = Type.title.fontSize * 0.75f), modifier = Modifier.clickable(onClick = onEdit).padding(end = 10.dp))
+                        EmojiIcon(project.icon, Type.title.fontSize * 0.75f, Modifier.clickable(onClick = onEdit).padding(end = 10.dp), Type.title)
                     }
                     Highlighted(project.name, Type.title.copy(fontSize = Type.title.fontSize * 0.85f))
                 }

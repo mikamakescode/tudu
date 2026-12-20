@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Emoji from './Emoji.svelte'
   /** Project deadlines and milestones falling on a day, as small flags. */
   import { store } from './store.svelte'
   import { today } from './dates'
@@ -24,7 +25,7 @@
     {#each goalsDue as g (g.id)}
       <li>
         <a class="flag" class:late style:--p={g.color || 'var(--prio-2)'} href="#/goals/{g.id}" title="Goal: {g.title}">
-          <span aria-hidden="true">{g.icon || '🏆'}</span>{#if !compact} Goal:{/if} {g.title}
+          <span aria-hidden="true"><Emoji icon={g.icon || '🏆'} /></span>{#if !compact} Goal:{/if} {g.title}
         </a>
       </li>
     {/each}

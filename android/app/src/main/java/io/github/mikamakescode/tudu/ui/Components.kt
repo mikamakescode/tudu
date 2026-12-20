@@ -120,7 +120,7 @@ private fun Meta(icon: ImageVector?, text: String, color: Color = LocalPaper.cur
 /** A project's emoji, or its coloured dot when it has none. */
 @Composable
 fun ProjectMark(project: Project, size: androidx.compose.ui.unit.Dp = 14.dp) {
-    if (project.icon.isNotEmpty()) Text(project.icon, style = Type.body.copy(fontSize = (size.value * 1.45f).sp, lineHeight = (size.value * 1.7f).sp))
+    if (project.icon.isNotEmpty()) EmojiIcon(project.icon, (size.value * 1.45f).sp, style = Type.body.copy(lineHeight = (size.value * 1.7f).sp))
     else Box(Modifier.size(size).clip(CircleShape).background(parseColor(project.color)))
 }
 
@@ -183,7 +183,12 @@ fun TaskRow(
                 }
                 if (showProject && task.goal_id != null) {
                     io.github.mikamakescode.tudu.data.Goals.list.value.find { it.id == task.goal_id }?.let { g ->
-                        add { Text("${g.icon.ifEmpty { "🏆" }} ${g.title}", style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        add {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                EmojiIcon(g.icon.ifEmpty { "🏆" }, Type.small.fontSize, style = Type.small)
+                                Text(" ${g.title}", style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
             }

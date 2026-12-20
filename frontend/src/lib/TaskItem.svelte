@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Emoji from './Emoji.svelte'
   import type { Task } from './types'
   import { store, spentSeconds } from './store.svelte'
   import { relativeLabel, today, timeLabel, durationLabel } from './dates'
@@ -114,7 +115,7 @@
           <span class="chip"><ProjectMark icon={project.icon} color={project.color} size={8} />{project.name}</span>
         {/if}
         {#if showProject && goal}
-          <a class="chip goal" href="#/goals/{goal.id}" title="A step towards this goal" onclick={(e) => e.stopPropagation()}>{goal.icon || '🏆'} {goal.title}</a>
+          <a class="chip goal" href="#/goals/{goal.id}" title="A step towards this goal" onclick={(e) => e.stopPropagation()}><Emoji icon={goal.icon || '🏆'} /> {goal.title}</a>
         {/if}
         {#each labels as l (l!.id)}
           <span class="tag" style:--tag={l!.color}>#{l!.name}</span>

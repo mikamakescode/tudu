@@ -66,6 +66,12 @@ object EmojiData {
     }
 
     private fun read(context: Context): List<EmojiGroup> {
+        val mine = MyEmoji.list(context).map { Emoji("my:" + it.id, it.name, "my own") }
+        val own = if (mine.isEmpty()) emptyList() else listOf(EmojiGroup("My emoji", mine.first().char, mine))
+        return own + readStandard(context)
+    }
+
+    private fun readStandard(context: Context): List<EmojiGroup> {
         val text = context.assets.open("emoji.json").bufferedReader().use { it.readText() }
         val paint = Paint()
         val groups = json.parseToJsonElement(text).jsonObject["groups"]!!.jsonArray
@@ -139,7 +145,7 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
                                 .clickable { scope.launch { grid.scrollToItem(starts[i]) } }
                                 .semantics { contentDescription = g.name },
                             contentAlignment = Alignment.Center,
-                        ) { Text(g.icon, fontSize = 20.sp) }
+                        ) { EmojiIcon(g.icon, 20.sp) }
                     }
                 }
             }
@@ -151,7 +157,7 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
                             .clickable { onPick(e.char) }
                             .semantics { contentDescription = e.name },
                         contentAlignment = Alignment.Center,
-                    ) { Text(e.char, fontSize = 26.sp) }
+                    ) { EmojiIcon(e.char, 26.sp) }
                 }
                 if (found != null) {
                     if (found.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
