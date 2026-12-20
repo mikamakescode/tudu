@@ -168,7 +168,7 @@ private fun GoalCard(g: Goal, data: Snapshot, onClick: () -> Unit) {
             .clickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(g.icon.ifEmpty { "🏆" }, fontSize = 32.sp)
+        EmojiIcon(g.icon.ifEmpty { "🏆" }, 32.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(g.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
@@ -342,7 +342,7 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
         item("head") {
             Column(Modifier.padding(top = 14.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(g.icon.ifEmpty { "🏆" }, fontSize = 34.sp, modifier = Modifier.clickable { picking = true }.padding(end = 10.dp))
+                    EmojiIcon(g.icon.ifEmpty { "🏆" }, 34.sp, Modifier.clickable { picking = true }.padding(end = 10.dp))
                     Highlighted(g.title, Type.title.copy(fontSize = Type.title.fontSize * 0.75f, lineHeight = Type.title.lineHeight * 0.8f))
                 }
                 if (g.why.isNotBlank()) Text(g.why, style = Type.body, color = paper.text, modifier = Modifier.padding(top = 8.dp))

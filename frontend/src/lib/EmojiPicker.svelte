@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { MY_EMOJI } from './myEmoji'
   type Emoji = [string, string, string, number]
   interface Group {
     name: string
@@ -35,12 +36,20 @@
   }
 
   function load(): Promise<Group[]> {
-    cached ??= import('./emoji.json').then((m) => supported((m.default as unknown as { groups: Group[] }).groups))
+    cached ??= import('./emoji.json').then((m) => {
+      const groups = supported((m.default as unknown as { groups: Group[] }).groups)
+      if (!MY_EMOJI.length) return groups
+      // Your own painted emoji come first.
+      const mine: Group = { name: 'My emoji', icon: `my:${MY_EMOJI[0].id}`, emoji: MY_EMOJI.map((e) => [`my:${e.id}`, e.name, 'my own', 0]) }
+      return [mine, ...groups]
+    })
     return cached
   }
 </script>
 
 <script lang="ts">
+  import EmojiIcon from './Emoji.svelte'
+
   let {
     open = $bindable(false),
     value = '',
@@ -110,7 +119,7 @@
   {#if !found}
     <nav class="tabs" aria-label="Emoji groups">
       {#each groups as g, i (g.name)}
-        <button type="button" class:on={tab === i} title={g.name} aria-label={g.name} onclick={() => jump(i)}>{g.icon}</button>
+        <button type="button" class:on={tab === i} title={g.name} aria-label={g.name} onclick={() => jump(i)}><EmojiIcon icon={g.icon} /></button>
       {/each}
     </nav>
   {/if}
@@ -123,7 +132,7 @@
       {#if found.length}
         <div class="grid">
           {#each found as e (e[0])}
-            <button type="button" class:sel={e[0] === value} title={e[1]} aria-label={e[1]} onclick={() => pick(e[0])}>{e[0]}</button>
+            <button type="button" class:sel={e[0] === value} title={e[1]} aria-label={e[1]} onclick={() => pick(e[0])}><EmojiIcon icon={e[0]} /></button>
           {/each}
         </div>
       {:else}
@@ -134,7 +143,7 @@
         <h3 id="emoji-group-{i}">{g.name}</h3>
         <div class="grid">
           {#each g.emoji as e (e[0])}
-            <button type="button" class:sel={e[0] === value} title={e[1]} aria-label={e[1]} onclick={() => pick(e[0])}>{e[0]}</button>
+            <button type="button" class:sel={e[0] === value} title={e[1]} aria-label={e[1]} onclick={() => pick(e[0])}><EmojiIcon icon={e[0]} /></button>
           {/each}
         </div>
       {/each}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { iconText } from '../lib/myEmoji'
+  import Emoji from '../lib/Emoji.svelte'
   import { api } from '../lib/api'
   import { goals, progressOf, stepsOf, fmt } from '../lib/goals.svelte'
   import { store } from '../lib/store.svelte'
@@ -103,7 +105,7 @@
       </form>
     {:else}
       <h1 class="title">
-        <button class="icon-btn" onclick={() => (picking = true)} aria-label="Change icon" title="Change icon">{goal.icon || '🏆'}</button>
+        <button class="icon-btn" onclick={() => (picking = true)} aria-label="Change icon" title="Change icon"><Emoji icon={goal.icon || '🏆'} /></button>
         <span>{goal.title}</span>
       </h1>
       {#if goal.why}<p class="why">{goal.why}</p>{/if}
@@ -186,7 +188,7 @@
       <label class="field">Count a project's tasks
         <select value={goal.project_id == null ? '' : String(goal.project_id)} onchange={(e) => goals.update(goal.id, { project_id: e.currentTarget.value ? Number(e.currentTarget.value) : null })}>
           <option value="">— none —</option>
-          {#each store.listProjects as p (p.id)}<option value={String(p.id)}>{p.icon ? `${p.icon} ` : ''}{p.name}</option>{/each}
+          {#each store.listProjects as p (p.id)}<option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{p.name}</option>{/each}
         </select>
       </label>
     {/if}

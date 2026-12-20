@@ -48,7 +48,7 @@ class GoalShotTest {
         Task(7, "Water seedlings", project_id = 10, due_date = today.toString()),
     )
     private val goals = listOf(
-        Goal(1, "Run a half marathon", icon = "🏃", why = "Feel strong again, and do the Copenhagen race.", target_date = today.plusDays(134).toString()),
+        Goal(1, "Run a half marathon", icon = "my:racehorse", why = "Feel strong again, and do the Copenhagen race.", target_date = today.plusDays(134).toString()),
         Goal(2, "Read 24 books", icon = "📚", kind = "number", target = 24.0, unit = "books", amount = 17.0, target_date = today.plusDays(12).toString()),
         Goal(3, "Learn to make sourdough", icon = "🍞"),
         Goal(4, "Pay off the car", icon = "🚗", status = "achieved", achieved_on = today.toString()),
@@ -62,7 +62,7 @@ class GoalShotTest {
             Snapshot(
                 tasks = tasks,
                 projects = listOf(
-                    Project(10, "Garden", "#2e9e6a", icon = "🌻"),
+                    Project(10, "Garden", "#2e9e6a", icon = "my:house_with_garden"),
                     Project(11, "House move", "#8e5cc4", icon = "📦"),
                     Project(12, "Work", "#b0553a"),
                 ),
@@ -107,10 +107,12 @@ class GoalShotTest {
     @Test fun emojiGroups() {
         val groups = EmojiData.load(ApplicationProvider.getApplicationContext())
         assertEquals(
-            listOf("Smileys & Emotion", "People & Body", "Animals & Nature", "Food & Drink", "Activities", "Travel & Places", "Objects", "Symbols", "Flags"),
+            listOf("My emoji", "Smileys & Emotion", "People & Body", "Animals & Nature", "Food & Drink", "Activities", "Travel & Places", "Objects", "Symbols", "Flags"),
             groups.map { it.name },
         )
         // The test machine's font decides how many can be drawn; the file has them all.
-        assertTrue(groups.sumOf { it.emoji.size } <= 1923)
+        assertTrue(groups.drop(1).sumOf { it.emoji.size } <= 1923)
+        // Own emoji are pictures, always shown, and stored as "my:<id>".
+        assertTrue(groups[0].emoji.isNotEmpty() && groups[0].emoji.all { it.char.startsWith("my:") })
     }
 }

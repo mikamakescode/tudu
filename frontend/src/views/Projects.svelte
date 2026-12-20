@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Emoji from '../lib/Emoji.svelte'
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
   import { COLORS } from '../lib/colors'
@@ -30,7 +31,7 @@
 
 <form class="new" onsubmit={create}>
   <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an emoji" title="Choose an emoji">
-    {#if icon}{icon}{:else}<span class="plus" aria-hidden="true">☺︎</span>{/if}
+    {#if icon}<Emoji {icon} />{:else}<span class="plus" aria-hidden="true">☺︎</span>{/if}
   </button>
   <input bind:value={name} placeholder="New project name" aria-label="New project name" maxlength="200" />
   <div class="swatches" role="radiogroup" aria-label="Color">

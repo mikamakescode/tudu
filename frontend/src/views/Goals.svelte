@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { iconText } from '../lib/myEmoji'
+  import Emoji from '../lib/Emoji.svelte'
   import { goals, progressOf } from '../lib/goals.svelte'
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
@@ -81,7 +83,7 @@
 {:else}
   <form class="new card" onsubmit={create}>
     <div class="title-row">
-      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon" title="Choose an icon">{icon || '🏆'}</button>
+      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon" title="Choose an icon"><Emoji icon={icon || '🏆'} /></button>
       <!-- svelte-ignore a11y_autofocus -->
       <input bind:value={title} placeholder="What do you want to achieve?" aria-label="Goal" maxlength="200" required autofocus />
     </div>
@@ -118,7 +120,7 @@
             <span class="label">Also count a project's tasks</span>
             <select bind:value={projectId}>
               <option value="">— none —</option>
-              {#each store.listProjects as p (p.id)}<option value={String(p.id)}>{p.icon ? `${p.icon} ` : ''}{p.name}</option>{/each}
+              {#each store.listProjects as p (p.id)}<option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{p.name}</option>{/each}
             </select>
           </label>
         {/if}
@@ -140,7 +142,7 @@
   {@const p = progressOf(g)}
   <li>
     <a class="goal card" class:won={g.status === 'achieved'} href="#/goals/{g.id}">
-      <span class="big" aria-hidden="true">{g.icon || '🏆'}</span>
+      <span class="big" aria-hidden="true"><Emoji icon={g.icon || '🏆'} /></span>
       <span class="body">
         <span class="name">{g.title}</span>
         <span class="bar" aria-hidden="true"><span style:width="{Math.round(p.value * 100)}%"></span></span>
