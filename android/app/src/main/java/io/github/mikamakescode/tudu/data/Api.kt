@@ -128,6 +128,46 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun createLabel(name: String): Label =
         json.decodeFromString(call("POST", "/labels", buildJsonObject { put("name", name) }))
 
+    // ---------- Chat ----------
+
+    suspend fun chatPeople(): List<ChatPerson> = json.decodeFromString(call("GET", "/chat/people"))
+    suspend fun chatRooms(): List<ChatRoom> = json.decodeFromString(call("GET", "/chat/rooms"))
+
+    private fun roomBody(name: String, icon: String, everyone: Boolean, members: List<Long>?) = buildJsonObject {
+        put("name", name)
+        put("icon", icon)
+        put("everyone", everyone)
+        if (!everyone && members != null) put("member_ids", kotlinx.serialization.json.JsonArray(members.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+    }
+
+    suspend fun createChatRoom(name: String, icon: String, everyone: Boolean, members: List<Long>): ChatRoom =
+        json.decodeFromString(call("POST", "/chat/rooms", roomBody(name, icon, everyone, members)))
+    suspend fun updateChatRoom(id: Long, name: String, icon: String, everyone: Boolean, members: List<Long>): ChatRoom =
+        json.decodeFromString(call("PATCH", "/chat/rooms/$id", roomBody(name, icon, everyone, members)))
+    suspend fun deleteChatRoom(id: Long) {
+        call("DELETE", "/chat/rooms/$id")
+    }
+    suspend fun leaveChatRoom(id: Long) {
+        call("POST", "/chat/rooms/$id/leave")
+    }
+    suspend fun chatRead(id: Long, lastReadId: Long? = null, muted: Boolean? = null): ChatRoom =
+        json.decodeFromString(call("POST", "/chat/rooms/$id/read", buildJsonObject {
+            lastReadId?.let { put("last_read_id", it) }
+            muted?.let { put("muted", it) }
+        }))
+    suspend fun chatMessages(id: Long, after: Long? = null, before: Long? = null): List<ChatMessage> {
+        val q = listOfNotNull(after?.let { "after=$it" }, before?.let { "before=$it" }).joinToString("&")
+        return json.decodeFromString(call("GET", "/chat/rooms/$id/messages" + if (q.isEmpty()) "" else "?$q"))
+    }
+    suspend fun chatChanges(id: Long, since: String): List<ChatMessage> =
+        json.decodeFromString(call("GET", "/chat/rooms/$id/changes?since=" + java.net.URLEncoder.encode(since, "UTF-8")))
+    suspend fun sendChat(id: Long, body: String): ChatMessage =
+        json.decodeFromString(call("POST", "/chat/rooms/$id/messages", buildJsonObject { put("body", body) }))
+    suspend fun editChat(id: Long, mid: Long, body: String): ChatMessage =
+        json.decodeFromString(call("PATCH", "/chat/rooms/$id/messages/$mid", buildJsonObject { put("body", body) }))
+    suspend fun deleteChat(id: Long, mid: Long): ChatMessage =
+        json.decodeFromString(call("DELETE", "/chat/rooms/$id/messages/$mid"))
+
     // ---------- Goals ----------
 
     suspend fun goals(): List<Goal> = json.decodeFromString(call("GET", "/goals"))

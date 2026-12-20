@@ -1,0 +1,857 @@
+<script lang="ts">
+  import { onDestroy, tick, untrack } from 'svelte'
+  import { chat } from '../lib/chat.svelte'
+  import { go } from '../lib/router.svelte'
+  import { shortDate, today, iso, addDays } from '../lib/dates'
+  import Emoji from '../lib/Emoji.svelte'
+  import EmojiPicker from '../lib/EmojiPicker.svelte'
+  import type { ChatMessage, ChatRoom } from '../lib/types'
+
+  let { id }: { id?: number } = $props()
+
+  // ---------- Rooms ----------
+
+  $effect(() => {
+    if (!chat.loaded) chat.refresh()
+  })
+
+  const room = $derived(chat.byId(id))
+
+  $effect(() => {
+    const want = id
+    untrack(() => {
+      if (want != null) chat.open(want).then(() => scrollDown(true))
+      else chat.close()
+    })
+  })
+  onDestroy(() => chat.close())
+
+  // On a wide screen, open the first room straight away.
+  $effect(() => {
+    if (id == null && chat.loaded && chat.rooms.length && window.matchMedia('(min-width: 721px)').matches) {
+      go(`/chat/${chat.rooms[0].id}`)
+    }
+  })
+
+  function preview(r: ChatRoom): string {
+    const m = r.last_message
+    if (!m) return r.everyone ? 'Everyone here' : r.members.map((p) => p.username).join(', ')
+    const text = m.deleted ? 'Message deleted' : m.body.replace(/\s+/g, ' ')
+    return `${m.mine ? 'You' : m.author}: ${text}`
+  }
+
+  // ---------- Room form (new or change) ----------
+
+  let form = $state<null | { editing: number | null; name: string; icon: string; everyone: boolean; members: number[] }>(null)
+  let pickingIcon = $state(false)
+
+  async function newRoom() {
+    if (!chat.people.length) await chat.loadPeople()
+    form = { editing: null, name: '', icon: '', everyone: false, members: [] }
+  }
+
+  async function editRoom(r: ChatRoom) {
+    menu = false
+    if (!chat.people.length) await chat.loadPeople()
+    form = { editing: r.id, name: r.name, icon: r.icon, everyone: r.everyone, members: r.members.map((p) => p.id) }
+  }
+
+  async function saveRoom(e: SubmitEvent) {
+    e.preventDefault()
+    if (!form || !form.name.trim()) return
+    const input = { name: form.name.trim(), icon: form.icon, everyone: form.everyone, ...(form.everyone ? {} : { member_ids: form.members }) }
+    const r = form.editing ? await chat.update(form.editing, input) : await chat.create(input)
+    if (r) {
+      form = null
+      go(`/chat/${r.id}`)
+    }
+  }
+
+  function toggleMember(pid: number) {
+    if (!form) return
+    form.members = form.members.includes(pid) ? form.members.filter((x) => x !== pid) : [...form.members, pid]
+  }
+
+  // ---------- Room menu ----------
+
+  let menu = $state(false)
+
+  async function leaveOrDelete(r: ChatRoom, del: boolean) {
+    menu = false
+    const ok = del ? confirmDelete === r.id : true
+    if (del && !ok) {
+      confirmDelete = r.id
+      menu = true
+      return
+    }
+    if (await (del ? chat.remove(r.id) : chat.leave(r.id))) {
+      confirmDelete = null
+      go('/chat')
+    }
+  }
+  let confirmDelete = $state<number | null>(null)
+
+  // ---------- Messages ----------
+
+  let scroller = $state<HTMLElement | null>(null)
+  let input = $state<HTMLTextAreaElement | null>(null)
+  let text = $state('')
+  let sending = $state(false)
+  let editing = $state<number | null>(null)
+  let editText = $state('')
+  let pickingEmoji = $state(false)
+
+  function nearBottom() {
+    return !scroller || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120
+  }
+
+  async function scrollDown(force = false) {
+    if (!force && !nearBottom()) return
+    await tick()
+    scroller?.scrollTo({ top: scroller.scrollHeight })
+  }
+
+  // Follow new messages when already at the bottom.
+  let lastSeen = 0
+  $effect(() => {
+    const last = chat.messages.at(-1)?.id ?? 0
+    if (last !== lastSeen) {
+      const mine = chat.messages.at(-1)?.mine
+      lastSeen = last
+      untrack(() => scrollDown(!!mine))
+    }
+  })
+
+  async function send(e?: Event) {
+    e?.preventDefault()
+    const body = text.trim()
+    if (!body || sending) return
+    sending = true
+    if (await chat.send(body)) text = ''
+    sending = false
+    input?.focus()
+    scrollDown(true)
+  }
+
+  function onKey(e: KeyboardEvent) {
+    // Enter sends; Shift+Enter makes a new line. On phones, Enter is a new line and the button sends.
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(hover: hover)').matches) send(e)
+  }
+
+  function insertEmoji(emoji: string) {
+    // Own painted emoji can't go inside text yet: only ordinary ones.
+    if (emoji.startsWith('my:')) return
+    const el = input
+    const at = el?.selectionStart ?? text.length
+    const end = el?.selectionEnd ?? at
+    text = text.slice(0, at) + emoji + text.slice(end)
+    tick().then(() => {
+      el?.focus()
+      el?.setSelectionRange(at + emoji.length, at + emoji.length)
+    })
+  }
+
+  function startEdit(m: ChatMessage) {
+    editing = m.id
+    editText = m.body
+  }
+
+  async function saveEdit(e: Event) {
+    e.preventDefault()
+    if (editing == null) return
+    if (editText.trim()) await chat.edit(editing, editText.trim())
+    editing = null
+  }
+
+  async function onScroll() {
+    if (scroller && scroller.scrollTop < 60 && chat.hasOlder && !chat.loadingOlder) {
+      const before = scroller.scrollHeight
+      await chat.older()
+      await tick()
+      scroller.scrollTop += scroller.scrollHeight - before
+    }
+  }
+
+  // ---------- Formatting ----------
+
+  const t = today()
+  const yesterday = addDays(t, -1)
+  const dayOf = (utc: string) => iso(new Date(utc))
+  function dayLabel(d: string) {
+    if (d === t) return 'Today'
+    if (d === yesterday) return 'Yesterday'
+    return shortDate(d)
+  }
+  const timeOf = (utc: string) => new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+  function stamp(utc: string) {
+    const d = dayOf(utc)
+    return d === t ? timeOf(utc) : d === yesterday ? 'Yesterday' : shortDate(d)
+  }
+
+  /** Text with web links made clickable. */
+  function parts(body: string): { text: string; href?: string }[] {
+    const out: { text: string; href?: string }[] = []
+    const re = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g
+    let last = 0
+    for (const m of body.matchAll(re)) {
+      if (m.index! > last) out.push({ text: body.slice(last, m.index) })
+      out.push({ text: m[0], href: m[0] })
+      last = m.index! + m[0].length
+    }
+    if (last < body.length) out.push({ text: body.slice(last) })
+    return out
+  }
+
+  /** Only emoji (up to three): shown big, like in a phone chat. */
+  const bigEmoji = (body: string) => /^(\p{Extended_Pictographic}(\uFE0F|\u200D|\p{Emoji_Modifier}|\p{Extended_Pictographic})*\s*){1,3}$/u.test(body.trim())
+
+  // Only admins can manage the Everyone room; they can also remove anyone's message.
+  const isAdmin = $derived(chat.rooms.some((r) => r.can_manage && r.is_default))
+</script>
+
+<div class="chat" class:in-room={id != null}>
+  <section class="rooms" aria-label="Chat rooms">
+    <header class="view-head">
+      <h1>Chat</h1>
+      <p class="sub">Talk with everyone on this TUDU.</p>
+    </header>
+    <button class="primary new-room" onclick={newRoom}>+ New room</button>
+    {#if !chat.loaded}
+      <p class="sub">Loading…</p>
+    {:else}
+      <ul>
+        {#each chat.rooms as r (r.id)}
+          <li>
+            <a href="#/chat/{r.id}" class="room" class:active={r.id === id} class:unread={r.unread > 0 && !r.muted}>
+              <span class="room-icon" aria-hidden="true"><Emoji icon={r.icon || (r.everyone ? '💬' : '👥')} /></span>
+              <span class="room-body">
+                <span class="room-top">
+                  <span class="room-name">{r.name}</span>
+                  {#if r.last_message}<span class="when">{stamp(r.last_message.created_at)}</span>{/if}
+                </span>
+                <span class="room-last">{preview(r)}</span>
+              </span>
+              {#if r.muted}<span class="muted-mark" title="Muted" aria-label="Muted">🔕</span>
+              {:else if r.unread}<span class="count" aria-label="{r.unread} unread">{r.unread}</span>{/if}
+            </a>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </section>
+
+  <section class="room-view" aria-label={room?.name ?? 'Conversation'}>
+    {#if id != null && !room && chat.loaded}
+      <p class="sub pad">This room is gone, or you're no longer in it. <a href="#/chat">Back to Chat</a></p>
+    {:else if room}
+      <header class="room-head">
+        <a href="#/chat" class="back" aria-label="All rooms">‹</a>
+        <span class="head-icon" aria-hidden="true"><Emoji icon={room.icon || (room.everyone ? '💬' : '👥')} /></span>
+        <div class="head-text">
+          <h2>{room.name}</h2>
+          <p class="members">
+            {room.everyone ? `Everyone · ${room.members.length} people` : room.members.map((p) => p.username).join(', ')}
+          </p>
+        </div>
+        <div class="menu-wrap">
+          <button class="ghost small" aria-haspopup="menu" aria-expanded={menu} onclick={() => ((menu = !menu), (confirmDelete = null))} aria-label="Room options">⋯</button>
+          {#if menu}
+            <div class="menu" role="menu">
+              <button role="menuitem" onclick={() => ((menu = false), chat.setMuted(room.id, !room.muted))}>
+                {room.muted ? '🔔 Turn notifications on' : '🔕 Mute notifications'}
+              </button>
+              {#if room.can_manage}
+                <button role="menuitem" onclick={() => editRoom(room)}>✏️ Name and people</button>
+              {/if}
+              {#if !room.everyone}
+                <button role="menuitem" onclick={() => leaveOrDelete(room, false)}>🚪 Leave room</button>
+              {/if}
+              {#if room.can_manage && !room.is_default}
+                <button role="menuitem" class="danger" onclick={() => leaveOrDelete(room, true)}>
+                  {confirmDelete === room.id ? 'Tap again to delete it for everyone' : '🗑️ Delete room'}
+                </button>
+              {/if}
+            </div>
+          {/if}
+        </div>
+      </header>
+
+      <div class="messages" bind:this={scroller} onscroll={onScroll}>
+        {#if chat.loadingOlder}<p class="sub center">Loading older messages…</p>{/if}
+        {#if !chat.messages.length}
+          <p class="empty">No messages yet. Say hello! 👋</p>
+        {/if}
+        {#each chat.messages as m, i (m.id)}
+          {@const prev = chat.messages[i - 1]}
+          {@const newDay = !prev || dayOf(prev.created_at) !== dayOf(m.created_at)}
+          {@const sameAuthor = !newDay && prev && prev.user_id === m.user_id && prev.author === m.author && !prev.deleted}
+          {#if newDay}<div class="day"><span>{dayLabel(dayOf(m.created_at))}</span></div>{/if}
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+          <div class="msg" class:mine={m.mine} class:cont={sameAuthor} tabindex={!m.deleted && (m.mine || isAdmin) ? 0 : undefined}>
+            {#if !m.mine && !sameAuthor}<span class="author">{m.author}</span>{/if}
+            {#if editing === m.id}
+              <form class="edit" onsubmit={saveEdit}>
+                <!-- svelte-ignore a11y_autofocus -->
+                <textarea bind:value={editText} rows="2" maxlength="4000" autofocus
+                  onkeydown={(e) => (e.key === 'Escape' ? (editing = null) : e.key === 'Enter' && !e.shiftKey ? saveEdit(e) : null)}></textarea>
+                <div class="edit-buttons">
+                  <button type="button" class="ghost small" onclick={() => (editing = null)}>Cancel</button>
+                  <button class="primary small">Save</button>
+                </div>
+              </form>
+            {:else}
+              <div class="bubble" class:deleted={m.deleted} class:big={!m.deleted && bigEmoji(m.body)}>
+                {#if m.deleted}
+                  <em>Message deleted</em>
+                {:else}
+                  {#each parts(m.body) as p}{#if p.href}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else}{p.text}{/if}{/each}
+                {/if}
+                <span class="time" title={new Date(m.created_at).toLocaleString()}>{timeOf(m.created_at)}{m.edited_at && !m.deleted ? ' · edited' : ''}</span>
+              </div>
+              {#if !m.deleted && (m.mine || isAdmin)}
+                <span class="tools">
+                  {#if m.mine}<button class="ghost small" onclick={() => startEdit(m)} aria-label="Edit message" title="Edit">✏️</button>{/if}
+                  <button class="ghost small" onclick={() => chat.deleteMessage(m.id)} aria-label="Delete message" title="Delete">🗑️</button>
+                </span>
+              {/if}
+            {/if}
+          </div>
+        {/each}
+      </div>
+
+      <form class="composer" onsubmit={send}>
+        <button type="button" class="ghost emoji-btn" onclick={() => (pickingEmoji = true)} aria-label="Add an emoji" title="Emoji">☺</button>
+        <textarea
+          bind:this={input}
+          bind:value={text}
+          onkeydown={onKey}
+          rows="1"
+          maxlength="4000"
+          placeholder="Message {room.name}"
+          aria-label="Message"
+        ></textarea>
+        <button class="primary send" disabled={!text.trim() || sending} aria-label="Send">Send</button>
+      </form>
+      <EmojiPicker bind:open={pickingEmoji} title="Emoji" onpick={insertEmoji} />
+    {:else}
+      <p class="sub pad">Pick a room to start chatting.</p>
+    {/if}
+  </section>
+</div>
+
+{#if form}
+  <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && (form = null)}>
+    <form class="dialog" onsubmit={saveRoom} aria-label={form.editing ? 'Change room' : 'New room'}>
+      <h2>{form.editing ? 'Change room' : 'New room'}</h2>
+      <div class="title-row">
+        <button type="button" class="icon-btn" onclick={() => (pickingIcon = true)} aria-label="Choose an icon" title="Choose an icon">
+          <Emoji icon={form.icon || '💬'} />
+        </button>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input bind:value={form.name} placeholder="Room name, e.g. Family or Christmas" maxlength="80" required autofocus aria-label="Room name" />
+      </div>
+      <div class="seg" role="group" aria-label="Who is in it">
+        <button type="button" aria-pressed={form.everyone} onclick={() => form && (form.everyone = true)}>Everyone</button>
+        <button type="button" aria-pressed={!form.everyone} onclick={() => form && (form.everyone = false)}>People I pick</button>
+      </div>
+      {#if form.everyone}
+        <p class="sub">Everyone with an account here, also people added later.</p>
+      {:else}
+        <ul class="people">
+          {#each chat.people as p (p.id)}
+            <li>
+              <label>
+                <input type="checkbox" checked={form.members.includes(p.id)} onchange={() => toggleMember(p.id)} />
+                {p.username}
+              </label>
+            </li>
+          {/each}
+        </ul>
+        <p class="sub">You're always in your own rooms.</p>
+      {/if}
+      <div class="row end">
+        <button type="button" class="ghost" onclick={() => (form = null)}>Cancel</button>
+        <button class="primary" disabled={!form.name.trim()}>{form.editing ? 'Save' : 'Create room'}</button>
+      </div>
+    </form>
+  </div>
+  <EmojiPicker bind:open={pickingIcon} value={form.icon} title="Room icon" onpick={(e) => form && (form.icon = e)} />
+{/if}
+
+<style>
+  .chat {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 24px;
+    height: calc(100dvh - 92px);
+    min-height: 420px;
+    /* Long previews are cut short rather than widening the page. */
+    contain: inline-size;
+  }
+  .rooms {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .new-room {
+    align-self: flex-start;
+    margin-bottom: 12px;
+  }
+  .rooms ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .rooms li {
+    min-width: 0;
+  }
+  .room {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 10px;
+    color: inherit;
+    text-decoration: none;
+    border: 1px solid transparent;
+  }
+  .room:hover {
+    background: var(--surface-2);
+  }
+  .room.active {
+    background: var(--surface);
+    border-color: var(--border);
+    box-shadow: inset 3px 0 0 var(--hl);
+  }
+  .room-icon {
+    font-size: 26px;
+    width: 34px;
+    text-align: center;
+    flex: none;
+  }
+  .room-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .room-top {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+  .room-name {
+    font-weight: 600;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .when {
+    font-size: 12px;
+    color: var(--muted);
+    flex: none;
+  }
+  .room-last {
+    font-size: 13px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .room.unread .room-last {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .count {
+    background: var(--pen);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 10px;
+    padding: 1px 7px;
+    flex: none;
+  }
+  .muted-mark {
+    font-size: 13px;
+    opacity: 0.6;
+  }
+
+  .room-view {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .pad {
+    padding: 24px;
+  }
+  .room-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .back {
+    display: none;
+    font-size: 30px;
+    line-height: 1;
+    padding: 0 6px 4px 0;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .head-icon {
+    font-size: 28px;
+  }
+  .head-text {
+    flex: 1;
+    min-width: 0;
+  }
+  .head-text h2 {
+    margin: 0;
+    font-family: var(--font-head);
+    font-size: 20px;
+  }
+  .members {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu-wrap {
+    position: relative;
+  }
+  .menu-wrap > button {
+    font-size: 20px;
+    padding: 2px 10px;
+  }
+  .menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    z-index: 5;
+    min-width: 240px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+  }
+  .menu button {
+    background: none;
+    border: 0;
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .menu button:hover {
+    background: var(--surface-2);
+  }
+  .menu .danger {
+    color: var(--danger);
+  }
+
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background-image: radial-gradient(var(--dots) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+  .center {
+    text-align: center;
+  }
+  .empty {
+    margin: auto;
+    color: var(--muted);
+  }
+  .day {
+    text-align: center;
+    margin: 10px 0 4px;
+  }
+  .day span {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 19px;
+    color: var(--pen);
+    background: var(--surface);
+    padding: 0 10px;
+    border-radius: 8px;
+  }
+  .msg {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: min(78%, 620px);
+    position: relative;
+    margin-top: 6px;
+  }
+  .msg.cont {
+    margin-top: 0;
+  }
+  .msg.mine {
+    align-self: flex-end;
+    align-items: flex-end;
+  }
+  .author {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    margin: 0 0 2px 10px;
+  }
+  .bubble {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 14px 14px 14px 4px;
+    padding: 7px 11px 5px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+  }
+  .msg.cont .bubble {
+    border-radius: 14px 14px 14px 4px;
+  }
+  .mine .bubble {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
+    border-radius: 14px 14px 4px 14px;
+  }
+  .bubble a {
+    color: inherit;
+    text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
+  }
+  .bubble.big {
+    font-size: 34px;
+    line-height: 1.15;
+    background: none;
+    border-color: transparent;
+    color: var(--text);
+    padding: 0 2px;
+  }
+  .bubble.deleted {
+    background: none;
+    color: var(--muted);
+    border-style: dashed;
+  }
+  .time {
+    font-size: 11px;
+    opacity: 0.65;
+    margin-left: 8px;
+    white-space: nowrap;
+    float: right;
+    margin-top: 4px;
+  }
+  .bubble.big .time {
+    font-size: 11px;
+    color: var(--muted);
+    opacity: 1;
+  }
+  .tools {
+    position: absolute;
+    top: 0;
+    display: none;
+    gap: 2px;
+  }
+  .msg.mine .tools {
+    right: 100%;
+    margin-right: 4px;
+  }
+  .msg:not(.mine) .tools {
+    left: 100%;
+    margin-left: 4px;
+  }
+  .msg:hover .tools,
+  .msg:focus-within .tools {
+    display: flex;
+  }
+  .tools button {
+    padding: 2px 5px;
+    font-size: 13px;
+  }
+  .edit {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: min(420px, 70vw);
+  }
+  .edit-buttons {
+    display: flex;
+    gap: 6px;
+    justify-content: flex-end;
+  }
+
+  .composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .composer textarea {
+    flex: 1;
+    resize: none;
+    field-sizing: content;
+    min-height: 40px;
+    max-height: 160px;
+    padding: 9px 12px;
+    border-radius: 20px;
+    line-height: 1.35;
+  }
+  .emoji-btn {
+    font-size: 22px;
+    padding: 4px 8px;
+    line-height: 1;
+  }
+  .send {
+    border-radius: 20px;
+    padding: 9px 16px;
+  }
+
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / 0.35);
+    display: grid;
+    place-items: center;
+    z-index: 40;
+    padding: 16px;
+  }
+  .dialog {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    width: min(440px, 100%);
+    max-height: 90dvh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 18px 50px rgb(0 0 0 / 0.25);
+  }
+  .dialog h2 {
+    margin: 0;
+    font-family: var(--font-head);
+  }
+  .title-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .title-row input {
+    flex: 1;
+    font-size: 17px;
+  }
+  .icon-btn {
+    font-size: 26px;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px dashed var(--border-strong);
+    background: var(--surface-2);
+    flex: none;
+  }
+  .seg {
+    display: inline-flex;
+    align-self: flex-start;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 6px 14px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .seg button + button {
+    border-left: 1px solid var(--border);
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .people {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 4px 12px;
+  }
+  .people label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+  }
+  .row {
+    display: flex;
+    gap: 10px;
+  }
+  .row.end {
+    justify-content: flex-end;
+  }
+
+  /* Phone: the room list, or one room filling the screen. */
+  @media (max-width: 720px) {
+    .chat {
+      display: block;
+      height: auto;
+    }
+    .chat.in-room .rooms,
+    .chat:not(.in-room) .room-view {
+      display: none;
+    }
+    .chat.in-room {
+      position: fixed;
+      inset: 0 0 calc(62px + env(safe-area-inset-bottom)) 0;
+      z-index: 5;
+      background: var(--bg);
+    }
+    .chat.in-room .room-view {
+      height: 100%;
+      border: 0;
+      border-radius: 0;
+      padding-top: env(safe-area-inset-top);
+    }
+    .back {
+      display: block;
+    }
+    .msg {
+      max-width: 85%;
+    }
+    .tools {
+      position: static;
+      margin: 2px 0 0 !important;
+    }
+    .msg:not(:focus-within) .tools {
+      display: none;
+    }
+  }
+</style>

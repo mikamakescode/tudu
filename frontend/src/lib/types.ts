@@ -553,6 +553,49 @@ export interface GoalEntry {
   note: string
 }
 
+// ---------- Chat ----------
+
+export interface ChatPerson {
+  id: number
+  username: string
+}
+
+export interface ChatMessage {
+  id: number
+  room_id: number
+  user_id: number | null
+  author: string
+  body: string
+  created_at: string
+  edited_at: string | null
+  deleted: boolean
+  mine: boolean
+}
+
+export interface ChatRoom {
+  id: number
+  name: string
+  icon: string
+  everyone: boolean
+  is_default: boolean
+  created_by: number | null
+  created_at: string
+  last_at: string
+  members: ChatPerson[]
+  unread: number
+  last_read_id: number
+  last_message: ChatMessage | null
+  muted: boolean
+  can_manage: boolean
+}
+
+export interface ChatRoomInput {
+  name?: string
+  icon?: string
+  everyone?: boolean
+  member_ids?: number[]
+}
+
 /** One journal (diary) page: what was written on a day, and how the day felt. */
 export interface JournalPage {
   day: string

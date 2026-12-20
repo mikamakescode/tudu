@@ -57,3 +57,13 @@ def test_goals_are_private(client):
     bob = {"Authorization": f"Bearer {token}"}
     assert client.get("/api/goals", headers=bob).json() == []
     assert client.patch(f"/api/goals/{g['id']}", json={"title": "x"}, headers=bob).status_code == 404
+
+
+def test_deleting_an_account_with_goals(client):
+    client.post("/api/users", json={"username": "bob", "password": "bobpass1"})
+    token = client.post("/api/login", json={"username": "bob", "password": "bobpass1"}).json()["token"]
+    bob = {"Authorization": f"Bearer {token}"}
+    g = client.post("/api/goals", json={"title": "Read", "kind": "number", "target": 5}, headers=bob).json()
+    client.post(f"/api/goals/{g['id']}/entries", json={"amount": 1}, headers=bob)
+    bob_id = next(u["id"] for u in client.get("/api/users").json() if u["username"] == "bob")
+    assert client.delete(f"/api/users/{bob_id}").status_code == 204

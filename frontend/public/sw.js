@@ -44,7 +44,7 @@ self.addEventListener('push', (event) => {
       renotify: !!data.tag,
       icon: './icon-192.png',
       badge: './badge-96.png',
-      data: { task: data.task, snooze: data.snooze },
+      data: { task: data.task, snooze: data.snooze, url: data.url },
       actions: data.snooze
         ? [
             { action: 'snooze', title: 'Snooze 10 min' },
@@ -72,6 +72,22 @@ self.addEventListener('notificationclick', (event) => {
     return
   }
   const task = data.task
+  // A chat message opens its room.
+  if (data.url) {
+    const url = data.url
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+        for (const w of wins) {
+          if ('focus' in w) {
+            w.postMessage({ type: 'open-url', url })
+            return w.focus()
+          }
+        }
+        return self.clients.openWindow(new URL(`./${url}`, self.registration.scope).href)
+      }),
+    )
+    return
+  }
   const target = new URL(task ? `./#/today?task=${task}` : './#/today', self.registration.scope).href
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {

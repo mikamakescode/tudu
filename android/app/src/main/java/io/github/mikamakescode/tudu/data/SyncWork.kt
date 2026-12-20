@@ -20,6 +20,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (!Tudu.loggedIn) return Result.success()
         // New appointments made elsewhere get their reminders set too.
         Tudu.calendar.refresh()
+        // New chat messages: a note for each room someone wrote in.
+        if (Chat.refresh(Tudu.api) == null) io.github.mikamakescode.tudu.reminders.ChatNotice.show(applicationContext, Chat.rooms.value)
         return when (val r = Tudu.store.sync()) {
             Store.Result.Done -> {
                 runCatching { Journal.flush(Tudu.api) }

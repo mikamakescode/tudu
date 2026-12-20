@@ -24,6 +24,10 @@ import type {
   PrepItemInput,
   PlantInput,
   PlantLogEntry,
+  ChatMessage,
+  ChatPerson,
+  ChatRoom,
+  ChatRoomInput,
   Goal,
   GoalEntry,
   GoalInput,
@@ -168,6 +172,21 @@ export const api = {
   updateProject: (id: number, p: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline' | 'icon' | 'show_tasks'>>) =>
     request<Project>('PATCH', `/projects/${id}`, p),
   deleteProject: (id: number) => request<void>('DELETE', `/projects/${id}`),
+  chatPeople: () => request<ChatPerson[]>('GET', '/chat/people'),
+  chatRooms: () => request<ChatRoom[]>('GET', '/chat/rooms'),
+  createChatRoom: (r: ChatRoomInput & { name: string }) => request<ChatRoom>('POST', '/chat/rooms', r),
+  updateChatRoom: (id: number, r: ChatRoomInput) => request<ChatRoom>('PATCH', `/chat/rooms/${id}`, r),
+  deleteChatRoom: (id: number) => request<void>('DELETE', `/chat/rooms/${id}`),
+  leaveChatRoom: (id: number) => request<void>('POST', `/chat/rooms/${id}/leave`),
+  chatRead: (id: number, r: { last_read_id?: number; muted?: boolean }) => request<ChatRoom>('POST', `/chat/rooms/${id}/read`, r),
+  chatMessages: (id: number, q: { after?: number; before?: number } = {}) => {
+    const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])).toString()
+    return request<ChatMessage[]>('GET', `/chat/rooms/${id}/messages${qs ? `?${qs}` : ''}`)
+  },
+  chatChanges: (id: number, since: string) => request<ChatMessage[]>('GET', `/chat/rooms/${id}/changes?since=${encodeURIComponent(since)}`),
+  sendChat: (id: number, body: string) => request<ChatMessage>('POST', `/chat/rooms/${id}/messages`, { body }),
+  editChat: (id: number, mid: number, body: string) => request<ChatMessage>('PATCH', `/chat/rooms/${id}/messages/${mid}`, { body }),
+  deleteChat: (id: number, mid: number) => request<ChatMessage>('DELETE', `/chat/rooms/${id}/messages/${mid}`),
   goals: () => request<Goal[]>('GET', '/goals'),
   createGoal: (g: GoalInput & { title: string }) => request<Goal>('POST', '/goals', g),
   updateGoal: (id: number, g: GoalInput) => request<Goal>('PATCH', `/goals/${id}`, g),
