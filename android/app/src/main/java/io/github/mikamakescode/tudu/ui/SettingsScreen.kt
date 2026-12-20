@@ -198,8 +198,11 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                 if (data.outbox.isNotEmpty()) Text("Logging out now loses the changes that haven't been sent yet.", style = Type.small, color = paper.danger)
                 OutlinedButton(onClick = {
                     scope.launch {
+                        // Journal pages written offline go first, while the login still works.
+                        runCatching { io.github.mikamakescode.tudu.data.Journal.flush(Tudu.api) }
                         runCatching { Tudu.api.logout() }
                         Tudu.prefs.token = ""
+                        io.github.mikamakescode.tudu.data.Journal.clear()
                         Tudu.store.clear()
                         Tudu.prepare.clear()
                         Tudu.calendar.clear()
