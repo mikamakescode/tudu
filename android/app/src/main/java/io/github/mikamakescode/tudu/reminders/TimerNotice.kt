@@ -1,5 +1,6 @@
 package io.github.mikamakescode.tudu.reminders
 
+import io.github.mikamakescode.tudu.ui.MyEmoji
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -73,7 +74,7 @@ object TimerNotice {
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6E4126.toInt())
-            .setContentTitle(t.title)
+            .setContentTitle(MyEmoji.plain(t.title))
             .setContentText(
                 when {
                     countDown -> "Left of ${Dates.duration(t.duration_min)}"
@@ -113,7 +114,7 @@ object TimerNotice {
         val n = NotificationCompat.Builder(context, Reminders.CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6E4126.toInt())
-            .setContentTitle("Time's up: ${t.title}")
+            .setContentTitle("Time's up: ${MyEmoji.plain(t.title)}")
             .setContentText("You planned ${Dates.duration(t.duration_min)}. The timer keeps counting.")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)

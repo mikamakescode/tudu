@@ -1,5 +1,6 @@
 package io.github.mikamakescode.tudu.widget
 
+import io.github.mikamakescode.tudu.ui.MyEmoji
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -169,7 +170,7 @@ fun ProjectsContent(list: ProjectsList, loggedIn: Boolean, scrolling: Boolean = 
             }
             Column(GlanceModifier.defaultWeight().clickable(open)) {
                 Text(
-                    list.chosen?.name ?: "Projects",
+                    list.chosen?.name?.let(MyEmoji::plain) ?: "Projects",
                     style = TextStyle(color = W.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif),
                     maxLines = 1,
                 )
@@ -248,7 +249,7 @@ private fun GroupHead(g: ProjectGroup) {
         Box(GlanceModifier.size(width = 4.dp, height = 14.dp).cornerRadius(2.dp).background(colorOf(g.project))) {}
         Spacer(GlanceModifier.width(6.dp))
         Text(
-            g.project.name,
+            MyEmoji.plain(g.project.name),
             style = TextStyle(color = W.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold),
             modifier = GlanceModifier.defaultWeight(),
             maxLines = 1,

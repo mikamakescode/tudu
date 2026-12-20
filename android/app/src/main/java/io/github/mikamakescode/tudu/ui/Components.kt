@@ -67,7 +67,7 @@ fun parseColor(hex: String, fallback: Color = Color(0xFF6366F1)): Color = try {
 @Composable
 fun Highlighted(text: String, style: TextStyle = Type.title) {
     val paper = LocalPaper.current
-    Text(
+    EmojiText(
         text,
         style = style,
         color = paper.titleInk,
@@ -156,7 +156,7 @@ fun TaskRow(
                     Text(time, style = Type.handSmall, color = paper.pen)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(
+                EmojiText(
                     task.title,
                     style = Type.body,
                     color = if (task.done) paper.muted else paper.text,
@@ -178,7 +178,7 @@ fun TaskRow(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ProjectMark(project, 9.dp)
                         Spacer(Modifier.width(5.dp))
-                        Text(project.name, style = Type.small, color = paper.muted)
+                        EmojiText(project.name, style = Type.small, color = paper.muted)
                     }
                 }
                 if (showProject && task.goal_id != null) {
@@ -186,7 +186,7 @@ fun TaskRow(
                         add {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 EmojiIcon(g.icon.ifEmpty { "🏆" }, Type.small.fontSize, style = Type.small)
-                                Text(" ${g.title}", style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                EmojiText(" ${g.title}", style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

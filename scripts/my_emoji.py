@@ -15,6 +15,8 @@ The results go into the web app and the Android app:
 
 Pictures that are no longer in the folder are removed from the app. The file
 name is the emoji's name and search word: "black_cat2.png" shows as "black cat".
+When the name matches an ordinary emoji ("cat_face" is 🐱, "tada" is 🎉), the
+picture is shown instead of that emoji everywhere in Tudu, also in text.
 Renaming a picture changes its name, so projects that used the old one go back
 to their coloured dot. Your original pictures are only read, never changed.
 
@@ -30,11 +32,6 @@ import sys
 from pathlib import Path
 
 from PIL import Image
-
-try:
-    from rembg import new_session, remove
-except ImportError:
-    sys.exit("This needs rembg to cut out the backgrounds:  pip install \"rembg[cpu]\" pillow")
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "frontend" / "public" / "my-emoji"
@@ -66,6 +63,10 @@ def session():
     """The background remover. Its model (about 170 MB) downloads on first use."""
     global _session
     if _session is None:
+        try:
+            from rembg import new_session
+        except ImportError:
+            sys.exit('This needs rembg to cut out the backgrounds:  pip install "rembg[cpu]" pillow')
         _session = new_session("isnet-general-use")
     return _session
 
@@ -77,6 +78,8 @@ def make_icon(src: Path) -> Image.Image:
     if sum(img.getchannel("A").histogram()[:128]) > img.width * img.height // 50:
         alpha = img.getchannel("A")  # already a cut-out: keep its own transparency
     else:
+        from rembg import remove
+
         img = remove(img.convert("RGB"), session=session())
         alpha = img.getchannel("A")
     box = alpha.point(lambda v: 255 if v > 40 else 0).getbbox() or (0, 0, img.width, img.height)
@@ -87,6 +90,15 @@ def make_icon(src: Path) -> Image.Image:
     sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
     sq.paste(img.crop((cx - side // 2, cy - side // 2, cx - side // 2 + side, cy - side // 2 + side)), (0, 0))
     return sq.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+
+
+NAMES = json.loads((Path(__file__).with_name("emoji-names.json")).read_text())
+
+
+def standard_for(id_: str) -> str | None:
+    """The ordinary emoji this picture stands for, by its name: cat -> 🐈,
+    cat_face -> 🐱, tada -> 🎉 (names and shortcodes from emojibase-data, MIT)."""
+    return NAMES.get(id_) or NAMES.get(re.sub(r"_?\d+$", "", id_))
 
 
 def pictures(folder: Path) -> list[Path]:
@@ -115,6 +127,7 @@ def main() -> None:
     ANDROID_DIR.mkdir(parents=True, exist_ok=True)
     items: list[dict] = []
     used: set[str] = set()
+    taken: set[str] = set()
     for p in pictures(folder):
         stem = p.stem if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"} else p.name
         id_ = slug(stem)
@@ -125,11 +138,20 @@ def main() -> None:
             print(f"  skipped {p.name}: same name as another picture")
             continue
         used.add(id_)
-        icon = make_icon(p)
-        for d in (WEB_DIR, ANDROID_DIR):
-            icon.save(d / f"{id_}.webp", "WEBP", quality=88, method=6)
-        items.append({"id": id_, "name": label(stem)})
-        print(f"  {p.name} -> {id_}")
+        outs = [d / f"{id_}.webp" for d in (WEB_DIR, ANDROID_DIR)]
+        # Pictures already made, and not changed since, are kept as they are.
+        if not all(o.exists() and o.stat().st_mtime >= p.stat().st_mtime for o in outs):
+            icon = make_icon(p)
+            for o in outs:
+                icon.save(o, "WEBP", quality=88, method=6)
+        item = {"id": id_, "name": label(stem)}
+        char = standard_for(id_)
+        if char and char not in taken:
+            # Shown instead of that emoji everywhere in the app.
+            taken.add(char)
+            item["char"] = char
+        items.append(item)
+        print(f"  {p.name} -> {id_}" + (f" (replaces {char})" if "char" in item else ""))
 
     for d in (WEB_DIR, ANDROID_DIR):
         for old in d.glob("*.webp"):

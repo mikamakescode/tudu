@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Emoji from './Emoji.svelte'
+  import EmojiText from './EmojiText.svelte'
   /**
    * Days as a timeline of hours: appointments as blocks (side by side when they overlap),
    * travel time hatched before and after, working hours shaded, and a line at the current time.
@@ -240,7 +242,7 @@
             {#each allDay[i] as e (e.id)}
               <li>
                 <button type="button" class="chip" class:cancelled={e.status === 'cancelled'} style:--cal={colorOf(e)} onclick={() => (calendar.editing = { event: e })}>
-                  {#if e.icon}{e.icon} {/if}{e.title}
+                  {#if e.icon}<Emoji icon={e.icon} /> {/if}<EmojiText text={e.title} />
                 </button>
               </li>
             {/each}
@@ -314,7 +316,7 @@
               }}
               onkeydown={(ev) => ev.key === 'Enter' && (b.task ? (store.editing = b.task.id) : e && (calendar.editing = { event: e }))}
             >
-              <span class="bt">{#if b.task}<span aria-hidden="true">☐ </span>{/if}{#if e?.icon}{e.icon} {/if}{e?.title ?? b.task?.title}</span>
+              <span class="bt">{#if b.task}<span aria-hidden="true">☐ </span>{/if}{#if e?.icon}<Emoji icon={e.icon} /> {/if}<EmojiText text={e?.title ?? b.task?.title ?? ''} /></span>
               <span class="bw">
                 {#if drag?.block.key === b.key}{hm(Math.max(0, s.top))}–{hm(Math.min(24 * 60, s.top + s.height))}
                 {:else if e}{timeOf(e.start)}–{timeOf(e.end)}{#if e.location} · {e.location}{/if}

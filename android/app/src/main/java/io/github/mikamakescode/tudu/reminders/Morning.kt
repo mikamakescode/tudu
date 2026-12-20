@@ -1,5 +1,6 @@
 package io.github.mikamakescode.tudu.reminders
 
+import io.github.mikamakescode.tudu.ui.MyEmoji
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -63,9 +64,9 @@ object Morning {
         val title = Dates.dayName(list.day) + ": " + (parts.joinToString(" and ").ifEmpty { "nothing planned" })
         val lines = list.events.map { e ->
             val t = if (e.all_day) "All day" else Dates.time(e.startLocal.toLocalTime().toString().take(5))
-            "$t  ${e.title}"
-        } + list.overdue.map { "☐ ${it.title} (from ${Dates.relative(Dates.parse(it.due_date)!!, list.day)})" } +
-            list.todo.map { t -> "☐ " + listOfNotNull(Dates.time(t.due_time), t.title).joinToString("  ") }
+            "$t  ${MyEmoji.plain(e.title)}"
+        } + list.overdue.map { "☐ ${MyEmoji.plain(it.title)} (from ${Dates.relative(Dates.parse(it.due_date)!!, list.day)})" } +
+            list.todo.map { t -> "☐ " + listOfNotNull(Dates.time(t.due_time), MyEmoji.plain(t.title)).joinToString("  ") }
         return title to lines
     }
 

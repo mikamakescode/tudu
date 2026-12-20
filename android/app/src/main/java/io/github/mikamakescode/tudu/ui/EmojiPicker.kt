@@ -113,7 +113,10 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
         if (q.isEmpty()) null
         else {
             val words = q.split(Regex("\\s+"))
+            val shown = HashSet<String>()
             groups.orEmpty().flatMap { it.emoji }.filter { e -> words.all { w -> w in e.name || w in e.tags } }
+                // An ordinary emoji drawn as one of yours shows only once.
+                .filter { e -> MyEmoji.ownFor(context, e.char)?.let { shown.add(it.id) } ?: true }
         }
     }
 

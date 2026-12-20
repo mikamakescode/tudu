@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { MY_EMOJI } from './myEmoji'
+  import { MY_EMOJI, ownFor } from './myEmoji'
   type Emoji = [string, string, string, number]
   interface Group {
     name: string
@@ -78,8 +78,16 @@
     if (!q) return null
     const words = q.split(/\s+/)
     const out: Emoji[] = []
+    const shown = new Set<string>()
     for (const g of groups)
-      for (const e of g.emoji) if (words.every((w) => e[1].includes(w) || e[2].includes(w))) out.push(e)
+      for (const e of g.emoji) {
+        if (!words.every((w) => e[1].includes(w) || e[2].includes(w))) continue
+        // An ordinary emoji drawn as one of yours shows only once.
+        const own = ownFor(e[0])?.id
+        if (own && shown.has(own)) continue
+        if (own) shown.add(own)
+        out.push(e)
+      }
     return out
   })
 

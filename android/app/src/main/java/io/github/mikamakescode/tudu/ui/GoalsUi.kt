@@ -171,7 +171,7 @@ private fun GoalCard(g: Goal, data: Snapshot, onClick: () -> Unit) {
         EmojiIcon(g.icon.ifEmpty { "🏆" }, 32.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(g.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+            EmojiText(g.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
             GoalBar(value, Modifier.fillMaxWidth().padding(vertical = 6.dp))
             val extra = if (won && g.achieved_on != null) " · achieved ${Dates.monthDay(Dates.parse(g.achieved_on)!!)}" else whenLabel(g).let { if (it.isEmpty()) "" else " · $it" }
             Text(label + extra, style = Type.small, color = paper.muted)

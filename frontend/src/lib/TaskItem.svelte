@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from './EmojiText.svelte'
   import Emoji from './Emoji.svelte'
   import type { Task } from './types'
   import { store, spentSeconds } from './store.svelte'
@@ -68,7 +69,7 @@
   <button class="body" onclick={() => (store.editing = task.id)}>
     <span class="title">
       {#if task.due_time}<span class="time">{timeLabel(task.due_time)}</span>{/if}
-      {#if task.milestone}<span class="ms" title="Milestone">◆</span>{/if}{task.title}
+      {#if task.milestone}<span class="ms" title="Milestone">◆</span>{/if}<EmojiText text={task.title} />
     </span>
     {#if hasMeta}
       <span class="meta">
@@ -112,10 +113,10 @@
           </span>
         {/if}
         {#if showProject && project}
-          <span class="chip"><ProjectMark icon={project.icon} color={project.color} size={8} />{project.name}</span>
+          <span class="chip"><ProjectMark icon={project.icon} color={project.color} size={8} /><EmojiText text={project.name} /></span>
         {/if}
         {#if showProject && goal}
-          <a class="chip goal" href="#/goals/{goal.id}" title="A step towards this goal" onclick={(e) => e.stopPropagation()}><Emoji icon={goal.icon || '🏆'} /> {goal.title}</a>
+          <a class="chip goal" href="#/goals/{goal.id}" title="A step towards this goal" onclick={(e) => e.stopPropagation()}><Emoji icon={goal.icon || '🏆'} /> <EmojiText text={goal.title} /></a>
         {/if}
         {#each labels as l (l!.id)}
           <span class="tag" style:--tag={l!.color}>#{l!.name}</span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from '../lib/EmojiText.svelte'
   import { iconText } from '../lib/myEmoji'
   import Emoji from '../lib/Emoji.svelte'
   import { api } from '../lib/api'
@@ -106,7 +107,7 @@
     {:else}
       <h1 class="title">
         <button class="icon-btn" onclick={() => (picking = true)} aria-label="Change icon" title="Change icon"><Emoji icon={goal.icon || '🏆'} /></button>
-        <span>{goal.title}</span>
+        <span><EmojiText text={goal.title} /></span>
       </h1>
       {#if goal.why}<p class="why">{goal.why}</p>{/if}
     {/if}

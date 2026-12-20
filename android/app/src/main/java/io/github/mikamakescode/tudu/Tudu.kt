@@ -52,6 +52,7 @@ object Tudu {
         plants = io.github.mikamakescode.tudu.data.PlantsRepo(api)
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
         io.github.mikamakescode.tudu.data.Goals.init(context)
+        io.github.mikamakescode.tudu.ui.MyEmoji.app = context.applicationContext
     }
 
     val loggedIn get() = prefs.token.isNotEmpty()

@@ -8,6 +8,7 @@ import asyncio
 import base64
 import json
 import logging
+import re
 from datetime import timedelta
 
 from cryptography.hazmat.primitives import serialization
@@ -73,8 +74,18 @@ def send(session: Session, sub: PushSubscription, payload: dict) -> bool:
     return False
 
 
+# Own painted emoji: ":black_cat2:" in text, "my:black_cat2" as an icon. A
+# notification can't show the picture, so the code is left out.
+_OWN_EMOJI = re.compile(r"(?:my:[a-z0-9_]{1,29}\s?)|:(?=[a-z0-9_]*[a-z])[a-z0-9_]{1,29}:\s?")
+
+
+def plain(text: str) -> str:
+    return _OWN_EMOJI.sub("", text).strip() if isinstance(text, str) else text
+
+
 def send_to(session: Session, user_id: int | None, payload: dict) -> None:
     """Send to every device of one person."""
+    payload = {k: plain(v) if k in ("title", "body") else v for k, v in payload.items()}
     subs = session.exec(select(PushSubscription).where(PushSubscription.user_id == user_id))
     for sub in list(subs):
         send(session, sub, payload)
