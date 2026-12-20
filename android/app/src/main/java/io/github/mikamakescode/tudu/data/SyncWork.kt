@@ -23,7 +23,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // New chat messages: a note for each room someone wrote in.
         if (Chat.refresh(Tudu.api) == null) io.github.mikamakescode.tudu.reminders.ChatNotice.show(applicationContext, Chat.rooms.value)
         return when (val r = Tudu.store.sync()) {
-            Store.Result.Done -> Result.success()
+            Store.Result.Done -> {
+                runCatching { Journal.flush(Tudu.api) }
+                if (Journal.unsent.value.isEmpty()) Result.success() else Result.retry()
+            }
             Store.Result.Offline -> Result.retry()
             Store.Result.LoggedOut -> Result.success()
             is Store.Result.Later -> {

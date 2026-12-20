@@ -181,6 +181,12 @@ class Api(private val server: () -> String, private val token: () -> String) {
         json.decodeFromString(call("POST", "/goals/$id/entries", buildJsonObject { put("amount", amount); put("note", note) }))
     suspend fun deleteGoalEntry(id: Long, entryId: Long): Goal = json.decodeFromString(call("DELETE", "/goals/$id/entries/$entryId"))
 
+    suspend fun journal(): List<JournalPage> = json.decodeFromString(call("GET", "/journal"))
+    /** Saves the day's page as it is now; an empty page is removed on the server. */
+    suspend fun writeJournal(day: String, mood: String, text: String) {
+        call("PUT", "/journal/$day", buildJsonObject { put("mood", mood); put("text", text) })
+    }
+
     // ---------- Preparedness ----------
 
     suspend fun prepare(): Prepare = json.decodeFromString(call("GET", "/prepare"))

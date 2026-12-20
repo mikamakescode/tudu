@@ -31,6 +31,7 @@ import type {
   Goal,
   GoalEntry,
   GoalInput,
+  JournalPage,
   Project,
   Task,
   TaskInput,
@@ -193,6 +194,9 @@ export const api = {
   goalEntries: (id: number) => request<GoalEntry[]>('GET', `/goals/${id}/entries`),
   addGoalEntry: (id: number, e: { amount: number; day?: string; note?: string }) => request<Goal>('POST', `/goals/${id}/entries`, e),
   deleteGoalEntry: (id: number, entryId: number) => request<Goal>('DELETE', `/goals/${id}/entries/${entryId}`),
+  journal: () => request<JournalPage[]>('GET', '/journal'),
+  /** Saves the day's page as it is now; an empty page is removed (and null comes back). */
+  writeJournal: (day: string, page: { mood: string; text: string }) => request<JournalPage | null>('PUT', `/journal/${day}`, page),
   labels: () => request<Label[]>('GET', '/labels'),
   createLabel: (l: { name: string; color?: string }) => request<Label>('POST', '/labels', l),
   updateLabel: (id: number, l: Partial<Pick<Label, 'name' | 'color'>>) => request<Label>('PATCH', `/labels/${id}`, l),

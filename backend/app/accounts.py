@@ -24,6 +24,7 @@ from .models import (
     CalendarShare,
     Goal,
     GoalEntry,
+    JournalEntry,
     Label,
     PasswordChange,
     Plant,
@@ -182,7 +183,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     # Subtasks first, as they point at their parent.
     session.exec(delete(Task).where(Task.user_id == user.id, Task.parent_id != None))  # noqa: E711
     session.exec(delete(Task).where(Task.user_id == user.id))
-    for model in (GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
+    for model in (JournalEntry, GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
         session.exec(delete(model).where(model.user_id == user.id))
     session.exec(delete(CalendarShare).where(
         (CalendarShare.owner_id == user.id) | (CalendarShare.with_user_id == user.id)

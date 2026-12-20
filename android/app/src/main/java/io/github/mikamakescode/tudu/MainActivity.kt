@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class Tab {
-    Inbox, Today, Week, Calendar, Projects, Plants, Goals, Prepared;
+    Inbox, Today, Week, Calendar, Projects, Plants, Goals, Journal, Prepared;
 
     val title: String get() = if (this == Prepared) "SHTF" else name
 }
@@ -150,6 +150,7 @@ fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
     Tab.Projects -> if (dark) R.drawable.nav_projects_dark else R.drawable.nav_projects_light
     Tab.Plants -> if (dark) R.drawable.nav_plants_dark else R.drawable.nav_plants_light
     Tab.Goals -> if (dark) R.drawable.nav_goals_dark else R.drawable.nav_goals_light
+    Tab.Journal -> if (dark) R.drawable.nav_journal_dark else R.drawable.nav_journal_light
     Tab.Prepared -> if (dark) R.drawable.nav_prepare_dark else R.drawable.nav_prepare_light
 }
 
@@ -161,10 +162,14 @@ fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
 fun NavTile(res: Int, selected: Boolean, paper: Paper) {
     val scale by animateFloatAsState(if (selected) 1.08f else 1f, label = "tab")
     val ring = if (paper.analogue) Color(0xFFC99D4E) else paper.hl
+    // Nine pictures share the bar: on narrow phones they shrink a little so they all fit.
+    val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val n = Tab.entries.size
+    val w = ((screen - 16 - 8 * (n - 1)) / n - 2).coerceIn(26, 36)
     Image(
         painterResource(res), null,
         modifier = Modifier
-            .size(width = 36.dp, height = 39.dp)
+            .size(width = w.dp, height = (w * 13 / 12).dp)
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (selected) 1f else 0.82f }
             .then(if (selected) Modifier.border(2.dp, ring, RoundedCornerShape(9.dp)) else Modifier),
     )
@@ -284,7 +289,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                                     if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
                                 }) { NavTile(icon, selected, paper) }
                             },
-                            // Eight pictures say enough; only the open tab spells out its name.
+                            // The pictures say enough; only the open tab spells out its name.
                             label = { Text(t.title, style = Type.label.copy(fontSize = 10.sp, letterSpacing = 0.sp), maxLines = 1, softWrap = false) },
                             alwaysShowLabel = false,
                             modifier = Modifier.semantics { contentDescription = t.title },
@@ -314,6 +319,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
                     tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
                     tab == Tab.Goals -> GoalsScreen(data, status, onOpen = { goalId = it }) { settings = true }
+                    tab == Tab.Journal -> io.github.mikamakescode.tudu.ui.JournalScreen(data, status, onSettings = { settings = true })
                     tab == Tab.Prepared -> PrepareScreen(status, data.outbox.size) { settings = true }
                 }
             }

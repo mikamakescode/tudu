@@ -52,6 +52,7 @@ object Tudu {
         plants = io.github.mikamakescode.tudu.data.PlantsRepo(api)
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
         io.github.mikamakescode.tudu.data.Goals.init(context)
+        io.github.mikamakescode.tudu.data.Journal.init(context)
     }
 
     val loggedIn get() = prefs.token.isNotEmpty()
@@ -69,6 +70,8 @@ object Tudu {
     suspend fun syncNow(context: Context): Store.Result {
         if (!loggedIn) return Store.Result.LoggedOut
         val result = store.sync()
+        // Journal pages written offline go along with every sync.
+        if (result == Store.Result.Done) runCatching { io.github.mikamakescode.tudu.data.Journal.flush(api) }
         when (result) {
             is Store.Result.Later -> syncSoon(context, result.ms + 200)
             // No connection: Android runs the sync again once there is one.

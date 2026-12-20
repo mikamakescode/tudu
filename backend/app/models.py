@@ -981,3 +981,32 @@ class ChatMessageCreate(SQLModel):
 class ChatReadMark(SQLModel):
     last_read_id: int | None = Field(default=None, ge=0)
     muted: bool | None = None
+# ---------- Journal ----------
+
+class JournalEntry(SQLModel, table=True):
+    """One diary page: what the person wrote on a day, and how the day felt."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    day: date = Field(index=True)
+    # An emoji (or "my:<id>" for the person's own painted ones); empty = not set.
+    mood: str = Field(default="", max_length=32)
+    text: str = Field(default="", max_length=100_000)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class JournalWrite(SQLModel):
+    mood: str = Field(default="", max_length=32)
+    text: str = Field(default="", max_length=100_000)
+
+
+class JournalRead(SQLModel):
+    day: date
+    mood: str
+    text: str
+    created_at: datetime
+    updated_at: datetime
+
+    @field_serializer("created_at", "updated_at")
+    def _utc(self, dt: datetime) -> str:
+        return as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"

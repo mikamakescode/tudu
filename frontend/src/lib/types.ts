@@ -595,3 +595,13 @@ export interface ChatRoomInput {
   everyone?: boolean
   member_ids?: number[]
 }
+
+/** One journal (diary) page: what was written on a day, and how the day felt. */
+export interface JournalPage {
+  day: string
+  /** An emoji, or "my:<id>" for an own painted one; empty when not set. */
+  mood: string
+  text: string
+  created_at: string
+  updated_at: string
+}
