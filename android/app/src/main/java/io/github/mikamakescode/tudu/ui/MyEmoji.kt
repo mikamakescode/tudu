@@ -53,7 +53,7 @@ object MyEmoji {
     /** Text for widgets and notifications, which can't show the pictures. */
     fun plain(text: String): String = app?.let { plainText(it, text) } ?: text
 
-    private fun plain(s: String) = s.replace("\uFE0F", "")
+    private fun noVs(s: String) = s.replace("\uFE0F", "")
 
     @Volatile private var index: Triple<Map<String, Item>, Map<String, Item>, Regex>? = null
 
@@ -61,7 +61,7 @@ object MyEmoji {
     private fun index(context: Context) = index ?: synchronized(this) {
         index ?: run {
             val items = list(context)
-            val byChar = items.filter { it.char != null }.associateBy { plain(it.char!!) }
+            val byChar = items.filter { it.char != null }.associateBy { noVs(it.char!!) }
             val alts = byChar.keys.sortedByDescending { it.length }.map { c ->
                 buildString {
                     var i = 0
@@ -81,7 +81,7 @@ object MyEmoji {
         if (icon.isEmpty()) return null
         val (byId, byChar) = index(context)
         return if (isMine(icon)) byId[icon.removePrefix("my:")] ?: Item(icon.removePrefix("my:"), icon.removePrefix("my:"))
-        else byChar[plain(icon)]
+        else byChar[noVs(icon)]
     }
 
     /** Text as plain parts (String) and own emoji (Item). */
@@ -93,7 +93,7 @@ object MyEmoji {
         var last = 0
         for (m in pattern.findAll(text)) {
             val code = m.groups[1]?.value
-            val own = if (code != null) byId[code] else byChar[plain(m.value)]
+            val own = if (code != null) byId[code] else byChar[noVs(m.value)]
             if (own == null) continue
             if (m.range.first > last) out += text.substring(last, m.range.first)
             out += own
