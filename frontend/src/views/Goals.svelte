@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from '../lib/EmojiText.svelte'
   import { iconText } from '../lib/myEmoji'
   import Emoji from '../lib/Emoji.svelte'
   import { goals, progressOf } from '../lib/goals.svelte'
@@ -144,7 +145,7 @@
     <a class="goal card" class:won={g.status === 'achieved'} href="#/goals/{g.id}">
       <span class="big" aria-hidden="true"><Emoji icon={g.icon || '🏆'} /></span>
       <span class="body">
-        <span class="name">{g.title}</span>
+        <span class="name"><EmojiText text={g.title} /></span>
         <span class="bar" aria-hidden="true"><span style:width="{Math.round(p.value * 100)}%"></span></span>
         <span class="stats">
           {p.label}

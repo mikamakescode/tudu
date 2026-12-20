@@ -1,4 +1,7 @@
 <script lang="ts">
+  import EmojiPicker from './EmojiPicker.svelte'
+  import EmojiInsert from './EmojiInsert.svelte'
+  import Emoji from './Emoji.svelte'
   import { calendar, colorOf, dayOf } from './calendar.svelte'
   import { addDays, today } from './dates'
   import { store } from './store.svelte'
@@ -34,6 +37,8 @@
   })()
 
   let title = $state('')
+  let titleInput: HTMLInputElement | undefined = $state()
+  let pickingIcon = $state(false)
   let allDay = $state(false)
   let startDate = $state('')
   let startTime = $state('')
@@ -108,7 +113,6 @@
     ['sienna', '#a0522d'],
     ['slategray', '#708090'],
   ] as const
-  const ICONS = ['', '📅', '🎂', '🎉', '✈️', '🏥', '🦷', '💼', '📞', '🎓', '🏋️', '🍽️', '🛒', '🌱', '🐈', '❤️', '⭐']
   const STATUS: [EventStatus, string][] = [
     ['confirmed', 'Confirmed'],
     ['tentative', 'Maybe (tentative)'],
@@ -787,15 +791,13 @@
       {/if}
       <div class="title-row">
         {#if !isTask && (icon || !readOnly)}
-          <label class="icon-pick" title="Icon">
-            <span aria-hidden="true">{icon || '＋'}</span>
-            <select bind:value={icon} aria-label="Icon" disabled={readOnly}>
-              {#each ICONS as i (i)}<option value={i}>{i || 'No icon'}</option>{/each}
-            </select>
-          </label>
+          <button type="button" class="icon-pick" title="Icon" aria-label="Icon" disabled={readOnly} onclick={() => (pickingIcon = true)}>
+            {#if icon}<Emoji {icon} />{:else}<span aria-hidden="true">＋</span>{/if}
+          </button>
         {/if}
         <input
           class="title"
+          bind:this={titleInput}
           bind:value={title}
           aria-label="Title"
           placeholder={isTask ? 'What needs doing?' : "What's happening?"}
@@ -803,7 +805,9 @@
           required
           disabled={readOnly}
         />
+        {#if !readOnly}<EmojiInsert input={titleInput} value={title} onvalue={(v) => (title = v)} />{/if}
       </div>
+      <EmojiPicker bind:open={pickingIcon} value={icon} title="Icon" onpick={(e) => (icon = e)} />
 
       {#if isTask}
         <div class="row">
@@ -1406,11 +1410,10 @@
     font-size: 20px;
     color: var(--muted);
   }
-  .icon-pick select {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
+  .icon-pick {
     cursor: pointer;
+    background: none;
+    padding: 0;
   }
   .between {
     justify-content: space-between;

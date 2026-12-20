@@ -140,7 +140,7 @@ fun EventRow(e: CalEvent, day: LocalDate?, onOpen: () -> Unit) {
         }
         Column(Modifier.weight(1f).padding(end = 12.dp, top = 7.dp, bottom = 7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(e.title.ifBlank { "(no title)" }, style = Type.body, color = paper.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                EmojiText(e.title.ifBlank { "(no title)" }, style = Type.body, color = paper.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (e.recurring) {
                     Spacer(Modifier.width(6.dp))
                     Icon(Icons.Outlined.Repeat, "Repeats", tint = paper.muted, modifier = Modifier.size(14.dp))
@@ -494,6 +494,7 @@ fun EventEditor(
                     modifier = Modifier.weight(1f),
                     decorationBox = { inner -> Box { if (title.isEmpty()) Text(if (asTask) "New task" else "New appointment", style = Type.heading, color = paper.muted); inner() } },
                 )
+                if (!readOnly) EmojiAddButton { title = withEmoji(title, it) }
                 IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Close", tint = paper.muted) }
             }
             if (asTask) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiInsert from './EmojiInsert.svelte'
   import { iconText } from './myEmoji'
   import { store, spentSeconds } from './store.svelte'
   import { addDays, at, durationLabel, shortDuration, toLocalInput, today, mondayOf } from './dates'
@@ -15,6 +16,7 @@
 
   let dialog: HTMLDialogElement | undefined = $state()
   let title = $state('')
+  let titleInput: HTMLInputElement | undefined = $state()
   let notes = $state('')
   let due = $state('')
   let time = $state('')
@@ -228,7 +230,10 @@
 <dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()}>
   {#if task}
     <form onsubmit={save}>
-      <input class="title" bind:value={title} aria-label="Title" maxlength="500" required />
+      <div class="title-row">
+        <input class="title" bind:this={titleInput} bind:value={title} aria-label="Title" maxlength="500" required />
+        <EmojiInsert input={titleInput} value={title} onvalue={(v) => (title = v)} />
+      </div>
       <textarea bind:value={notes} rows="3" placeholder="Notes"></textarea>
 
       <section class="field">
@@ -484,6 +489,15 @@
   .title {
     font-size: 18px;
     font-weight: 600;
+  }
+  .title-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .title-row .title {
+    flex: 1;
+    min-width: 0;
   }
   .row {
     display: flex;

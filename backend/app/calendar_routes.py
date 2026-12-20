@@ -199,7 +199,7 @@ class EventBody(BaseModel):
     categories: list[str] | None = Field(default=None, max_length=30)
     url: str | None = Field(default=None, max_length=2000)
     meeting: str | None = Field(default=None, max_length=2000)
-    icon: str | None = Field(default=None, max_length=16)
+    icon: str | None = Field(default=None, max_length=32)
     travel_before: int | None = Field(default=None, ge=0, le=24 * 60)
     travel_after: int | None = Field(default=None, ge=0, le=24 * 60)
     project_id: int | None = Field(default=None, ge=0)

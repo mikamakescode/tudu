@@ -1,252 +1,134 @@
-{
-"emoji": [
-{
-"id": "alien",
-"name": "alien"
-},
-{
-"id": "apple",
-"name": "apple"
-},
-{
-"id": "bee",
-"name": "bee"
-},
-{
-"id": "bison",
-"name": "bison"
-},
-{
-"id": "black_cat",
-"name": "black cat"
-},
-{
-"id": "black_cat2",
-"name": "black cat"
-},
-{
-"id": "bug",
-"name": "bug"
-},
-{
-"id": "butterfly",
-"name": "butterfly"
-},
-{
-"id": "cat",
-"name": "cat"
-},
-{
-"id": "cat_face",
-"name": "cat face"
-},
-{
-"id": "clown_fish",
-"name": "clown fish"
-},
-{
-"id": "cow",
-"name": "cow"
-},
-{
-"id": "cow_face",
-"name": "cow face"
-},
-{
-"id": "cricket",
-"name": "cricket"
-},
-{
-"id": "crocodile",
-"name": "crocodile"
-},
-{
-"id": "deer",
-"name": "deer"
-},
-{
-"id": "dog",
-"name": "dog"
-},
-{
-"id": "dolphin",
-"name": "dolphin"
-},
-{
-"id": "donkey",
-"name": "donkey"
-},
-{
-"id": "dragon",
-"name": "dragon"
-},
-{
-"id": "dragon_face",
-"name": "dragon face"
-},
-{
-"id": "evergreen_tree",
-"name": "evergreen tree"
-},
-{
-"id": "fish",
-"name": "fish"
-},
-{
-"id": "fox",
-"name": "fox"
-},
-{
-"id": "frog",
-"name": "frog"
-},
-{
-"id": "gorilla",
-"name": "gorilla"
-},
-{
-"id": "grey_cat",
-"name": "grey cat"
-},
-{
-"id": "guide_dog",
-"name": "guide dog"
-},
-{
-"id": "horse_face",
-"name": "horse face"
-},
-{
-"id": "house_with_garden",
-"name": "house with garden"
-},
-{
-"id": "ladybug",
-"name": "ladybug"
-},
-{
-"id": "leopard",
-"name": "leopard"
-},
-{
-"id": "lion",
-"name": "lion"
-},
-{
-"id": "lizard",
-"name": "lizard"
-},
-{
-"id": "monkey",
-"name": "monkey"
-},
-{
-"id": "monkey_face",
-"name": "monkey face"
-},
-{
-"id": "moose",
-"name": "moose"
-},
-{
-"id": "orangutan",
-"name": "orangutan"
-},
-{
-"id": "poodle",
-"name": "poodle"
-},
-{
-"id": "raccoon",
-"name": "raccoon"
-},
-{
-"id": "racehorse",
-"name": "racehorse"
-},
-{
-"id": "salad",
-"name": "salad"
-},
-{
-"id": "sauropod",
-"name": "sauropod"
-},
-{
-"id": "service_dog",
-"name": "service dog"
-},
-{
-"id": "shark",
-"name": "shark"
-},
-{
-"id": "skull",
-"name": "skull"
-},
-{
-"id": "snail",
-"name": "snail"
-},
-{
-"id": "snake",
-"name": "snake"
-},
-{
-"id": "soccer",
-"name": "soccer"
-},
-{
-"id": "spider",
-"name": "spider"
-},
-{
-"id": "spouting_whale",
-"name": "spouting whale"
-},
-{
-"id": "t_rex",
-"name": "t rex"
-},
-{
-"id": "tada",
-"name": "tada"
-},
-{
-"id": "tiger",
-"name": "tiger"
-},
-{
-"id": "tiger_face",
-"name": "tiger face"
-},
-{
-"id": "tropical_fish",
-"name": "tropical fish"
-},
-{
-"id": "turtle",
-"name": "turtle"
-},
-{
-"id": "unicorn",
-"name": "unicorn"
-},
-{
-"id": "water_buffalo",
-"name": "water buffalo"
-},
-{
-"id": "whale",
-"name": "whale"
-},
-{
-"id": "wolf",
-"name": "wolf"
-},
-{
-"id": "zebra",
-"name": "zebra"
-}
-]
-}
+{"emoji": [
+  {"id": "alien", "name": "alien", "char": "👽"},
+  {"id": "apple", "name": "apple", "char": "🍎"},
+  {"id": "baby_chick", "name": "baby chick", "char": "🐤"},
+  {"id": "badger", "name": "badger", "char": "🦡"},
+  {"id": "bat", "name": "bat", "char": "🦇"},
+  {"id": "bear", "name": "bear", "char": "🐻"},
+  {"id": "beaver", "name": "beaver", "char": "🦫"},
+  {"id": "bee", "name": "bee", "char": "🐝"},
+  {"id": "bird", "name": "bird", "char": "🐦"},
+  {"id": "bison", "name": "bison", "char": "🦬"},
+  {"id": "black_bird", "name": "black bird", "char": "🐦‍⬛"},
+  {"id": "black_cat", "name": "black cat", "char": "🐈‍⬛"},
+  {"id": "black_cat2", "name": "black cat"},
+  {"id": "boar", "name": "boar", "char": "🐗"},
+  {"id": "bug", "name": "bug", "char": "🐛"},
+  {"id": "butterfly", "name": "butterfly", "char": "🦋"},
+  {"id": "camel", "name": "camel", "char": "🐫"},
+  {"id": "cat", "name": "cat", "char": "🐈"},
+  {"id": "cat_face", "name": "cat face", "char": "🐱"},
+  {"id": "chicken_face", "name": "chicken face", "char": "🐔"},
+  {"id": "chipmunk", "name": "chipmunk", "char": "🐿️"},
+  {"id": "clown_fish", "name": "clown fish"},
+  {"id": "coral", "name": "coral", "char": "🪸"},
+  {"id": "cow", "name": "cow", "char": "🐄"},
+  {"id": "cow_face", "name": "cow face", "char": "🐮"},
+  {"id": "crab", "name": "crab", "char": "🦀"},
+  {"id": "cricket", "name": "cricket", "char": "🦗"},
+  {"id": "crocodile", "name": "crocodile", "char": "🐊"},
+  {"id": "deer", "name": "deer", "char": "🦌"},
+  {"id": "dog", "name": "dog", "char": "🐕"},
+  {"id": "dolphin", "name": "dolphin", "char": "🐬"},
+  {"id": "donkey", "name": "donkey", "char": "🫏"},
+  {"id": "dove", "name": "dove", "char": "🕊️"},
+  {"id": "dragon", "name": "dragon", "char": "🐉"},
+  {"id": "dragon_face", "name": "dragon face", "char": "🐲"},
+  {"id": "dromedar", "name": "dromedar", "char": "🐪"},
+  {"id": "eagle", "name": "eagle", "char": "🦅"},
+  {"id": "eagle_owl", "name": "eagle owl", "char": "🦉"},
+  {"id": "elephant", "name": "elephant", "char": "🐘"},
+  {"id": "empty_nest", "name": "empty nest", "char": "🪹"},
+  {"id": "evergreen_tree", "name": "evergreen tree", "char": "🌲"},
+  {"id": "feather", "name": "feather", "char": "🪶"},
+  {"id": "fish", "name": "fish", "char": "🐟"},
+  {"id": "flamingo", "name": "flamingo", "char": "🦩"},
+  {"id": "fox", "name": "fox", "char": "🦊"},
+  {"id": "frog", "name": "frog", "char": "🐸"},
+  {"id": "frog_face", "name": "frog face"},
+  {"id": "front_facing_baby_chick", "name": "front facing baby chick", "char": "🐥"},
+  {"id": "giraffe", "name": "giraffe", "char": "🦒"},
+  {"id": "goat", "name": "goat", "char": "🐐"},
+  {"id": "goose", "name": "goose", "char": "🪿"},
+  {"id": "gorilla", "name": "gorilla", "char": "🦍"},
+  {"id": "grey_cat", "name": "grey cat"},
+  {"id": "guide_dog", "name": "guide dog", "char": "🦮"},
+  {"id": "hamster", "name": "hamster", "char": "🐹"},
+  {"id": "hatching_chick", "name": "hatching chick", "char": "🐣"},
+  {"id": "hedgehog", "name": "hedgehog", "char": "🦔"},
+  {"id": "hippopotamus", "name": "hippopotamus", "char": "🦛"},
+  {"id": "horse_face", "name": "horse face", "char": "🐴"},
+  {"id": "house_with_garden", "name": "house with garden", "char": "🏡"},
+  {"id": "jellyfish", "name": "jellyfish", "char": "🪼"},
+  {"id": "kangaroo", "name": "kangaroo", "char": "🦘"},
+  {"id": "koala", "name": "koala", "char": "🐨"},
+  {"id": "ladybug", "name": "ladybug", "char": "🐞"},
+  {"id": "lammergeier", "name": "lammergeier"},
+  {"id": "leopard", "name": "leopard", "char": "🐆"},
+  {"id": "lion", "name": "lion", "char": "🦁"},
+  {"id": "little_owl", "name": "little owl"},
+  {"id": "lizard", "name": "lizard", "char": "🦎"},
+  {"id": "llama", "name": "llama", "char": "🦙"},
+  {"id": "lobster", "name": "lobster", "char": "🦞"},
+  {"id": "mallard_duck", "name": "mallard duck", "char": "🦆"},
+  {"id": "mammoth", "name": "mammoth", "char": "🦣"},
+  {"id": "mandarin_duck", "name": "mandarin duck"},
+  {"id": "monkey", "name": "monkey", "char": "🐒"},
+  {"id": "monkey_face", "name": "monkey face", "char": "🐵"},
+  {"id": "moose", "name": "moose", "char": "🫎"},
+  {"id": "mouse", "name": "mouse", "char": "🐁"},
+  {"id": "mouse_face", "name": "mouse face", "char": "🐭"},
+  {"id": "nest_with_eggs", "name": "nest with eggs", "char": "🪺"},
+  {"id": "octopus", "name": "octopus", "char": "🐙"},
+  {"id": "orangutan", "name": "orangutan", "char": "🦧"},
+  {"id": "orca", "name": "orca", "char": "🫍"},
+  {"id": "ostrich", "name": "ostrich"},
+  {"id": "otter", "name": "otter", "char": "🦦"},
+  {"id": "panda", "name": "panda", "char": "🐼"},
+  {"id": "parrot", "name": "parrot", "char": "🦜"},
+  {"id": "paw_prints", "name": "paw prints", "char": "🐾"},
+  {"id": "peacock", "name": "peacock", "char": "🦚"},
+  {"id": "phoenix", "name": "phoenix", "char": "🐦‍🔥"},
+  {"id": "pig", "name": "pig", "char": "🐖"},
+  {"id": "pig_face", "name": "pig face", "char": "🐷"},
+  {"id": "pig_nose", "name": "pig nose", "char": "🐽"},
+  {"id": "polar_bear", "name": "polar bear", "char": "🐻‍❄️"},
+  {"id": "poodle", "name": "poodle", "char": "🐩"},
+  {"id": "rabbit", "name": "rabbit", "char": "🐇"},
+  {"id": "rabbit_face", "name": "rabbit face", "char": "🐰"},
+  {"id": "raccoon", "name": "raccoon", "char": "🦝"},
+  {"id": "racehorse", "name": "racehorse", "char": "🐎"},
+  {"id": "ram", "name": "ram", "char": "🐏"},
+  {"id": "rat", "name": "rat", "char": "🐀"},
+  {"id": "rhinoceros", "name": "rhinoceros", "char": "🦏"},
+  {"id": "rooster", "name": "rooster", "char": "🐓"},
+  {"id": "salad", "name": "salad", "char": "🥗"},
+  {"id": "sauropod", "name": "sauropod", "char": "🦕"},
+  {"id": "service_dog", "name": "service dog", "char": "🐕‍🦺"},
+  {"id": "shark", "name": "shark", "char": "🦈"},
+  {"id": "sheep", "name": "sheep", "char": "🐑"},
+  {"id": "shell", "name": "shell", "char": "🐚"},
+  {"id": "skull", "name": "skull", "char": "💀"},
+  {"id": "skunk", "name": "skunk", "char": "🦨"},
+  {"id": "sloth", "name": "sloth", "char": "🦥"},
+  {"id": "snail", "name": "snail", "char": "🐌"},
+  {"id": "snake", "name": "snake", "char": "🐍"},
+  {"id": "soccer", "name": "soccer", "char": "⚽"},
+  {"id": "spider", "name": "spider", "char": "🕷️"},
+  {"id": "spouting_whale", "name": "spouting whale", "char": "🐳"},
+  {"id": "squirrel", "name": "squirrel"},
+  {"id": "swan", "name": "swan", "char": "🦢"},
+  {"id": "t_rex", "name": "t rex", "char": "🦖"},
+  {"id": "tada", "name": "tada", "char": "🎉"},
+  {"id": "tiger", "name": "tiger", "char": "🐅"},
+  {"id": "tiger_face", "name": "tiger face", "char": "🐯"},
+  {"id": "tropical_fish", "name": "tropical fish", "char": "🐠"},
+  {"id": "turkey", "name": "turkey", "char": "🦃"},
+  {"id": "turtle", "name": "turtle", "char": "🐢"},
+  {"id": "unicorn", "name": "unicorn", "char": "🦄"},
+  {"id": "water_buffalo", "name": "water buffalo", "char": "🐃"},
+  {"id": "whale", "name": "whale", "char": "🐋"},
+  {"id": "white_goat", "name": "white goat"},
+  {"id": "wolf", "name": "wolf", "char": "🐺"},
+  {"id": "zebra", "name": "zebra", "char": "🦓"}
+]}

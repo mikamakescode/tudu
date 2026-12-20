@@ -305,7 +305,7 @@ fun TimerBar(t: Task, actions: Actions, onOpen: () -> Unit) {
         Icon(Icons.Outlined.Timer, null, tint = paper.pen, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(t.title, style = Type.label, color = paper.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            EmojiText(t.title, style = Type.label, color = paper.text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(
                 when {
                     planned == 0L -> clock(spent)
@@ -445,7 +445,7 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
                 Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) { ProjectMark(p) }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(p.name + if (p.archived) " (archived)" else "", style = Type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = paper.text)
+                    EmojiText(p.name + if (p.archived) " (archived)" else "", style = Type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = paper.text)
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(
                         progress = { if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size },

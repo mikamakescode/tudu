@@ -46,6 +46,7 @@ class GoalShotTest {
         Task(5, "Run 15 km", goal_id = 1),
         Task(6, "Make a starter", goal_id = 3),
         Task(7, "Water seedlings", project_id = 10, due_date = today.toString()),
+        Task(8, "Plan the party 🎉 with :grey_cat:", due_date = today.toString()),
     )
     private val goals = listOf(
         Goal(1, "Run a half marathon", icon = "my:racehorse", why = "Feel strong again, and do the Copenhagen race.", target_date = today.plusDays(134).toString()),
@@ -102,6 +103,16 @@ class GoalShotTest {
         assertEquals(0.4f, goals[0].progressOf(tasks).first, 0.001f)
         assertEquals("17 of 24 books", goals[1].progressOf(tasks).second)
         assertEquals(1f, goals[3].progressOf(tasks).first, 0.001f)
+    }
+
+    @Test fun ownEmojiInText() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val parts = io.github.mikamakescode.tudu.ui.MyEmoji.split(ctx, "Plan the party 🎉 with :grey_cat: and :nope:")
+        assertEquals(5, parts.size)
+        assertEquals("tada", (parts[1] as io.github.mikamakescode.tudu.ui.MyEmoji.Item).id)
+        assertEquals("grey_cat", (parts[3] as io.github.mikamakescode.tudu.ui.MyEmoji.Item).id)
+        assertEquals(" and :nope:", parts[4])
+        assertEquals("Party 🎉 time", io.github.mikamakescode.tudu.ui.MyEmoji.plainText(ctx, "Party :tada: time"))
     }
 
     @Test fun emojiGroups() {

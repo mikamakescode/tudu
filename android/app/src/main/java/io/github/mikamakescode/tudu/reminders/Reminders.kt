@@ -1,5 +1,6 @@
 package io.github.mikamakescode.tudu.reminders
 
+import io.github.mikamakescode.tudu.ui.MyEmoji
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -119,7 +120,7 @@ object Reminders {
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6E4126.toInt())
-            .setContentTitle(e.title.ifBlank { "Appointment" })
+            .setContentTitle(MyEmoji.plain(e.title).ifBlank { "Appointment" })
             .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -153,7 +154,7 @@ object Reminders {
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6E4126.toInt())
-            .setContentTitle(task.title)
+            .setContentTitle(MyEmoji.plain(task.title))
             .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

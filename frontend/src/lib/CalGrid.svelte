@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Emoji from './Emoji.svelte'
+  import EmojiText from './EmojiText.svelte'
   import { calendar, colorOf, dayOf } from './calendar.svelte'
   import { store } from './store.svelte'
   import { today, weekdayName, parse, weekNumber, addDays } from './dates'
@@ -107,12 +109,12 @@
                     calendar.editing = { event: e }
                   }}
                 >
-                  {#if time(e, d)}<span class="t">{time(e, d)}</span>{/if}{#if e.icon}{e.icon} {/if}{e.title}
+                  {#if time(e, d)}<span class="t">{time(e, d)}</span>{/if}{#if e.icon}<Emoji icon={e.icon} /> {/if}<EmojiText text={e.title} />
                 </button>
               </li>
             {/each}
             {#each tasks.slice(0, Math.max(0, room - list.length)) as x (x.id)}
-              <li class="task" class:done={x.done}>{x.title}</li>
+              <li class="task" class:done={x.done}><EmojiText text={x.title} /></li>
             {/each}
             {#if total > max}
               <li class="more">+ {total - room} more</li>

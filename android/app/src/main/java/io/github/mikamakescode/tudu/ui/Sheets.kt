@@ -114,7 +114,7 @@ fun DateSheet(
     val due = Dates.parse(task.due_date)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalPaper.current.surface) {
         Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
-            Text(task.title, style = Type.heading, color = LocalPaper.current.text, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), maxLines = 2)
+            EmojiText(task.title, style = Type.heading, color = LocalPaper.current.text, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), maxLines = 2)
             fun go(d: LocalDate?) { onMove(d); onDismiss() }
             MenuLine(Icons.Outlined.Today, "Today", Dates.shortDay(today)) { go(today) }
             MenuLine(Icons.Outlined.WbSunny, "Tomorrow", Dates.shortDay(today.plusDays(1))) { go(today.plusDays(1)) }
@@ -249,6 +249,7 @@ fun TaskEditor(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.weight(1f),
                 )
+                EmojiAddButton { title = withEmoji(title, it) }
                 IconButton(onClick = { save(); onDismiss() }) { Icon(Icons.Outlined.Close, "Close", tint = paper.muted) }
             }
 

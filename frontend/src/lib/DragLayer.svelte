@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from './EmojiText.svelte'
   import { drag } from './drag.svelte'
 </script>
 
@@ -7,7 +8,7 @@
 {/if}
 {#if drag.ghost}
   <div class="ghost" style:left="{drag.ghost.x + 8}px" style:top="{drag.ghost.y}px" style:width="{drag.ghost.w - 8}px">
-    {drag.ghost.title}
+    <EmojiText text={drag.ghost.title} />
   </div>
 {/if}
 

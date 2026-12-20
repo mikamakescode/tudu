@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from './EmojiText.svelte'
   import Emoji from './Emoji.svelte'
   /** Project deadlines and milestones falling on a day, as small flags. */
   import { store } from './store.svelte'
@@ -25,13 +26,13 @@
     {#each goalsDue as g (g.id)}
       <li>
         <a class="flag" class:late style:--p={g.color || 'var(--prio-2)'} href="#/goals/{g.id}" title="Goal: {g.title}">
-          <span aria-hidden="true"><Emoji icon={g.icon || '🏆'} /></span>{#if !compact} Goal:{/if} {g.title}
+          <span aria-hidden="true"><Emoji icon={g.icon || '🏆'} /></span>{#if !compact} Goal:{/if} <EmojiText text={g.title} />
         </a>
       </li>
     {/each}
     {#if compact}
       {#each milestones as m (m.id)}
-        <li><button type="button" class="flag" class:done={m.done} onclick={() => (store.editing = m.id)} title="Milestone"><span aria-hidden="true">◆</span> {m.title}</button></li>
+        <li><button type="button" class="flag" class:done={m.done} onclick={() => (store.editing = m.id)} title="Milestone"><span aria-hidden="true">◆</span> <EmojiText text={m.title} /></button></li>
       {/each}
     {/if}
   </ul>

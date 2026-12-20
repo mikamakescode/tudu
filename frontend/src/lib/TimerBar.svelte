@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from './EmojiText.svelte'
   import { store, spentSeconds } from './store.svelte'
   import { clock, durationLabel } from './dates'
   import { tick } from './tick.svelte'
@@ -45,7 +46,7 @@
 {#if task}
   <div class="timer" class:over role="timer" aria-label="Timer for {task.title}">
     <button class="what" onclick={() => (store.editing = task.id)}>
-      <span class="name">{task.title}</span>
+      <span class="name"><EmojiText text={task.title} /></span>
       <span class="detail">
         {#if over}Time's up, {clock(-left)} over{:else if planned}of {durationLabel(task.duration_min!)}{:else}time spent{/if}
       </span>

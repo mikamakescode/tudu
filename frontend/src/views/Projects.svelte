@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
@@ -58,7 +59,7 @@
       {@const pct = p.task_count ? Math.round((p.done_count / p.task_count) * 100) : 0}
       <li>
         <button class="card" onclick={() => go(`/projects/${p.id}`)}>
-          <span class="name"><ProjectMark icon={p.icon} color={p.color} />{p.name}</span>
+          <span class="name"><ProjectMark icon={p.icon} color={p.color} /><EmojiText text={p.name} /></span>
           <span class="bar"><span style:width="{pct}%" style:background={p.color}></span></span>
           <span class="stats">{p.done_count} of {p.task_count} done</span>
         </button>

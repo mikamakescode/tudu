@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from './EmojiText.svelte'
   import { store } from './store.svelte'
   import { calendar } from './calendar.svelte'
   import { go } from './router.svelte'
@@ -145,7 +146,7 @@
   aria-label="Quick changes"
 >
   {#if task}
-    <p class="name">{task.title}</p>
+    <p class="name"><EmojiText text={task.title} /></p>
     <div class="dates">
       {#each options as o (o.label)}
         <button class="opt" class:sel={o.date === task.due_date} onclick={() => move(o.date)}>

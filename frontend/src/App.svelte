@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from './lib/EmojiText.svelte'
   import { onMount } from 'svelte'
   import { store } from './lib/store.svelte'
   import { calendar } from './lib/calendar.svelte'
@@ -146,7 +147,7 @@
               class:active={router.route.name === 'project' && router.route.id === p.id}
             >
               <span class="mark"><ProjectMark icon={p.icon} color={p.color} /></span>
-              <span class="label">{p.name}</span>
+              <span class="label"><EmojiText text={p.name} /></span>
               {#if p.task_count - p.done_count}<span class="badge">{p.task_count - p.done_count}</span>{/if}
             </a>
           {/each}

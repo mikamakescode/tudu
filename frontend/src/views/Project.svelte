@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmojiText from '../lib/EmojiText.svelte'
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
   import { COLORS } from '../lib/colors'
@@ -79,7 +80,7 @@
       <h1 class="title">
         <button class="mark-btn" onclick={() => (picking = true)} aria-label="Choose an emoji" title="Choose an emoji">
           <ProjectMark icon={project.icon} color={project.color} size={16} />
-        </button>{project.name}
+        </button><EmojiText text={project.name} />
       </h1>
     {/if}
     <p class="sub">
@@ -97,7 +98,7 @@
     <section class="miles" aria-label="Milestones">
       {#each milestones as m (m.id)}
         <button type="button" class="mile" class:done={m.done} onclick={() => (store.editing = m.id)}>
-          <span aria-hidden="true">◆</span> {m.title}{#if m.due_date}<span class="when"> · {shortDate(m.due_date)}</span>{/if}
+          <span aria-hidden="true">◆</span> <EmojiText text={m.title} />{#if m.due_date}<span class="when"> · {shortDate(m.due_date)}</span>{/if}
         </button>
       {/each}
     </section>

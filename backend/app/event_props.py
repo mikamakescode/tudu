@@ -55,7 +55,7 @@ _PRIO_OUT = {3: 1, 2: 5, 1: 9}
 ALARM_KINDS = ("remind", "prep", "leave")
 FREQS = ("DAILY", "WEEKLY", "MONTHLY", "YEARLY")
 WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
-_EMOJI_MAX = 8
+_EMOJI_MAX = 32  # an emoji, or "my:<id>" for an own painted one
 
 
 def _url(value: str, what: str) -> str:

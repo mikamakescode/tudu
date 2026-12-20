@@ -262,6 +262,6 @@ fun BoxScope.DragOverlay(drag: TaskDrag, list: LazyListState) {
             .border(1.dp, paper.borderStrong, RoundedCornerShape(10.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Text(t.title, style = Type.body, color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        EmojiText(t.title, style = Type.body, color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

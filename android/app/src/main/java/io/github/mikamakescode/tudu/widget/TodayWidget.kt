@@ -1,5 +1,6 @@
 package io.github.mikamakescode.tudu.widget
 
+import io.github.mikamakescode.tudu.ui.MyEmoji
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -311,7 +312,7 @@ internal fun EventLine(e: CalEvent, day: LocalDate) {
             maxLines = 1,
         )
         Text(
-            e.title.ifBlank { "(no title)" },
+            MyEmoji.plain(e.title).ifBlank { "(no title)" },
             style = TextStyle(color = W.ink, fontSize = 15.sp),
             modifier = GlanceModifier.defaultWeight(),
             maxLines = 1,
@@ -349,7 +350,7 @@ internal fun TaskLine(
                 .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
         Text(
-            t.title,
+            MyEmoji.plain(t.title),
             style = TextStyle(color = if (t.done) W.muted else W.ink, fontSize = 15.sp),
             modifier = GlanceModifier.defaultWeight().clickable(openTask),
             maxLines = 1,
