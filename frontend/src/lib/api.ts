@@ -164,7 +164,7 @@ export const api = {
   projects: () => request<Project[]>('GET', '/projects'),
   createProject: (p: { name: string; color?: string; icon?: string }) => request<Project>('POST', '/projects', p),
   taskToProject: (id: number) => request<Project>('POST', `/tasks/${id}/to-project`),
-  updateProject: (id: number, p: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline' | 'icon'>>) =>
+  updateProject: (id: number, p: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline' | 'icon' | 'show_tasks'>>) =>
     request<Project>('PATCH', `/projects/${id}`, p),
   deleteProject: (id: number) => request<void>('DELETE', `/projects/${id}`),
   goals: () => request<Goal[]>('GET', '/goals'),

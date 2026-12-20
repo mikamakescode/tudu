@@ -8,7 +8,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Today view as your daily page, with a Done section for finished tasks
 - Week view with drag-and-drop planning
 - Calendar on top of your Nextcloud calendar: Day (drag to move), Week, Month, Year and Agenda views; repeats, several reminders sent as notifications, travel time, checklists, tags, colours, time zones; type, say or paste an appointment; plans for things you do often; invite people, share calendars and subscribe to calendar addresses ([how](docs/calendar.md))
-- Projects to group related tasks, each with its own emoji if you like
+- Projects to group related tasks, each with its own emoji if you like, and a choice of where its tasks show up (Today, Week and Calendar; the Inbox too; or only in the project)
 - Goals with steps or a number to reach, and a trophy shelf for the ones you've achieved ([how](docs/goals.md))
 - Recurring tasks, quick add and a built-in timer
 - Light, dark and Analogue (parchment) themes, plus your own accent colour

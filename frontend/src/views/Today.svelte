@@ -14,10 +14,10 @@
   /** The day on the page: today, unless the arrows or the date picker chose another. */
   const t = $derived(day ?? real)
   const isToday = $derived(t === real)
-  const overdue = $derived(isToday ? store.top.filter((x) => !x.done && x.due_date && x.due_date < t) : [])
-  const todays = $derived(store.top.filter((x) => x.due_date === t && !x.done))
+  const overdue = $derived(isToday ? store.planned.filter((x) => !x.done && x.due_date && x.due_date < t) : [])
+  const todays = $derived(store.planned.filter((x) => x.due_date === t && !x.done))
   const doneToday = $derived(
-    store.top.filter((x) => x.done && (x.due_date === t || (isToday && x.done_at && localDate(x.done_at) === t))),
+    store.planned.filter((x) => x.done && (x.due_date === t || (isToday && x.done_at && localDate(x.done_at) === t))),
   )
   const label = $derived(relativeLabel(t))
 

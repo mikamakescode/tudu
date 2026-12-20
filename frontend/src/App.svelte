@@ -72,8 +72,8 @@
 
   const t = $derived(today())
   const counts = $derived({
-    inbox: store.top.filter((x) => !x.done && !x.due_date && x.project_id == null && x.goal_id == null).length,
-    today: store.top.filter((x) => !x.done && x.due_date && x.due_date <= t).length,
+    inbox: store.inbox.filter((x) => !x.done).length,
+    today: store.planned.filter((x) => !x.done && x.due_date && x.due_date <= t).length,
   })
 
   // The hand-painted tab pictures: parchment by day, forest green at night.

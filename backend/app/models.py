@@ -22,6 +22,15 @@ def as_utc(dt: datetime | None) -> datetime | None:
 
 # ---------- Projects ----------
 
+SHOW_TASKS = ("dated", "everywhere", "project")
+
+
+def _show_tasks(v: str) -> str:
+    if v not in SHOW_TASKS:
+        raise ValueError(f"show_tasks must be one of {', '.join(SHOW_TASKS)}")
+    return v
+
+
 class ProjectBase(SQLModel):
     name: str = Field(min_length=1, max_length=200)
     color: str = Field(default="#6366f1", max_length=20)
@@ -32,6 +41,16 @@ class ProjectBase(SQLModel):
     deadline: date | None = None
     # An emoji shown next to the project's name, or "" for the coloured dot.
     icon: str = Field(default="", max_length=32)
+    # Where the project's tasks show up besides the project itself:
+    # "dated" = dated tasks in Today, Week and the Calendar (the default),
+    # "everywhere" = that, and undated tasks in the Inbox too,
+    # "project" = only in the project.
+    show_tasks: str = Field(default="dated", max_length=12)
+
+    @field_validator("show_tasks")
+    @classmethod
+    def _check_show_tasks(cls, v: str) -> str:
+        return _show_tasks(v)
 
 
 class Project(ProjectBase, table=True):
@@ -51,6 +70,12 @@ class ProjectUpdate(SQLModel):
     archived: bool | None = None
     deadline: date | None = None
     icon: str | None = Field(default=None, max_length=32)
+    show_tasks: str | None = Field(default=None, max_length=12)
+
+    @field_validator("show_tasks")
+    @classmethod
+    def _check_show_tasks(cls, v: str | None) -> str | None:
+        return v if v is None else _show_tasks(v)
 
 
 class ProjectRead(ProjectBase):

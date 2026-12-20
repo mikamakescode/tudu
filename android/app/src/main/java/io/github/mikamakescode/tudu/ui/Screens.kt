@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.MoreVert
@@ -37,6 +38,7 @@ import io.github.mikamakescode.tudu.data.spentSec
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -213,7 +215,7 @@ private fun DayPage(
     val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
     LaunchedEffect(day) { Tudu.calendar.ensure(day) }
     val events = if (showEvents) cal.events.filter { it.calendar_url !in hidden && it.on(day) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal })) else emptyList()
-    val top = data.tasks.filter { it.parent_id == null }
+    val top = data.planned
     val overdue = if (isToday) sortTasks(top.filter { !it.done && Dates.parse(it.due_date)?.let { d -> d < today } == true }) else emptyList()
     val todo = sortTasks(top.filter { !it.done && it.due_date == day.toString() })
     val done = top.filter { it.done && (it.due_date == day.toString() || (isToday && it.done_at?.let { d -> Dates.localDateTime(d)?.toLocalDate() == today } == true)) }
@@ -321,7 +323,7 @@ fun TimerBar(t: Task, actions: Actions, onOpen: () -> Unit) {
 @Composable
 fun InboxScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onSettings: () -> Unit) {
     val paper = LocalPaper.current
-    val inbox = sortTasks(data.tasks.filter { it.parent_id == null && !it.done && it.due_date == null && it.project_id == null && it.goal_id == null })
+    val inbox = sortTasks(data.inbox.filter { !it.done })
     val listState = rememberLazyListState()
     val drag = rememberListDrag(listState, "i", inbox, actions)
     Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
@@ -348,7 +350,7 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
     var startText by rememberSaveable { mutableStateOf(Dates.weekStart(today).toString()) }
     val start = LocalDate.parse(startText)
     val end = start.plusDays(6)
-    val top = data.tasks.filter { it.parent_id == null }
+    val top = data.planned
     val cal by Tudu.calendar.state.collectAsState()
     val showEvents by Tudu.prefs.showAppointments.collectAsState()
     val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
@@ -357,7 +359,7 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
     val drag = remember(listState) { WeekDrag(listState) }
     drag.onEnd = {
         val t = drag.task
-        drag.drop(data.tasks)?.let { (day, order) ->
+        drag.drop(data.planned)?.let { (day, order) ->
             if (t != null) {
                 val moved = if (t.due_date != day?.toString()) fields("due_date" to day) else emptyMap()
                 actions.reorder(order, t.id, moved)
@@ -484,6 +486,16 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text("Rename, emoji or colour") }, onClick = { menu = false; onEdit() })
+                        HorizontalDivider()
+                        Text("Tasks show in", style = Type.small, color = paper.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                        for ((value, label) in listOf("dated" to "Today, Week & Calendar", "everywhere" to "Inbox too (undated ones)", "project" to "Only this project")) {
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                leadingIcon = { if (project.show_tasks == value) Icon(Icons.Outlined.Check, null, tint = paper.text) else Spacer(Modifier.size(24.dp)) },
+                                onClick = { menu = false; actions.showProjectTasks(project.id, value) },
+                            )
+                        }
+                        HorizontalDivider()
                         DropdownMenuItem(text = { Text(if (project.archived) "Bring back" else "Archive") }, onClick = { menu = false; actions.archiveProject(project.id, !project.archived) })
                         DropdownMenuItem(text = { Text("Delete project", color = paper.danger) }, onClick = { menu = false; actions.deleteProject(project.id); onBack() })
                     }

@@ -95,6 +95,10 @@ class Actions(private val context: Context) {
     fun renameProject(id: Long, name: String, color: String, icon: String? = null) {
         store.updateProject(id, name = name, color = color, icon = icon); Tudu.syncSoon(context)
     }
+    /** Where a project's tasks show up: "dated", "everywhere" or "project". */
+    fun showProjectTasks(id: Long, where: String) {
+        store.updateProject(id, showTasks = where); Tudu.syncSoon(context)
+    }
     fun archiveProject(id: Long, archived: Boolean) {
         store.updateProject(id, archived = archived); Tudu.syncSoon(context)
     }

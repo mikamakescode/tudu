@@ -160,7 +160,7 @@
 
 {#snippet dayBlock(d: string)}
   {@const list = calendar.eventsOn(d)}
-  {@const tasks = store.top.filter((x) => x.due_date === d)}
+  {@const tasks = store.planned.filter((x) => x.due_date === d)}
   <section class="day" class:today={d === t} class:past={d < t}>
     <h2>
       <span class="wd">{weekdayName(d, 'long')}</span>
@@ -184,7 +184,7 @@
 <article class="cal-view" class:page={view === 'month'}>
 {#snippet pickedDay(d: string)}
   {@const list = calendar.eventsOn(d)}
-  {@const tasks = store.top.filter((x) => x.due_date === d)}
+  {@const tasks = store.planned.filter((x) => x.due_date === d)}
   <section class="picked" class:past={d < t} aria-label="{weekdayName(d, 'long')} {shortDate(d)}">
     <div class="picked-head">
       <h2><span class="mark">{weekdayName(d, 'long')}</span></h2>
@@ -352,10 +352,10 @@
     <DayTimeline days={[anchor]} />
     <section class="picked day-tasks" aria-label="Tasks without a time">
       {#key anchor}<QuickAdd due_date={anchor} placeholder="Write a task for this day" />{/key}
-      <TaskList tasks={store.top.filter((x) => x.due_date === anchor && !x.due_time)} showDate={false} empty="" />
+      <TaskList tasks={store.planned.filter((x) => x.due_date === anchor && !x.due_time)} showDate={false} empty="" />
     </section>
   {:else if view === 'agenda'}
-    {@const busy = period.days.filter((d) => calendar.eventsOn(d).length || store.top.some((x) => x.due_date === d) || store.deadlinesOn(d).length)}
+    {@const busy = period.days.filter((d) => calendar.eventsOn(d).length || store.planned.some((x) => x.due_date === d) || store.deadlinesOn(d).length)}
     <TimeStats days={period.days} />
     <div class="agenda">
       {#each busy as d (d)}

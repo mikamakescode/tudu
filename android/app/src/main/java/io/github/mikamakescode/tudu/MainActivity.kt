@@ -237,8 +237,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         }
     }
 
-    val todayCount = data.tasks.count {
-        it.parent_id == null && !it.done && it.due_date != null && it.due_date <= java.time.LocalDate.now().toString()
+    val todayCount = data.planned.count {
+        !it.done && it.due_date != null && it.due_date <= java.time.LocalDate.now().toString()
     }
 
     Scaffold(

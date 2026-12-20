@@ -92,7 +92,7 @@ data class TodayList(
 
     companion object {
         fun of(data: Snapshot, cal: CalendarState, showEvents: Boolean, hidden: Set<String>, day: LocalDate = Dates.today()): TodayList {
-            val top = data.tasks.filter { it.parent_id == null }
+            val top = data.planned
             fun sorted(l: List<Task>) = l.sortedWith(compareBy({ it.sort_order }, { it.due_time == null }, { it.due_time }, { -it.priority }, { it.id }))
             return TodayList(
                 day = day,

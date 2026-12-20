@@ -137,6 +137,16 @@
         ></button>
       {/each}
     </div>
+    <label class="shows" title="Where this project's tasks show up besides here">Tasks show in
+      <select
+        value={project.show_tasks ?? 'dated'}
+        onchange={(e) => store.updateProject(project.id, { show_tasks: e.currentTarget.value as 'dated' | 'everywhere' | 'project' })}
+      >
+        <option value="dated">Today, Week & Calendar (when dated)</option>
+        <option value="everywhere">Inbox too (undated ones)</option>
+        <option value="project">Only this project</option>
+      </select>
+    </label>
     <span class="spacer"></span>
     <button class="ghost small" onclick={() => (picking = true)}>{project.icon ? 'Change emoji' : 'Add emoji'}</button>
     <button class="ghost small" onclick={startRename}>Rename</button>
@@ -257,13 +267,15 @@
     font-size: 15px;
     margin: 0 0 6px;
   }
-  .deadline {
+  .deadline,
+  .shows {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     font-size: 14px;
   }
-  .deadline input {
+  .deadline input,
+  .shows select {
     width: auto;
   }
 </style>
