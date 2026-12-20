@@ -46,6 +46,8 @@ What the script does:
 - Matches each name to an ordinary emoji (names and shortcodes from
   emojibase-data, in `scripts/emoji-names.json`). If two pictures match the
   same emoji, the first by name wins (`black_cat` before `black_cat2`).
+- If a name picks the wrong emoji, set it in `scripts/my-emoji-match.json`
+  (for example `"camel": "🐫"`, since Unicode's plain "camel" is the one-hump 🐪).
 - Skips pictures that were already made and haven't changed, so a rerun only
   works on new ones.
 - Removes any that are no longer in the folder.

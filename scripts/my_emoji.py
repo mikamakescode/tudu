@@ -95,6 +95,10 @@ def make_icon(src: Path) -> Image.Image:
 NAMES = json.loads((Path(__file__).with_name("emoji-names.json")).read_text())
 
 
+# Hand-picked matches where the name alone gets it wrong (camel is 🐫 here).
+MATCH = {k: v for k, v in json.loads((Path(__file__).with_name("my-emoji-match.json")).read_text()).items() if not k.startswith("_")}
+
+
 def standard_for(id_: str) -> str | None:
     """The ordinary emoji this picture stands for, by its name: cat -> 🐈,
     cat_face -> 🐱, tada -> 🎉 (names and shortcodes from emojibase-data, MIT)."""
@@ -145,13 +149,31 @@ def main() -> None:
             for o in outs:
                 icon.save(o, "WEBP", quality=88, method=6)
         item = {"id": id_, "name": label(stem)}
-        char = standard_for(id_)
-        if char and char not in taken:
-            # Shown instead of that emoji everywhere in the app.
-            taken.add(char)
-            item["char"] = char
         items.append(item)
-        print(f"  {p.name} -> {id_}" + (f" (replaces {char})" if "char" in item else ""))
+
+    # Which ordinary emoji each picture is shown instead of: exact names first
+    # (cat -> 🐈, black_cat -> 🐈‍⬛), then the last word for the rest (eagle_owl
+    # -> 🦉), each emoji going to one picture only.
+    for item in items:
+        if item["id"] in MATCH:
+            if MATCH[item["id"]]:
+                item["char"] = MATCH[item["id"]]
+                taken.add(item["char"])
+            else:
+                item["char"] = None
+    for exact in (True, False):
+        for item in items:
+            if "char" in item:
+                continue
+            id_ = item["id"]
+            char = standard_for(id_) if exact else (standard_for(id_.rsplit("_", 1)[1]) if "_" in id_ else None)
+            if char and char not in taken:
+                taken.add(char)
+                item["char"] = char
+    for item in items:
+        if item.get("char") is None:
+            item.pop("char", None)
+        print(f"  {item['id']}" + (f" -> {item['char']}" if "char" in item else ""))
 
     for d in (WEB_DIR, ANDROID_DIR):
         for old in d.glob("*.webp"):
