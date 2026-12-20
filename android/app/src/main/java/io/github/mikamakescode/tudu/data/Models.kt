@@ -53,6 +53,8 @@ data class Project(
     val kind: String = "",
     /** An emoji shown instead of the coloured dot, or "". */
     val icon: String = "",
+    /** Where its tasks show besides the project: "dated" (Today, Week, Calendar), "everywhere" (Inbox too) or "project" (only here). */
+    val show_tasks: String = "dated",
 )
 
 @Serializable
@@ -101,4 +103,18 @@ data class Snapshot(
     val outbox: List<Change> = emptyList(),
     val nextTempId: Long = -1,
     val lastSync: Long = 0,
-)
+) {
+    /** Top-level tasks for Today, Week, the Calendar and the widgets: leaves out projects set to show their tasks only in the project. */
+    val planned: List<Task>
+        get() {
+            val only = projects.filter { it.show_tasks == "project" }.map { it.id }.toSet()
+            return tasks.filter { it.parent_id == null && it.project_id !in only }
+        }
+
+    /** The Inbox: no date, no goal, and no project unless the project shows its tasks everywhere. */
+    val inbox: List<Task>
+        get() {
+            val everywhere = projects.filter { it.show_tasks == "everywhere" }.map { it.id }.toSet()
+            return tasks.filter { it.parent_id == null && it.due_date == null && it.goal_id == null && (it.project_id == null || it.project_id in everywhere) }
+        }
+}

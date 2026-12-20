@@ -191,12 +191,13 @@ class Store(private val file: File, private val api: Api) {
         return newId
     }
 
-    fun updateProject(id: Long, name: String? = null, color: String? = null, archived: Boolean? = null, icon: String? = null) {
+    fun updateProject(id: Long, name: String? = null, color: String? = null, archived: Boolean? = null, icon: String? = null, showTasks: String? = null) {
         val fields = buildMap<String, JsonElement> {
             name?.let { put("name", JsonPrimitive(it)) }
             color?.let { put("color", JsonPrimitive(it)) }
             archived?.let { put("archived", JsonPrimitive(it)) }
             icon?.let { put("icon", JsonPrimitive(it)) }
+            showTasks?.let { put("show_tasks", JsonPrimitive(it)) }
         }
         edit { s ->
             val outbox = s.outbox.toMutableList()
@@ -206,13 +207,14 @@ class Store(private val file: File, private val api: Api) {
                 outbox[create] = c.copy(name = name ?: c.name, color = color ?: c.color)
                 if (archived != null) outbox += Change.UpdateProject(id, mapOf("archived" to JsonPrimitive(archived)))
                 if (icon != null) outbox += Change.UpdateProject(id, mapOf("icon" to JsonPrimitive(icon)))
+                if (showTasks != null) outbox += Change.UpdateProject(id, mapOf("show_tasks" to JsonPrimitive(showTasks)))
             } else {
                 outbox += Change.UpdateProject(id, fields)
             }
             s.copy(
                 projects = s.projects.map {
                     if (it.id != id) it
-                    else it.copy(name = name ?: it.name, color = color ?: it.color, archived = archived ?: it.archived, icon = icon ?: it.icon)
+                    else it.copy(name = name ?: it.name, color = color ?: it.color, archived = archived ?: it.archived, icon = icon ?: it.icon, show_tasks = showTasks ?: it.show_tasks)
                 },
                 outbox = outbox,
             )

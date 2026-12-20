@@ -186,7 +186,7 @@ fun CalendarScreen(
 
     val visible = cal.events.filter { it.calendar_url !in hidden }
     val dayEvents = visible.filter { it.on(day) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
-    val dayTasks = sortTasks(data.tasks.filter { it.parent_id == null && it.due_date == day.toString() })
+    val dayTasks = sortTasks(data.planned.filter { it.due_date == day.toString() })
 
     Page(status, data.outbox.size) {
         item("top") {
@@ -243,7 +243,7 @@ fun CalendarScreen(
             while (d <= until) {
                 val dd = d
                 val evs = visible.filter { it.on(dd) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
-                val tks = sortTasks(data.tasks.filter { it.parent_id == null && !it.done && it.due_date == dd.toString() })
+                val tks = sortTasks(data.planned.filter { !it.done && it.due_date == dd.toString() })
                 if (evs.isNotEmpty() || tks.isNotEmpty()) {
                     any = true
                     item("ah$dd") {
@@ -314,7 +314,7 @@ private fun MonthGrid(
                     val d = first.plusDays((w * 7 + i).toLong())
                     val inMonth = YearMonth.from(d) == month
                     val dots = events.filter { it.on(d) }.map { parseColor(it.color, paper.prio[1]) }.distinct().take(3)
-                    val tasks = data.tasks.count { it.parent_id == null && !it.done && it.due_date == d.toString() }
+                    val tasks = data.planned.count { !it.done && it.due_date == d.toString() }
                     val isSel = d == selected
                     Box(
                         Modifier.weight(1f).aspectRatio(0.9f).padding(2.dp).clip(RoundedCornerShape(6.dp))
