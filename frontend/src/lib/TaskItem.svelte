@@ -5,6 +5,9 @@
   import { tick } from './tick.svelte'
   import { repeatLabel } from './repeat'
   import { drag, holdToDrag } from './drag.svelte'
+  import ProjectMark from './ProjectMark.svelte'
+  import { goals } from './goals.svelte'
+  import { router } from './router.svelte'
 
   let { task, showDate = true, showProject = true, draggable = false, compact = false }: {
     task: Task
@@ -15,6 +18,10 @@
   } = $props()
 
   const project = $derived(store.projectById(task.project_id))
+  // Not on the goal's own page, where every task is one of its steps.
+  const goal = $derived(
+    router.route.name === 'goal' && router.route.id === task.goal_id ? undefined : goals.byId(task.goal_id),
+  )
   const overdue = $derived(!task.done && task.due_date !== null && task.due_date < today())
   const subs = $derived(store.subtasksOf(task.id))
   const subsDone = $derived(subs.filter((s) => s.done).length)
@@ -24,6 +31,7 @@
   const hasMeta = $derived(
     (showDate && !!task.due_date) ||
       (showProject && !!project) ||
+      (showProject && !!goal) ||
       !!task.notes ||
       !!task.plant_id ||
       !!task.event_uid ||
@@ -103,7 +111,10 @@
           </span>
         {/if}
         {#if showProject && project}
-          <span class="chip"><span class="dot" style:background={project.color}></span>{project.name}</span>
+          <span class="chip"><ProjectMark icon={project.icon} color={project.color} size={8} />{project.name}</span>
+        {/if}
+        {#if showProject && goal}
+          <a class="chip goal" href="#/goals/{goal.id}" title="A step towards this goal" onclick={(e) => e.stopPropagation()}>{goal.icon || '🏆'} {goal.title}</a>
         {/if}
         {#each labels as l (l!.id)}
           <span class="tag" style:--tag={l!.color}>#{l!.name}</span>
@@ -221,10 +232,9 @@
     color: var(--pen);
     font-weight: 600;
   }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+  .chip.goal {
+    color: inherit;
+    text-decoration: none;
   }
   .time {
     font-family: var(--font-hand);

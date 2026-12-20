@@ -166,7 +166,7 @@
       <span class="wd">{weekdayName(d, 'long')}</span>
       <span class="date">{shortDate(d)}</span>
       {#if canAdd}
-        <button class="ghost small add" aria-label="Add a task or appointment on {weekdayName(d, 'long')}" title="Add a task or appointment" onclick={() => (calendar.editing = { day: d })}>+</button>
+        <button class="ghost small add" aria-label="Add a task, appointment or plant care on {weekdayName(d, 'long')}" title="Add a task, appointment or plant care" onclick={() => (calendar.editing = { day: d })}>+</button>
       {/if}
     </h2>
     <Deadlines day={d} />
@@ -189,9 +189,7 @@
     <div class="picked-head">
       <h2><span class="mark">{weekdayName(d, 'long')}</span></h2>
       <span class="hand">{d === t ? 'Today, ' : ''}{shortDate(d)}</span>
-      {#if calendar.writable.length}
-        <button class="ghost small add" onclick={() => (calendar.editing = { day: d, kind: 'event' })}>+ Appointment</button>
-      {/if}
+      <button class="ghost small add" onclick={() => (calendar.editing = { day: d })} title="Add a task, an appointment or plant care">+ Add</button>
     </div>
     <Deadlines day={d} />
     {#if list.length}
@@ -222,7 +220,7 @@
     </label>
     {#if canAdd}
       <button class="primary small" onclick={() => (calendar.editing = { day: newDay })}>
-        {calendar.writable.length ? 'New…' : 'New task'}
+        New…
       </button>
     {/if}
   </div>

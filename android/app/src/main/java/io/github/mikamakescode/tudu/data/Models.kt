@@ -33,6 +33,8 @@ data class Task(
     val plant_care: String? = null,
     /** Reminders made for a Preparedness item. */
     val prep_item_id: Long? = null,
+    /** A step towards this goal (see Goals). */
+    val goal_id: Long? = null,
 )
 
 /** Seconds logged on a task, counting a timer that's running now. */
@@ -49,6 +51,8 @@ data class Project(
     val done_count: Int = 0,
     /** "plants" or "prepare" for the projects behind Plants and Preparedness: not shown under Projects. */
     val kind: String = "",
+    /** An emoji shown instead of the coloured dot, or "". */
+    val icon: String = "",
 )
 
 @Serializable

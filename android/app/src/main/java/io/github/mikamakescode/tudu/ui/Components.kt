@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Task
@@ -116,6 +117,13 @@ private fun Meta(icon: ImageVector?, text: String, color: Color = LocalPaper.cur
     }
 }
 
+/** A project's emoji, or its coloured dot when it has none. */
+@Composable
+fun ProjectMark(project: Project, size: androidx.compose.ui.unit.Dp = 14.dp) {
+    if (project.icon.isNotEmpty()) Text(project.icon, style = Type.body.copy(fontSize = (size.value * 1.45f).sp, lineHeight = (size.value * 1.7f).sp))
+    else Box(Modifier.size(size).clip(CircleShape).background(parseColor(project.color)))
+}
+
 /** One line on the page: tick box, time, title and little notes under it. */
 @Composable
 fun TaskRow(
@@ -168,9 +176,14 @@ fun TaskRow(
                 subtasks?.let { (done, all) -> if (all > 0) add { Meta(Icons.Outlined.Check, "$done/$all") } }
                 if (showProject && project != null) add {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(9.dp).clip(CircleShape).background(parseColor(project.color)))
+                        ProjectMark(project, 9.dp)
                         Spacer(Modifier.width(5.dp))
                         Text(project.name, style = Type.small, color = paper.muted)
+                    }
+                }
+                if (showProject && task.goal_id != null) {
+                    io.github.mikamakescode.tudu.data.Goals.list.value.find { it.id == task.goal_id }?.let { g ->
+                        add { Text("${g.icon.ifEmpty { "🏆" }} ${g.title}", style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                 }
             }

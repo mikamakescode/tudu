@@ -44,7 +44,7 @@ class Store {
       .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
   }
 
-  private fail(e: unknown) {
+  fail(e: unknown) {
     if (e instanceof AuthError) {
       this.loggedIn = false
       this.loaded = false
@@ -273,9 +273,9 @@ class Store {
     }
   }
 
-  async addProject(name: string, color: string) {
+  async addProject(name: string, color: string, icon = '') {
     try {
-      const p = await api.createProject({ name, color })
+      const p = await api.createProject({ name, color, ...(icon ? { icon } : {}) })
       this.projects = [...this.projects, p]
       return p
     } catch (e) {
@@ -283,7 +283,7 @@ class Store {
     }
   }
 
-  async updateProject(id: number, changes: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline'>>) {
+  async updateProject(id: number, changes: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline' | 'icon'>>) {
     try {
       const p = await api.updateProject(id, changes)
       this.projects = this.projects.map((x) => (x.id === id ? p : x)).filter((x) => !x.archived)

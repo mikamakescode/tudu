@@ -82,6 +82,11 @@ def _data_upgrades(engine: Engine) -> None:
             if "task" in inspect(conn).get_table_names():
                 conn.execute(text("UPDATE task SET sort_order = 0 WHERE parent_id IS NULL"))
             conn.exec_driver_sql("PRAGMA user_version = 1")
+        if version < 2:
+            # The Prepared tab is called SHTF now; so is the hidden project behind it.
+            if "project" in inspect(conn).get_table_names():
+                conn.execute(text("UPDATE project SET name = 'SHTF' WHERE kind = 'prepare' AND name = 'Preparedness'"))
+            conn.exec_driver_sql("PRAGMA user_version = 2")
 
 
 def _default_sql(col) -> str | None:

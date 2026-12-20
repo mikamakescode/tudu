@@ -7,6 +7,7 @@
   import { tick } from './tick.svelte'
   import { HIGHLIGHTERS } from './theme.svelte'
   import type { Recurrence } from './types'
+  import { goals } from './goals.svelte'
 
   const task = $derived(store.tasks.find((t) => t.id === store.editing))
   const subs = $derived(task ? store.subtasksOf(task.id) : [])
@@ -19,6 +20,7 @@
   let duration = $state<number | null>(null)
   let priority = $state(0)
   let project = $state('')
+  let goal = $state('')
   let milestone = $state(false)
   let repeat = $state<Recurrence | ''>('')
   let every = $state(1)
@@ -46,6 +48,7 @@
       duration = task.duration_min
       priority = task.priority
       project = task.project_id == null ? '' : String(task.project_id)
+      goal = task.goal_id == null ? '' : String(task.goal_id)
       milestone = !!task.milestone
       repeat = task.recurrence ?? ''
       every = task.recur_every
@@ -96,6 +99,7 @@
       duration_min: duration && duration > 0 ? Math.round(duration) : null,
       priority,
       project_id: project ? Number(project) : null,
+      goal_id: goal ? Number(goal) : null,
       milestone: !!project && milestone,
       recurrence: repeat || null,
       recur_every: Math.max(1, Math.min(repeat === 'perweek' ? 7 : 730, Math.round(every || 1))),
@@ -368,13 +372,24 @@
           <select bind:value={project}>
             <option value="">No project</option>
             {#each store.projects as p (p.id)}
-              <option value={String(p.id)}>{p.name}</option>
+              <option value={String(p.id)}>{p.icon ? `${p.icon} ` : ''}{p.name}</option>
             {/each}
           </select>
           {#if project}
             <span class="ms"><input type="checkbox" bind:checked={milestone} /> A milestone of this project</span>
           {/if}
         </label>
+        {#if goals.active.length || goal}
+          <label class="field">
+            <span class="label">A step towards</span>
+            <select bind:value={goal}>
+              <option value="">No goal</option>
+              {#each goals.list.filter((g) => g.status === 'active' || String(g.id) === goal) as g (g.id)}
+                <option value={String(g.id)}>{g.icon || '🏆'} {g.title}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
       </div>
 
       <section class="field">

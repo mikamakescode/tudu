@@ -77,7 +77,7 @@ def _project(session: Session, user: User, home: PrepHome) -> int:
         home.project_id = p.id
         session.add(home)
         return p.id
-    p = Project(name="Preparedness", color=PREPARE_RED, user_id=user.id, kind="prepare")
+    p = Project(name="SHTF", color=PREPARE_RED, user_id=user.id, kind="prepare")
     session.add(p)
     session.flush()
     home.project_id = p.id
@@ -116,7 +116,7 @@ def sync_reminders(session: Session, user: User, item: PrepItem, today: date) ->
             swap = Task(title="", user_id=user.id, prep_item_id=item.id)
         swap.title = f"Replace {name.lower() if item.key else name} before it expires"
         swap.notes = (f"Best before {_short(item.expires)}. Use it up or swap it for new, "
-                      "then put the new date in Preparedness.")
+                      "then put the new date in SHTF.")
         swap.due_date = due
         swap.project_id = _project(session, user, home)
         swap.updated_at = utcnow()
@@ -131,7 +131,7 @@ def sync_reminders(session: Session, user: User, item: PrepItem, today: date) ->
         elif check.recur_every != item.check_months:
             check.due_date = _add_months(today, item.check_months)
         check.title = f"Check {name.lower() if item.key else name}"
-        check.notes = "Your own repeating check from Preparedness."
+        check.notes = "Your own repeating check from SHTF."
         check.recurrence = "monthly"
         check.recur_every = item.check_months
         check.project_id = _project(session, user, home)

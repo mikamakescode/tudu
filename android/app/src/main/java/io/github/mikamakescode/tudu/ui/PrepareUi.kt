@@ -143,7 +143,7 @@ fun PrepareScreen(status: SyncStatus, outbox: Int, onSettings: () -> Unit) {
         item("top") { TopButtons(onSettings = onSettings) }
         item("head") {
             Column(Modifier.padding(top = 18.dp, bottom = 4.dp)) {
-                Highlighted("Prepared")
+                Highlighted("SHTF")
                 Text("Your home preparedness: manage on your own for three days if a crisis hits.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
             }
         }

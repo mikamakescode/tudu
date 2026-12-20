@@ -8,12 +8,14 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Today view as your daily page, with a Done section for finished tasks
 - Week view with drag-and-drop planning
 - Calendar on top of your Nextcloud calendar: Day (drag to move), Week, Month, Year and Agenda views; repeats, several reminders sent as notifications, travel time, checklists, tags, colours, time zones; type, say or paste an appointment; plans for things you do often; invite people, share calendars and subscribe to calendar addresses ([how](docs/calendar.md))
-- Projects to group related tasks
+- Projects to group related tasks, each with its own emoji if you like
+- Goals with steps or a number to reach, and a trophy shelf for the ones you've achieved ([how](docs/goals.md))
 - Recurring tasks, quick add and a built-in timer
 - Light, dark and Analogue (parchment) themes, plus your own accent colour
 - Multiple users: the admin adds accounts, and each person's data is kept separate
 - Android app with Today, calendar and Projects widgets and a morning summary
-- Plants: add a plant with a photo, get Best and Good enough care plans from your own AI, and its watering and care land on your calendar, grouped into watering rounds, plus plant ideas that suit your rooms and pets ([how](docs/plants.md))
+- Plants: add a plant with a photo, get Best and Good enough care plans from your own AI, and its watering and care land on your calendar, grouped into watering rounds (forgot to tick one off? note it later from the calendar's +), plus plant ideas that suit your rooms and pets ([how](docs/plants.md))
+- SHTF: the Danish authorities' crisis preparedness checklist, with reminders for best-before dates ([how](docs/prepare.md))
 - API keys and an MCP endpoint, so an AI assistant or a script can use your TUDU ([how](docs/api.md))
 
 ## Getting the Android app

@@ -81,7 +81,7 @@
 </script>
 
 <header class="view-head">
-  <h1>Prepared</h1>
+  <h1>SHTF</h1>
   <p class="sub">Your home preparedness: manage on your own for three days if a crisis hits.</p>
 </header>
 

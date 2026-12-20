@@ -7,6 +7,8 @@ export interface Project {
   kind?: string
   /** "YYYY-MM-DD" the project must be finished by. */
   deadline?: string | null
+  /** An emoji shown instead of the coloured dot, or "". */
+  icon?: string
   created_at: string
   updated_at: string
   task_count: number
@@ -54,6 +56,8 @@ export interface Task {
   event_uid?: string | null
   /** A project milestone. */
   milestone?: boolean
+  /** A step towards this goal. */
+  goal_id?: number | null
 }
 
 export type TaskInput = Partial<
@@ -76,6 +80,7 @@ export type TaskInput = Partial<
     | 'time_spent_sec'
     | 'event_uid'
     | 'milestone'
+    | 'goal_id'
   >
 >
 
@@ -506,4 +511,42 @@ export interface EventNotify {
   /** A week-ahead message on Mondays. */
   weekly: boolean
   tz: string
+}
+
+export type GoalKind = 'steps' | 'number'
+export type GoalStatus = 'active' | 'achieved' | 'dropped'
+
+export interface Goal {
+  id: number
+  title: string
+  icon: string
+  why: string
+  target_date: string | null
+  kind: GoalKind
+  target: number | null
+  unit: string
+  project_id: number | null
+  color: string
+  status: GoalStatus
+  achieved_on: string | null
+  sort_order: number
+  created_at: string
+  updated_at: string
+  steps_total: number
+  steps_done: number
+  amount: number
+  /** 0..1 */
+  progress: number
+}
+
+export type GoalInput = Partial<
+  Pick<Goal, 'title' | 'icon' | 'why' | 'target_date' | 'kind' | 'target' | 'unit' | 'project_id' | 'color' | 'status' | 'sort_order'>
+> & { steps?: string[] }
+
+export interface GoalEntry {
+  id: number
+  goal_id: number
+  day: string
+  amount: number
+  note: string
 }
