@@ -171,6 +171,7 @@ fun Page(
 fun TopButtons(left: @Composable () -> Unit = {}, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) { left() }
+        ChatButton()
         IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings", tint = LocalPaper.current.text) }
     }
 }

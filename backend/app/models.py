@@ -865,3 +865,119 @@ class GoalEntryRead(SQLModel):
     day: date
     amount: float
     note: str
+
+
+# ---------- Chat ----------
+
+class ChatRoom(SQLModel, table=True):
+    """A chat room. "Everyone" rooms include every account, also ones made later."""
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(max_length=80)
+    icon: str = Field(default="", max_length=32)
+    everyone: bool = False
+    # The room every server starts with; it can't be deleted.
+    is_default: bool = False
+    created_by: int | None = Field(default=None, foreign_key="user.id")
+    created_at: datetime = Field(default_factory=utcnow)
+    # Time of the newest message (or of the room's making), for sorting.
+    last_at: datetime = Field(default_factory=utcnow)
+
+
+class ChatMember(SQLModel, table=True):
+    """Who is in a room that isn't for everyone."""
+    id: int | None = Field(default=None, primary_key=True)
+    room_id: int = Field(foreign_key="chatroom.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+
+
+class ChatRead(SQLModel, table=True):
+    """How far each person has read in each room."""
+    id: int | None = Field(default=None, primary_key=True)
+    room_id: int = Field(foreign_key="chatroom.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    last_read_id: int = 0
+    # No notifications from this room.
+    muted: bool = False
+
+
+class ChatMessage(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    room_id: int = Field(foreign_key="chatroom.id", index=True)
+    # Empty once the account is deleted; the name stays on the message.
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    author: str = Field(default="", max_length=60)
+    body: str = Field(default="", max_length=4000)
+    created_at: datetime = Field(default_factory=utcnow)
+    edited_at: datetime | None = None
+    deleted: bool = False
+
+
+def _chat_utc(dt: datetime | None) -> str | None:
+    return None if dt is None else as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+class ChatPerson(SQLModel):
+    id: int
+    username: str
+
+
+class ChatRoomCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=80)
+    icon: str = Field(default="", max_length=32)
+    everyone: bool = False
+    # Who else is in it (you always are).
+    member_ids: list[int] = Field(default=[], max_length=500)
+
+
+class ChatRoomUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    icon: str | None = Field(default=None, max_length=32)
+    everyone: bool | None = None
+    member_ids: list[int] | None = Field(default=None, max_length=500)
+
+
+class ChatMessageRead(SQLModel):
+    id: int
+    room_id: int
+    user_id: int | None
+    author: str
+    body: str
+    created_at: datetime
+    edited_at: datetime | None
+    deleted: bool
+    mine: bool = False
+
+    @field_serializer("created_at", "edited_at")
+    def _utc(self, dt: datetime | None) -> str | None:
+        return _chat_utc(dt)
+
+
+class ChatRoomRead(SQLModel):
+    id: int
+    name: str
+    icon: str
+    everyone: bool
+    is_default: bool
+    created_by: int | None
+    created_at: datetime
+    last_at: datetime
+    members: list[ChatPerson] = []
+    unread: int = 0
+    last_read_id: int = 0
+    last_message: ChatMessageRead | None = None
+    muted: bool = False
+    # You made it (or are an admin): you can rename it, change who's in it and delete it.
+    can_manage: bool = False
+
+    @field_serializer("created_at", "last_at")
+    def _utc(self, dt: datetime | None) -> str | None:
+        return _chat_utc(dt)
+
+
+class ChatMessageCreate(SQLModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class ChatReadMark(SQLModel):
+    last_read_id: int | None = Field(default=None, ge=0)
+    muted: bool | None = None

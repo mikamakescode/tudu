@@ -93,6 +93,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Open on this tab ("Calendar", ...), e.g. from the widget. */
         const val EXTRA_TAB = "tab"
+        /** Open this chat room, from a chat notification. */
+        const val EXTRA_CHAT_ROOM = "chat_room"
         val requestedTab = kotlinx.coroutines.flow.MutableStateFlow<Tab?>(null)
     }
 
@@ -122,6 +124,7 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         val id = intent.getLongExtra(Reminders.EXTRA_TASK, 0)
         if (id != 0L) openTask.longValue = id
+        intent.getLongExtra(EXTRA_CHAT_ROOM, 0L).takeIf { it != 0L }?.let { io.github.mikamakescode.tudu.data.Chat.requested.value = it }
         intent.getStringExtra(EXTRA_TAB)?.let { name -> Tab.entries.find { it.name == name } }?.let { requestedTab.value = it }
         // Text shared from another app: each line becomes a task in the Inbox.
         if (intent.action == Intent.ACTION_SEND && Tudu.loggedIn) {
@@ -176,11 +179,11 @@ fun TuduApp(openTask: Long, onOpened: () -> Unit) {
 
 /** For screenshots: start on [tab], optionally with a task open. */
 @Composable
-fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null) =
-    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal)
+fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null) =
+    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat)
 
 @Composable
-fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null) {
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null) {
     val context = LocalContext.current
     val paper = LocalPaper.current
     val data by Tudu.store.data.collectAsState()
@@ -195,6 +198,24 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         asked?.let { tab = it; MainActivity.requestedTab.value = null }
     }
     var settings by rememberSaveable { mutableStateOf(false) }
+    // The chat: open at all (startChat 0 = the room list), and which room.
+    var chatOpen by rememberSaveable { mutableStateOf(startChat != null) }
+    var chatRoom by rememberSaveable { mutableStateOf(startChat?.takeIf { it > 0 }) }
+    val askedChat by io.github.mikamakescode.tudu.data.Chat.requested.collectAsState()
+    LaunchedEffect(askedChat) {
+        askedChat?.let { chatOpen = true; chatRoom = it.takeIf { id -> id > 0 }; io.github.mikamakescode.tudu.data.Chat.requested.value = null }
+    }
+    // Keep the unread count fresh while the app is open.
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                val chat = io.github.mikamakescode.tudu.data.Chat
+                // Seen here already: no note about these later.
+                if (chat.refresh(Tudu.api) == null) chat.news(context, chat.rooms.value).forEach { chat.markNotified(context, it) }
+            }
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
     var projectId by rememberSaveable { mutableStateOf<Long?>(null) }
     var plantId by rememberSaveable { mutableStateOf(startPlant) }
     var goalId by rememberSaveable { mutableStateOf(startGoal) }
@@ -228,9 +249,11 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         delete = ::delete,
     )
 
-    BackHandler(enabled = settings || projectId != null || plantId != null || goalId != null) {
+    BackHandler(enabled = settings || chatOpen || projectId != null || plantId != null || goalId != null) {
         when {
             settings -> settings = false
+            chatRoom != null -> chatRoom = null
+            chatOpen -> chatOpen = false
             plantId != null -> plantId = null
             goalId != null -> goalId = null
             else -> projectId = null
@@ -241,11 +264,14 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         !it.done && it.due_date != null && it.due_date <= java.time.LocalDate.now().toString()
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        io.github.mikamakescode.tudu.ui.LocalOpenChat provides { chatOpen = true; chatRoom = null },
+    ) {
     Scaffold(
         containerColor = paper.bg,
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
-            if (!settings) {
+            if (!settings && !chatOpen) {
                 NavigationBar(containerColor = if (paper.analogue) Color.Transparent else paper.side, tonalElevation = 0.dp, modifier = Modifier.leather(paper)) {
                     Tab.entries.forEach { t ->
                         val icon = navIcon(t, paper.dark)
@@ -277,6 +303,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                 val project = data.projects.find { it.id == projectId }
                 when {
                     settings -> SettingsScreen(data, status, onBack = { settings = false }, onLoggedOut = { settings = false })
+                    chatOpen -> io.github.mikamakescode.tudu.ui.ChatScreen(chatRoom, onOpen = { chatRoom = it }, onClose = { chatOpen = false; chatRoom = null })
                     plantId != null -> PlantScreen(plantId!!, status, data.outbox.size, onBack = { plantId = null })
                     goalId != null -> GoalScreen(goalId!!, data, status, actions, h, onBack = { goalId = null })
                     project != null -> ProjectScreen(project, data, status, actions, h, onBack = { projectId = null }, onEdit = { editProject = project.id })
@@ -291,6 +318,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                 }
             }
         }
+    }
     }
 
     editing?.let { id ->

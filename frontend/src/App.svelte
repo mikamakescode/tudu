@@ -27,6 +27,8 @@
   import GoalView from './views/Goal.svelte'
   import ProjectMark from './lib/ProjectMark.svelte'
   import { goals } from './lib/goals.svelte'
+  import { chat } from './lib/chat.svelte'
+  import Chat from './views/Chat.svelte'
 
   const SYNC_MS = 30_000
 
@@ -39,6 +41,7 @@
       if (document.visibilityState !== 'visible') return store.flushDeletes()
       store.refresh()
       calendar.refresh()
+      chat.refresh()
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
@@ -51,7 +54,10 @@
     }
     const fromHash = new URLSearchParams(location.hash.split('?')[1] ?? '').get('task')
     if (fromHash) openTask(Number(fromHash))
-    const onMessage = (e: MessageEvent) => e.data?.type === 'open-task' && openTask(e.data.task)
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type === 'open-task') openTask(e.data.task)
+      if (e.data?.type === 'open-url' && typeof e.data.url === 'string') location.hash = e.data.url
+    }
     navigator.serviceWorker?.addEventListener('message', onMessage)
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
@@ -68,6 +74,9 @@
   })
   $effect(() => {
     if (store.loggedIn && !goals.loaded) goals.refresh()
+  })
+  $effect(() => {
+    if (store.loggedIn && !chat.loaded) chat.refresh()
   })
 
   const t = $derived(today())
@@ -89,6 +98,7 @@
     { key: 'plants', href: '#/plants', label: 'Plants' },
     { key: 'goals', href: '#/goals', label: 'Goals' },
     { key: 'prepare', href: '#/prepare', label: 'SHTF' },
+    { key: 'chat', href: '#/chat', label: 'Chat' },
   ] as const
 
   const active = $derived(
@@ -100,6 +110,7 @@
           ? 'goals'
           : router.route.name,
   )
+  const bubble = 'M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12zM8.5 12h.01M12 12h.01M15.5 12h.01'
   const gear =
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
 </script>
@@ -112,7 +123,7 @@
       <div class="brand"><img src="./icon-192.png" alt="" width="30" height="30" />TUDU</div>
       <nav>
         {#each nav as item (item.key)}
-          <a href={item.href} class="tab" class:active={active === item.key} aria-current={active === item.key ? 'page' : undefined}>
+          <a href={item.href} class="tab" class:phone-hidden={item.key === 'chat'} class:active={active === item.key} aria-current={active === item.key ? 'page' : undefined}>
             <span class="pic" aria-hidden="true">
               <img class="day" src={pic(item.key, 'light')} alt="" width="33" height="36" />
               <img class="night" src={pic(item.key, 'dark')} alt="" width="33" height="36" />
@@ -120,6 +131,7 @@
             <span class="label">{item.label}</span>
             {#if item.key === 'inbox' && counts.inbox}<span class="badge">{counts.inbox}</span>{/if}
             {#if item.key === 'today' && counts.today}<span class="badge">{counts.today}</span>{/if}
+            {#if item.key === 'chat' && chat.unread}<span class="badge unread">{chat.unread}</span>{/if}
           </a>
         {/each}
       </nav>
@@ -156,6 +168,12 @@
     </aside>
 
     <main class="main" class:timing={!!store.timing}>
+      {#if router.route.name !== 'chat'}
+        <a href="#/chat" class="phone-chat" aria-label={chat.unread ? `Chat, ${chat.unread} unread` : 'Chat'}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={bubble} /></svg>
+          {#if chat.unread}<span class="dot">{chat.unread}</span>{/if}
+        </a>
+      {/if}
       <a href="#/settings" class="phone-settings" aria-label="Settings">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={gear} /></svg>
       </a>
@@ -185,6 +203,8 @@
         <Goals />
       {:else if router.route.name === 'goal'}
         {#key router.route.id}<GoalView id={router.route.id} />{/key}
+      {:else if router.route.name === 'chat'}
+        <Chat id={router.route.id} />
       {:else if router.route.name === 'settings'}
         <Settings />
       {:else if router.route.name === 'project'}
@@ -359,8 +379,16 @@
   .settings-link {
     margin-top: auto;
   }
-  .phone-settings {
+  .phone-settings,
+  .phone-chat {
     display: none;
+  }
+  .badge.unread {
+    background: var(--pen);
+    color: #fff;
+    border-radius: 9px;
+    padding: 0 6px;
+    font-weight: 600;
   }
   .main {
     padding: 32px 40px 60px;
@@ -459,6 +487,40 @@
     }
     .main.timing {
       padding-bottom: 170px;
+    }
+    .side a.tab.phone-hidden {
+      display: none;
+    }
+    .phone-chat {
+      display: grid;
+      place-items: center;
+      position: absolute;
+      top: 18px;
+      right: 56px;
+      width: 40px;
+      height: 40px;
+      color: var(--muted);
+      border-radius: 50%;
+    }
+    .phone-chat svg {
+      width: 22px;
+      height: 22px;
+    }
+    .phone-chat .dot {
+      position: absolute;
+      top: 2px;
+      right: 0;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      box-sizing: border-box;
+      border-radius: 8px;
+      background: var(--pen);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
     }
     .phone-settings {
       display: grid;

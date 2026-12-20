@@ -13,6 +13,7 @@ from .auth import (
     require_login,
     verify_password,
 )
+from .chat_routes import forget_user
 from .db import get_session
 from .models import (
     ApiKeyCreate,
@@ -21,6 +22,8 @@ from .models import (
     AuthToken,
     CalendarFeed,
     CalendarShare,
+    Goal,
+    GoalEntry,
     Label,
     PasswordChange,
     Plant,
@@ -171,6 +174,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
         raise HTTPException(status.HTTP_409_CONFLICT, "You can't delete your own account")
     if user.is_owner:
         raise HTTPException(status.HTTP_409_CONFLICT, "The first account can't be deleted")
+    forget_user(session, user.id)
     task_ids = select(Task.id).where(Task.user_id == user.id)
     label_ids = select(Label.id).where(Label.user_id == user.id)
     session.exec(delete(TaskLabel).where(col(TaskLabel.task_id).in_(task_ids)))
@@ -178,7 +182,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     # Subtasks first, as they point at their parent.
     session.exec(delete(Task).where(Task.user_id == user.id, Task.parent_id != None))  # noqa: E711
     session.exec(delete(Task).where(Task.user_id == user.id))
-    for model in (PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
+    for model in (GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
         session.exec(delete(model).where(model.user_id == user.id))
     session.exec(delete(CalendarShare).where(
         (CalendarShare.owner_id == user.id) | (CalendarShare.with_user_id == user.id)

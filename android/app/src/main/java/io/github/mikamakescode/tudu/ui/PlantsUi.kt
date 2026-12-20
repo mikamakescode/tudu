@@ -176,6 +176,7 @@ fun PlantsScreen(status: SyncStatus, outbox: Int, onOpen: (Long) -> Unit, onSett
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(text = "+ Add a plant", onClick = { adding = true }, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
                 Spacer(Modifier.weight(1f))
+                Box(Modifier.padding(end = 6.dp).clip(CircleShape).background(glassColor(paper))) { ChatButton() }
                 IconButton(onClick = onSettings, modifier = Modifier.clip(CircleShape).background(glassColor(paper))) {
                     Icon(Icons.Outlined.Settings, "Settings", tint = paper.text)
                 }
