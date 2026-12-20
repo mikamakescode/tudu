@@ -20,11 +20,11 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlmodel import Session, col, select
 
-from . import calendar_routes, plant_routes, routes
+from . import calendar_routes, journal_routes, plant_routes, routes
 from .auth import find_token
 from .calendar import CalendarError, EventInput
 from .db import get_session
-from .models import Label, PlantLogCreate, Project, ProjectCreate, Task, TaskCreate, TaskUpdate, User, utcnow
+from .models import JournalWrite, Label, PlantLogCreate, Project, ProjectCreate, Task, TaskCreate, TaskUpdate, User, utcnow
 
 log = logging.getLogger("tudu")
 
@@ -470,6 +470,51 @@ def log_plant_care(session: Session, user: User, args: dict[str, Any]):
         session=session, user=user, x_local_date=args.get("today"),
     )
     return _plant_out(p)
+
+
+@tool(
+    "read_journal",
+    "Read the person's journal (diary) pages, newest first: day, mood emoji and text. Give `day` for one page, or "
+    "start/end and/or `search` (words that must all appear).",
+    {"day": DATE, "start": DATE, "end": DATE, "search": {"type": "string"}},
+    read_only=True,
+)
+def read_journal(session: Session, user: User, args: dict[str, Any]):
+    if args.get("day"):
+        d = _today(args["day"])
+        pages = journal_routes.list_pages(start=d, end=d, session=session, user=user)
+    else:
+        pages = journal_routes.list_pages(
+            q=args.get("search", ""),
+            start=_today(args["start"]) if args.get("start") else None,
+            end=_today(args["end"]) if args.get("end") else None,
+            session=session, user=user,
+        )
+    return {"pages": [p.model_dump(mode="json", include={"day", "mood", "text"}) for p in pages[:100]]}
+
+
+@tool(
+    "write_journal",
+    "Write in the person's journal for a day. mode 'append' (default) adds the text as a new paragraph at the end of "
+    "that day's page; 'replace' replaces the page's text. `mood` (an emoji) is set only if given.",
+    {
+        "day": DATE,
+        "text": {"type": "string"},
+        "mood": {"type": "string", "description": "One emoji for how the day felt"},
+        "mode": {"type": "string", "enum": ["append", "replace"]},
+        "today": TODAY,
+    },
+    ["text"],
+)
+def write_journal(session: Session, user: User, args: dict[str, Any]):
+    day = _today(args["day"]) if args.get("day") else _today(args.get("today"))
+    page = journal_routes._find(session, user, day)
+    text = args.get("text", "")
+    if args.get("mode", "append") == "append" and page is not None and page.text.strip():
+        text = page.text.rstrip() + "\n\n" + text
+    mood = args["mood"] if "mood" in args else (page.mood if page else "")
+    saved = journal_routes.write_page(day, JournalWrite(mood=mood, text=text), session=session, user=user)
+    return saved.model_dump(mode="json", include={"day", "mood", "text"}) if saved else {"day": day.isoformat(), "deleted": True}
 
 
 def _calendar(user: User):
