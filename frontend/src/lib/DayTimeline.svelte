@@ -52,7 +52,7 @@
       const en = Math.max(s + 15, minutesOn(e.end, day))
       items.push({ key: e.id, top: s, height: en - s, col: 0, cols: 1, event: e, before: e.travel_before ?? 0, after: e.travel_after ?? 0, startMin: s, endMin: en })
     }
-    for (const x of store.top) {
+    for (const x of store.planned) {
       if (x.due_date !== day || !x.due_time) continue
       const [h, m] = x.due_time.split(':').map(Number)
       const s = h * 60 + m

@@ -22,6 +22,7 @@ from .calendar import CalendarError
 from .db import get_session
 from .event_props import zone_ok
 from .models import EventAlarmSent, EventNotify, EventNotifyBody, PushSubscription, Task, User, as_utc, utcnow
+from .routes import outside_project
 
 log = logging.getLogger("tudu")
 
@@ -177,7 +178,7 @@ async def check() -> None:
                 stored.last_agenda = today.isoformat()
                 session.add(stored)
                 session.commit()
-                tasks = len(session.exec(select(Task.id).where(Task.user_id == user.id, Task.due_date == today, Task.done == False)).all())  # noqa: E712
+                tasks = len(session.exec(select(Task.id).where(Task.user_id == user.id, Task.due_date == today, Task.done == False, outside_project(user.id))).all())  # noqa: E712
                 push.send_to(session, user.id, {"title": f"Today, {local.strftime('%A %d %B').replace(' 0', ' ')}",
                                                 "body": agenda_text(events, today, tz, tasks), "tag": "agenda"})
             if prefs.weekly and today.weekday() == 0 and hm >= at and prefs.last_weekly != today.isoformat() and stored:

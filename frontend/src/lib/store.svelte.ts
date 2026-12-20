@@ -22,6 +22,14 @@ class Store {
 
   /** Tasks that aren't subtasks. Every list view shows these. */
   top = $derived(this.tasks.filter((t) => t.parent_id == null))
+  /** Top-level tasks for Today, Week and the Calendar: leaves out projects set to show their tasks only in the project. */
+  planned = $derived(this.top.filter((t) => this.projectById(t.project_id)?.show_tasks !== 'project'))
+  /** The Inbox: no date, no goal, and no project unless the project shows its tasks everywhere. */
+  inbox = $derived(
+    this.top.filter(
+      (t) => !t.due_date && t.goal_id == null && (t.project_id == null || this.projectById(t.project_id)?.show_tasks === 'everywhere'),
+    ),
+  )
   /** The task whose timer is running, if any. */
   timing = $derived(this.tasks.find((t) => t.timer_started_at))
 
@@ -283,7 +291,7 @@ class Store {
     }
   }
 
-  async updateProject(id: number, changes: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline' | 'icon'>>) {
+  async updateProject(id: number, changes: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline' | 'icon' | 'show_tasks'>>) {
     try {
       const p = await api.updateProject(id, changes)
       this.projects = this.projects.map((x) => (x.id === id ? p : x)).filter((x) => !x.archived)

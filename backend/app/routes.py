@@ -72,6 +72,27 @@ def _project_read(session: Session, project: Project) -> ProjectRead:
     return ProjectRead(**project.model_dump(), task_count=total, done_count=int(done))
 
 
+def outside_project(user_id: int):
+    """Where clause: tasks that may show outside their project (Today, Week, Calendar).
+
+    Tasks of a project set to "only in the project" are left out.
+    """
+    hidden = select(Project.id).where(Project.user_id == user_id, Project.show_tasks == "project")
+    return (Task.project_id == None) | col(Task.project_id).not_in(hidden)  # noqa: E711
+
+
+def in_inbox(user_id: int):
+    """Where clause for the Inbox: top-level tasks with no date and no goal, and no
+    project unless that project asks for its undated tasks to show in the Inbox."""
+    everywhere = select(Project.id).where(Project.user_id == user_id, Project.show_tasks == "everywhere")
+    return (
+        (Task.due_date == None)  # noqa: E711
+        & (Task.parent_id == None)  # noqa: E711
+        & (Task.goal_id == None)  # noqa: E711
+        & ((Task.project_id == None) | col(Task.project_id).in_(everywhere))  # noqa: E711
+    )
+
+
 @api.get("/projects", response_model=list[ProjectRead])
 def list_projects(include_archived: bool = False, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     q = select(Project).where(Project.user_id == user.id).order_by(col(Project.created_at))
@@ -218,7 +239,7 @@ LocalDate = Header(None, alias="X-Local-Date")
 def list_tasks(
     session: Session = Depends(get_session),
     user: User = Depends(require_auth),
-    inbox: bool = Query(False, description="Only tasks with no date and no project"),
+    inbox: bool = Query(False, description="Only Inbox tasks: no date, and no project unless it shows its tasks everywhere"),
     project_id: int | None = None,
     parent_id: int | None = Query(None, description="Only the subtasks of this task"),
     label_id: int | None = None,
@@ -228,7 +249,7 @@ def list_tasks(
 ):
     q = select(Task).where(Task.user_id == user.id)
     if inbox:
-        q = q.where(Task.due_date == None, Task.project_id == None, Task.parent_id == None, Task.goal_id == None)  # noqa: E711
+        q = q.where(in_inbox(user.id))
     if project_id is not None:
         q = q.where(Task.project_id == project_id)
     if parent_id is not None:

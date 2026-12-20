@@ -202,6 +202,7 @@ TASK_PROPS: dict[str, Any] = {
     "list_tasks",
     "List tasks. view: 'today' (due today and overdue), 'inbox' (no date, no project), 'upcoming' (the next `days` days, "
     "default 7), 'range' (start to end), 'project' (one project), 'done' (recently finished) or 'all'. "
+    "Like the app, today/upcoming/range leave out projects set to show their tasks only in the project. "
     "`search` filters by words in the title or notes. Subtasks are included with parent_id set.",
     {
         "view": {"type": "string", "enum": ["today", "inbox", "upcoming", "range", "project", "done", "all"]},
@@ -221,17 +222,19 @@ def list_tasks(session: Session, user: User, args: dict[str, Any]):
     include_done = bool(args.get("include_done", False))
     q = select(Task).where(Task.user_id == user.id)
     if view == "today":
-        q = q.where(Task.due_date != None, Task.due_date <= today)  # noqa: E711
+        q = q.where(Task.due_date != None, Task.due_date <= today, routes.outside_project(user.id))  # noqa: E711
         if not include_done:
             q = q.where(Task.done == False)  # noqa: E712
         else:
             q = q.where((Task.done == False) | (Task.due_date == today))  # noqa: E712
     elif view == "inbox":
-        q = q.where(Task.due_date == None, Task.project_id == None, Task.parent_id == None, Task.goal_id == None)  # noqa: E711
+        q = q.where(routes.in_inbox(user.id))
     elif view == "upcoming":
         q = q.where(Task.due_date >= today, Task.due_date <= today + timedelta(days=int(args.get("days", 7))))
+        q = q.where(routes.outside_project(user.id))
     elif view == "range":
         q = q.where(Task.due_date >= _today(args.get("start")), Task.due_date <= _today(args.get("end")))
+        q = q.where(routes.outside_project(user.id))
     elif view == "project":
         q = q.where(Task.project_id == _project_id(session, user, args.get("project")))
     elif view == "done":
@@ -319,7 +322,7 @@ def delete_task(session: Session, user: User, args: dict[str, Any]):
 )
 def list_projects(session: Session, user: User, args: dict[str, Any]):
     projects = routes.list_projects(bool(args.get("include_archived", False)), session=session, user=user)
-    return [p.model_dump(mode="json", include={"id", "name", "archived", "task_count", "done_count"}) for p in projects]
+    return [p.model_dump(mode="json", include={"id", "name", "archived", "task_count", "done_count", "show_tasks"}) for p in projects]
 
 
 @tool(

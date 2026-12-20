@@ -32,7 +32,7 @@
     return String(parse(d).getDate())
   }
   function tasksOn(d: string) {
-    return store.top.filter((x) => x.due_date === d)
+    return store.planned.filter((x) => x.due_date === d)
   }
 
   function time(e: CalEvent, d: string): string {
