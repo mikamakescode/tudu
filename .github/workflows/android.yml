@@ -79,16 +79,6 @@ jobs:
           name: screenshots
           path: android/app/build/screenshots/
 
-      - name: TEMP share chat screenshots
-        if: always() && github.ref_name == 'claude/project-thread-qfcjyh'
-        working-directory: .
-        run: |
-          mkdir -p /tmp/o && cp -r android/app/build/screenshots/chat/. /tmp/o/ || true
-          cp build.log /tmp/o/ || true
-          cd /tmp/o && git init -q -b ci-output-chat && git add -A
-          git -c user.name="TUDU CI" -c user.email=ci@users.noreply.github.com commit -qm "Chat screenshots"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-output-chat
-
       - name: Attach the APK to the release
         if: github.event_name == 'release'
         env:
