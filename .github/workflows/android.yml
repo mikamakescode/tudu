@@ -47,22 +47,6 @@ jobs:
       - name: Tests and screenshots
         run: ./gradlew --no-daemon :app:testDebugUnitTest 2>&1 | tee ../build.log; exit ${PIPESTATUS[0]}
 
-      - name: TEMP print note shots
-        if: always()
-        working-directory: android/app/build/screenshots/notes
-        run: |
-          python3 -m pip install -q pillow
-          python3 - <<'PY'
-          import base64, io, os
-          from PIL import Image
-          for f in ["note-rich", "canvas", "graph", "folders"]:
-              if not os.path.exists(f + ".png"): continue
-              im = Image.open(f + ".png").convert("RGB")
-              im = im.resize((600, int(im.height * 600 / im.width)))
-              b = io.BytesIO(); im.save(b, "JPEG", quality=70)
-              print("=====BEGIN " + f); print(base64.b64encode(b.getvalue()).decode()); print("=====END " + f)
-          PY
-
       - name: Build the APK
         env:
           TUDU_KEYSTORE_PASSWORD: ${{ secrets.TUDU_KEYSTORE_PASSWORD }}
