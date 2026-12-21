@@ -187,6 +187,25 @@ class Api(private val server: () -> String, private val token: () -> String) {
         call("PUT", "/journal/$day", buildJsonObject { put("mood", mood); put("text", text) })
     }
 
+    // ---------- Notes ----------
+
+    suspend fun notes(): List<Note> = json.decodeFromString(call("GET", "/notes"))
+    suspend fun note(id: Long): Note = json.decodeFromString(call("GET", "/notes/$id"))
+    suspend fun createNote(c: NoteChange): Note = json.decodeFromString(call("POST", "/notes", buildJsonObject {
+        put("uid", c.uid)
+        c.toJson().forEach { (k, v) -> if (!(k == "project_id" && v.toString() == "0")) put(k, v) }
+    }))
+    suspend fun updateNote(id: Long, c: NoteChange): Note = json.decodeFromString(call("PATCH", "/notes/$id", buildJsonObject {
+        c.toJson().forEach { (k, v) -> put(k, v) }
+        c.base?.let { put("base_version", it) }
+    }))
+    suspend fun deleteNote(id: Long) {
+        call("DELETE", "/notes/$id")
+    }
+    suspend fun restoreNote(id: Long): Note = json.decodeFromString(call("POST", "/notes/$id/restore"))
+    suspend fun shareNote(id: Long, shares: List<NoteShare>): Note =
+        json.decodeFromString(call("PUT", "/notes/$id/shares", raw = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(NoteShare.serializer()), shares).toByteArray() to "application/json"))
+
     // ---------- Preparedness ----------
 
     suspend fun prepare(): Prepare = json.decodeFromString(call("GET", "/prepare"))

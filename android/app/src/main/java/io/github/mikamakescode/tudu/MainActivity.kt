@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
 }
 
 enum class Tab {
-    Inbox, Today, Week, Calendar, Projects, Plants, Goals, Journal, Prepared;
+    Inbox, Today, Week, Calendar, Projects, Plants, Goals, Journal, Notes, Prepared;
 
     val title: String get() = if (this == Prepared) "SHTF" else name
 }
@@ -151,6 +151,7 @@ fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
     Tab.Plants -> if (dark) R.drawable.nav_plants_dark else R.drawable.nav_plants_light
     Tab.Goals -> if (dark) R.drawable.nav_goals_dark else R.drawable.nav_goals_light
     Tab.Journal -> if (dark) R.drawable.nav_journal_dark else R.drawable.nav_journal_light
+    Tab.Notes -> if (dark) R.drawable.nav_notes_dark else R.drawable.nav_notes_light
     Tab.Prepared -> if (dark) R.drawable.nav_prepare_dark else R.drawable.nav_prepare_light
 }
 
@@ -162,7 +163,7 @@ fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
 fun NavTile(res: Int, selected: Boolean, paper: Paper) {
     val scale by animateFloatAsState(if (selected) 1.08f else 1f, label = "tab")
     val ring = if (paper.analogue) Color(0xFFC99D4E) else paper.hl
-    // Nine pictures share the bar: on narrow phones they shrink a little so they all fit.
+    // Ten pictures share the bar: on narrow phones they shrink a little so they all fit.
     val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
     val n = Tab.entries.size
     val w = ((screen - 16 - 8 * (n - 1)) / n - 2).coerceIn(26, 36)
@@ -184,11 +185,11 @@ fun TuduApp(openTask: Long, onOpened: () -> Unit) {
 
 /** For screenshots: start on [tab], optionally with a task open. */
 @Composable
-fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null) =
-    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat)
+fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null) =
+    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note)
 
 @Composable
-fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null) {
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null) {
     val context = LocalContext.current
     val paper = LocalPaper.current
     val data by Tudu.store.data.collectAsState()
@@ -224,6 +225,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     var projectId by rememberSaveable { mutableStateOf<Long?>(null) }
     var plantId by rememberSaveable { mutableStateOf(startPlant) }
     var goalId by rememberSaveable { mutableStateOf(startGoal) }
+    var noteUid by rememberSaveable { mutableStateOf(startNote) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var dating by rememberSaveable { mutableStateOf<Long?>(null) }
     var editProject by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -254,11 +256,12 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         delete = ::delete,
     )
 
-    BackHandler(enabled = settings || chatOpen || projectId != null || plantId != null || goalId != null) {
+    BackHandler(enabled = settings || chatOpen || projectId != null || plantId != null || goalId != null || (tab == Tab.Notes && noteUid != null)) {
         when {
             settings -> settings = false
             chatRoom != null -> chatRoom = null
             chatOpen -> chatOpen = false
+            tab == Tab.Notes && noteUid != null && projectId == null && plantId == null && goalId == null -> noteUid = null
             plantId != null -> plantId = null
             goalId != null -> goalId = null
             else -> projectId = null
@@ -283,7 +286,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                         val selected = tab == t && projectId == null && (plantId == null || t == Tab.Plants) && (goalId == null || t == Tab.Goals)
                         NavigationBarItem(
                             selected = selected,
-                            onClick = { tab = t; projectId = null; plantId = null; goalId = null },
+                            onClick = { if (tab == t && t == Tab.Notes) noteUid = null; tab = t; projectId = null; plantId = null; goalId = null },
                             icon = {
                                 BadgedBox(badge = {
                                     if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
@@ -320,6 +323,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
                     tab == Tab.Goals -> GoalsScreen(data, status, onOpen = { goalId = it }) { settings = true }
                     tab == Tab.Journal -> io.github.mikamakescode.tudu.ui.JournalScreen(data, status, onSettings = { settings = true })
+                    tab == Tab.Notes -> io.github.mikamakescode.tudu.ui.NotesScreen(data, status, actions, noteUid, onOpen = { noteUid = it }, onSettings = { settings = true })
                     tab == Tab.Prepared -> PrepareScreen(status, data.outbox.size) { settings = true }
                 }
             }

@@ -1,0 +1,114 @@
+package io.github.mikamakescode.tudu
+
+import android.app.Application
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.mikamakescode.tudu.data.Note
+import io.github.mikamakescode.tudu.data.NoteChange
+import io.github.mikamakescode.tudu.data.NoteShare
+import io.github.mikamakescode.tudu.data.Notes
+import io.github.mikamakescode.tudu.data.Project
+import io.github.mikamakescode.tudu.data.Snapshot
+import io.github.mikamakescode.tudu.data.ThemeMode
+import io.github.mikamakescode.tudu.data.noteSnippet
+import io.github.mikamakescode.tudu.data.plainLine
+import io.github.mikamakescode.tudu.data.tagsOf
+import io.github.mikamakescode.tudu.data.toggleCheck
+import io.github.mikamakescode.tudu.ui.TuduTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
+
+/** Pictures of the Notes tab, saved to app/build/screenshots/notes. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class, sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi")
+@OptIn(ExperimentalRoborazziApi::class)
+class NotesShotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val dir = "build/screenshots/notes"
+    private fun ago(min: Long) = Instant.now().minusSeconds(min * 60).toString()
+
+    @Before fun seed() {
+        Tudu.init(ApplicationProvider.getApplicationContext(), fresh = true)
+        Tudu.prefs.server = "https://tudu.example.com"
+        Tudu.prefs.token = "screenshot"
+        Tudu.store.seed(Snapshot(projects = listOf(Project(1, "Garden", "#16a34a", icon = "🌿")), lastSync = System.currentTimeMillis()))
+        Notes.clear()
+        Notes.set(
+            listOf(
+                Note(
+                    id = 1, uid = "xmas", title = "Christmas dinner", icon = "🎄", pinned = true, version = 3, owner = "admin",
+                    shares = listOf(NoteShare(2, "kim", true)), updated_by = "kim", updated_at = ago(2),
+                    body = "## Menu\n- [ ] Roast\n- [ ] Red cabbage\n- [x] Rice pudding (risalamande)\n\n## Who brings what\n1. Kim: wine\n2. Me: dessert\n\n#family",
+                ),
+                Note(
+                    id = 2, uid = "herbs", title = "Herb garden plan", icon = "🌿", notebook = "Home", project_id = 1, owner = "admin", updated_at = ago(30),
+                    body = "## Where\nSouth window in the kitchen gets **6 hours of sun**.\n\n## To buy\n- [x] Terracotta pots (3)\n- [ ] Basil, thyme, rosemary\n\n> Rosemary likes to dry out between waterings.\n\nCheck [[Cat-safe plants]] first. #garden",
+                ),
+                Note(id = 3, uid = "cat", title = "Cat-safe plants", icon = "🐈", notebook = "Home", owner = "admin", updated_at = ago(90),
+                    body = "Safe for the cat:\n- Basil\n- Spider plant\n- Calathea"),
+                Note(id = 4, uid = "wifi", title = "Wifi and alarm codes", owner = "kim", mine = false, can_edit = false, updated_at = ago(600),
+                    body = "Guest wifi: `tudu-guest`\nPassword is on the fridge."),
+            ),
+        )
+    }
+
+    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Light, note: String? = null, tap: String? = null) {
+        Tudu.prefs.setTheme(mode)
+        compose.setContent {
+            TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Notes, 0, note = note) }
+        }
+        compose.waitForIdle()
+        if (tap != null) {
+            compose.onNodeWithText(tap).performClick()
+            compose.waitForIdle()
+        }
+        compose.onRoot().captureRoboImage("$dir/$name.png")
+    }
+
+    @Test fun list() = shoot("notes")
+    @Test fun listDark() = shoot("notes-dark", ThemeMode.Dark)
+    @Test fun note() = shoot("note", note = "herbs")
+    @Test fun noteShared() = shoot("note-shared", note = "xmas")
+    @Test fun noteAnalogue() = shoot("note-analogue", ThemeMode.Analogue, note = "xmas")
+    @Test fun noteWriting() {
+        val n = Notes.create(title = "Packing list", body = "## For the weekend\n- [ ] Tent\n- [x] Stove\n- [ ] **Matches**\n\nAsk [[Kim]] about the car. #trip")
+        Notes.edit(n.uid, NoteChange(n.uid, body = n.body))
+        shoot("note-writing", note = n.uid, tap = "Write")
+    }
+    @Test fun noteReadOnly() = shoot("note-read-only", ThemeMode.Dark, note = "wifi")
+
+    @Test fun offlineWriting() {
+        val n = Notes.create(title = "Packing")
+        assertTrue(Notes.unsent.value[n.uid]?.isNew == true)
+        Notes.edit(n.uid, NoteChange(n.uid, body = "- [ ] Tent"))
+        assertEquals("- [ ] Tent", Notes.note(n.uid)?.body)
+        assertEquals("- [ ] Tent", Notes.unsent.value[n.uid]?.body)
+        Notes.edit("herbs", NoteChange("herbs", pinned = true))
+        assertEquals(1, Notes.unsent.value["herbs"]?.base)
+        Notes.clear()
+        assertTrue(Notes.list.value.isEmpty() && Notes.unsent.value.isEmpty())
+    }
+
+    @Test fun markdown() {
+        assertEquals("- [x] Tent\n- [ ] Stove", toggleCheck("- [ ] Tent\n- [ ] Stove", 0))
+        assertEquals("Buy basil", plainLine("- [ ] Buy **basil**"))
+        assertEquals(listOf("garden", "spring"), tagsOf("Plants #garden and #Spring, not # alone"))
+        assertEquals("Menu · Roast", noteSnippet("## Menu\n- [ ] Roast"))
+        assertEquals(listOf("Herb garden plan"), Notes.backlinks(Notes.note("cat")!!).map { it.title })
+    }
+}
