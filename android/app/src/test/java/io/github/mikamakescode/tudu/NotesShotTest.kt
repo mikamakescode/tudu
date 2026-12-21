@@ -16,6 +16,15 @@ import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.data.noteSnippet
+import io.github.mikamakescode.tudu.data.WikiLink
+import io.github.mikamakescode.tudu.data.aliasesOf
+import io.github.mikamakescode.tudu.data.fillTemplate
+import io.github.mikamakescode.tudu.data.linkMention
+import io.github.mikamakescode.tudu.data.parseLink
+import io.github.mikamakescode.tudu.data.renameLinks
+import io.github.mikamakescode.tudu.data.sectionOf
+import io.github.mikamakescode.tudu.ui.canvasText
+import io.github.mikamakescode.tudu.ui.parseCanvas
 import io.github.mikamakescode.tudu.data.plainLine
 import io.github.mikamakescode.tudu.data.tagsOf
 import io.github.mikamakescode.tudu.data.toggleCheck
@@ -61,6 +70,10 @@ class NotesShotTest {
                 ),
                 Note(id = 3, uid = "cat", title = "Cat-safe plants", icon = "🐈", notebook = "Home", owner = "admin", updated_at = ago(90),
                     body = "Safe for the cat:\n- Basil\n- Spider plant\n- Calathea"),
+                Note(id = 5, uid = "rich", title = "Garden notes", notebook = "Home/Garden", owner = "admin", updated_at = ago(5),
+                    body = "---\naliases: [Garden]\ntags: [garden, spring]\n---\n> [!tip] Watering\n> Rosemary likes to dry out.\n\n| Herb | Sun |\n| --- | --- |\n| Basil | full |\n| Thyme | full |\n\n- [/] Potting soil\n- [-] Fertiliser\n\n![[Cat-safe plants]]\n\nSee [[Herb garden plan#To buy|the shopping list]]."),
+                Note(id = 6, uid = "board", title = "Garden board", kind = "canvas", owner = "admin", updated_at = ago(8),
+                    body = "{\"nodes\":[{\"id\":\"a\",\"type\":\"text\",\"text\":\"## Spring plan\\nStart seeds in **March**\",\"x\":-400,\"y\":-60,\"width\":260,\"height\":140,\"color\":\"4\"},{\"id\":\"b\",\"type\":\"file\",\"file\":\"Cat-safe plants.md\",\"x\":-40,\"y\":-100,\"width\":300,\"height\":220}],\"edges\":[{\"id\":\"e\",\"fromNode\":\"a\",\"toNode\":\"b\"}]}"),
                 Note(id = 4, uid = "wifi", title = "Wifi and alarm codes", owner = "kim", mine = false, can_edit = false, updated_at = ago(600),
                     body = "Guest wifi: `tudu-guest`\nPassword is on the fridge."),
             ),
@@ -90,6 +103,10 @@ class NotesShotTest {
         Notes.edit(n.uid, NoteChange(n.uid, body = n.body))
         shoot("note-writing", note = n.uid, tap = "Write")
     }
+    @Test fun noteRich() = shoot("note-rich", note = "rich")
+    @Test fun canvas() = shoot("canvas", note = "board")
+    @Test fun graph() = shoot("graph", note = "graph")
+    @Test fun folders() = shoot("folders", tap = "Folders")
     @Test fun noteReadOnly() = shoot("note-read-only", ThemeMode.Dark, note = "wifi")
 
     @Test fun offlineWriting() {
@@ -109,6 +126,19 @@ class NotesShotTest {
         assertEquals("Buy basil", plainLine("- [ ] Buy **basil**"))
         assertEquals(listOf("garden", "spring"), tagsOf("Plants #garden and #Spring, not # alone"))
         assertEquals("Menu · Roast", noteSnippet("## Menu\n- [ ] Roast"))
-        assertEquals(listOf("Herb garden plan"), Notes.backlinks(Notes.note("cat")!!).map { it.title })
+        assertEquals(listOf("Herb garden plan", "Garden notes"), Notes.backlinks(Notes.note("cat")!!).map { it.title })
+        assertEquals(listOf("garden", "spring"), tagsOf("---\ntags: [garden]\n---\n#spring"))
+        assertEquals("home/garden", tagsOf("a #home/garden b").single())
+        assertEquals(listOf("Garden"), aliasesOf(Notes.note("rich")!!.body))
+        assertEquals("rich", Notes.findByTitle("garden")?.uid)
+        assertEquals(WikiLink("Note", heading = "Part", shown = "here"), parseLink("Note#Part|here"))
+        assertEquals("## To buy\n- [x] Terracotta pots (3)\n- [ ] Basil, thyme, rosemary\n\n> Rosemary likes to dry out between waterings.\n\nCheck [[Cat-safe plants]] first. #garden",
+            sectionOf(Notes.note("herbs")!!.body, parseLink("x#To buy")))
+        assertEquals("See [[Basil]] here", linkMention("See basil here", 0, "Basil").replace("[[Basil|basil]]", "[[Basil]]"))
+        assertEquals("[[New]] and ![[New#a]]", renameLinks("[[Old]] and ![[old#a]]", "Old", "New"))
+        assertEquals("2026-12-21 Monday", fillTemplate("{{date}} {{date:dddd}}", "x", java.time.LocalDateTime.of(2026, 12, 21, 9, 0)))
+        val canvas = parseCanvas(Notes.note("board")!!.body)
+        assertEquals(2, canvas.nodes.size)
+        assertTrue(canvasText(canvas).contains("\"x\": -400,"))
     }
 }

@@ -30,6 +30,8 @@ data class Note(
     val icon: String = "",
     val notebook: String = "",
     val pinned: Boolean = false,
+    /** "" for a page, "canvas" for a board of cards (JSON Canvas in the body). */
+    val kind: String = "",
     val project_id: Long? = null,
     val version: Int = 1,
     val trashed: Boolean = false,
@@ -59,7 +61,16 @@ data class NoteChange(
     val pinned: Boolean? = null,
     /** 0 = no project. */
     val project_id: Long? = null,
+    /** Only when the note is made. */
+    val kind: String? = null,
 )
+
+/** A picture or file attached to notes. See backend/app/note_vault.py. */
+@Serializable
+data class NoteFile(val id: Long, val name: String, val mime: String = "", val size: Long = 0, val owner_id: Long = 0)
+
+const val DAILY_FOLDER = "Daily notes"
+const val TEMPLATE_FOLDER = "Templates"
 
 /**
  * Notes, kept on the phone so they open at once and can be written offline. Changes wait in
@@ -86,14 +97,103 @@ object Notes {
         if (u.exists()) runCatching { _unsent.value = json.decodeFromString(changeMap, u.readText()) }
     }
 
+    /** Folder paths like "Home/Garden": saved ones plus every folder a note is in. */
+    private val _folders = MutableStateFlow<List<String>>(emptyList())
+    val folders: StateFlow<List<String>> = _folders
+    /** Attached files by owner (0 = mine); a shared note's pictures are its owner's. */
+    private val _files = MutableStateFlow<Map<Long, List<NoteFile>>>(emptyMap())
+    val files: StateFlow<Map<Long, List<NoteFile>>> = _files
+
     fun note(uid: String): Note? = _list.value.find { it.uid == uid }
-    fun findByTitle(title: String): Note? = _list.value.find { it.title.trim().equals(title.trim(), ignoreCase = true) }
-    fun notebooks(): List<String> = _list.value.filter { it.mine && it.notebook.isNotBlank() }.map { it.notebook }.distinct().sorted()
-    fun backlinks(n: Note): List<Note> {
+
+    /** The names a note answers to in [[links]]: its title, "Folder/Title" and its aliases. */
+    fun namesOf(n: Note): List<String> {
         val t = n.title.trim()
-        if (t.isEmpty()) return emptyList()
-        return _list.value.filter { it.uid != n.uid && linksOf(it.body).any { l -> l.equals(t, ignoreCase = true) } }
+        if (t.isEmpty()) return aliasesOf(n.body)
+        return listOf(t) + (if (n.notebook.isNotEmpty()) listOf("${n.notebook}/$t") else emptyList()) + aliasesOf(n.body)
     }
+
+    /** The note a [[link]] means: by title, by "Folder/Title", then by alias. */
+    fun findByTitle(title: String): Note? {
+        val t = title.trim().replace(Regex("\\.(md|canvas)$", RegexOption.IGNORE_CASE), "")
+        if (t.isEmpty()) return null
+        val live = _list.value.filter { !it.trashed }
+        return live.find { it.title.trim().equals(t, ignoreCase = true) }
+            ?: live.find { "${it.notebook}/${it.title}".equals(t, ignoreCase = true) }
+            ?: live.find { n -> aliasesOf(n.body).any { it.equals(t, ignoreCase = true) } }
+    }
+
+    fun findFile(name: String, owner: Long = 0): NoteFile? {
+        val want = name.trim().substringAfterLast('/')
+        return _files.value[owner].orEmpty().find { it.name.equals(want, ignoreCase = true) }
+    }
+
+    fun notebooks(): List<String> {
+        val all = _folders.value.toMutableSet()
+        for (n in _list.value) if (n.mine && n.notebook.isNotBlank()) {
+            val parts = n.notebook.split("/")
+            for (k in 1..parts.size) all += parts.take(k).joinToString("/")
+        }
+        return all.sorted()
+    }
+
+    fun backlinks(n: Note): List<Note> {
+        val names = namesOf(n).map { it.lowercase() }.toSet()
+        if (names.isEmpty()) return emptyList()
+        return _list.value.filter { it.uid != n.uid && !it.trashed && linksOf(it.body).any { l -> l.lowercase() in names } }
+    }
+
+    fun templates(): List<Note> = _list.value
+        .filter { it.mine && !it.trashed && (it.notebook == TEMPLATE_FOLDER || it.notebook.startsWith("$TEMPLATE_FOLDER/")) }
+        .sortedBy { it.title }
+
+    /** The daily note for a day, made from the "Daily note" template when it isn't there yet. */
+    fun daily(day: java.time.LocalDate): Note {
+        val title = day.toString()
+        _list.value.find { it.mine && !it.trashed && it.notebook == DAILY_FOLDER && it.title == title }?.let { return it }
+        val tpl = templates().find { it.title.startsWith("daily", ignoreCase = true) }
+        val at = day.atTime(java.time.LocalTime.now())
+        val body = tpl?.let { fillTemplate(it.body, title, at) } ?: "## ${formatDate(at, "dddd D MMMM")}\n\n- [ ] "
+        return create(title = title, body = body, notebook = DAILY_FOLDER, icon = tpl?.icon?.ifEmpty { null } ?: "🗓️")
+    }
+
+    /** After a note's title changed from [old], point every [[old]] link at the new title. */
+    fun relink(uid: String, old: String): Int {
+        val n = note(uid) ?: return 0
+        val now = n.title.trim()
+        val was = old.trim()
+        if (was.isEmpty() || now.isEmpty() || was == now || findByTitle(was) != null) return 0
+        var count = 0
+        for (other in _list.value) {
+            if (other.uid == uid || !other.can_edit || other.trashed) continue
+            val body = renameLinks(other.body, was, now)
+            if (body != other.body) { edit(other.uid, NoteChange(other.uid, body = body)); count++ }
+        }
+        return count
+    }
+
+    suspend fun refreshExtras(api: Api) {
+        runCatching { api.noteFolders() }.onSuccess { _folders.value = it }
+        runCatching { api.noteFiles() }.onSuccess { _files.value = _files.value + (0L to it) }
+    }
+
+    suspend fun refreshFiles(api: Api, owner: Long) {
+        runCatching { api.noteFiles(owner) }.onSuccess { _files.value = _files.value + (owner to it) }
+    }
+
+    suspend fun addFolder(api: Api, path: String) {
+        _folders.value = api.addNoteFolder(path)
+    }
+
+    suspend fun upload(api: Api, bytes: ByteArray, name: String, mime: String): NoteFile {
+        val f = api.uploadNoteFile(bytes, name, mime)
+        _files.value = _files.value + (0L to (listOf(f) + _files.value[0L].orEmpty()))
+        return f
+    }
+
+    /** Pictures fetched once (they need the login), kept while the app runs. */
+    private val pictures = java.util.concurrent.ConcurrentHashMap<Long, ByteArray>()
+    suspend fun picture(api: Api, id: Long): ByteArray? = pictures[id] ?: api.noteFile(id)?.also { pictures[id] = it }
 
     private fun saveList(list: List<Note>) {
         _list.value = list
@@ -134,11 +234,11 @@ object Notes {
 
     /** A new note, there at once. */
     @Synchronized
-    fun create(title: String = "", body: String = "", notebook: String = "", projectId: Long? = null): Note {
+    fun create(title: String = "", body: String = "", notebook: String = "", projectId: Long? = null, kind: String = "", icon: String = ""): Note {
         val now = Instant.now().toString()
-        val n = Note(uid = newUid(), title = title, body = body, notebook = notebook, project_id = projectId, created_at = now, updated_at = now)
+        val n = Note(uid = newUid(), title = title, body = body, notebook = notebook, project_id = projectId, kind = kind, icon = icon, created_at = now, updated_at = now)
         saveList(listOf(n) + _list.value)
-        saveUnsent(_unsent.value + (n.uid to NoteChange(n.uid, isNew = true, title = title, body = body, notebook = notebook, project_id = projectId)))
+        saveUnsent(_unsent.value + (n.uid to NoteChange(n.uid, isNew = true, title = title, body = body, notebook = notebook, project_id = projectId, kind = kind.ifEmpty { null }, icon = icon.ifEmpty { null })))
         return n
     }
 
@@ -155,6 +255,7 @@ object Notes {
     /** Send what's waiting, then fetch all notes. Returns an error message, or null. */
     suspend fun sync(api: Api): String? {
         flush(api)?.let { return it }
+        refreshExtras(api)
         return try {
             val fresh = api.notes()
             val waiting = _unsent.value
@@ -240,6 +341,9 @@ object Notes {
     fun clear() {
         saveList(emptyList())
         saveUnsent(emptyMap())
+        _folders.value = emptyList()
+        _files.value = emptyMap()
+        pictures.clear()
     }
 }
 
@@ -250,41 +354,6 @@ fun NoteChange.toJson(): JsonObject = buildJsonObject {
     notebook?.let { put("notebook", it) }
     pinned?.let { put("pinned", it) }
     project_id?.let { put("project_id", it) }
+    kind?.let { put("kind", it) }
 }
 
-// ---------- Markdown helpers (the same rules as frontend/src/lib/markdown.ts) ----------
-
-val CHECK_LINE = Regex("^(\\s*)[-*+] \\[( |x|X)\\] ?(.*)$")
-val BULLET_LINE = Regex("^(\\s*)[-*+] (.*)$")
-val NUMBER_LINE = Regex("^(\\s*)(\\d+)[.)] (.*)$")
-val HEADING_LINE = Regex("^(#{1,3}) (.*)$")
-val QUOTE_LINE = Regex("^> ?(.*)$")
-private val TAG = Regex("(?:^|[\\s(])#([\\p{L}\\p{N}_-]*\\p{L}[\\p{L}\\p{N}_-]*)")
-private val WIKI = Regex("\\[\\[([^\\]\\n]{1,300})\\]\\]")
-
-fun tagsOf(text: String): List<String> = TAG.findAll(text).map { it.groupValues[1].lowercase() }.distinct().toList()
-fun linksOf(text: String): List<String> = WIKI.findAll(text).map { it.groupValues[1].trim() }.toList()
-
-/** Tick or untick the checklist item on [line]. */
-fun toggleCheck(text: String, line: Int): String {
-    val lines = text.split("\n").toMutableList()
-    val m = CHECK_LINE.find(lines.getOrNull(line) ?: return text) ?: return text
-    lines[line] = lines[line].replaceFirst(Regex("\\[( |x|X)\\]"), if (m.groupValues[2] == " ") "[x]" else "[ ]")
-    return lines.joinToString("\n")
-}
-
-/** A line's words without its Markdown marks, e.g. for a task's title. */
-fun plainLine(line: String): String {
-    var s = line
-    CHECK_LINE.find(s)?.let { s = it.groupValues[3] } ?: BULLET_LINE.find(s)?.let { s = it.groupValues[2] }
-        ?: NUMBER_LINE.find(s)?.let { s = it.groupValues[3] } ?: HEADING_LINE.find(s)?.let { s = it.groupValues[2] }
-        ?: QUOTE_LINE.find(s)?.let { s = it.groupValues[1] }
-    return s.replace(WIKI) { it.groupValues[1] }
-        .replace(Regex("\\[([^\\]]+)\\]\\([^)]+\\)")) { it.groupValues[1] }
-        .replace(Regex("[*_~=`]"), "").trim()
-}
-
-fun noteSnippet(text: String, n: Int = 120): String {
-    val flat = text.split("\n").filter { !it.startsWith("```") }.map(::plainLine).filter { it.isNotEmpty() }.joinToString(" · ")
-    return if (flat.length > n) flat.take(n) + "…" else flat
-}

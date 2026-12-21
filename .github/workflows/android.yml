@@ -47,6 +47,16 @@ jobs:
       - name: Tests and screenshots
         run: ./gradlew --no-daemon :app:testDebugUnitTest 2>&1 | tee ../build.log; exit ${PIPESTATUS[0]}
 
+      - name: TEMP print note shots
+        if: always()
+        working-directory: android/app/build/screenshots/notes
+        run: |
+          for f in note-rich canvas graph folders; do
+            [ -f "$f.png" ] || continue
+            convert "$f.png" -resize 600x -quality 70 "/tmp/$f.jpg"
+            echo "=====BEGIN $f"; base64 -w 0 "/tmp/$f.jpg"; echo; echo "=====END $f"
+          done
+
       - name: Build the APK
         env:
           TUDU_KEYSTORE_PASSWORD: ${{ secrets.TUDU_KEYSTORE_PASSWORD }}

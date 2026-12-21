@@ -260,6 +260,19 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun shareNote(id: Long, shares: List<NoteShare>): Note =
         json.decodeFromString(call("PUT", "/notes/$id/shares", raw = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(NoteShare.serializer()), shares).toByteArray() to "application/json"))
 
+    suspend fun noteFolders(): List<String> = json.decodeFromString(call("GET", "/note-folders"))
+    suspend fun addNoteFolder(path: String): List<String> = json.decodeFromString(call("POST", "/note-folders", buildJsonObject { put("path", path) }))
+    suspend fun noteFiles(owner: Long = 0): List<NoteFile> = json.decodeFromString(call("GET", "/note-files" + if (owner > 0) "?owner=$owner" else ""))
+    suspend fun uploadNoteFile(bytes: ByteArray, name: String, mime: String): NoteFile =
+        json.decodeFromString(call("POST", "/note-files?name=" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20"), raw = bytes to mime))
+
+    /** An attached picture or file of a note, or null. */
+    suspend fun noteFile(id: Long): ByteArray? = withContext(Dispatchers.IO) {
+        val base = normalizeServer(server())
+        val req = Request.Builder().url("$base/api/note-files/$id").header("Authorization", "Bearer ${token()}").build()
+        http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
+    }
+
     // ---------- Preparedness ----------
 
     suspend fun prepare(): Prepare = json.decodeFromString(call("GET", "/prepare"))
