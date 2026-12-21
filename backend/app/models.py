@@ -1202,11 +1202,13 @@ class Note(SQLModel, table=True):
     # and send them later without making them twice.
     uid: str = Field(default="", max_length=64, index=True)
     title: str = Field(default="", max_length=300)
-    body: str = Field(default="", max_length=200_000)
+    body: str = Field(default="", max_length=500_000)
     # An emoji (or "my:<id>"); empty = the plain page mark.
     icon: str = Field(default="", max_length=32)
-    # The notebook it is kept in; empty = no notebook.
-    notebook: str = Field(default="", max_length=100)
+    # The folder it is kept in, like "Home/Garden" (folders inside folders); empty = the top.
+    notebook: str = Field(default="", max_length=300)
+    # "" = a Markdown note, "canvas" = a canvas board (the body is Obsidian's JSON Canvas).
+    kind: str = Field(default="", max_length=12)
     pinned: bool = False
     # A project the note belongs to (shown on the project's page too). No foreign
     # key: deleting the project just leaves the note on its own.
@@ -1242,21 +1244,22 @@ class NoteRevision(SQLModel, table=True):
 class NoteCreate(SQLModel):
     uid: str = Field(default="", max_length=64)
     title: str = Field(default="", max_length=300)
-    body: str = Field(default="", max_length=200_000)
+    body: str = Field(default="", max_length=500_000)
     icon: str = Field(default="", max_length=32)
-    notebook: str = Field(default="", max_length=100)
+    notebook: str = Field(default="", max_length=300)
+    kind: str = Field(default="", max_length=12)
     pinned: bool = False
     project_id: int | None = None
 
 
 class NoteUpdate(SQLModel):
     title: str | None = Field(default=None, max_length=300)
-    body: str | None = Field(default=None, max_length=200_000)
+    body: str | None = Field(default=None, max_length=500_000)
     # The version the writer started from. When the note has moved on since,
     # both people's changes are merged instead of one replacing the other.
     base_version: int | None = None
     icon: str | None = Field(default=None, max_length=32)
-    notebook: str | None = Field(default=None, max_length=100)
+    notebook: str | None = Field(default=None, max_length=300)
     pinned: bool | None = None
     project_id: int | None = None
     # project_id can't say "no project" with null (null = unchanged), so 0 means none.
@@ -1275,6 +1278,7 @@ class NoteRead(SQLModel):
     body: str
     icon: str
     notebook: str
+    kind: str = ""
     pinned: bool
     project_id: int | None
     version: int
@@ -1308,3 +1312,28 @@ class NoteRevisionRead(SQLModel):
     @field_serializer("at")
     def _utc(self, dt: datetime) -> str:
         return as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+class NoteFolder(SQLModel, table=True):
+    """A folder of notes, kept even while it is empty. Paths use "/" between folders."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    path: str = Field(max_length=300)
+
+
+class NoteFile(SQLModel, table=True):
+    """A picture or other file in someone's notes, linked from them as ![[name]] or [[name]]."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    name: str = Field(max_length=255, index=True)
+    mime: str = Field(default="application/octet-stream", max_length=120)
+    size: int = 0
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class NoteFileRead(SQLModel):
+    id: int
+    name: str
+    mime: str
+    size: int
+    owner_id: int

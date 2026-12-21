@@ -18,6 +18,7 @@ from .chat_routes import chat_api
 from .forum_routes import forum_api
 from .journal_routes import journal_api
 from .note_routes import notes_api
+from .note_vault import files_api, folders_api, vault_api
 from .plant_routes import plants_api
 from .prepare_routes import prepare_api
 from .routes import api, public
@@ -57,6 +58,9 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(forum_api)
     app.include_router(journal_api)
     app.include_router(notes_api)
+    app.include_router(folders_api)
+    app.include_router(files_api)
+    app.include_router(vault_api)
     app.include_router(prepare_api)
     app.include_router(accounts)
     app.include_router(admin)

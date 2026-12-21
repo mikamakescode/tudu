@@ -74,6 +74,7 @@ def _read(session: Session, note: Note, user: User, people: dict[int, str] | Non
         body=note.body,
         icon=note.icon,
         notebook=note.notebook,
+        kind=note.kind,
         pinned=note.pinned,
         project_id=note.project_id if mine else None,
         version=note.version,
@@ -156,11 +157,23 @@ def _forget(session: Session, note: Note) -> None:
     session.delete(note)
 
 
+def clean_folder(path: str) -> str:
+    """ " Home / Garden/ " -> "Home/Garden": no empty parts, no slashes at the ends."""
+    return "/".join(p.strip() for p in path.replace("\\", "/").split("/") if p.strip() and p.strip() not in (".", ".."))[:300]
+
+
 def forget_user_notes(session: Session, user_id: int) -> None:
-    """For deleting an account: its notes, and its places in other people's."""
+    """For deleting an account: its notes, folders and files, and its places in other people's."""
+    from .models import NoteFile, NoteFolder
+    from .note_vault import file_path
+
     for n in session.exec(select(Note).where(Note.user_id == user_id)):
         _forget(session, n)
     session.exec(delete(NoteShare).where(NoteShare.user_id == user_id))
+    session.exec(delete(NoteFolder).where(NoteFolder.user_id == user_id))
+    for f in session.exec(select(NoteFile).where(NoteFile.user_id == user_id)):
+        file_path(f).unlink(missing_ok=True)
+        session.delete(f)
 
 
 @notes_api.get("", response_model=list[NoteRead])
@@ -203,7 +216,8 @@ def create_note(body: NoteCreate, session: Session = Depends(get_session), user:
         title=body.title.strip(),
         body=body.body,
         icon=body.icon.strip(),
-        notebook=body.notebook.strip(),
+        notebook=clean_folder(body.notebook),
+        kind="canvas" if body.kind == "canvas" else "",
         pinned=body.pinned,
         project_id=_check_project(session, user, body.project_id),
         updated_by=user.id,
@@ -266,7 +280,7 @@ def update_note(note_id: int, body: NoteUpdate, session: Session = Depends(get_s
         if body.icon is not None:
             note.icon = body.icon.strip()
         if body.notebook is not None:
-            note.notebook = body.notebook.strip()
+            note.notebook = clean_folder(body.notebook)
         if body.pinned is not None:
             note.pinned = body.pinned
         if body.project_id is not None:
