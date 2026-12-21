@@ -1,11 +1,10 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
-  /** The plant pages' look: a hand-drawn botanical frame behind the page, frosted paper panels, and a cat under the moon. */
+  /** The plant pages' look: frosted paper panels and a cat under the moon. The background is the app's own (see app.css). */
   let { children }: { children: Snippet } = $props()
 </script>
 
-<div class="bg" aria-hidden="true"></div>
 <div class="botanic">
   {@render children()}
   <footer class="night" aria-hidden="true">
@@ -20,40 +19,6 @@
 </div>
 
 <style>
-  /* Behind the page but above the dotted paper; on wide screens it starts right of the sidebar. */
-  .bg {
-    position: fixed;
-    inset: 0 0 0 240px;
-    z-index: 0;
-    pointer-events: none;
-    background: url('../assets/botanic/frame-wide.webp') center / cover no-repeat;
-  }
-  @media (max-width: 720px) {
-    .bg {
-      left: 0;
-    }
-  }
-  @media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
-    .bg {
-      background-image: url('../assets/botanic/frame-tall.webp');
-    }
-  }
-  :global(:root[data-theme='dark']) .bg {
-    background:
-      radial-gradient(ellipse 60% 55% at 50% 48%, rgb(14 20 17 / 0.96) 35%, rgb(14 20 17 / 0.55) 100%),
-      url('../assets/botanic/foliage.webp') center / cover no-repeat;
-    filter: saturate(0.85) brightness(0.8);
-  }
-  /* The Botanical look already draws this frame behind the whole app. */
-  :global(:root[data-look='botanical']) .bg {
-    display: none;
-  }
-  :global(:root[data-theme='analogue']) .bg {
-    mix-blend-mode: multiply;
-    opacity: 0.75;
-    filter: sepia(0.45) contrast(1.05);
-  }
-
   .botanic {
     --leaf: #4f7a45;
     --plum: #5b2d5e;

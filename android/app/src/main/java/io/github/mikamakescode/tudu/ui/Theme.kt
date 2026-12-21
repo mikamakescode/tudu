@@ -71,6 +71,7 @@ data class Paper(
     val leatherTexture: ImageBitmap? = null,
     /** The Plants look for the whole app: a hand-drawn botanical frame behind a frosted sheet. */
     val botanic: Boolean = false,
+    /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
     /** Colour of the big page titles (plum in the botanical look). */
     val titleInk: Color = text,
@@ -204,11 +205,12 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             paperTexture = ImageBitmap.imageResource(R.drawable.analogue_paper),
             edgeTexture = ImageBitmap.imageResource(R.drawable.analogue_edges),
             leatherTexture = ImageBitmap.imageResource(R.drawable.analogue_leather),
+            frameImage = ImageBitmap.imageResource(R.drawable.botanic_frame),
         )
         mode == ThemeMode.Botanical -> botanicalPaper(dark, hl).copy(
             frameImage = ImageBitmap.imageResource(if (dark) R.drawable.botanic_foliage else R.drawable.botanic_frame),
         )
-        dark -> darkPaper(hl)
+        dark -> darkPaper(hl).copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> lightPaper(hl)
     }
     val fonts = if (paper.analogue) DiaryFonts else PlannerFonts
@@ -264,19 +266,58 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
     }
 }
 
-/** Dotted planner paper, every 18dp like the web app; or the old diary's yellowed page. */
+/**
+ * Dotted planner paper, every 18dp like the web app; or the old diary's yellowed page.
+ * Dark and Analogue draw the plant pages' drawing behind every page: dark foliage at night,
+ * the faded botanical frame on the diary paper.
+ */
 fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.paperTexture != null) {
     this.background(paper.bg).drawWithCache {
         val shader = ImageShader(paper.paperTexture, TileMode.Repeated, TileMode.Repeated).apply {
             setLocalMatrix(android.graphics.Matrix().apply { setScale(density / 1.5f, density / 1.5f) })
         }
         val brush = ShaderBrush(shader)
+        val frame = paper.frameImage?.let { cover(it, size) }
+        val inset = 8.dp.toPx()
+        val corner = 4.dp.toPx()
         onDrawBehind {
             drawRect(brush)
+            frame?.let { (img, offset, dst) ->
+                drawImage(img, dstOffset = offset, dstSize = dst, alpha = 0.7f)
+                // A pale sheet over the middle, as on the plant pages, so text stays easy to read over the drawing.
+                drawRoundRect(
+                    Color(0xB8F0DEB4), topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2, size.height - inset), cornerRadius = CornerRadius(corner, corner),
+                )
+                drawRect(brush, topLeft = Offset(inset, inset), size = Size(size.width - inset * 2, size.height - inset), alpha = 0.35f)
+            }
             paper.edgeTexture?.let { drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt())) }
         }
     }
-} else if (paper.botanic && paper.frameImage != null) botanicPaper(paper) else paperDots(paper)
+} else if (paper.botanic && paper.frameImage != null) botanicPaper(paper)
+else if (paper.dark && paper.frameImage != null) nightFoliage(paper)
+else paperDots(paper)
+
+/** Where an image goes to fill [size], cropped to cover it and centred. */
+private fun cover(img: ImageBitmap, size: Size): Triple<ImageBitmap, IntOffset, IntSize> {
+    val scale = maxOf(size.width / img.width, size.height / img.height)
+    val w = img.width * scale
+    val h = img.height * scale
+    return Triple(img, IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()), IntSize(w.toInt(), h.toInt()))
+}
+
+/** Dark mode: the leaves from the plant pages, dimmed towards the middle so text stays easy to read. */
+private fun Modifier.nightFoliage(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {
+    val (img, offset, dst) = cover(paper.frameImage!!, size)
+    val night = Brush.radialGradient(
+        0.35f to Color(0xF20E1411), 1f to Color(0x8C0E1411),
+        center = Offset(size.width / 2, size.height / 2), radius = size.maxDimension * 0.62f,
+    )
+    onDrawBehind {
+        drawImage(img, dstOffset = offset, dstSize = dst, alpha = 0.75f)
+        drawRect(night)
+    }
+}
 
 /**
  * The botanical look: the drawing fills the screen (cropped to cover it), and a frosted

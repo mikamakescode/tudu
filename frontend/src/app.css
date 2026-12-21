@@ -209,6 +209,77 @@ button.small {
 }
 
 /* ------------------------------------------------------------------
+ * The plant pages' drawing behind the whole app, in Dark and Analogue:
+ * dark leaves at night, the faded botanical frame on the diary paper.
+ * On wide screens it starts right of the sidebar. (The Botanical look
+ * draws its own, further down.)
+ * ------------------------------------------------------------------ */
+:root[data-theme='dark']:not([data-look]) body::before,
+:root[data-theme='analogue'] body::after {
+  content: '';
+  position: fixed;
+  inset: 0 0 0 240px;
+  pointer-events: none;
+  z-index: 0;
+}
+:root[data-theme='dark']:not([data-look]) body::before {
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 48%, rgb(14 20 17 / 0.96) 35%, rgb(14 20 17 / 0.55) 100%),
+    url('./assets/botanic/foliage.webp') center / cover no-repeat;
+  filter: saturate(0.85) brightness(0.8);
+}
+:root[data-theme='analogue'] body::after {
+  background: url('./assets/botanic/frame-wide.webp') center / cover no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.75;
+  filter: sepia(0.45) contrast(1.05);
+}
+@media (max-width: 720px) {
+  :root[data-theme='dark']:not([data-look]) body::before,
+  :root[data-theme='analogue'] body::after {
+    left: 0;
+  }
+}
+@media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+  :root[data-theme='analogue'] body::after {
+    background-image: url('./assets/botanic/frame-tall.webp');
+  }
+}
+/* In Analogue the drawing is busier than the dark leaves, so pages without their own paper
+   sheet get a frosted one, as on the plant pages; on phones every page does. */
+:root[data-theme='analogue'] .main:not(:has(.page, .botanic)) {
+  margin: 24px;
+  width: auto;
+  border-radius: 4px;
+  background: rgb(240 222 180 / 0.72) var(--paper-grain);
+  background-size: 360px 360px;
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  box-shadow: 0 10px 28px -8px rgb(60 30 5 / 0.45);
+}
+@media (max-width: 720px) {
+  :root[data-theme='analogue'] .main:not(:has(.botanic)) {
+    margin: 10px 10px 0;
+    width: auto;
+    min-height: calc(100dvh - 96px);
+    border-radius: 4px;
+    background: rgb(240 222 180 / 0.72) var(--paper-grain);
+    background-size: 360px 360px;
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    box-shadow: 0 10px 28px -8px rgb(60 30 5 / 0.45);
+  }
+  :root[data-theme='analogue'] .page {
+    background: none;
+    box-shadow: none;
+  }
+}
+:root[data-theme='dark']:not([data-look]) #app {
+  position: relative;
+  z-index: 1;
+}
+
+/* ------------------------------------------------------------------
  * Analogue: an old diary. Yellowed paper, iron-gall ink, a leather
  * cover with gilt lettering. The highlighter
  * pen is left out (see theme.svelte.ts).
