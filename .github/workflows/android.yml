@@ -51,11 +51,17 @@ jobs:
         if: always()
         working-directory: android/app/build/screenshots/notes
         run: |
-          for f in note-rich canvas graph folders; do
-            [ -f "$f.png" ] || continue
-            convert "$f.png" -resize 600x -quality 70 "/tmp/$f.jpg"
-            echo "=====BEGIN $f"; base64 -w 0 "/tmp/$f.jpg"; echo; echo "=====END $f"
-          done
+          python3 -m pip install -q pillow
+          python3 - <<'PY'
+          import base64, io, os
+          from PIL import Image
+          for f in ["note-rich", "canvas", "graph", "folders"]:
+              if not os.path.exists(f + ".png"): continue
+              im = Image.open(f + ".png").convert("RGB")
+              im = im.resize((600, int(im.height * 600 / im.width)))
+              b = io.BytesIO(); im.save(b, "JPEG", quality=70)
+              print("=====BEGIN " + f); print(base64.b64encode(b.getvalue()).decode()); print("=====END " + f)
+          PY
 
       - name: Build the APK
         env:
