@@ -1,9 +1,12 @@
 import { api, AuthError } from './api'
-import type { Note, NoteInput } from './types'
-import { linksOf } from './markdown'
+import type { Note, NoteFile, NoteInput } from './types'
+import { aliasesOf, fillTemplate, formatDate, linksOf, renameLinks, type Resolved } from './markdown'
 
 const CACHE_KEY = 'tudu.notes'
 const UNSENT_KEY = 'tudu.notes.unsent'
+const FOLDERS_KEY = 'tudu.notes.folders'
+export const DAILY_FOLDER = 'Daily notes'
+export const TEMPLATE_FOLDER = 'Templates'
 
 /** Changes made on this device that the server doesn't have yet, by note uid. */
 type Unsent = NoteInput & { uid: string; base?: number; isNew?: boolean }
@@ -41,6 +44,10 @@ class Notes {
   status = $state<'saved' | 'saving' | 'waiting'>('saved')
   /** Someone else's words were merged into the open note: a short note to say so. */
   mergedNote = $state('')
+  /** Folder paths like "Home/Garden" (saved ones, plus every folder a note is in). */
+  folders = $state<string[]>(load<string[]>(FOLDERS_KEY, []))
+  /** Attached files, by owner (a shared note's pictures are its owner's files). */
+  files = $state<Record<number, NoteFile[]>>({})
   private unsent: Record<string, Unsent> = load(UNSENT_KEY, {})
   private timer: ReturnType<typeof setTimeout> | undefined
   private sending = false
@@ -49,20 +56,141 @@ class Notes {
     return this.list.find((n) => n.uid === uid)
   }
 
-  /** The notes that link to this one with [[its title]]. */
-  backlinks(note: Note): Note[] {
-    const t = note.title.trim().toLowerCase()
-    if (!t) return []
-    return this.list.filter((n) => n.uid !== note.uid && linksOf(n.body).some((l) => l.toLowerCase() === t))
+  /** The names a note answers to in [[links]]: its title, "Folder/Title", and its aliases. */
+  namesOf(note: Note): string[] {
+    const t = note.title.trim()
+    if (!t) return aliasesOf(note.body)
+    return [t, ...(note.notebook ? [`${note.notebook}/${t}`] : []), ...aliasesOf(note.body)]
   }
 
+  /** The notes that link to this one with [[its title]] (or an alias). */
+  backlinks(note: Note): Note[] {
+    const names = new Set(this.namesOf(note).map((x) => x.toLowerCase()))
+    if (!names.size) return []
+    return this.list.filter((n) => n.uid !== note.uid && !n.trashed && linksOf(n.body).some((l) => names.has(l.toLowerCase())))
+  }
+
+  /** The note a [[link]] means: by title, by "Folder/Title", then by alias. */
   findByTitle(title: string): Note | undefined {
-    const t = title.trim().toLowerCase()
-    return this.list.find((n) => n.title.trim().toLowerCase() === t)
+    const t = title.trim().replace(/\.(md|canvas)$/i, '').toLowerCase()
+    if (!t) return undefined
+    const live = this.list.filter((n) => !n.trashed)
+    return (
+      live.find((n) => n.title.trim().toLowerCase() === t) ??
+      live.find((n) => `${n.notebook}/${n.title}`.toLowerCase() === t) ??
+      live.find((n) => aliasesOf(n.body).some((a) => a.toLowerCase() === t))
+    )
+  }
+
+  /** A file of the note's owner by name (as in ![[photo.png]]). */
+  findFile(name: string, owner = 0): NoteFile | undefined {
+    const want = name.trim().split('/').pop()!.toLowerCase()
+    return (this.files[owner] ?? []).find((f) => f.name.toLowerCase() === want)
+  }
+
+  /** What [[target]] means for a note (owner 0 = me): a note, a file, or nothing. */
+  resolver(owner = 0): (target: string) => Resolved {
+    return (target) => {
+      const n = this.findByTitle(target)
+      if (n) return { kind: 'note', title: n.title, uid: n.uid, body: n.body }
+      const f = this.findFile(target, owner)
+      return f ? { kind: 'file', id: f.id, name: f.name, mime: f.mime } : null
+    }
   }
 
   notebooks(): string[] {
-    return [...new Set(this.list.filter((n) => n.mine && n.notebook).map((n) => n.notebook))].sort((a, b) => a.localeCompare(b))
+    const all = new Set(this.folders)
+    for (const n of this.list) if (n.mine && n.notebook) {
+      const parts = n.notebook.split('/')
+      for (let k = 1; k <= parts.length; k++) all.add(parts.slice(0, k).join('/'))
+    }
+    return [...all].sort((a, b) => a.localeCompare(b))
+  }
+
+  async refreshFolders() {
+    try {
+      this.folders = await api.noteFolders()
+      store(FOLDERS_KEY, this.folders)
+    } catch {
+      /* offline: keep what we had */
+    }
+  }
+
+  async addFolder(path: string) {
+    this.folders = await api.addNoteFolder(path)
+    store(FOLDERS_KEY, this.folders)
+  }
+
+  /** Move or rename a folder, with everything in it. */
+  async moveFolder(from: string, to: string) {
+    await this.flush()
+    this.folders = await api.moveNoteFolder(from, to)
+    store(FOLDERS_KEY, this.folders)
+    await this.refresh()
+  }
+
+  /** Remove a folder; its notes go to the trash. */
+  async deleteFolder(path: string) {
+    await this.flush()
+    this.folders = await api.deleteNoteFolder(path)
+    store(FOLDERS_KEY, this.folders)
+    await this.refresh()
+  }
+
+  async refreshFiles(owner = 0) {
+    try {
+      this.files = { ...this.files, [owner]: await api.noteFiles(owner || undefined) }
+    } catch {
+      /* offline */
+    }
+  }
+
+  /** Upload a picture or file; gives the name to write in ![[ ]]. */
+  async upload(file: Blob, name: string): Promise<NoteFile> {
+    const f = await api.uploadNoteFile(file, name)
+    this.files = { ...this.files, 0: [f, ...(this.files[0] ?? [])] }
+    return f
+  }
+
+  async deleteFile(id: number) {
+    await api.deleteNoteFile(id)
+    this.files = { ...this.files, 0: (this.files[0] ?? []).filter((f) => f.id !== id) }
+  }
+
+  /** After a note's title changed from `old`: point every [[old]] link at its new title. */
+  relink(uid: string, old: string) {
+    const n = this.byUid(uid)
+    const now = n?.title.trim() ?? ''
+    old = old.trim()
+    if (!n || !old || !now || old === now || this.findByTitle(old)) return 0
+    let count = 0
+    for (const other of this.list) {
+      if (other.uid === uid || !other.can_edit || other.trashed) continue
+      const body = renameLinks(other.body, old, now)
+      if (body !== other.body) {
+        this.edit(other.uid, { body })
+        count++
+      }
+    }
+    return count
+  }
+
+  /** The templates: notes in the Templates folder. */
+  templates(): Note[] {
+    return this.list
+      .filter((n) => n.mine && !n.trashed && (n.notebook === TEMPLATE_FOLDER || n.notebook.startsWith(`${TEMPLATE_FOLDER}/`)))
+      .sort((a, b) => a.title.localeCompare(b.title))
+  }
+
+  /** The daily note for a day (YYYY-MM-DD), made from the "Daily note" template if it isn't there yet. */
+  daily(day: string, make = true): Note | undefined {
+    const there = this.list.find((n) => n.mine && !n.trashed && n.notebook === DAILY_FOLDER && n.title === day)
+    if (there || !make) return there
+    const tpl = this.templates().find((t) => /^daily/i.test(t.title))
+    const [y, m, d] = day.split('-').map(Number)
+    const date = new Date(y, m - 1, d, new Date().getHours(), new Date().getMinutes())
+    const body = tpl ? fillTemplate(tpl.body, day, date) : `## ${formatDate(date, 'dddd D MMMM')}\n\n- [ ] `
+    return this.create({ title: day, notebook: DAILY_FOLDER, icon: tpl?.icon || '🗓️', body })
   }
 
   forProject(id: number): Note[] {
@@ -132,6 +260,7 @@ class Notes {
       icon: fields.icon ?? '',
       notebook: fields.notebook ?? '',
       pinned: false,
+      kind: fields.kind ?? '',
       project_id: fields.project_id ?? null,
       version: 1,
       trashed: false,
@@ -250,7 +379,7 @@ class Notes {
 
 function pick(u: NoteInput): NoteInput {
   const out: NoteInput = {}
-  for (const k of ['title', 'body', 'icon', 'notebook', 'pinned', 'project_id'] as const) if (u[k] !== undefined) (out as Record<string, unknown>)[k] = u[k]
+  for (const k of ['title', 'body', 'icon', 'notebook', 'pinned', 'project_id', 'kind'] as const) if (u[k] !== undefined) (out as Record<string, unknown>)[k] = u[k]
   return out
 }
 

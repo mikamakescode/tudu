@@ -688,6 +688,8 @@ export interface Note {
   icon: string
   notebook: string
   pinned: boolean
+  /** "" for a page, "canvas" for a board of cards (JSON Canvas in the body). */
+  kind: '' | 'canvas'
   project_id: number | null
   version: number
   trashed: boolean
@@ -712,6 +714,14 @@ export interface NoteRevision {
   at: string
 }
 
-export type NoteInput = Partial<Pick<Note, 'title' | 'body' | 'icon' | 'notebook' | 'pinned' | 'project_id' | 'uid'>> & {
+export interface NoteFile {
+  id: number
+  name: string
+  mime: string
+  size: number
+  owner_id: number
+}
+
+export type NoteInput = Partial<Pick<Note, 'title' | 'body' | 'icon' | 'notebook' | 'pinned' | 'project_id' | 'uid' | 'kind'>> & {
   base_version?: number
 }

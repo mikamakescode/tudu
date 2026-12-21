@@ -1,28 +1,76 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
-  import { notes } from '../lib/notes.svelte'
+  import { notes, DAILY_FOLDER, TEMPLATE_FOLDER } from '../lib/notes.svelte'
   import { store } from '../lib/store.svelte'
   import { go, router } from '../lib/router.svelte'
-  import { api } from '../lib/api'
-  import { render, toggleCheck, lineStart, plainLine, snippet, tagsOf, highlightSource } from '../lib/markdown'
+  import { api, exportVault, noteFileUrl } from '../lib/api'
+  import { today } from '../lib/dates'
+  import {
+    render,
+    toggleCheck,
+    lineStart,
+    plainLine,
+    snippet,
+    tagsOf,
+    highlightSource,
+    headingsOf,
+    sectionOf,
+    parseLink,
+    slug,
+    frontMatter,
+    withProps,
+    aliasesOf,
+    mentions,
+    linkMention,
+    fillTemplate,
+    type Props,
+  } from '../lib/markdown'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import EmojiText from '../lib/EmojiText.svelte'
   import ProjectMark from '../lib/ProjectMark.svelte'
+  import FolderTree from '../lib/notes/FolderTree.svelte'
+  import Picker, { fuzzy, type PickItem } from '../lib/notes/Picker.svelte'
+  import Graph from '../lib/notes/Graph.svelte'
+  import CanvasBoard from '../lib/notes/CanvasBoard.svelte'
+  import { hydrate, download } from '../lib/notes/hydrate'
   import type { ChatPerson, Note, NoteRevision } from '../lib/types'
 
   let { uid }: { uid?: string } = $props()
 
-  // ---------- The list ----------
+  const remember = <T,>(key: string, fallback: T): T => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? '') ?? fallback
+    } catch {
+      return fallback
+    }
+  }
+  const keep = (key: string, v: unknown) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(v))
+    } catch {
+      /* fine */
+    }
+  }
+
+  // ---------- The left pane ----------
 
   let search = $state('')
-  /** 'all', 'pinned', 'shared', 'trash', or 'nb:<notebook>'. */
+  let searchBox: HTMLInputElement | undefined = $state()
+  /** 'all', 'pinned', 'shared' or 'trash'. */
   let filter = $state('all')
   let tag = $state('')
   let trash = $state<Note[]>([])
+  /** Recent notes as cards, the folder tree, the tags, or the attached files. */
+  let pane = $state<'recent' | 'folders' | 'tags' | 'files'>(remember('tudu.notes.pane', 'recent'))
+  /** The folder picked in the tree: new notes go there. */
+  let folder = $state('')
+  $effect(() => keep('tudu.notes.pane', pane))
 
   onMount(() => {
     notes.refresh()
+    notes.refreshFolders()
+    notes.refreshFiles()
     // While a note is open, others' writing shows up within a few seconds.
     const poll = setInterval(() => {
       if (document.visibilityState === 'visible' && uid) notes.refreshOne(uid)
@@ -42,33 +90,81 @@
     if (filter === 'trash') api.notes(true).then((t) => (trash = t), () => (trash = []))
   })
 
-  const notebooks = $derived(notes.notebooks())
-  const allTags = $derived([...new Set(notes.list.flatMap((n) => tagsOf(n.body)))].sort())
+  const live = $derived(notes.list.filter((n) => !n.trashed))
+  const folders = $derived(notes.notebooks())
+  const tagCounts = $derived.by(() => {
+    const c = new Map<string, number>()
+    for (const n of live) for (const t of tagsOf(n.body)) {
+      // A nested tag counts for its parents too: #home/garden is also #home.
+      const parts = t.split('/')
+      for (let k = 1; k <= parts.length; k++) {
+        const p = parts.slice(0, k).join('/')
+        c.set(p, (c.get(p) ?? 0) + 1)
+      }
+    }
+    return [...c].sort((a, b) => a[0].localeCompare(b[0]))
+  })
+  const hasTag = (n: Note, t: string) => tagsOf(n.body).some((x) => x === t || x.startsWith(t + '/'))
+
+  /** Search words; `tag:x` or `#x`, `path:x` and `file:x` narrow it the Obsidian way; "quoted words" stay together. */
+  function parseSearch(q: string) {
+    const terms = [...q.matchAll(/(\w+:)?"([^"]*)"|(\S+)/g)].map((m) => (m[1] ?? '') + (m[2] ?? m[3]))
+    const out = { words: [] as string[], tags: [] as string[], paths: [] as string[], files: [] as string[] }
+    for (const t of terms) {
+      const low = t.toLowerCase()
+      if (low.startsWith('tag:')) out.tags.push(low.slice(4).replace(/^#/, ''))
+      else if (low.startsWith('#') && low.length > 1) out.tags.push(low.slice(1))
+      else if (low.startsWith('path:')) out.paths.push(low.slice(5))
+      else if (low.startsWith('file:')) out.files.push(low.slice(5))
+      else out.words.push(low)
+    }
+    return out
+  }
+  const query = $derived(parseSearch(search))
+  const searching = $derived(!!search.trim())
+  function matches(n: Note): boolean {
+    const q = query
+    if (q.tags.some((t) => !hasTag(n, t))) return false
+    if (q.paths.some((p) => !n.notebook.toLowerCase().includes(p))) return false
+    if (q.files.some((f) => !n.title.toLowerCase().includes(f))) return false
+    const hay = (n.title + '\n' + aliasesOf(n.body).join(' ') + '\n' + n.body).toLowerCase()
+    return q.words.every((w) => hay.includes(w))
+  }
+  /** The line a search found, to show under the title. */
+  function foundLine(n: Note): string {
+    const w = query.words[0]
+    if (!w) return ''
+    const line = n.body.split('\n').find((l) => l.toLowerCase().includes(w))
+    return line ? plainLine(line).slice(0, 140) : ''
+  }
+
   const shown = $derived.by(() => {
-    let list: Note[] = filter === 'trash' ? trash : notes.list
+    let list: Note[] = filter === 'trash' ? trash : live
     if (filter === 'pinned') list = list.filter((n) => n.pinned)
     else if (filter === 'shared') list = list.filter((n) => !n.mine || n.shares.length)
-    else if (filter.startsWith('nb:')) list = list.filter((n) => n.mine && n.notebook === filter.slice(3))
-    if (tag) list = list.filter((n) => tagsOf(n.body).includes(tag))
-    const words = search.toLowerCase().split(/\s+/).filter(Boolean)
-    if (words.length) list = list.filter((n) => words.every((w) => (n.title + '\n' + n.body).toLowerCase().includes(w)))
+    if (tag) list = list.filter((n) => hasTag(n, tag))
+    if (searching) list = list.filter(matches)
     return [...list].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at.localeCompare(a.updated_at))
   })
 
-  function newNote(fields: Partial<Note> = {}) {
-    const nb = filter.startsWith('nb:') ? filter.slice(3) : ''
+  function newNote(fields: Partial<Note> = {}, write = true) {
+    const nb = pane === 'folders' ? folder : ''
     const n = notes.create({ notebook: nb, ...fields })
-    editing = true
+    editing = write && n.kind !== 'canvas'
     focusFor = n.uid
     // Open it now (not on the next hashchange), so typing lands in its title straight away.
     router.route = { name: 'notes', uid: n.uid }
     go(`#/notes/${n.uid}`)
+    return n
+  }
+  function newCanvas(nb?: string) {
+    newNote({ kind: 'canvas', title: '', notebook: nb ?? (pane === 'folders' ? folder : ''), body: '{"nodes":[],"edges":[]}' }, false)
   }
   /** A note just made: put the cursor in its title (or its text, when it has one) once it's on screen. */
   let focusFor = $state('')
   $effect(() => {
     if (!focusFor || note?.uid !== focusFor) return
-    const target = note.title ? box : titleBox
+    const target = note.title && note.kind !== 'canvas' ? box : titleBox
     if (!target) return
     target.focus()
     focusFor = ''
@@ -82,25 +178,54 @@
     const d = new Date(iso)
     return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
   }
+  const kb = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`)
+
+  // ---------- Daily notes: #/notes/daily or #/notes/daily:2026-12-21 ----------
+
+  $effect(() => {
+    if (!uid?.startsWith('daily')) return
+    const day = uid.slice(6) || today()
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return
+    if (!notes.loaded && !notes.list.length) return
+    const n = notes.daily(day)
+    if (n) location.replace(`#/notes/${encodeURIComponent(n.uid)}`)
+  })
+  function openDaily(day = today()) {
+    const n = notes.daily(day)
+    if (n) go(`#/notes/${encodeURIComponent(n.uid)}`)
+  }
+  function shiftDay(day: string, by: number) {
+    const [y, m, d] = day.split('-').map(Number)
+    const x = new Date(y, m - 1, d + by)
+    return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`
+  }
 
   // ---------- The open note ----------
 
-  const note = $derived(uid ? notes.byUid(uid) : undefined)
+  const note = $derived(uid && !uid.startsWith('daily') ? notes.byUid(uid) : undefined)
   const canEdit = $derived(!!note?.can_edit && !note?.trashed)
+  const owner = $derived(note && !note.mine ? note.owner_id : 0)
+  const dailyDay = $derived(note && note.notebook === DAILY_FOLDER && /^\d{4}-\d{2}-\d{2}$/.test(note.title) ? note.title : '')
+
+  const resolve = $derived(notes.resolver(owner))
   let editing = $state(false)
   let box: HTMLTextAreaElement | undefined = $state()
   let titleBox: HTMLInputElement | undefined = $state()
+  let readEl: HTMLDivElement | undefined = $state()
   let pickingIcon = $state(false)
   let menu = $state(false)
+  let side = $state<boolean>(remember('tudu.notes.side', true))
+  $effect(() => keep('tudu.notes.side', side))
 
   // A different note: open it to read, or to write if it's still empty.
   let openUid = ''
   $effect(() => {
     if (!note || openUid === note.uid) return
     openUid = note.uid
-    editing = canEdit && !note.body.trim()
+    editing = canEdit && note.kind !== 'canvas' && !note.body.trim()
     menu = false
     notes.mergedNote = ''
+    if (!note.mine && !notes.files[note.owner_id]) notes.refreshFiles(note.owner_id)
   })
 
   // Others' words arriving: put them in the text box without moving the cursor.
@@ -132,6 +257,34 @@
     if (note) notes.edit(note.uid, { body: text })
   }
 
+  const readingHtml = $derived(note && note.kind !== 'canvas' && note.body.trim() ? render(note.body, { editable: canEdit, resolve }) : '')
+  $effect(() => {
+    const el = readEl
+    void readingHtml
+    void notes.files
+    if (el) tick().then(() => hydrate(el, noteFileUrl))
+  })
+
+  /** Jump to a heading once the note it's in is open. */
+  let pendingHeading = $state('')
+  $effect(() => {
+    if (!pendingHeading || !note) return
+    const want = slug(pendingHeading)
+    tick().then(() => {
+      if (editing) {
+        const h = headingsOf(note!.body).find((x) => slug(x.text) === want)
+        if (h && box) {
+          const at = lineStart(note!.body, h.line)
+          box.focus()
+          box.setSelectionRange(at, at)
+          box.blur()
+          box.focus()
+        }
+      } else readEl?.querySelector(`#h-${CSS.escape(want)}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      pendingHeading = ''
+    })
+  })
+
   /** Clicking the read view: tick boxes, follow links, or start writing right there. */
   async function onRead(e: MouseEvent) {
     if (!note) return
@@ -146,16 +299,22 @@
     const wiki = el.closest<HTMLElement>('[data-note]')
     if (wiki) {
       e.preventDefault()
-      return openLink(wiki.dataset.note ?? '')
+      return openLink(wiki.dataset.note ?? '', wiki.dataset.heading)
+    }
+    const file = el.closest<HTMLElement>('[data-file-link]')
+    if (file) {
+      e.preventDefault()
+      return download(Number(file.dataset.fileLink), file.dataset.name ?? 'file', noteFileUrl)
     }
     const t = el.closest<HTMLElement>('[data-tag]')
     if (t) {
       e.preventDefault()
       tag = t.dataset.tag ?? ''
       filter = 'all'
+      pane = 'recent'
       return
     }
-    if (el.closest('a')) return
+    if (el.closest('a, summary, audio, video, img, .embed')) return
     if (!canEdit || window.getSelection()?.toString()) return
     const line = Number(el.closest<HTMLElement>('[data-line]')?.dataset.line ?? -1)
     editing = true
@@ -170,10 +329,22 @@
     } else box?.setSelectionRange(box.value.length, box.value.length)
   }
 
-  function openLink(title: string) {
+  function openLink(title: string, heading?: string) {
+    if (!title && heading) {
+      pendingHeading = heading
+      return
+    }
     const found = notes.findByTitle(title)
-    if (found) go(`#/notes/${found.uid}`)
-    else newNote({ title, notebook: note?.notebook ?? '' })
+    if (found) {
+      if (heading) pendingHeading = heading
+      go(`#/notes/${encodeURIComponent(found.uid)}`)
+      return
+    }
+    const f = notes.findFile(title, owner)
+    if (f) return download(f.id, f.name, noteFileUrl)
+    // A link to a note that isn't there yet makes it, in the same folder (or the folder the link names).
+    const at = title.lastIndexOf('/')
+    newNote({ title: at >= 0 ? title.slice(at + 1) : title, notebook: at >= 0 ? title.slice(0, at) : (note?.notebook ?? '') })
   }
 
   async function makeTask(line: number) {
@@ -183,6 +354,37 @@
     if (!title) return
     const t = await store.addTask({ title, project_id: note.project_id ?? undefined, notes: `From the note “${note.title || 'Untitled'}”` })
     if (t) store.say(note.project_id ? `Added “${title}” to the project` : `Added “${title}” to the Inbox`)
+  }
+
+  // ---------- Hover previews of [[links]] ----------
+
+  let preview = $state<{ x: number; y: number; title: string; html: string } | null>(null)
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined
+  function overLink(e: MouseEvent) {
+    const a = (e.target as HTMLElement).closest<HTMLElement>('a.wiki[data-note]')
+    if (!a || !matchMedia('(hover: hover)').matches) return
+    clearTimeout(hoverTimer)
+    hoverTimer = setTimeout(() => {
+      const target = notes.findByTitle(a.dataset.note ?? '')
+      if (!target) return
+      const r = a.getBoundingClientRect()
+      const part = target.kind === 'canvas' ? '' : sectionOf(target.body, parseLink(`${a.dataset.note}${a.dataset.heading ? '#' + a.dataset.heading : ''}`))
+      preview = {
+        x: Math.min(r.left, window.innerWidth - 420),
+        y: r.bottom + 6 + 320 > window.innerHeight ? Math.max(8, r.top - 326) : r.bottom + 6,
+        title: target.title || 'Untitled',
+        html: part ? render(part, { resolve, depth: 1 }) : '<p class="placeholder">Empty</p>',
+      }
+      tick().then(() => {
+        const el = document.querySelector<HTMLElement>('.hover-preview')
+        if (el) hydrate(el, noteFileUrl)
+      })
+    }, 450)
+  }
+  function outLink(e: MouseEvent) {
+    if ((e.relatedTarget as HTMLElement | null)?.closest?.('.hover-preview')) return
+    clearTimeout(hoverTimer)
+    preview = null
   }
 
   // ---------- Writing tools ----------
@@ -209,17 +411,17 @@
     if (!box) return
     const [s, e] = currentLine()
     const line = box.value.slice(s, e)
-    const stripped = line.replace(/^(#{1,3} |[-*+] \[[ xX]\] |[-*+] |\d+[.)] |> )/, '')
+    const stripped = line.replace(/^(#{1,6} |[-*+] \[[ xX/-]\] |[-*+] |\d+[.)] |> )/, '')
     const next = line.startsWith(prefix) ? stripped : prefix + stripped
     replaceRange(s, e, next, s + next.length)
   }
 
-  function wrap(mark: string) {
+  function wrap(mark: string, end = mark) {
     if (!box) return
     const a = box.selectionStart
     const b = box.selectionEnd
     const sel = box.value.slice(a, b) || 'text'
-    replaceRange(a, b, mark + sel + mark)
+    replaceRange(a, b, mark + sel + end)
     box.setSelectionRange(a + mark.length, a + mark.length + sel.length)
   }
 
@@ -229,6 +431,22 @@
     const b = box.selectionEnd
     const sel = box.value.slice(a, b)
     replaceRange(a, b, `[[${sel}]]`, a + 2 + sel.length)
+    if (!sel) checkSuggest()
+  }
+
+  /** Put text in at the cursor, on a line of its own when it's a block. */
+  async function insertBlock(text: string) {
+    if (!note || !canEdit) return
+    if (!editing) {
+      editing = true
+      await tick()
+      box?.setSelectionRange(box.value.length, box.value.length)
+    }
+    if (!box) return
+    const a = box.selectionStart
+    const before = box.value.slice(0, a)
+    const pre = before && !before.endsWith('\n') ? '\n' : ''
+    replaceRange(a, box.selectionEnd, pre + text)
   }
 
   function taskFromCaret() {
@@ -237,33 +455,192 @@
     makeTask(box.value.slice(0, s).split('\n').length - 1)
   }
 
+  // [[ suggestions while typing a link
+  let suggest = $state<{ from: number; q: string; at: number; x: number; y: number } | null>(null)
+
+  /** Where the cursor is inside the text box, measured on a hidden copy of the text. */
+  function caretXY(): { x: number; y: number } {
+    if (!box) return { x: 0, y: 0 }
+    const cs = getComputedStyle(box)
+    const m = document.createElement('div')
+    for (const k of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordBreak', 'overflowWrap', 'tabSize', 'padding'] as const)
+      m.style[k] = cs[k]
+    Object.assign(m.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', left: '0', top: '0', width: `${box.clientWidth}px` })
+    m.textContent = box.value.slice(0, box.selectionStart)
+    const mark = document.createElement('span')
+    mark.textContent = '\u200b'
+    m.append(mark)
+    box.parentElement!.append(m)
+    const at = { x: mark.offsetLeft, y: mark.offsetTop + mark.offsetHeight }
+    m.remove()
+    return at
+  }
+  const suggestions = $derived.by((): { label: string; insert: string; hint: string }[] => {
+    if (!suggest) return []
+    const q = suggest.q
+    const hash = q.indexOf('#')
+    if (hash >= 0) {
+      const target = q.slice(0, hash) ? notes.findByTitle(q.slice(0, hash)) : note
+      if (!target) return []
+      const hq = q.slice(hash + 1)
+      return headingsOf(target.body)
+        .filter((h) => fuzzy(hq, h.text) >= 0)
+        .slice(0, 8)
+        .map((h) => ({ label: `${'#'.repeat(h.level)} ${h.text}`, insert: `${q.slice(0, hash)}#${h.text}`, hint: target.title }))
+    }
+    const items: { label: string; insert: string; hint: string; score: number }[] = []
+    for (const n of live) {
+      if (n.uid === note?.uid || !n.title) continue
+      const s = fuzzy(q, n.title)
+      if (s >= 0) items.push({ label: n.title, insert: n.title, hint: n.notebook, score: s })
+      for (const al of aliasesOf(n.body)) {
+        const sa = fuzzy(q, al)
+        if (sa >= 0) items.push({ label: al, insert: `${n.title}|${al}`, hint: `→ ${n.title}`, score: sa + 0.5 })
+      }
+    }
+    for (const f of notes.files[owner] ?? []) {
+      const s = fuzzy(q, f.name)
+      if (s >= 0) items.push({ label: f.name, insert: f.name, hint: '📎 file', score: s + 1 })
+    }
+    return items.sort((a, b) => a.score - b.score || a.label.length - b.label.length).slice(0, 8)
+  })
+  function checkSuggest() {
+    if (!box) return
+    const a = box.selectionStart
+    const before = box.value.slice(Math.max(0, a - 200), a)
+    const m = /\[\[([^\]\n[|]*)$/.exec(before)
+    if (!m) {
+      suggest = null
+      return
+    }
+    const xy = suggest && suggest.from === a - m[1].length ? { x: suggest.x, y: suggest.y } : caretXY()
+    suggest = { from: a - m[1].length, q: m[1], at: suggest?.q === m[1] ? suggest.at : 0, ...xy }
+  }
+  function takeSuggestion(i: number) {
+    if (!box || !suggest) return
+    const s = suggestions[i]
+    if (!s) return
+    const a = box.selectionStart
+    const after = box.value.slice(a, a + 2) === ']]' ? 2 : 0
+    const text = `${s.insert}]]`
+    replaceRange(suggest.from, a + after, text, suggest.from + text.length)
+    suggest = null
+  }
+
   /** Lists carry on by themselves when Enter is pressed. */
   function onKey(e: KeyboardEvent) {
     if (!box) return
+    if (suggest && suggestions.length) {
+      if (e.key === 'ArrowDown') return e.preventDefault(), (suggest.at = (suggest.at + 1) % suggestions.length)
+      if (e.key === 'ArrowUp') return e.preventDefault(), (suggest.at = (suggest.at - 1 + suggestions.length) % suggestions.length)
+      if (e.key === 'Enter' || e.key === 'Tab') return e.preventDefault(), takeSuggestion(suggest.at)
+      if (e.key === 'Escape') return e.preventDefault(), (suggest = null)
+    }
     if (e.key === 'Escape') {
       editing = false
       return
     }
     if ((e.ctrlKey || e.metaKey) && e.key === 'b') return e.preventDefault(), wrap('**')
     if ((e.ctrlKey || e.metaKey) && e.key === 'i') return e.preventDefault(), wrap('*')
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') return e.preventDefault(), insertLink()
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      // Tick or untick the checklist line, like Obsidian.
+      e.preventDefault()
+      const [s] = currentLine()
+      const line = box.value.slice(0, s).split('\n').length - 1
+      const next = toggleCheck(box.value, line)
+      if (next !== box.value) {
+        const at = box.selectionStart
+        const [ls, le] = currentLine()
+        replaceRange(ls, le, next.split('\n')[line], at)
+      } else linePrefix('- [ ] ')
+      return
+    }
+    if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // Indent or outdent list lines.
+      const [s, end] = currentLine()
+      const line = box.value.slice(s, end)
+      if (/^\s*([-*+]|\d+[.)]) /.test(line)) {
+        e.preventDefault()
+        const at = box.selectionStart
+        if (e.shiftKey) {
+          const cut = line.match(/^( {1,4}|\t)/)?.[0].length ?? 0
+          if (cut) replaceRange(s, end, line.slice(cut), Math.max(s, at - cut))
+        } else replaceRange(s, end, '    ' + line, at + 4)
+        return
+      }
+    }
     if (e.key !== 'Enter' || e.shiftKey || box.selectionStart !== box.selectionEnd) return
     const [s, end] = currentLine()
     if (box.selectionStart !== end) return
     const line = box.value.slice(s, end)
-    const m = /^(\s*)([-*+] \[[ xX]\] |[-*+] |(\d+)([.)]) )(.*)$/.exec(line)
-    if (!m) return
+    const m = /^(\s*(?:> ?)?)([-*+] \[[ xX/-]\] |[-*+] |(\d+)([.)]) )(.*)$/.exec(line)
+    if (!m) {
+      // Quotes and callouts carry on too.
+      const q = /^((?:> ?)+)(.*)$/.exec(line)
+      if (!q) return
+      e.preventDefault()
+      if (!q[2].trim()) replaceRange(s, end, '', s)
+      else replaceRange(end, end, `\n${q[1]}`, end + 1 + q[1].length)
+      return
+    }
     e.preventDefault()
     if (!m[5].trim()) {
       // Enter on an empty item ends the list.
       replaceRange(s, end, '', s)
       return
     }
-    const marker = m[3] ? `${Number(m[3]) + 1}${m[4]} ` : m[2].replace(/\[[xX]\]/, '[ ]')
+    const marker = m[3] ? `${Number(m[3]) + 1}${m[4]} ` : m[2].replace(/\[[xX/-]\]/, '[ ]')
     const add = `\n${m[1]}${marker}`
     replaceRange(end, end, add, end + add.length)
   }
 
-  const TEMPLATES = [
+  // ---------- Pictures and files ----------
+
+  let fileInput: HTMLInputElement | undefined = $state()
+  let uploading = $state(0)
+  async function attach(files: FileList | File[]) {
+    if (!note || !canEdit) return
+    const list = [...files]
+    if (!list.length) return
+    uploading += list.length
+    const names: string[] = []
+    for (const f of list) {
+      try {
+        const name = f.name && f.name !== 'image.png' ? f.name : `Pasted image ${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`
+        const saved = await notes.upload(f, name)
+        names.push(saved.name)
+      } catch (e) {
+        store.say(e instanceof Error ? e.message : 'Couldn’t attach that file')
+      } finally {
+        uploading--
+      }
+    }
+    if (names.length) await insertBlock(names.map((n) => `![[${n}]]`).join('\n') + '\n')
+  }
+  function onPaste(e: ClipboardEvent) {
+    const files = e.clipboardData?.files
+    if (files?.length) {
+      e.preventDefault()
+      attach(files)
+    }
+  }
+  let dropping = $state(false)
+  function onDrop(e: DragEvent) {
+    dropping = false
+    const files = e.dataTransfer?.files
+    if (!files?.length) return
+    e.preventDefault()
+    if (box) {
+      // Put it where it was dropped, as near as we can: at the cursor.
+      box.focus()
+    }
+    attach(files)
+  }
+
+  // ---------- Templates ----------
+
+  const STARTERS = [
     { label: '☑ Checklist', body: '- [ ] ' },
     { label: '🗓 Meeting', body: '## Who\n\n## Notes\n\n## To do\n- [ ] ' },
     { label: '💡 Idea', body: '## The idea\n\n## Why\n\n## Next steps\n- [ ] ' },
@@ -271,11 +648,237 @@
   ]
   async function useTemplate(body: string, title = '') {
     if (!note) return
-    notes.edit(note.uid, { body, ...(title && !note.title ? { title } : {}) })
-    editing = true
-    await tick()
-    box?.focus()
-    box?.setSelectionRange(body.length, body.length)
+    const filled = fillTemplate(body, note.title || title)
+    if (!note.body.trim()) {
+      notes.edit(note.uid, { body: filled, ...(title && !note.title ? { title } : {}) })
+      editing = true
+      await tick()
+      box?.focus()
+      box?.setSelectionRange(filled.length, filled.length)
+    } else await insertBlock(filled)
+  }
+  let templateOpen = $state(false)
+  const templateItems = (q: string): PickItem[] => {
+    const own = notes.templates().map((t) => ({ id: t.uid, label: t.title || 'Untitled', hint: TEMPLATE_FOLDER, icon: t.icon || '📄', run: () => useTemplate(t.body) }))
+    const built = STARTERS.map((t) => {
+      const [icon, ...rest] = t.label.split(' ')
+      return { id: t.label, label: rest.join(' '), icon, hint: 'built in', run: () => useTemplate(t.body) }
+    })
+    return [...own, ...built].filter((x) => fuzzy(q, x.label) >= 0).sort((a, b) => fuzzy(q, a.label) - fuzzy(q, b.label))
+  }
+
+  // ---------- Properties ----------
+
+  const noteProps = $derived(note && note.kind !== 'canvas' ? frontMatter(note.body).props : {})
+  let newProp = $state('')
+  function setProp(key: string, value: string | string[] | null) {
+    if (!note) return
+    const next: Props = { ...noteProps }
+    if (value === null) delete next[key]
+    else next[key] = value
+    setBody(withProps(note.body, next))
+  }
+  const listish = (k: string) => ['tags', 'tag', 'aliases', 'alias', 'cssclasses'].includes(k)
+  function addProp() {
+    const k = newProp.trim().replace(/:/g, '')
+    if (!k) return
+    setProp(k, listish(k) ? [] : '')
+    newProp = ''
+  }
+
+  // ---------- The side panel ----------
+
+  const outline = $derived(note && note.kind !== 'canvas' ? headingsOf(note.body) : [])
+  const backlinks = $derived(note ? notes.backlinks(note) : [])
+  const unlinked = $derived.by(() => {
+    if (!note || !note.title.trim()) return []
+    const names = notes.namesOf(note).filter((x) => !x.includes('/'))
+    return live
+      .filter((n) => n.uid !== note!.uid && n.kind !== 'canvas')
+      .map((n) => ({ n, hits: mentions(n.body, names) }))
+      .filter((x) => x.hits.length)
+      .slice(0, 30)
+  })
+  /** The line in a note that links here, to show what was said. */
+  function linkingLine(from: Note): string {
+    const names = notes.namesOf(note!).map((x) => x.toLowerCase())
+    const line = from.body.split('\n').find((l) => [...l.matchAll(/\[\[([^\]\n]+)\]\]/g)].some((m) => names.includes(parseLink(m[1]).target.toLowerCase())))
+    return line ? plainLine(line).slice(0, 160) : ''
+  }
+  function jumpTo(line: number, heading: string) {
+    if (editing && box && note) {
+      const at = lineStart(note.body, line)
+      box.focus()
+      box.setSelectionRange(at, at)
+      // Scroll the line into view: the box is as tall as its text, so the page scrolls.
+      const y = box.getBoundingClientRect().top + window.scrollY + line * 30 - 120
+      window.scrollTo({ top: y, behavior: 'smooth' })
+    } else pendingHeading = heading
+  }
+
+  // ---------- Pickers: quick switcher, commands, notes for a canvas ----------
+
+  let switcherOpen = $state(false)
+  let paletteOpen = $state(false)
+  let notePick = $state<((title: string) => void) | null>(null)
+  let notePickOpen = $state(false)
+
+  function switcherItems(q: string): PickItem[] {
+    const items: (PickItem & { score: number })[] = []
+    for (const n of live) {
+      const title = n.title || 'Untitled'
+      let s = fuzzy(q, title)
+      let hint = n.notebook || (n.mine ? '' : `from ${n.owner}`)
+      if (s < 0) {
+        const al = aliasesOf(n.body).find((a) => fuzzy(q, a) >= 0)
+        if (al) {
+          s = fuzzy(q, al) + 0.5
+          hint = `${al} · ${hint}`
+        } else if (q && fuzzy(q, `${n.notebook}/${title}`) >= 0) s = fuzzy(q, `${n.notebook}/${title}`) + 2
+      }
+      if (s < 0) continue
+      items.push({
+        id: n.uid,
+        label: title,
+        hint,
+        icon: n.kind === 'canvas' ? '▦' : n.icon || '📄',
+        score: s - (q ? 0 : new Date(n.updated_at).getTime() / 1e13),
+        run: () => (notePick ? notePick(n.title) : go(`#/notes/${encodeURIComponent(n.uid)}`)),
+      })
+    }
+    items.sort((a, b) => a.score - b.score)
+    if (q.trim() && !notePick && !notes.findByTitle(q))
+      items.push({ id: 'new', label: `Make a new note “${q.trim()}”`, icon: '＋', score: 99, run: () => newNote({ title: q.trim() }) })
+    return items
+  }
+
+  type Command = PickItem & { when?: () => boolean }
+  const commands: Command[] = [
+    { id: 'new', label: 'New note', icon: '＋', run: () => newNote() },
+    { id: 'canvas', label: 'New canvas', icon: '▦', run: () => newCanvas() },
+    { id: 'folder', label: 'New folder', icon: '📁', run: () => startFolder('new', pane === 'folders' ? folder : '') },
+    { id: 'daily', label: 'Open today’s daily note', icon: '🗓️', run: () => openDaily() },
+    { id: 'switch', label: 'Quick switcher: open a note', icon: '🔎', keys: 'Ctrl O', run: () => (switcherOpen = true) },
+    { id: 'graph', label: 'Open the graph of all notes', icon: '🕸️', keys: 'Ctrl G', run: () => (graphOpen = true) },
+    { id: 'search', label: 'Search in all notes', icon: '🔍', keys: 'Ctrl Shift F', run: () => focusSearch() },
+    { id: 'side', label: 'Show or hide the side panel (outline, links)', icon: '🧭', run: () => (side = !side) },
+    { id: 'edit', label: 'Switch between reading and writing', icon: '✎', keys: 'Ctrl E', when: () => canEdit && note?.kind !== 'canvas', run: () => (editing = !editing) },
+    { id: 'tpl', label: 'Insert a template', icon: '📄', when: () => canEdit && note?.kind !== 'canvas', run: () => (templateOpen = true) },
+    { id: 'attach', label: 'Attach a picture or file', icon: '📎', when: () => canEdit && note?.kind !== 'canvas', run: () => fileInput?.click() },
+    { id: 'pin', label: 'Pin or unpin this note', icon: '📌', when: () => !!note?.mine, run: () => togglePin() },
+    { id: 'move', label: 'Move this note to a folder…', icon: '📂', when: () => !!note?.mine, run: () => startFiling() },
+    { id: 'share', label: 'Share this note…', icon: '👥', when: () => !!note?.mine, run: () => startSharing() },
+    { id: 'hist', label: 'Earlier versions of this note…', icon: '🕘', when: () => !!note && note.id > 0, run: () => showHistory() },
+    { id: 'trash', label: 'Move this note to the trash', icon: '🗑', when: () => !!note, run: () => trashNote() },
+    { id: 'tags', label: 'Show tags', icon: '#', run: () => (pane = 'tags') },
+    { id: 'files', label: 'Show attached files', icon: '📎', run: () => (pane = 'files') },
+    { id: 'tree', label: 'Show folders', icon: '📁', run: () => (pane = 'folders') },
+    { id: 'import', label: 'Import an Obsidian vault (.zip)…', icon: '📥', run: () => vaultInput?.click() },
+    { id: 'export', label: 'Export all notes as an Obsidian vault (.zip)', icon: '📤', run: () => doExport() },
+  ]
+  const commandItems = (q: string): PickItem[] =>
+    commands
+      .filter((c) => (!c.when || c.when()) && fuzzy(q, c.label) >= 0)
+      .sort((a, b) => fuzzy(q, a.label) - fuzzy(q, b.label))
+
+  function focusSearch() {
+    pane = 'recent'
+    tick().then(() => searchBox?.focus())
+  }
+
+  function onWindowKey(e: KeyboardEvent) {
+    const mod = e.ctrlKey || e.metaKey
+    if (!mod) return
+    const k = e.key.toLowerCase()
+    if (k === 'o' && !e.shiftKey) return e.preventDefault(), (switcherOpen = true)
+    if (k === 'p' && !e.shiftKey) return e.preventDefault(), (paletteOpen = true)
+    if (k === 'g' && !e.shiftKey) return e.preventDefault(), (graphOpen = !graphOpen)
+    if (k === 'f' && e.shiftKey) return e.preventDefault(), focusSearch()
+    if (k === 'e' && canEdit && note?.kind !== 'canvas') return e.preventDefault(), (editing = !editing)
+  }
+
+  // ---------- Graph ----------
+
+  let graphOpen = $state(false)
+  let graphTags = $state(false)
+  let graphMissing = $state(true)
+
+  // ---------- Folders ----------
+
+  let folderMenu = $state<{ path: string; x: number; y: number } | null>(null)
+  let folderDialog = $state<{ mode: 'new' | 'rename'; path: string; value: string } | null>(null)
+  function startFolder(mode: 'new' | 'rename', path: string) {
+    folderMenu = null
+    folderDialog = { mode, path, value: mode === 'rename' ? path : path ? `${path}/` : '' }
+  }
+  async function saveFolder() {
+    if (!folderDialog) return
+    const value = folderDialog.value.trim().replace(/^\/+|\/+$/g, '')
+    if (!value) return
+    try {
+      if (folderDialog.mode === 'new') {
+        await notes.addFolder(value)
+        folder = value
+        pane = 'folders'
+      } else if (value !== folderDialog.path) {
+        await notes.moveFolder(folderDialog.path, value)
+        if (folder === folderDialog.path) folder = value
+      }
+      folderDialog = null
+    } catch (e) {
+      store.say(e instanceof Error ? e.message : 'Couldn’t save the folder')
+    }
+  }
+  async function removeFolder(path: string) {
+    folderMenu = null
+    const count = live.filter((n) => n.mine && (n.notebook === path || n.notebook.startsWith(path + '/'))).length
+    if (count && !confirm(`Delete the folder “${path}”? Its ${count} note${count === 1 ? '' : 's'} go to the trash (kept 30 days).`)) return
+    await notes.deleteFolder(path)
+    if (folder === path || folder.startsWith(path + '/')) folder = ''
+    store.say(count ? `Folder deleted. Its notes are in the trash.` : 'Folder deleted')
+  }
+  function moveNote(n: string, to: string) {
+    const target = notes.byUid(n)
+    if (target?.mine && target.notebook !== to) notes.edit(n, { notebook: to })
+  }
+
+  // ---------- Vault ----------
+
+  let vaultInput: HTMLInputElement | undefined = $state()
+  let vaultBusy = $state('')
+  async function doImport(file: File | undefined) {
+    if (!file) return
+    vaultBusy = 'Importing your vault…'
+    try {
+      await notes.flush()
+      const r = await api.importVault(new Blob([file], { type: 'application/zip' }))
+      await Promise.all([notes.refresh(), notes.refreshFolders(), notes.refreshFiles()])
+      store.say(`Imported ${r.notes} note${r.notes === 1 ? '' : 's'}${r.canvases ? `, ${r.canvases} canvas${r.canvases === 1 ? '' : 'es'}` : ''}${r.files ? ` and ${r.files} file${r.files === 1 ? '' : 's'}` : ''}`)
+      pane = 'folders'
+    } catch (e) {
+      store.say(e instanceof Error ? e.message : 'Couldn’t import that zip')
+    } finally {
+      vaultBusy = ''
+      if (vaultInput) vaultInput.value = ''
+    }
+  }
+  async function doExport() {
+    vaultBusy = 'Packing your notes…'
+    try {
+      await notes.flush()
+      const blob = await exportVault()
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(blob)
+      a.download = `Tudu notes ${today()}.zip`
+      document.body.append(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+    } catch (e) {
+      store.say(e instanceof Error ? e.message : 'Couldn’t export')
+    } finally {
+      vaultBusy = ''
+    }
   }
 
   // ---------- Filing ----------
@@ -295,7 +898,7 @@
     menu = false
   }
   function saveFiling() {
-    if (note) notes.edit(note.uid, { notebook: notebookDraft.trim(), project_id: projectDraft })
+    if (note) notes.edit(note.uid, { notebook: notebookDraft.trim().replace(/^\/+|\/+$/g, ''), project_id: projectDraft })
     filing = false
   }
 
@@ -322,6 +925,15 @@
   async function deleteForever(n: Note) {
     await api.deleteNote(n.id, true)
     trash = trash.filter((x) => x.id !== n.id)
+  }
+
+  // Renaming a note keeps the links to it working.
+  let titleAtFocus = ''
+  function titleDone() {
+    if (!note) return
+    const changed = notes.relink(note.uid, titleAtFocus)
+    if (changed) store.say(`Updated the links in ${changed} other note${changed === 1 ? '' : 's'}`)
+    titleAtFocus = note.title
   }
 
   // ---------- Sharing ----------
@@ -369,10 +981,12 @@
     store.say(`Back to how it was ${ago(r.at)}`)
   }
 
-  const backlinks = $derived(note ? notes.backlinks(note) : [])
   const project = $derived(note?.project_id ? store.projectById(note.project_id) : undefined)
-  const words = $derived(note ? note.body.split(/\s+/).filter(Boolean).length : 0)
+  const words = $derived(note && note.kind !== 'canvas' ? note.body.split('\n').slice(frontMatter(note.body).lines).join(' ').split(/\s+/).filter(Boolean).length : 0)
+  const crumbs = $derived(note?.mine && note.notebook ? note.notebook.split('/') : [])
 </script>
+
+<svelte:window onkeydown={onWindowKey} />
 
 <div class="notes" class:has-note={!!uid}>
   <section class="list-pane" aria-label="Your notes">
@@ -380,205 +994,475 @@
       <h1><span class="mark">Notes</span></h1>
       <button class="primary" onclick={() => newNote()}>+ New note</button>
     </header>
-    <input type="search" bind:value={search} placeholder="Search notes" aria-label="Search notes" />
-    <div class="chips" role="group" aria-label="Show">
-      <button class="chip" aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>All</button>
-      <button class="chip" aria-pressed={filter === 'pinned'} onclick={() => (filter = 'pinned')}>📌 Pinned</button>
-      <button class="chip" aria-pressed={filter === 'shared'} onclick={() => (filter = 'shared')}>👥 Shared</button>
-      {#each notebooks as nb (nb)}
-        <button class="chip" aria-pressed={filter === 'nb:' + nb} onclick={() => (filter = 'nb:' + nb)}>📓 {nb}</button>
-      {/each}
-      <button class="chip quiet" aria-pressed={filter === 'trash'} onclick={() => (filter = 'trash')}>🗑 Trash</button>
+    <div class="ribbon" role="toolbar" aria-label="Notes tools">
+      <button class="ghost small" onclick={() => openDaily()} title="Today’s daily note">🗓️ Today</button>
+      <button class="ghost small" onclick={() => newCanvas()} title="A board of cards you can link up">▦ Canvas</button>
+      <button class="ghost small" onclick={() => (graphOpen = true)} title="Graph of all notes (Ctrl+G)">🕸️ Graph</button>
+      <button class="ghost small" onclick={() => (paletteOpen = true)} title="Every command (Ctrl+P)">⌘ Commands</button>
     </div>
-    {#if tag}
-      <p class="tag-on">Notes tagged <strong>#{tag}</strong> <button class="ghost small" onclick={() => (tag = '')}>✕ Show all</button></p>
-    {:else if allTags.length}
-      <div class="tags">
-        {#each allTags.slice(0, 16) as t (t)}<button class="tag-chip" onclick={() => (tag = t)}>#{t}</button>{/each}
-      </div>
-    {/if}
+    <input type="search" bind:this={searchBox} bind:value={search} onfocus={() => pane !== 'recent' && (pane = 'recent')} placeholder="Search notes (Ctrl+O to jump)" aria-label="Search notes" />
+    <div class="panes" role="tablist" aria-label="Show">
+      <button role="tab" aria-selected={pane === 'recent'} onclick={() => (pane = 'recent')}>Recent</button>
+      <button role="tab" aria-selected={pane === 'folders'} onclick={() => (pane = 'folders')}>Folders</button>
+      <button role="tab" aria-selected={pane === 'tags'} onclick={() => (pane = 'tags')}>Tags</button>
+      <button role="tab" aria-selected={pane === 'files'} onclick={() => (pane = 'files')}>Files</button>
+    </div>
 
-    {#if !notes.loaded && !notes.list.length}
-      <p class="sub">Loading…</p>
-    {:else if !shown.length}
-      <div class="empty">
-        {#if filter === 'trash'}
-          <p class="sub">The trash is empty. Notes stay here for 30 days.</p>
-        {:else if search || tag || filter !== 'all'}
-          <p class="sub">Nothing here.</p>
-        {:else}
-          <p class="hand">A fresh stack of paper.</p>
-          <p class="sub">Notes are private to you. Share one when you want others to read along or write with you.</p>
-        {/if}
+    {#if pane === 'folders'}
+      <div class="folder-head">
+        <span class="sub">{folder ? `New notes go in ${folder}` : 'Drag notes onto a folder to move them'}</span>
+        <button class="ghost small" onclick={() => startFolder('new', folder)} title="New folder">＋ 📁</button>
       </div>
+      <FolderTree
+        {folders}
+        list={live}
+        open={note?.uid}
+        current={folder}
+        onpick={(p) => (folder = folder === p ? '' : p)}
+        onmove={moveNote}
+        onmovefolder={(from, to) => notes.moveFolder(from, to).catch((e) => store.say(e.message))}
+        onfolder={(path, e) => (folderMenu = { path, x: Math.min(e.clientX, window.innerWidth - 230), y: e.clientY })}
+      />
+    {:else if pane === 'tags'}
+      {#if !tagCounts.length}
+        <p class="sub empty">No tags yet. Write #word in a note (or #home/garden for a tag inside a tag).</p>
+      {:else}
+        <ul class="tag-tree">
+          {#each tagCounts as [t, c] (t)}
+            <li style="padding-left:{(t.split('/').length - 1) * 16}px">
+              <button class="tag-row" class:on={tag === t} onclick={() => ((tag = tag === t ? '' : t), (pane = 'recent'))}>
+                <span>#{t.split('/').pop()}</span><span class="count">{c}</span>
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    {:else if pane === 'files'}
+      <div class="folder-head">
+        <span class="sub">Pictures and files in your notes</span>
+        {#if note && canEdit && note.kind !== 'canvas'}<button class="ghost small" onclick={() => fileInput?.click()}>＋ Attach</button>{/if}
+      </div>
+      {#if !(notes.files[0] ?? []).length}
+        <p class="sub empty">No files yet. Paste or drop a picture into a note while writing.</p>
+      {:else}
+        <ul class="files">
+          {#each notes.files[0] ?? [] as f (f.id)}
+            <li>
+              <span class="fname">{f.mime.startsWith('image/') ? '🖼️' : f.mime.startsWith('audio/') ? '🎵' : f.mime.startsWith('video/') ? '🎬' : '📎'} {f.name}</span>
+              <span class="count">{kb(f.size)}</span>
+              {#if note && canEdit && note.kind !== 'canvas'}<button class="ghost small" onclick={() => insertBlock(`![[${f.name}]]\n`)} title="Put it in the open note">Insert</button>{/if}
+              <button class="ghost small" onclick={() => download(f.id, f.name, noteFileUrl)} aria-label="Download {f.name}">⤓</button>
+              <button class="ghost small danger" onclick={() => confirm(`Delete ${f.name}? Notes that show it will show a missing file.`) && notes.deleteFile(f.id)} aria-label="Delete {f.name}">✕</button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     {:else}
-      <ul class="cards">
-        {#each shown as n (n.uid)}
-          <li>
-            {#if filter === 'trash'}
-              <div class="card trash-card">
-                <span class="t">{n.title || 'Untitled'}</span>
-                <span class="snip">{snippet(n.body, 80) || 'Empty'}</span>
-                <span class="row-actions">
-                  <button class="ghost small" onclick={() => restoreFromTrash(n)}>Put back</button>
-                  <button class="ghost small danger" onclick={() => deleteForever(n)}>Delete for good</button>
-                </span>
-              </div>
-            {:else}
-              <a class="card" class:open={n.uid === uid} href="#/notes/{encodeURIComponent(n.uid)}">
-                <span class="t">
-                  <span class="ic">{#if n.icon}<Emoji icon={n.icon} size={18} />{:else}<span class="page-mark" aria-hidden="true"></span>{/if}</span>
-                  <span class="name">{n.title || 'Untitled'}</span>
-                  {#if n.pinned}<span class="pin" title="Pinned">📌</span>{/if}
-                </span>
-                <span class="snip">{snippet(n.body) || 'Empty note'}</span>
-                <span class="meta">
-                  {ago(n.updated_at)}
-                  {#if !n.mine} · from {n.owner}{#if !n.can_edit} · read only{/if}{:else if n.shares.length} · 👥 {n.shares.length}{/if}
-                  {#if n.mine && n.notebook && !filter.startsWith('nb:')} · {n.notebook}{/if}
-                  {#if notes.hasUnsent(n.uid)} · <span class="waiting">not sent yet</span>{/if}
-                </span>
-              </a>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+      <div class="chips" role="group" aria-label="Show">
+        <button class="chip" aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>All</button>
+        <button class="chip" aria-pressed={filter === 'pinned'} onclick={() => (filter = 'pinned')}>📌 Pinned</button>
+        <button class="chip" aria-pressed={filter === 'shared'} onclick={() => (filter = 'shared')}>👥 Shared</button>
+        <button class="chip quiet" aria-pressed={filter === 'trash'} onclick={() => (filter = 'trash')}>🗑 Trash</button>
+      </div>
+      {#if tag}
+        <p class="tag-on">Notes tagged <strong>#{tag}</strong> <button class="ghost small" onclick={() => (tag = '')}>✕ Show all</button></p>
+      {/if}
+
+      {#if !notes.loaded && !notes.list.length}
+        <p class="sub">Loading…</p>
+      {:else if !shown.length}
+        <div class="empty">
+          {#if filter === 'trash'}
+            <p class="sub">The trash is empty. Notes stay here for 30 days.</p>
+          {:else if searching || tag || filter !== 'all'}
+            <p class="sub">Nothing here.</p>
+          {:else}
+            <p class="hand">A fresh stack of paper.</p>
+            <p class="sub">Notes are private to you. Share one when you want others to read along or write with you.</p>
+            <p class="sub">Coming from Obsidian? <button class="ghost small" onclick={() => vaultInput?.click()}>📥 Import your vault</button></p>
+          {/if}
+        </div>
+      {:else}
+        <ul class="cards">
+          {#each shown as n (n.uid)}
+            <li>
+              {#if filter === 'trash'}
+                <div class="card trash-card">
+                  <span class="t">{n.title || 'Untitled'}</span>
+                  <span class="snip">{n.kind === 'canvas' ? 'Canvas' : snippet(n.body, 80) || 'Empty'}</span>
+                  <span class="row-actions">
+                    <button class="ghost small" onclick={() => restoreFromTrash(n)}>Put back</button>
+                    <button class="ghost small danger" onclick={() => deleteForever(n)}>Delete for good</button>
+                  </span>
+                </div>
+              {:else}
+                <a class="card" class:open={n.uid === uid} href="#/notes/{encodeURIComponent(n.uid)}">
+                  <span class="t">
+                    <span class="ic">{#if n.icon}<Emoji icon={n.icon} size={18} />{:else if n.kind === 'canvas'}▦{:else}<span class="page-mark" aria-hidden="true"></span>{/if}</span>
+                    <span class="name">{n.title || 'Untitled'}</span>
+                    {#if n.pinned}<span class="pin" title="Pinned">📌</span>{/if}
+                  </span>
+                  <span class="snip">{(searching && foundLine(n)) || (n.kind === 'canvas' ? 'Canvas' : snippet(n.body)) || 'Empty note'}</span>
+                  <span class="meta">
+                    {ago(n.updated_at)}
+                    {#if !n.mine} · from {n.owner}{#if !n.can_edit} · read only{/if}{:else if n.shares.length} · 👥 {n.shares.length}{/if}
+                    {#if n.mine && n.notebook} · 📁 {n.notebook}{/if}
+                    {#if notes.hasUnsent(n.uid)} · <span class="waiting">not sent yet</span>{/if}
+                  </span>
+                </a>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
     {/if}
   </section>
 
-  <section class="note-pane" aria-label="Note">
+  <section class="note-pane" class:with-side={side && !!note && note.kind !== 'canvas'} class:is-canvas={note?.kind === 'canvas'} aria-label="Note">
     {#if uid && !note}
       <a class="back" href="#/notes">‹ Notes</a>
-      <p class="sub">{notes.loaded ? 'This note is gone, or it is no longer shared with you.' : 'Loading…'}</p>
+      <p class="sub">{uid.startsWith('daily') || !notes.loaded ? 'Loading…' : 'This note is gone, or it is no longer shared with you.'}</p>
     {:else if note}
-      <div class="bar">
-        <a class="back" href="#/notes">‹ Notes</a>
-        <span class="status" class:waiting={notes.status === 'waiting' && notes.hasUnsent(note.uid)}>
-          {#if notes.hasUnsent(note.uid)}{notes.status === 'waiting' ? 'Kept on this device, sent when online' : 'Saving…'}{:else}Saved{/if}
-        </span>
-        <span class="grow"></span>
-        {#if canEdit}
-          <button class="ghost small" aria-pressed={editing} onclick={() => (editing = !editing)}>{editing ? '✓ Done' : '✎ Write'}</button>
-        {/if}
-        {#if note.mine}
-          <button class="ghost small" onclick={startSharing} aria-label={note.shares.length ? `Shared with ${note.shares.length}` : 'Share'}>👥<span class="lbl">{note.shares.length ? ` Shared (${note.shares.length})` : ' Share'}</span>{#if note.shares.length}<span class="num"> {note.shares.length}</span>{/if}</button>
-        {/if}
-        <div class="more">
-          <button class="ghost small" aria-label="More" aria-expanded={menu} onclick={() => (menu = !menu)}>⋯</button>
-          {#if menu}
-            <div class="menu" role="menu">
-              {#if note.mine}
-                <button role="menuitem" onclick={() => (togglePin(), (menu = false))}>{note.pinned ? 'Unpin' : '📌 Pin to the top'}</button>
-                <button role="menuitem" onclick={startFiling}>📓 Notebook and project…</button>
-              {/if}
-              <button role="menuitem" onclick={showHistory} disabled={note.id <= 0}>🕘 Earlier versions…</button>
-              <button role="menuitem" class="danger-text" onclick={trashNote}>{note.mine ? '🗑 Move to the trash' : 'Take off my list'}</button>
-            </div>
+      <div class="note-main">
+        <div class="bar">
+          <a class="back" href="#/notes">‹ Notes</a>
+          {#if crumbs.length}
+            <nav class="crumbs" aria-label="Folder">
+              {#each crumbs as c, i (i)}
+                <button class="crumb" onclick={() => ((folder = crumbs.slice(0, i + 1).join('/')), (pane = 'folders'))}>{c}</button><span class="slash">/</span>
+              {/each}
+            </nav>
           {/if}
-        </div>
-      </div>
-
-      <article class="sheet">
-        <div class="title-row">
-          <button class="icon-btn" disabled={!note.mine} onclick={() => (pickingIcon = true)} aria-label="Note emoji" title={note.mine ? 'Pick an emoji' : ''}>
-            {#if note.icon}<Emoji icon={note.icon} size={30} />{:else}<span class="page-mark big" aria-hidden="true"></span>{/if}
-          </button>
-          {#if canEdit}
-            <input
-              bind:this={titleBox}
-              class="title"
-              value={note.title}
-              oninput={(e) => notes.edit(note!.uid, { title: e.currentTarget.value })}
-              onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), (editing = true), tick().then(() => box?.focus()))}
-              placeholder="Untitled"
-              aria-label="Title"
-              maxlength="300"
-            />
-          {:else}
-            <h2 class="title">{note.title || 'Untitled'}</h2>
+          <span class="status" class:waiting={notes.status === 'waiting' && notes.hasUnsent(note.uid)}>
+            {#if uploading}Attaching {uploading} file{uploading === 1 ? '' : 's'}…{:else if notes.hasUnsent(note.uid)}{notes.status === 'waiting' ? 'Kept on this device, sent when online' : 'Saving…'}{:else}Saved{/if}
+          </span>
+          <span class="grow"></span>
+          {#if dailyDay}
+            <button class="ghost small" onclick={() => openDaily(shiftDay(dailyDay, -1))} aria-label="The day before">‹</button>
+            <button class="ghost small" onclick={() => openDaily(shiftDay(dailyDay, 1))} aria-label="The day after">›</button>
           {/if}
-        </div>
-        <p class="meta-line">
-          {#if !note.mine}
-            <span class="chip-ish">Shared by {note.owner} · {note.can_edit ? 'you can write in it' : 'read only'}</span>
+          {#if canEdit && note.kind !== 'canvas'}
+            <button class="ghost small" aria-pressed={editing} onclick={() => (editing = !editing)} title="Ctrl+E">{editing ? '✓ Done' : '✎ Write'}</button>
           {/if}
-          {#if note.mine && note.notebook}<button class="chip-ish" onclick={startFiling}>📓 {note.notebook}</button>{/if}
-          {#if project}<a class="chip-ish" href="#/projects/{project.id}"><ProjectMark icon={project.icon} color={project.color} /> <EmojiText text={project.name} /></a>{/if}
-          {#if note.mine && note.shares.length}
-            <button class="chip-ish" onclick={startSharing}>👥 {note.shares.map((s) => `${s.username}${s.can_edit ? '' : ' (reads)'}`).join(', ')}</button>
+          {#if note.mine}
+            <button class="ghost small" onclick={startSharing} aria-label={note.shares.length ? `Shared with ${note.shares.length}` : 'Share'}>👥<span class="lbl">{note.shares.length ? ` Shared (${note.shares.length})` : ' Share'}</span>{#if note.shares.length}<span class="num"> {note.shares.length}</span>{/if}</button>
           {/if}
-          <span class="when">Edited {ago(note.updated_at)}{note.updated_by && note.updated_by !== note.owner ? ` by ${note.updated_by}` : ''}</span>
-        </p>
-        {#if notes.mergedNote}
-          <p class="merged" role="status">{notes.mergedNote} <button class="ghost small" onclick={() => (notes.mergedNote = '')}>OK</button></p>
-        {/if}
-
-        {#if editing && canEdit}
-          <div class="tools" role="toolbar" aria-label="Formatting">
-            <button class="tool" title="Heading" onclick={() => linePrefix('## ')}>H</button>
-            <button class="tool" title="Bold (Ctrl+B)" onclick={() => wrap('**')}><strong>B</strong></button>
-            <button class="tool" title="Italic (Ctrl+I)" onclick={() => wrap('*')}><em>I</em></button>
-            <button class="tool" title="List" onclick={() => linePrefix('- ')}>•</button>
-            <button class="tool" title="Checklist" onclick={() => linePrefix('- [ ] ')}>☐</button>
-            <button class="tool" title="Quote" onclick={() => linePrefix('> ')}>❝</button>
-            <button class="tool" title="Link to another note" onclick={insertLink}>[[ ]]</button>
-            <button class="tool wide" title="Make this line a task" onclick={taskFromCaret}>+ task</button>
-          </div>
-          <div class="editor">
-            <pre class="hl" aria-hidden="true">{@html highlightSource(note.body)}</pre>
-            <textarea
-              bind:this={box}
-              class="writing"
-              oninput={(e) => (setBody(e.currentTarget.value), grow())}
-              onkeydown={onKey}
-              onblur={() => notes.flush()}
-              placeholder="Start writing. - [ ] makes a checklist, ## a heading, [[Name]] links another note, #word a tag."
-              aria-label="Note text"
-              maxlength="200000"
-              spellcheck="true"
-            ></textarea>
-          </div>
-        {:else}
-          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="reading" class:can-edit={canEdit} onclick={onRead}>
-            {#if note.body.trim()}
-              {@html render(note.body, canEdit)}
-            {:else if canEdit}
-              <p class="placeholder">Tap here to start writing…</p>
-            {:else}
-              <p class="placeholder">Nothing written yet.</p>
+          {#if note.kind !== 'canvas'}
+            <button class="ghost small side-btn" aria-pressed={side} onclick={() => (side = !side)} title="Outline, links and properties" aria-label="Side panel">🧭</button>
+          {/if}
+          <div class="more">
+            <button class="ghost small" aria-label="More" aria-expanded={menu} onclick={() => (menu = !menu)}>⋯</button>
+            {#if menu}
+              <div class="menu" role="menu">
+                {#if note.mine}
+                  <button role="menuitem" onclick={() => (togglePin(), (menu = false))}>{note.pinned ? 'Unpin' : '📌 Pin to the top'}</button>
+                  <button role="menuitem" onclick={startFiling}>📂 Folder and project…</button>
+                {/if}
+                {#if canEdit && note.kind !== 'canvas'}
+                  <button role="menuitem" onclick={() => ((menu = false), (templateOpen = true))}>📄 Insert a template…</button>
+                  <button role="menuitem" onclick={() => ((menu = false), fileInput?.click())}>📎 Attach a picture or file…</button>
+                {/if}
+                <button role="menuitem" onclick={showHistory} disabled={note.id <= 0}>🕘 Earlier versions…</button>
+                <button role="menuitem" onclick={() => ((menu = false), (paletteOpen = true))}>⌘ All commands…</button>
+                <button role="menuitem" class="danger-text" onclick={trashNote}>{note.mine ? '🗑 Move to the trash' : 'Take off my list'}</button>
+              </div>
             {/if}
           </div>
-        {/if}
-        {#if canEdit && !note.body.trim()}
-          <div class="templates">
-            <span class="sub">Start from</span>
-            {#each TEMPLATES as t (t.label)}
-              <button class="ghost small" onclick={() => useTemplate(t.body, t.label.includes('Shopping') ? 'Shopping list' : '')}>{t.label}</button>
-            {/each}
-          </div>
-        {/if}
-        <footer class="foot">
-          <span>{words ? `${words.toLocaleString()} word${words === 1 ? '' : 's'}` : ''}</span>
-        </footer>
-      </article>
+        </div>
 
-      {#if backlinks.length}
-        <section class="backlinks">
-          <h3 class="side-title">Linked from</h3>
-          {#each backlinks as b (b.uid)}
-            <a class="card small-card" href="#/notes/{encodeURIComponent(b.uid)}">{b.title || 'Untitled'}</a>
-          {/each}
-        </section>
+        <article class="sheet" class:canvas-sheet={note.kind === 'canvas'}>
+          <div class="title-row">
+            <button class="icon-btn" disabled={!note.mine} onclick={() => (pickingIcon = true)} aria-label="Note emoji" title={note.mine ? 'Pick an emoji' : ''}>
+              {#if note.icon}<Emoji icon={note.icon} size={30} />{:else if note.kind === 'canvas'}<span class="canvas-mark">▦</span>{:else}<span class="page-mark big" aria-hidden="true"></span>{/if}
+            </button>
+            {#if canEdit}
+              <input
+                bind:this={titleBox}
+                class="title"
+                value={note.title}
+                onfocus={() => (titleAtFocus = note!.title)}
+                oninput={(e) => notes.edit(note!.uid, { title: e.currentTarget.value })}
+                onblur={titleDone}
+                onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), titleDone(), note!.kind !== 'canvas' && ((editing = true), tick().then(() => box?.focus())))}
+                placeholder={note.kind === 'canvas' ? 'Untitled canvas' : 'Untitled'}
+                aria-label="Title"
+                maxlength="300"
+              />
+            {:else}
+              <h2 class="title">{note.title || 'Untitled'}</h2>
+            {/if}
+          </div>
+          <p class="meta-line">
+            {#if !note.mine}
+              <span class="chip-ish">Shared by {note.owner} · {note.can_edit ? 'you can write in it' : 'read only'}</span>
+            {/if}
+            {#if project}<a class="chip-ish" href="#/projects/{project.id}"><ProjectMark icon={project.icon} color={project.color} /> <EmojiText text={project.name} /></a>{/if}
+            {#if note.mine && note.shares.length}
+              <button class="chip-ish" onclick={startSharing}>👥 {note.shares.map((s) => `${s.username}${s.can_edit ? '' : ' (reads)'}`).join(', ')}</button>
+            {/if}
+            <span class="when">Edited {ago(note.updated_at)}{note.updated_by && note.updated_by !== note.owner ? ` by ${note.updated_by}` : ''}</span>
+          </p>
+          {#if notes.mergedNote}
+            <p class="merged" role="status">{notes.mergedNote} <button class="ghost small" onclick={() => (notes.mergedNote = '')}>OK</button></p>
+          {/if}
+
+          {#if note.kind === 'canvas'}
+            <div class="canvas-holder">
+              {#key note.uid}
+                <CanvasBoard
+                  body={note.body}
+                  {canEdit}
+                  {owner}
+                  onchange={setBody}
+                  onopen={(t) => openLink(t)}
+                  onaddnote={(add) => ((notePick = (t) => ((notePick = null), add(t))), (notePickOpen = true))}
+                />
+              {/key}
+            </div>
+          {:else if editing && canEdit}
+            <div class="tools" role="toolbar" aria-label="Formatting">
+              <button class="tool" title="Heading" onclick={() => linePrefix('## ')}>H</button>
+              <button class="tool" title="Bold (Ctrl+B)" onclick={() => wrap('**')}><strong>B</strong></button>
+              <button class="tool" title="Italic (Ctrl+I)" onclick={() => wrap('*')}><em>I</em></button>
+              <button class="tool" title="Highlight" onclick={() => wrap('==')}><mark>H</mark></button>
+              <button class="tool" title="List" onclick={() => linePrefix('- ')}>•</button>
+              <button class="tool" title="Checklist (Ctrl+Enter)" onclick={() => linePrefix('- [ ] ')}>☐</button>
+              <button class="tool" title="Quote" onclick={() => linePrefix('> ')}>❝</button>
+              <button class="tool" title="Callout box" onclick={() => insertBlock('> [!note] Title\n> ')}>ℹ</button>
+              <button class="tool" title="Table" onclick={() => insertBlock('| Column | Column |\n| --- | --- |\n|  |  |\n')}>▦</button>
+              <button class="tool" title="Link to another note (Ctrl+K)" onclick={insertLink}>[[ ]]</button>
+              <button class="tool" title="Attach a picture or file (or paste / drop one)" onclick={() => fileInput?.click()}>📎</button>
+              <button class="tool" title="Insert a template" onclick={() => (templateOpen = true)}>📄</button>
+              <button class="tool wide" title="Make this line a task" onclick={taskFromCaret}>+ task</button>
+            </div>
+            <!-- svelte-ignore a11y_no_static_element_interactions -->
+            <div class="editor" class:dropping ondragover={(e) => e.dataTransfer?.types.includes('Files') && (e.preventDefault(), (dropping = true))} ondragleave={() => (dropping = false)} ondrop={onDrop}>
+              <pre class="hl" aria-hidden="true">{@html highlightSource(note.body)}</pre>
+              {#if suggest && suggestions.length}
+                <ul class="suggest" role="listbox" aria-label="Link to" style="left:{Math.max(0, Math.min(suggest.x - 20, (box?.clientWidth ?? 600) - 320))}px; top:{suggest.y + 4}px">
+                  {#each suggestions as s, i (s.insert + i)}
+                    <li role="option" aria-selected={i === suggest.at}>
+                      <button type="button" class:on={i === suggest.at} onmousedown={(e) => (e.preventDefault(), takeSuggestion(i))}>
+                        <span>{s.label}</span>{#if s.hint}<span class="hint">{s.hint}</span>{/if}
+                      </button>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              <textarea
+                bind:this={box}
+                class="writing"
+                oninput={(e) => (setBody(e.currentTarget.value), grow(), checkSuggest())}
+                onkeydown={onKey}
+                onkeyup={(e) => ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) && checkSuggest()}
+                onclick={checkSuggest}
+                onpaste={onPaste}
+                onblur={() => (notes.flush(), setTimeout(() => (suggest = null), 150))}
+                placeholder="Start writing. - [ ] makes a checklist, ## a heading, [[Name]] links another note, ![[Name]] shows it here, #word a tag. Paste or drop pictures in."
+                aria-label="Note text"
+                maxlength="500000"
+                spellcheck="true"
+              ></textarea>
+            </div>
+          {:else}
+            <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions, a11y_mouse_events_have_key_events -->
+            <div class="reading" class:can-edit={canEdit} bind:this={readEl} onclick={onRead} onmouseover={overLink} onmouseout={outLink}>
+              {#if readingHtml}
+                {@html readingHtml}
+              {:else if canEdit}
+                <p class="placeholder">Tap here to start writing…</p>
+              {:else}
+                <p class="placeholder">Nothing written yet.</p>
+              {/if}
+            </div>
+          {/if}
+          {#if canEdit && note.kind !== 'canvas' && !note.body.trim()}
+            <div class="templates">
+              <span class="sub">Start from</span>
+              {#each STARTERS as t (t.label)}
+                <button class="ghost small" onclick={() => useTemplate(t.body, t.label.includes('Shopping') ? 'Shopping list' : '')}>{t.label}</button>
+              {/each}
+              {#if notes.templates().length}<button class="ghost small" onclick={() => (templateOpen = true)}>📄 Your templates…</button>{/if}
+            </div>
+          {/if}
+          {#if note.kind !== 'canvas'}
+            <footer class="foot">
+              <span>{words ? `${words.toLocaleString()} word${words === 1 ? '' : 's'}` : ''}</span>
+            </footer>
+          {/if}
+        </article>
+
+        {#if !side && backlinks.length && note.kind !== 'canvas'}
+          <section class="backlinks">
+            <h3 class="side-title">Linked from</h3>
+            {#each backlinks as b (b.uid)}
+              <a class="card small-card" href="#/notes/{encodeURIComponent(b.uid)}">{b.title || 'Untitled'}</a>
+            {/each}
+          </section>
+        {/if}
+      </div>
+
+      {#if side && note.kind !== 'canvas'}
+        <aside class="side" aria-label="About this note">
+          {#if outline.length}
+            <section>
+              <h3 class="side-title">Outline</h3>
+              <ul class="outline">
+                {#each outline as h (h.line)}
+                  <li style="padding-left:{(h.level - 1) * 12}px"><button onclick={() => jumpTo(h.line, h.text)}>{h.text}</button></li>
+                {/each}
+              </ul>
+            </section>
+          {/if}
+
+          <section>
+            <h3 class="side-title">Properties</h3>
+            {#if !Object.keys(noteProps).length && !canEdit}
+              <p class="sub">None</p>
+            {/if}
+            <dl class="prop-edit">
+              {#each Object.entries(noteProps) as [k, v] (k)}
+                <div>
+                  <dt>{k}</dt>
+                  <dd>
+                    {#if canEdit}
+                      <input
+                        value={Array.isArray(v) ? v.join(', ') : v}
+                        onchange={(e) => setProp(k, Array.isArray(v) || listish(k) ? e.currentTarget.value.split(',').map((x) => x.trim()).filter(Boolean) : e.currentTarget.value)}
+                        aria-label={k}
+                        placeholder={listish(k) ? 'a, b, c' : ''}
+                      />
+                      <button class="ghost small" onclick={() => setProp(k, null)} aria-label="Remove {k}">✕</button>
+                    {:else}
+                      {Array.isArray(v) ? v.join(', ') : v}
+                    {/if}
+                  </dd>
+                </div>
+              {/each}
+            </dl>
+            {#if canEdit}
+              <form class="add-prop" onsubmit={(e) => (e.preventDefault(), addProp())}>
+                <input bind:value={newProp} list="prop-names" placeholder="Add a property" aria-label="New property name" />
+                <datalist id="prop-names"><option value="aliases"></option><option value="tags"></option><option value="status"></option><option value="date"></option><option value="source"></option></datalist>
+                <button class="ghost small" disabled={!newProp.trim()}>Add</button>
+              </form>
+            {/if}
+          </section>
+
+          <section>
+            <h3 class="side-title">Linked from {backlinks.length ? `· ${backlinks.length}` : ''}</h3>
+            {#if !backlinks.length}
+              <p class="sub">No notes link here yet.</p>
+            {/if}
+            {#each backlinks as b (b.uid)}
+              <a class="link-card" href="#/notes/{encodeURIComponent(b.uid)}">
+                <strong>{b.title || 'Untitled'}</strong>
+                {#if linkingLine(b)}<span class="sub">{linkingLine(b)}</span>{/if}
+              </a>
+            {/each}
+          </section>
+
+          {#if unlinked.length}
+            <section>
+              <h3 class="side-title">Mentioned in</h3>
+              <p class="sub small">These notes name this one without linking it.</p>
+              {#each unlinked as u (u.n.uid)}
+                <div class="link-card">
+                  <a href="#/notes/{encodeURIComponent(u.n.uid)}"><strong>{u.n.title || 'Untitled'}</strong></a>
+                  {#each u.hits.slice(0, 2) as h (h.line)}
+                    <span class="mention">
+                      <span class="sub">{h.text.slice(0, 120)}</span>
+                      {#if u.n.can_edit}
+                        <button class="ghost small" onclick={() => notes.edit(u.n.uid, { body: linkMention(u.n.body, h.line, note!.title.trim()) })}>Link</button>
+                      {/if}
+                    </span>
+                  {/each}
+                </div>
+              {/each}
+            </section>
+          {/if}
+
+          <section>
+            <h3 class="side-title graph-head">Nearby <button class="ghost small" onclick={() => (graphOpen = true)}>Whole graph</button></h3>
+            <div class="local-graph">
+              <Graph focus={note.uid} depth={1} onopen={(id) => go(`#/notes/${encodeURIComponent(id)}`)} />
+            </div>
+          </section>
+        </aside>
       {/if}
     {:else}
       <div class="nothing-open">
         <p class="hand">Pick a note, or start a new one.</p>
         <p class="sub">Click anywhere in a note to write in it. Tick boxes straight from the page, and turn any line into a task.</p>
+        <p class="sub keys"><kbd>Ctrl</kbd> <kbd>O</kbd> jump to a note · <kbd>Ctrl</kbd> <kbd>P</kbd> every command · <kbd>Ctrl</kbd> <kbd>G</kbd> graph</p>
       </div>
     {/if}
   </section>
 </div>
+
+<input type="file" multiple hidden bind:this={fileInput} onchange={(e) => (attach(e.currentTarget.files ?? []), (e.currentTarget.value = ''))} />
+<input type="file" accept=".zip,application/zip" hidden bind:this={vaultInput} onchange={(e) => doImport(e.currentTarget.files?.[0])} />
+
+{#if preview}
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="hover-preview reading" style="left:{preview.x}px; top:{preview.y}px" onmouseleave={() => (preview = null)}>
+    <h3>{preview.title}</h3>
+    {@html preview.html}
+  </div>
+{/if}
+
+{#if vaultBusy}
+  <div class="overlay"><div class="dialog"><p class="hand">{vaultBusy}</p></div></div>
+{/if}
+
+<Picker bind:open={switcherOpen} placeholder="Type a note’s name…" items={switcherItems} empty="No note by that name" />
+<Picker bind:open={notePickOpen} placeholder="Which note goes on the board?" items={switcherItems} />
+<Picker bind:open={paletteOpen} placeholder="Type a command…" items={commandItems} />
+<Picker bind:open={templateOpen} placeholder="Pick a template (make your own in the Templates folder)" items={templateItems} empty="No template by that name" />
+
+{#if graphOpen}
+  <div class="graph-full" role="dialog" aria-modal="true" aria-label="Graph of notes">
+    <div class="graph-bar">
+      <h2>Graph</h2>
+      <label><input type="checkbox" bind:checked={graphTags} /> Tags</label>
+      <label><input type="checkbox" bind:checked={graphMissing} /> Notes not written yet</label>
+      <span class="grow"></span>
+      <button class="ghost" onclick={() => (graphOpen = false)}>Close</button>
+    </div>
+    <div class="graph-area">
+      <Graph showTags={graphTags} showMissing={graphMissing} onopen={(id) => ((graphOpen = false), go(`#/notes/${encodeURIComponent(id)}`))} />
+    </div>
+  </div>
+{/if}
+
+{#if folderMenu}
+  <div class="overlay clear" role="presentation" onclick={() => (folderMenu = null)}>
+    <div class="menu floating" role="menu" style="left:{folderMenu.x}px; top:{folderMenu.y}px">
+      <button role="menuitem" onclick={() => ((folder = folderMenu!.path), (folderMenu = null), newNote({ notebook: folder }))}>＋ New note here</button>
+      <button role="menuitem" onclick={() => { const p = folderMenu!.path; folderMenu = null; newCanvas(p) }}>▦ New canvas here</button>
+      <button role="menuitem" onclick={() => startFolder('new', folderMenu!.path)}>📁 New folder inside</button>
+      <button role="menuitem" onclick={() => startFolder('rename', folderMenu!.path)}>✎ Rename or move…</button>
+      <button role="menuitem" class="danger-text" onclick={() => removeFolder(folderMenu!.path)}>🗑 Delete folder</button>
+    </div>
+  </div>
+{/if}
+
+{#if folderDialog}
+  <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && (folderDialog = null)}>
+    <div class="dialog" role="dialog" aria-modal="true" aria-label="Folder"><form onsubmit={(e) => (e.preventDefault(), saveFolder())}>
+      <h2>{folderDialog.mode === 'new' ? 'New folder' : 'Rename or move the folder'}</h2>
+      <label class="field">
+        <span>Folder (use / for a folder inside a folder, like Home/Garden)</span>
+        <!-- svelte-ignore a11y_autofocus -->
+        <input bind:value={folderDialog.value} maxlength="300" autofocus />
+      </label>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" onclick={() => (folderDialog = null)}>Cancel</button>
+        <button class="primary" disabled={!folderDialog.value.trim()}>Save</button>
+      </div>
+    </form></div>
+  </div>
+{/if}
 
 {#if note}
   <EmojiPicker bind:open={pickingIcon} value={note.icon} title="Note emoji" onpick={(e) => notes.edit(note!.uid, { icon: e })} />
@@ -614,12 +1498,12 @@
 
 {#if filing && note}
   <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && (filing = false)}>
-    <div class="dialog" role="dialog" aria-modal="true" aria-label="Notebook and project">
+    <div class="dialog" role="dialog" aria-modal="true" aria-label="Folder and project">
       <h2>Where it belongs</h2>
       <label class="field">
-        <span>Notebook</span>
-        <input bind:value={notebookDraft} list="notebooks" placeholder="None, or type a new one" maxlength="100" />
-        <datalist id="notebooks">{#each notebooks as nb (nb)}<option value={nb}></option>{/each}</datalist>
+        <span>Folder</span>
+        <input bind:value={notebookDraft} list="note-folders" placeholder="None, or type a new one (Home/Garden)" maxlength="300" />
+        <datalist id="note-folders">{#each folders as nb (nb)}<option value={nb}></option>{/each}</datalist>
       </label>
       <label class="field">
         <span>Project</span>
@@ -654,7 +1538,7 @@
         <div class="preview reading">
           {#if picked}
             <h3>{picked.title || 'Untitled'}</h3>
-            {@html render(picked.body)}
+            {#if note.kind === 'canvas'}<p class="sub">A canvas board ({picked.body.length.toLocaleString()} characters)</p>{:else}{@html render(picked.body, { resolve })}{/if}
           {/if}
         </div>
       </div>
@@ -671,7 +1555,7 @@
 <style>
   .notes {
     display: grid;
-    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+    grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
     gap: 28px;
     align-items: start;
   }
@@ -1448,4 +2332,550 @@
       display: inline;
     }
   }
+
+  /* ---------- Obsidian-style parts ---------- */
+  .ribbon {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: -4px 0 10px;
+  }
+  .ribbon button {
+    font-size: 13px;
+    padding: 3px 9px;
+  }
+  .panes {
+    display: flex;
+    gap: 2px;
+    margin: 10px 0 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .panes button {
+    flex: 1;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 6px 4px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .panes button[aria-selected='true'] {
+    color: var(--text);
+    border-bottom-color: var(--pen);
+    font-weight: 600;
+  }
+  .folder-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 6px;
+  }
+  .folder-head .sub {
+    margin: 0;
+    font-size: 13px;
+  }
+  .tag-tree,
+  .files,
+  .outline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .tag-row {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    background: none;
+    border: none;
+    padding: 5px 8px;
+    border-radius: 6px;
+    color: var(--text);
+  }
+  .tag-row:hover,
+  .tag-row.on {
+    background: var(--accent-soft);
+  }
+  .count {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .files li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+    border-bottom: 1px dashed var(--border);
+    font-size: 14px;
+  }
+  .fname {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .crumbs {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 13px;
+    color: var(--muted);
+    min-width: 0;
+    overflow: hidden;
+  }
+  .crumb {
+    background: none;
+    border: none;
+    padding: 2px 4px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .crumb:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
+  .slash {
+    opacity: 0.6;
+  }
+  .note-pane.with-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 22px;
+    align-items: start;
+  }
+  @media (max-width: 1350px) {
+    .note-pane.with-side {
+      display: block;
+    }
+    .side {
+      position: static !important;
+      max-height: none !important;
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 4px 22px;
+    }
+  }
+  .side {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    font-size: 14px;
+  }
+  .side section {
+    margin-bottom: 18px;
+  }
+  .side .side-title {
+    font-size: 20px;
+    margin-bottom: 4px;
+  }
+  .graph-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .graph-head button {
+    font-family: var(--font-body);
+    font-size: 12px;
+  }
+  .outline button {
+    background: none;
+    border: none;
+    padding: 3px 4px;
+    text-align: left;
+    color: var(--text);
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-radius: 4px;
+  }
+  .outline button:hover {
+    background: var(--surface-2);
+  }
+  .link-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    text-decoration: none;
+  }
+  a.link-card:hover {
+    border-color: var(--border-strong);
+  }
+  .link-card a {
+    color: var(--text);
+    text-decoration: none;
+  }
+  .link-card .sub {
+    margin: 0;
+    font-size: 13px;
+  }
+  .sub.small {
+    font-size: 12px;
+    margin: 0 0 6px;
+  }
+  .mention {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mention .sub {
+    flex: 1;
+  }
+  .local-graph {
+    height: 220px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .prop-edit {
+    margin: 0;
+  }
+  .prop-edit > div {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .prop-edit dt {
+    color: var(--muted);
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .prop-edit dd {
+    margin: 0;
+    display: flex;
+    gap: 2px;
+  }
+  .prop-edit input,
+  .add-prop input {
+    padding: 3px 7px;
+    font-size: 13px;
+    min-width: 0;
+    flex: 1;
+  }
+  .add-prop {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .suggest {
+    list-style: none;
+    margin: 0;
+    padding: 4px;
+    position: absolute;
+    width: 320px;
+    z-index: 3;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.14);
+  }
+  .suggest button {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    background: none;
+    border: none;
+    padding: 5px 9px;
+    border-radius: 6px;
+    text-align: left;
+  }
+  .suggest button.on {
+    background: var(--accent-soft);
+  }
+  .suggest .hint {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .editor.dropping {
+    outline: 2px dashed var(--accent);
+    outline-offset: 4px;
+  }
+  .canvas-mark {
+    font-size: 26px;
+    color: var(--muted);
+  }
+  .note-pane.is-canvas .sheet {
+    padding: 14px 14px 10px;
+  }
+  .note-pane.is-canvas .sheet::before {
+    display: none;
+  }
+  .canvas-holder {
+    height: calc(100dvh - 230px);
+    min-height: 420px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .hover-preview {
+    position: fixed;
+    z-index: 55;
+    width: 400px;
+    max-height: 320px;
+    overflow: hidden;
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: 0 18px 40px rgb(0 0 0 / 0.22);
+    font-size: 14px !important;
+    line-height: 1.5 !important;
+    -webkit-mask-image: linear-gradient(#000 80%, transparent);
+    mask-image: linear-gradient(#000 80%, transparent);
+  }
+  :global(:root[data-theme='analogue']) .hover-preview {
+    background: #ecd8aa;
+  }
+  .hover-preview h3 {
+    margin: 0 0 6px;
+    font-family: var(--font-head);
+  }
+  .overlay.clear {
+    background: transparent;
+    display: block;
+  }
+  .menu.floating {
+    position: fixed;
+    right: auto;
+  }
+  .keys kbd {
+    font-family: inherit;
+    font-size: 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    padding: 0 5px;
+  }
+  .graph-full {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--bg, var(--surface));
+    display: flex;
+    flex-direction: column;
+  }
+  :global(:root[data-theme='analogue']) .graph-full {
+    background: #e6cf9e;
+  }
+  .graph-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    flex-wrap: wrap;
+  }
+  .graph-bar h2 {
+    margin: 0;
+    font-family: var(--font-head);
+    font-size: 24px;
+  }
+  .graph-bar label {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .graph-area {
+    flex: 1;
+    min-height: 0;
+  }
+
+  /* Obsidian Markdown in the read view */
+  .reading :global(.props) {
+    margin: 0 0 14px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+    background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  }
+  .reading :global(.props > div) {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .reading :global(.props dt) {
+    color: var(--muted);
+  }
+  .reading :global(.props dd) {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .reading :global(h5),
+  .reading :global(h6) {
+    font-family: var(--font-head);
+    font-size: 16px;
+    margin: 14px 0 4px;
+  }
+  .reading :global(a.wiki.missing) {
+    opacity: 0.65;
+    border-bottom-style: dashed;
+  }
+  .reading :global(img.att) {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    display: block;
+    margin: 6px 0;
+  }
+  .reading :global(img.att.broken) {
+    min-height: 40px;
+    min-width: 120px;
+    background: var(--surface-2);
+  }
+  .reading :global(video.att) {
+    max-width: 100%;
+    border-radius: 8px;
+  }
+  .reading :global(a.file) {
+    display: inline-block;
+    padding: 2px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    text-decoration: none;
+  }
+  .reading :global(.embed) {
+    border-left: 3px solid var(--accent);
+    padding: 6px 0 2px 14px;
+    margin: 0 0 12px;
+    background: color-mix(in srgb, var(--accent-soft) 35%, transparent);
+    border-radius: 0 8px 8px 0;
+  }
+  .reading :global(.embed .embed-title) {
+    display: inline-block;
+    font-size: 13px;
+    margin-bottom: 2px;
+    color: var(--muted);
+    border-bottom: none;
+  }
+  .reading :global(.embed.missing) {
+    color: var(--muted);
+    font-style: italic;
+  }
+  .reading :global(.table) {
+    overflow-x: auto;
+    margin: 0 0 14px;
+  }
+  .reading :global(table) {
+    border-collapse: collapse;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .reading :global(th),
+  .reading :global(td) {
+    border: 1px solid var(--border-strong);
+    padding: 5px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .reading :global(th) {
+    background: var(--surface-2);
+  }
+  .reading :global(.callout) {
+    --cc: #4a7fc1;
+    border-left: 4px solid var(--cc);
+    background: color-mix(in srgb, var(--cc) 10%, transparent);
+    border-radius: 0 8px 8px 0;
+    padding: 6px 14px 2px;
+    margin: 0 0 12px;
+  }
+  .reading :global(.callout .c-title),
+  .reading :global(.callout summary) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: var(--cc);
+    margin-bottom: 4px;
+    cursor: pointer;
+  }
+  .reading :global(.callout .c-title) {
+    cursor: default;
+  }
+  .reading :global(.c-tip),
+  .reading :global(.c-hint),
+  .reading :global(.c-important) {
+    --cc: #2a9d8f;
+  }
+  .reading :global(.c-success),
+  .reading :global(.c-check),
+  .reading :global(.c-done) {
+    --cc: #3c9a4c;
+  }
+  .reading :global(.c-question),
+  .reading :global(.c-help),
+  .reading :global(.c-faq),
+  .reading :global(.c-warning),
+  .reading :global(.c-caution),
+  .reading :global(.c-attention) {
+    --cc: #d08a1e;
+  }
+  .reading :global(.c-failure),
+  .reading :global(.c-fail),
+  .reading :global(.c-missing),
+  .reading :global(.c-danger),
+  .reading :global(.c-error),
+  .reading :global(.c-bug) {
+    --cc: #d04a3a;
+  }
+  .reading :global(.c-example) {
+    --cc: #8a5cc4;
+  }
+  .reading :global(.c-quote),
+  .reading :global(.c-cite) {
+    --cc: #888;
+  }
+  .reading :global(li.task.cancelled > span) {
+    text-decoration: line-through;
+  }
+  .reading :global(li.task.half .box::after) {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 6px;
+    height: 12px;
+    background: var(--pen);
+    border-radius: 1px;
+  }
+  .reading :global(li.task.cancelled .box::after) {
+    content: '';
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    top: 7px;
+    height: 2px;
+    background: var(--muted);
+    border: none;
+    width: auto;
+    transform: none;
+  }
+  .hl :global(.pk) {
+    color: var(--muted);
+  }
+  .hl :global(.pv) {
+    color: var(--pen);
+  }
+  .hl :global(.co) {
+    color: var(--accent);
+  }
 </style>
+
