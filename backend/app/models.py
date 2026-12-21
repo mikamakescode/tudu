@@ -1010,3 +1010,119 @@ class JournalRead(SQLModel):
     @field_serializer("created_at", "updated_at")
     def _utc(self, dt: datetime) -> str:
         return as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+# ---------- Notes ----------
+
+class Note(SQLModel, table=True):
+    """A note: a page of Markdown. Private to its owner unless shared (NoteShare)."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    # Made by the app that wrote the note first, so a phone can make notes offline
+    # and send them later without making them twice.
+    uid: str = Field(default="", max_length=64, index=True)
+    title: str = Field(default="", max_length=300)
+    body: str = Field(default="", max_length=200_000)
+    # An emoji (or "my:<id>"); empty = the plain page mark.
+    icon: str = Field(default="", max_length=32)
+    # The notebook it is kept in; empty = no notebook.
+    notebook: str = Field(default="", max_length=100)
+    pinned: bool = False
+    # A project the note belongs to (shown on the project's page too). No foreign
+    # key: deleting the project just leaves the note on its own.
+    project_id: int | None = None
+    # Counts every change to the title or the text, so two people writing at once
+    # can be merged (see notes.merge3).
+    version: int = 1
+    trashed_at: datetime | None = None
+    updated_by: int | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class NoteShare(SQLModel, table=True):
+    """Someone a note is shared with: to read, or to write in too."""
+    id: int | None = Field(default=None, primary_key=True)
+    note_id: int = Field(foreign_key="note.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    can_edit: bool = False
+
+
+class NoteRevision(SQLModel, table=True):
+    """The note's title and text as they were at one version: for History and merging."""
+    id: int | None = Field(default=None, primary_key=True)
+    note_id: int = Field(foreign_key="note.id", index=True)
+    version: int
+    title: str = ""
+    body: str = ""
+    user_id: int | None = None
+    at: datetime = Field(default_factory=utcnow)
+
+
+class NoteCreate(SQLModel):
+    uid: str = Field(default="", max_length=64)
+    title: str = Field(default="", max_length=300)
+    body: str = Field(default="", max_length=200_000)
+    icon: str = Field(default="", max_length=32)
+    notebook: str = Field(default="", max_length=100)
+    pinned: bool = False
+    project_id: int | None = None
+
+
+class NoteUpdate(SQLModel):
+    title: str | None = Field(default=None, max_length=300)
+    body: str | None = Field(default=None, max_length=200_000)
+    # The version the writer started from. When the note has moved on since,
+    # both people's changes are merged instead of one replacing the other.
+    base_version: int | None = None
+    icon: str | None = Field(default=None, max_length=32)
+    notebook: str | None = Field(default=None, max_length=100)
+    pinned: bool | None = None
+    project_id: int | None = None
+    # project_id can't say "no project" with null (null = unchanged), so 0 means none.
+
+
+class NoteShareItem(SQLModel):
+    user_id: int
+    username: str = ""
+    can_edit: bool = False
+
+
+class NoteRead(SQLModel):
+    id: int
+    uid: str
+    title: str
+    body: str
+    icon: str
+    notebook: str
+    pinned: bool
+    project_id: int | None
+    version: int
+    trashed: bool
+    owner_id: int
+    owner: str
+    mine: bool
+    can_edit: bool
+    shares: list[NoteShareItem] = []
+    updated_by: str = ""
+    created_at: datetime
+    updated_at: datetime
+    # Set on the answer to a save when someone else's changes were merged in
+    # ("merged"), or couldn't be and are kept in History instead ("conflict").
+    merge: str = ""
+
+    @field_serializer("created_at", "updated_at")
+    def _utc(self, dt: datetime) -> str:
+        return as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+class NoteRevisionRead(SQLModel):
+    version: int
+    title: str
+    body: str
+    by: str
+    at: datetime
+
+    @field_serializer("at")
+    def _utc(self, dt: datetime) -> str:
+        return as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
