@@ -200,9 +200,11 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                     scope.launch {
                         // Journal pages written offline go first, while the login still works.
                         runCatching { io.github.mikamakescode.tudu.data.Journal.flush(Tudu.api) }
+                        runCatching { io.github.mikamakescode.tudu.data.Notes.flush(Tudu.api) }
                         runCatching { Tudu.api.logout() }
                         Tudu.prefs.token = ""
                         io.github.mikamakescode.tudu.data.Journal.clear()
+                        io.github.mikamakescode.tudu.data.Notes.clear()
                         Tudu.store.clear()
                         Tudu.prepare.clear()
                         Tudu.calendar.clear()

@@ -27,7 +27,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         return when (val r = Tudu.store.sync()) {
             Store.Result.Done -> {
                 runCatching { Journal.flush(Tudu.api) }
-                if (Journal.unsent.value.isEmpty()) Result.success() else Result.retry()
+                runCatching { Notes.sync(Tudu.api) }
+                if (Journal.unsent.value.isEmpty() && Notes.unsent.value.isEmpty()) Result.success() else Result.retry()
             }
             Store.Result.Offline -> Result.retry()
             Store.Result.LoggedOut -> Result.success()

@@ -20,7 +20,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlmodel import Session, col, select
 
-from . import calendar_routes, journal_routes, plant_routes, routes
+from . import calendar_routes, journal_routes, note_routes, plant_routes, routes
 from .auth import find_token
 from .calendar import CalendarError, EventInput
 from .db import get_session
@@ -515,6 +515,57 @@ def write_journal(session: Session, user: User, args: dict[str, Any]):
     mood = args["mood"] if "mood" in args else (page.mood if page else "")
     saved = journal_routes.write_page(day, JournalWrite(mood=mood, text=text), session=session, user=user)
     return saved.model_dump(mode="json", include={"day", "mood", "text"}) if saved else {"day": day.isoformat(), "deleted": True}
+
+
+NOTE_FIELDS = {"id", "title", "body", "notebook", "pinned", "owner", "mine", "can_edit", "updated_at"}
+
+
+@tool(
+    "read_notes",
+    "Read the person's notes (Markdown), newest change first, including notes others shared with them. Give `id` "
+    "for one note, or `search` (words that must all appear in the title or text).",
+    {"id": {"type": "integer"}, "search": {"type": "string"}},
+    read_only=True,
+)
+def read_notes(session: Session, user: User, args: dict[str, Any]):
+    if args.get("id"):
+        return note_routes.get_note(int(args["id"]), session=session, user=user).model_dump(mode="json", include=NOTE_FIELDS)
+    notes = note_routes.list_notes(q=args.get("search", ""), session=session, user=user)
+    return {"notes": [n.model_dump(mode="json", include=NOTE_FIELDS) for n in notes[:100]]}
+
+
+@tool(
+    "write_note",
+    "Make a note, or change one (give `id`). Text is Markdown; '- [ ] item' makes a checklist line and [[Title]] "
+    "links to another note. For an existing note, mode 'append' (default) adds the text at the end, 'replace' "
+    "replaces the text. New notes are private.",
+    {
+        "id": {"type": "integer"},
+        "title": {"type": "string"},
+        "text": {"type": "string"},
+        "notebook": {"type": "string"},
+        "mode": {"type": "string", "enum": ["append", "replace"]},
+    },
+)
+def write_note(session: Session, user: User, args: dict[str, Any]):
+    from .models import NoteCreate, NoteUpdate
+
+    text = args.get("text")
+    if not args.get("id"):
+        n = note_routes.create_note(
+            NoteCreate(title=args.get("title", ""), body=text or "", notebook=args.get("notebook", "")),
+            session=session, user=user,
+        )
+        return n.model_dump(mode="json", include=NOTE_FIELDS)
+    note = note_routes.get_note(int(args["id"]), session=session, user=user)
+    if text is not None and args.get("mode", "append") == "append" and note.body.strip():
+        text = note.body.rstrip() + "\n\n" + text
+    n = note_routes.update_note(
+        note.id,
+        NoteUpdate(title=args.get("title"), body=text, base_version=note.version, notebook=args.get("notebook")),
+        session=session, user=user,
+    )
+    return n.model_dump(mode="json", include=NOTE_FIELDS)
 
 
 def _calendar(user: User):

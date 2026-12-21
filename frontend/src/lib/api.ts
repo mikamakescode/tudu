@@ -36,6 +36,11 @@ import type {
   GoalEntry,
   GoalInput,
   JournalPage,
+  Note,
+  NoteFile,
+  NoteInput,
+  NoteRevision,
+  NoteShare,
   Project,
   Task,
   TaskInput,
@@ -125,6 +130,32 @@ export async function logout(): Promise<void> {
     write(TOKEN_KEY, '')
   }
 }
+
+async function authedBlob(path: string, method = 'GET'): Promise<Blob> {
+  const headers: Record<string, string> = {}
+  const token = getToken()
+  if (token) headers['Authorization'] = `Bearer ${token}`
+  const res = await fetch(`${getServer().replace(/\/+$/, '')}/api${path}`, { method, headers })
+  if (res.status === 401) throw new AuthError('Please log in again')
+  if (!res.ok) throw new Error(res.statusText || 'Could not load')
+  return res.blob()
+}
+
+const fileUrls = new Map<number, Promise<string>>()
+
+/** A note attachment as an object URL (fetched once with the login, then kept for the page's life). */
+export function noteFileUrl(id: number): Promise<string> {
+  let p = fileUrls.get(id)
+  if (!p) {
+    p = authedBlob(`/note-files/${id}`).then((b) => URL.createObjectURL(b))
+    p.catch(() => fileUrls.delete(id))
+    fileUrls.set(id, p)
+  }
+  return p
+}
+
+/** All notes, folders and files as an Obsidian vault zip. */
+export const exportVault = () => authedBlob('/notes-vault/export')
 
 /** A plant's photo as an object URL (the request needs the login, so <img src> can't fetch it). */
 export async function plantPhoto(id: number): Promise<string> {
@@ -221,6 +252,23 @@ export const api = {
   addGoalEntry: (id: number, e: { amount: number; day?: string; note?: string }) => request<Goal>('POST', `/goals/${id}/entries`, e),
   deleteGoalEntry: (id: number, entryId: number) => request<Goal>('DELETE', `/goals/${id}/entries/${entryId}`),
   journal: () => request<JournalPage[]>('GET', '/journal'),
+  notes: (trash = false) => request<Note[]>('GET', `/notes${trash ? '?trash=true' : ''}`),
+  note: (id: number) => request<Note>('GET', `/notes/${id}`),
+  createNote: (n: NoteInput) => request<Note>('POST', '/notes', n),
+  updateNote: (id: number, n: NoteInput) => request<Note>('PATCH', `/notes/${id}`, n),
+  deleteNote: (id: number, forever = false) => request<void>('DELETE', `/notes/${id}${forever ? '?forever=true' : ''}`),
+  restoreNote: (id: number) => request<Note>('POST', `/notes/${id}/restore`),
+  shareNote: (id: number, shares: Pick<NoteShare, 'user_id' | 'can_edit'>[]) => request<Note>('PUT', `/notes/${id}/shares`, shares),
+  noteHistory: (id: number) => request<NoteRevision[]>('GET', `/notes/${id}/history`),
+  noteFolders: () => request<string[]>('GET', '/note-folders'),
+  addNoteFolder: (path: string) => request<string[]>('POST', '/note-folders', { path }),
+  moveNoteFolder: (from: string, to: string) => request<string[]>('PATCH', '/note-folders', { from, to }),
+  deleteNoteFolder: (path: string) => request<string[]>('DELETE', `/note-folders?path=${encodeURIComponent(path)}`),
+  noteFiles: (owner?: number) => request<NoteFile[]>('GET', `/note-files${owner ? `?owner=${owner}` : ''}`),
+  uploadNoteFile: (file: Blob, name: string) => request<NoteFile>('POST', `/note-files?name=${encodeURIComponent(name)}`, file),
+  deleteNoteFile: (id: number) => request<void>('DELETE', `/note-files/${id}`),
+  importVault: (zip: Blob) =>
+    request<{ notes: number; canvases: number; files: number; skipped: number }>('POST', '/notes-vault/import', zip),
   /** Saves the day's page as it is now; an empty page is removed (and null comes back). */
   writeJournal: (day: string, page: { mood: string; text: string }) => request<JournalPage | null>('PUT', `/journal/${day}`, page),
   labels: () => request<Label[]>('GET', '/labels'),

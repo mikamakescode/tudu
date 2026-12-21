@@ -241,6 +241,38 @@ class Api(private val server: () -> String, private val token: () -> String) {
         call("PUT", "/journal/$day", buildJsonObject { put("mood", mood); put("text", text) })
     }
 
+    // ---------- Notes ----------
+
+    suspend fun notes(): List<Note> = json.decodeFromString(call("GET", "/notes"))
+    suspend fun note(id: Long): Note = json.decodeFromString(call("GET", "/notes/$id"))
+    suspend fun createNote(c: NoteChange): Note = json.decodeFromString(call("POST", "/notes", buildJsonObject {
+        put("uid", c.uid)
+        c.toJson().forEach { (k, v) -> if (!(k == "project_id" && v.toString() == "0")) put(k, v) }
+    }))
+    suspend fun updateNote(id: Long, c: NoteChange): Note = json.decodeFromString(call("PATCH", "/notes/$id", buildJsonObject {
+        c.toJson().forEach { (k, v) -> put(k, v) }
+        c.base?.let { put("base_version", it) }
+    }))
+    suspend fun deleteNote(id: Long) {
+        call("DELETE", "/notes/$id")
+    }
+    suspend fun restoreNote(id: Long): Note = json.decodeFromString(call("POST", "/notes/$id/restore"))
+    suspend fun shareNote(id: Long, shares: List<NoteShare>): Note =
+        json.decodeFromString(call("PUT", "/notes/$id/shares", raw = json.encodeToString(kotlinx.serialization.builtins.ListSerializer(NoteShare.serializer()), shares).toByteArray() to "application/json"))
+
+    suspend fun noteFolders(): List<String> = json.decodeFromString(call("GET", "/note-folders"))
+    suspend fun addNoteFolder(path: String): List<String> = json.decodeFromString(call("POST", "/note-folders", buildJsonObject { put("path", path) }))
+    suspend fun noteFiles(owner: Long = 0): List<NoteFile> = json.decodeFromString(call("GET", "/note-files" + if (owner > 0) "?owner=$owner" else ""))
+    suspend fun uploadNoteFile(bytes: ByteArray, name: String, mime: String): NoteFile =
+        json.decodeFromString(call("POST", "/note-files?name=" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20"), raw = bytes to mime))
+
+    /** An attached picture or file of a note, or null. */
+    suspend fun noteFile(id: Long): ByteArray? = withContext(Dispatchers.IO) {
+        val base = normalizeServer(server())
+        val req = Request.Builder().url("$base/api/note-files/$id").header("Authorization", "Bearer ${token()}").build()
+        http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
+    }
+
     // ---------- Preparedness ----------
 
     suspend fun prepare(): Prepare = json.decodeFromString(call("GET", "/prepare"))

@@ -15,6 +15,7 @@ from .auth import (
 )
 from .chat_routes import forget_user
 from .forum_routes import forget_user as forget_forum_user
+from .note_routes import forget_user_notes
 from .db import get_session
 from .models import (
     ApiKeyCreate,
@@ -178,6 +179,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
         raise HTTPException(status.HTTP_409_CONFLICT, "The first account can't be deleted")
     forget_user(session, user.id)
     forget_forum_user(session, user.id)
+    forget_user_notes(session, user.id)
     task_ids = select(Task.id).where(Task.user_id == user.id)
     label_ids = select(Label.id).where(Label.user_id == user.id)
     session.exec(delete(TaskLabel).where(col(TaskLabel.task_id).in_(task_ids)))

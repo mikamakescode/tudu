@@ -53,6 +53,7 @@ object Tudu {
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
         io.github.mikamakescode.tudu.data.Goals.init(context)
         io.github.mikamakescode.tudu.data.Journal.init(context)
+        io.github.mikamakescode.tudu.data.Notes.init(context)
         io.github.mikamakescode.tudu.ui.MyEmoji.app = context.applicationContext
     }
 
@@ -72,7 +73,11 @@ object Tudu {
         if (!loggedIn) return Store.Result.LoggedOut
         val result = store.sync()
         // Journal pages written offline go along with every sync.
-        if (result == Store.Result.Done) runCatching { io.github.mikamakescode.tudu.data.Journal.flush(api) }
+        if (result == Store.Result.Done) {
+            runCatching { io.github.mikamakescode.tudu.data.Journal.flush(api) }
+            // Notes too, quietly: the list is fetched in the background, never in front of anything.
+            runCatching { io.github.mikamakescode.tudu.data.Notes.sync(api) }
+        }
         when (result) {
             is Store.Result.Later -> syncSoon(context, result.ms + 200)
             // No connection: Android runs the sync again once there is one.
