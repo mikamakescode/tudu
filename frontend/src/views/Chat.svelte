@@ -4,6 +4,8 @@
   import { go } from '../lib/router.svelte'
   import { shortDate, today, iso, addDays } from '../lib/dates'
   import Emoji from '../lib/Emoji.svelte'
+  import EmojiText from '../lib/EmojiText.svelte'
+  import { textFor } from '../lib/myEmoji'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import type { ChatMessage, ChatRoom } from '../lib/types'
 
@@ -139,8 +141,9 @@
   }
 
   function insertEmoji(emoji: string) {
-    // Own painted emoji can't go inside text yet: only ordinary ones.
-    if (emoji.startsWith('my:')) return
+    // Own painted emoji go in as the ordinary emoji they stand for, or ":name:".
+    emoji = textFor(emoji)
+    if (!emoji) return
     const el = input
     const at = el?.selectionStart ?? text.length
     const end = el?.selectionEnd ?? at
@@ -204,7 +207,7 @@
   }
 
   /** Only emoji (up to three): shown big, like in a phone chat. */
-  const bigEmoji = (body: string) => /^(\p{Extended_Pictographic}(\uFE0F|\u200D|\p{Emoji_Modifier}|\p{Extended_Pictographic})*\s*){1,3}$/u.test(body.trim())
+  const bigEmoji = (body: string) => /^(\p{Extended_Pictographic}(\uFE0F|\u200D|\p{Emoji_Modifier}|\p{Extended_Pictographic})*\s*){1,3}$/u.test(body.trim().replace(/:[a-z0-9_]{1,29}:/g, '🙂'))
 
   // Only admins can manage the Everyone room; they can also remove anyone's message.
   const isAdmin = $derived(chat.rooms.some((r) => r.can_manage && r.is_default))
@@ -305,7 +308,7 @@
                 {#if m.deleted}
                   <em>Message deleted</em>
                 {:else}
-                  {#each parts(m.body) as p}{#if p.href}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else}{p.text}{/if}{/each}
+                  {#each parts(m.body) as p}{#if p.href}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else}<EmojiText text={p.text} />{/if}{/each}
                 {/if}
                 <span class="time" title={new Date(m.created_at).toLocaleString()}>{timeOf(m.created_at)}{m.edited_at && !m.deleted ? ' · edited' : ''}</span>
               </div>
