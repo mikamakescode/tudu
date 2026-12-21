@@ -596,6 +596,73 @@ export interface ChatRoomInput {
   member_ids?: number[]
 }
 
+// ---------- Message boards ----------
+
+export interface ForumLast {
+  topic_id: number
+  topic_title: string
+  post_id: number
+  author: string
+  mine: boolean
+  created_at: string
+}
+
+export interface ForumBoard {
+  id: number
+  name: string
+  icon: string
+  description: string
+  is_default: boolean
+  created_by: number | null
+  created_at: string
+  last_at: string
+  topics: number
+  posts: number
+  unread_topics: number
+  last: ForumLast | null
+  can_manage: boolean
+}
+
+export interface ForumBoardInput {
+  name?: string
+  icon?: string
+  description?: string
+}
+
+export interface ForumTopic {
+  id: number
+  board_id: number
+  user_id: number | null
+  author: string
+  title: string
+  pinned: boolean
+  locked: boolean
+  created_at: string
+  last_at: string
+  replies: number
+  unread: number
+  last_read_id: number
+  last: ForumLast | null
+  excerpt: string
+  muted: boolean
+  mine: boolean
+  can_edit: boolean
+  can_moderate: boolean
+}
+
+export interface ForumPost {
+  id: number
+  topic_id: number
+  user_id: number | null
+  author: string
+  body: string
+  reply_to: { id: number; author: string; body: string; deleted: boolean } | null
+  created_at: string
+  edited_at: string | null
+  deleted: boolean
+  mine: boolean
+}
+
 /** One journal (diary) page: what was written on a day, and how the day felt. */
 export interface JournalPage {
   day: string

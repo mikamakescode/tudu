@@ -49,7 +49,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -76,6 +78,7 @@ import io.github.mikamakescode.tudu.data.ChatMessage
 import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.ChatRoom
 import io.github.mikamakescode.tudu.data.ChatTime
+import io.github.mikamakescode.tudu.data.Forum
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -89,7 +92,9 @@ fun ChatButton() {
     val open = LocalOpenChat.current ?: return
     val paper = LocalPaper.current
     val rooms by Chat.rooms.collectAsState()
-    val unread = rooms.sumOf { if (it.muted) 0 else it.unread }
+    val news by Forum.news.collectAsState()
+    // Unread chat messages, and topics you take part in with new replies.
+    val unread = rooms.sumOf { if (it.muted) 0 else it.unread } + news.size
     IconButton(onClick = open, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Chat, $unread unread" else "Chat" }) {
         BadgedBox(badge = { if (unread > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$unread") } }) {
             Icon(Icons.Outlined.ChatBubbleOutline, null, tint = paper.text)
@@ -97,15 +102,33 @@ fun ChatButton() {
     }
 }
 
-/** The room list, or one room when [roomId] is set. */
+/** The room list or one room ([roomId]); or the boards side: the board list, one board, or one topic. */
 @Composable
 fun ChatScreen(roomId: Long?, onOpen: (Long?) -> Unit, onClose: () -> Unit) {
-    if (roomId == null) ChatList(onOpen = { onOpen(it) }, onClose = onClose)
-    else ChatRoomView(roomId, onBack = { onOpen(null) })
+    var boards by rememberSaveable { mutableStateOf(false) }
+    var boardId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var topicId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val asked by Forum.requested.collectAsState()
+    LaunchedEffect(asked) {
+        asked?.let { (b, t) ->
+            boards = true; boardId = b.takeIf { it > 0 }; topicId = t.takeIf { it > 0 }; onOpen(null)
+            Forum.requested.value = null
+        }
+    }
+    BackHandler(enabled = roomId == null && boards && (boardId != null || topicId != null)) {
+        if (topicId != null) topicId = null else boardId = null
+    }
+    when {
+        roomId != null -> ChatRoomView(roomId, onBack = { onOpen(null) })
+        !boards -> ChatList(onOpen = { onOpen(it) }, onClose = onClose, onBoards = { boards = true })
+        topicId != null -> TopicView(topicId!!, onBack = { topicId = null })
+        boardId != null -> BoardView(boardId!!, onBack = { boardId = null }, onOpen = { topicId = it })
+        else -> BoardList(onRooms = { boards = false }, onOpen = { boardId = it }, onClose = onClose)
+    }
 }
 
 @Composable
-private fun ChatList(onOpen: (Long) -> Unit, onClose: () -> Unit) {
+private fun ChatList(onOpen: (Long) -> Unit, onClose: () -> Unit, onBoards: () -> Unit) {
     val paper = LocalPaper.current
     val rooms by Chat.rooms.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
@@ -135,6 +158,7 @@ private fun ChatList(onOpen: (Long) -> Unit, onClose: () -> Unit) {
                 Text("Talk with everyone on this TUDU.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
             }
         }
+        item("sides") { ChatSides(boards = false) { if (it) onBoards() } }
         item("new") {
             Row(Modifier.padding(vertical = 6.dp)) { PaperButton("New room", icon = Icons.Outlined.Add) { adding = true } }
         }

@@ -168,6 +168,60 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun deleteChat(id: Long, mid: Long): ChatMessage =
         json.decodeFromString(call("DELETE", "/chat/rooms/$id/messages/$mid"))
 
+    // ---------- Message boards ----------
+
+    suspend fun forumBoards(): List<ForumBoard> = json.decodeFromString(call("GET", "/forum/boards"))
+    suspend fun forumNews(): List<ForumTopic> = json.decodeFromString(call("GET", "/forum/news"))
+
+    private fun boardBody(name: String, icon: String, description: String) = buildJsonObject {
+        put("name", name)
+        put("icon", icon)
+        put("description", description)
+    }
+
+    suspend fun createBoard(name: String, icon: String, description: String): ForumBoard =
+        json.decodeFromString(call("POST", "/forum/boards", boardBody(name, icon, description)))
+    suspend fun updateBoard(id: Long, name: String, icon: String, description: String): ForumBoard =
+        json.decodeFromString(call("PATCH", "/forum/boards/$id", boardBody(name, icon, description)))
+    suspend fun deleteBoard(id: Long) {
+        call("DELETE", "/forum/boards/$id")
+    }
+    suspend fun boardRead(id: Long): ForumBoard = json.decodeFromString(call("POST", "/forum/boards/$id/read"))
+    suspend fun forumTopics(boardId: Long): List<ForumTopic> = json.decodeFromString(call("GET", "/forum/boards/$boardId/topics"))
+    suspend fun createTopic(boardId: Long, title: String, body: String): ForumTopic =
+        json.decodeFromString(call("POST", "/forum/boards/$boardId/topics", buildJsonObject {
+            put("title", title)
+            put("body", body)
+        }))
+    suspend fun forumTopic(id: Long): ForumTopic = json.decodeFromString(call("GET", "/forum/topics/$id"))
+    suspend fun updateTopic(id: Long, title: String? = null, pinned: Boolean? = null, locked: Boolean? = null): ForumTopic =
+        json.decodeFromString(call("PATCH", "/forum/topics/$id", buildJsonObject {
+            title?.let { put("title", it) }
+            pinned?.let { put("pinned", it) }
+            locked?.let { put("locked", it) }
+        }))
+    suspend fun deleteTopic(id: Long) {
+        call("DELETE", "/forum/topics/$id")
+    }
+    suspend fun topicRead(id: Long, lastReadId: Long? = null, muted: Boolean? = null): ForumTopic =
+        json.decodeFromString(call("POST", "/forum/topics/$id/read", buildJsonObject {
+            lastReadId?.let { put("last_read_id", it) }
+            muted?.let { put("muted", it) }
+        }))
+    suspend fun forumPosts(id: Long, after: Long? = null): List<ForumPost> =
+        json.decodeFromString(call("GET", "/forum/topics/$id/posts" + if (after != null) "?after=$after" else ""))
+    suspend fun forumChanges(id: Long, since: String): List<ForumPost> =
+        json.decodeFromString(call("GET", "/forum/topics/$id/changes?since=" + java.net.URLEncoder.encode(since, "UTF-8")))
+    suspend fun createPost(id: Long, body: String, replyTo: Long? = null): ForumPost =
+        json.decodeFromString(call("POST", "/forum/topics/$id/posts", buildJsonObject {
+            put("body", body)
+            replyTo?.let { put("reply_to", it) }
+        }))
+    suspend fun editPost(id: Long, pid: Long, body: String): ForumPost =
+        json.decodeFromString(call("PATCH", "/forum/topics/$id/posts/$pid", buildJsonObject { put("body", body) }))
+    suspend fun deletePost(id: Long, pid: Long): ForumPost =
+        json.decodeFromString(call("DELETE", "/forum/topics/$id/posts/$pid"))
+
     // ---------- Goals ----------
 
     suspend fun goals(): List<Goal> = json.decodeFromString(call("GET", "/goals"))

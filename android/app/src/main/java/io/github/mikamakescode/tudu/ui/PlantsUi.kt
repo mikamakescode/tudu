@@ -171,7 +171,7 @@ fun PlantsScreen(status: SyncStatus, outbox: Int, onOpen: (Long) -> Unit, onSett
     val shown = if (roomTab.isEmpty()) rooms else rooms.filterKeys { it == roomTab }
     val catHome = home?.pets?.contains(Regex("cat|kat", RegexOption.IGNORE_CASE)) == true
 
-    Page(status, outbox, backdrop = { BotanicBackdrop() }) {
+    Page(status, outbox) {
         item("top") {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(text = "+ Add a plant", onClick = { adding = true }, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
@@ -480,7 +480,7 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
     }
 
     if (p == null) {
-        Page(status, outbox, backdrop = { BotanicBackdrop() }) {
+        Page(status, outbox) {
             item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack, modifier = Modifier.padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).background(glassColor(paper))) }
             item("msg") { Text(error ?: "Loading…", style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
         }
@@ -489,7 +489,7 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
     val care = p.care
     val today = Dates.today()
 
-    Page(status, outbox, backdrop = { BotanicBackdrop() }) {
+    Page(status, outbox) {
         item("top") {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
@@ -830,27 +830,6 @@ private fun plum() = LocalPaper.current.let { if (it.analogue) Color(0xFF5A2A2A)
 @Composable
 private fun PanelHead(text: String) {
     Text(text, style = Type.hand.copy(fontSize = 26.sp), color = leaf(), modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
-}
-
-/** The hand-drawn botanical frame behind the plant pages: parchment by day, dark foliage by night. */
-@Composable
-private fun BotanicBackdrop() {
-    val paper = LocalPaper.current
-    Box(Modifier.fillMaxSize()) {
-        if (paper.dark) {
-            Image(painterResource(R.drawable.botanic_foliage), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.75f })
-            Box(Modifier.fillMaxSize().drawBehind {
-                drawRect(Brush.radialGradient(
-                    0.35f to Color(0xF20E1411), 1f to Color(0x8C0E1411),
-                    center = center, radius = size.maxDimension * 0.62f,
-                ))
-            })
-        } else {
-            Image(painterResource(R.drawable.botanic_frame), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (paper.analogue) 0.7f else 1f })
-        }
-    }
 }
 
 private val catIcon: ImageVector by lazy {

@@ -11,16 +11,19 @@ import io.github.mikamakescode.tudu.MainActivity
 import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.data.Chat
 import io.github.mikamakescode.tudu.data.ChatRoom
+import io.github.mikamakescode.tudu.data.Forum
+import io.github.mikamakescode.tudu.data.ForumTopic
 
 /** A note when someone writes in a chat room, checked with each background sync. */
 object ChatNotice {
     const val CHANNEL = "chat"
     private const val BASE_ID = 0x4C00
+    private const val TOPIC_BASE_ID = 0x5C00
 
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
             NotificationChannel(CHANNEL, "Chat", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "New messages in your chat rooms"
+                description = "New messages in your chat rooms, and replies on the boards"
             },
         )
     }
@@ -54,6 +57,38 @@ object ChatNotice {
             } catch (_: SecurityException) {
             }
             Chat.markNotified(context, r)
+        }
+    }
+
+    /** Notify about board topics you take part in that got replies since the last note. */
+    fun showTopics(context: Context, news: List<ForumTopic>) {
+        val fresh = Forum.fresh(context, news)
+        if (fresh.isEmpty() || !Reminders.allowed(context)) return
+        for (t in fresh) {
+            val last = t.last ?: continue
+            val id = (TOPIC_BASE_ID + t.id % 0x1000).toInt()
+            val open = PendingIntent.getActivity(
+                context, id,
+                Intent(context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra(MainActivity.EXTRA_TOPIC, t.id)
+                    .putExtra(MainActivity.EXTRA_BOARD, t.board_id),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val text = if (t.unread > 1) "${t.unread} new replies" else "New reply from ${last.author}"
+            val n = NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(0xFF6E4126.toInt())
+                .setContentTitle("${last.author} in “${t.title}”")
+                .setContentText(text)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build()
+            try {
+                NotificationManagerCompat.from(context).notify(id, n)
+            } catch (_: SecurityException) {
+            }
+            Forum.markNotified(context, t)
         }
     }
 }

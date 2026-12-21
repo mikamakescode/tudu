@@ -32,6 +32,8 @@
   import { goals } from './lib/goals.svelte'
   import { chat } from './lib/chat.svelte'
   import Chat from './views/Chat.svelte'
+  import Boards from './views/Boards.svelte'
+  import { forum } from './lib/forum.svelte'
 
   const SYNC_MS = 30_000
 
@@ -45,6 +47,7 @@
       store.refresh()
       calendar.refresh()
       chat.refresh()
+      forum.refresh()
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
@@ -81,6 +84,9 @@
   $effect(() => {
     if (store.loggedIn && !chat.loaded) chat.refresh()
   })
+  $effect(() => {
+    if (store.loggedIn && !forum.loaded) forum.refresh()
+  })
 
   const t = $derived(today())
   const counts = $derived({
@@ -113,8 +119,12 @@
         ? 'plants'
         : router.route.name === 'goal'
           ? 'goals'
-          : router.route.name,
+          : router.route.name === 'boards'
+            ? 'chat'
+            : router.route.name,
   )
+  // Unread chat messages, and new replies in topics you take part in.
+  const chatUnread = $derived(chat.unread + forum.unread)
   const bubble = 'M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12zM8.5 12h.01M12 12h.01M15.5 12h.01'
   const gear =
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
@@ -136,7 +146,7 @@
             <span class="label">{item.label}</span>
             {#if item.key === 'inbox' && counts.inbox}<span class="badge">{counts.inbox}</span>{/if}
             {#if item.key === 'today' && counts.today}<span class="badge">{counts.today}</span>{/if}
-            {#if item.key === 'chat' && chat.unread}<span class="badge unread">{chat.unread}</span>{/if}
+            {#if item.key === 'chat' && chatUnread}<span class="badge unread">{chatUnread}</span>{/if}
           </a>
         {/each}
       </nav>
@@ -173,10 +183,10 @@
     </aside>
 
     <main class="main" class:timing={!!store.timing}>
-      {#if router.route.name !== 'chat'}
-        <a href="#/chat" class="phone-chat" aria-label={chat.unread ? `Chat, ${chat.unread} unread` : 'Chat'}>
+      {#if router.route.name !== 'chat' && router.route.name !== 'boards'}
+        <a href={chat.unread || !forum.unread ? '#/chat' : '#/boards'} class="phone-chat" aria-label={chatUnread ? `Chat, ${chatUnread} unread` : 'Chat'}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={bubble} /></svg>
-          {#if chat.unread}<span class="dot">{chat.unread}</span>{/if}
+          {#if chatUnread}<span class="dot">{chatUnread}</span>{/if}
         </a>
       {/if}
       <a href="#/settings" class="phone-settings" aria-label="Settings">
@@ -210,6 +220,8 @@
         {#key router.route.id}<GoalView id={router.route.id} />{/key}
       {:else if router.route.name === 'chat'}
         <Chat id={router.route.id} />
+      {:else if router.route.name === 'boards'}
+        <Boards board={router.route.board} topic={router.route.topic} />
       {:else if router.route.name === 'journal'}
         <Journal day={router.route.date} />
       {:else if router.route.name === 'notes'}

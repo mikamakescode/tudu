@@ -7,6 +7,8 @@
   import EmojiText from '../lib/EmojiText.svelte'
   import { textFor } from '../lib/myEmoji'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
+  import ChatSwitch from '../lib/ChatSwitch.svelte'
+  import { linkParts as parts } from '../lib/links'
   import type { ChatMessage, ChatRoom } from '../lib/types'
 
   let { id }: { id?: number } = $props()
@@ -192,20 +194,6 @@
     return d === t ? timeOf(utc) : d === yesterday ? 'Yesterday' : shortDate(d)
   }
 
-  /** Text with web links made clickable. */
-  function parts(body: string): { text: string; href?: string }[] {
-    const out: { text: string; href?: string }[] = []
-    const re = /https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]/g
-    let last = 0
-    for (const m of body.matchAll(re)) {
-      if (m.index! > last) out.push({ text: body.slice(last, m.index) })
-      out.push({ text: m[0], href: m[0] })
-      last = m.index! + m[0].length
-    }
-    if (last < body.length) out.push({ text: body.slice(last) })
-    return out
-  }
-
   /** Only emoji (up to three): shown big, like in a phone chat. */
   const bigEmoji = (body: string) => /^(\p{Extended_Pictographic}(\uFE0F|\u200D|\p{Emoji_Modifier}|\p{Extended_Pictographic})*\s*){1,3}$/u.test(body.trim().replace(/:[a-z0-9_]{1,29}:/g, '🙂'))
 
@@ -219,6 +207,7 @@
       <h1>Chat</h1>
       <p class="sub">Talk with everyone on this TUDU.</p>
     </header>
+    <ChatSwitch on="rooms" />
     <button class="primary new-room" onclick={newRoom}>+ New room</button>
     {#if !chat.loaded}
       <p class="sub">Loading…</p>

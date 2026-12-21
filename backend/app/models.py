@@ -981,6 +981,186 @@ class ChatMessageCreate(SQLModel):
 class ChatReadMark(SQLModel):
     last_read_id: int | None = Field(default=None, ge=0)
     muted: bool | None = None
+
+# ---------- Message boards (the forum part of Chat) ----------
+
+class ForumBoard(SQLModel, table=True):
+    """A message board: topics with replies, for everyone on the server."""
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(max_length=80)
+    icon: str = Field(default="", max_length=32)
+    description: str = Field(default="", max_length=300)
+    # The board every server starts with; it can't be deleted.
+    is_default: bool = False
+    created_by: int | None = Field(default=None, foreign_key="user.id")
+    created_at: datetime = Field(default_factory=utcnow)
+    # Time of the newest post (or of the board's making), for sorting.
+    last_at: datetime = Field(default_factory=utcnow)
+
+
+class ForumTopic(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    board_id: int = Field(foreign_key="forumboard.id", index=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    author: str = Field(default="", max_length=60)
+    title: str = Field(max_length=160)
+    pinned: bool = False
+    # No new replies (the board's maker and admins still can).
+    locked: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+    last_at: datetime = Field(default_factory=utcnow)
+
+
+class ForumPost(SQLModel, table=True):
+    """A post in a topic. The first one is what the topic starter wrote."""
+    id: int | None = Field(default=None, primary_key=True)
+    topic_id: int = Field(foreign_key="forumtopic.id", index=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    author: str = Field(default="", max_length=60)
+    body: str = Field(default="", max_length=10000)
+    # The post this one answers (shown as a quote).
+    reply_to: int | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    edited_at: datetime | None = None
+    deleted: bool = False
+
+
+class ForumRead(SQLModel, table=True):
+    """How far each person has read in each topic."""
+    id: int | None = Field(default=None, primary_key=True)
+    topic_id: int = Field(foreign_key="forumtopic.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    last_read_id: int = 0
+    # No notifications about replies here.
+    muted: bool = False
+
+
+class ForumQuote(SQLModel):
+    id: int
+    author: str
+    body: str
+    deleted: bool = False
+
+
+class ForumPostRead(SQLModel):
+    id: int
+    topic_id: int
+    user_id: int | None
+    author: str
+    body: str
+    reply_to: ForumQuote | None = None
+    created_at: datetime
+    edited_at: datetime | None
+    deleted: bool
+    mine: bool = False
+
+    @field_serializer("created_at", "edited_at")
+    def _utc(self, dt: datetime | None) -> str | None:
+        return _chat_utc(dt)
+
+
+class ForumLast(SQLModel):
+    """The newest post somewhere, for lists."""
+    topic_id: int
+    topic_title: str
+    post_id: int
+    author: str
+    mine: bool = False
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def _utc(self, dt: datetime | None) -> str | None:
+        return _chat_utc(dt)
+
+
+class ForumTopicRead(SQLModel):
+    id: int
+    board_id: int
+    user_id: int | None
+    author: str
+    title: str
+    pinned: bool
+    locked: bool
+    created_at: datetime
+    last_at: datetime
+    replies: int = 0
+    unread: int = 0
+    last_read_id: int = 0
+    last: ForumLast | None = None
+    # The start of the first post, for the topic list.
+    excerpt: str = ""
+    muted: bool = False
+    mine: bool = False
+    # You started it (or manage the board): you can rename it.
+    can_edit: bool = False
+    # You manage the board (or are an admin): pin, lock, delete, remove posts.
+    can_moderate: bool = False
+
+    @field_serializer("created_at", "last_at")
+    def _utc(self, dt: datetime | None) -> str | None:
+        return _chat_utc(dt)
+
+
+class ForumBoardRead(SQLModel):
+    id: int
+    name: str
+    icon: str
+    description: str
+    is_default: bool
+    created_by: int | None
+    created_at: datetime
+    last_at: datetime
+    topics: int = 0
+    posts: int = 0
+    # Topics with posts you haven't read.
+    unread_topics: int = 0
+    last: ForumLast | None = None
+    can_manage: bool = False
+
+    @field_serializer("created_at", "last_at")
+    def _utc(self, dt: datetime | None) -> str | None:
+        return _chat_utc(dt)
+
+
+class ForumBoardCreate(SQLModel):
+    name: str = Field(min_length=1, max_length=80)
+    icon: str = Field(default="", max_length=32)
+    description: str = Field(default="", max_length=300)
+
+
+class ForumBoardUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    icon: str | None = Field(default=None, max_length=32)
+    description: str | None = Field(default=None, max_length=300)
+
+
+class ForumTopicCreate(SQLModel):
+    title: str = Field(min_length=1, max_length=160)
+    body: str = Field(min_length=1, max_length=10000)
+
+
+class ForumTopicUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    pinned: bool | None = None
+    locked: bool | None = None
+    # Move it to another board (board managers only).
+    board_id: int | None = None
+
+
+class ForumPostCreate(SQLModel):
+    body: str = Field(min_length=1, max_length=10000)
+    reply_to: int | None = None
+
+
+class ForumPostUpdate(SQLModel):
+    body: str = Field(min_length=1, max_length=10000)
+
+
+class ForumReadMark(SQLModel):
+    last_read_id: int | None = Field(default=None, ge=0)
+    muted: bool | None = None
+
+
 # ---------- Journal ----------
 
 class JournalEntry(SQLModel, table=True):

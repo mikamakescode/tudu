@@ -15,6 +15,7 @@ from .event_push import notify_api, snooze_api
 from .mcp import mcp
 from .goal_routes import goals_api
 from .chat_routes import chat_api
+from .forum_routes import forum_api
 from .journal_routes import journal_api
 from .note_routes import notes_api
 from .plant_routes import plants_api
@@ -53,6 +54,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(plants_api)
     app.include_router(goals_api)
     app.include_router(chat_api)
+    app.include_router(forum_api)
     app.include_router(journal_api)
     app.include_router(notes_api)
     app.include_router(prepare_api)
