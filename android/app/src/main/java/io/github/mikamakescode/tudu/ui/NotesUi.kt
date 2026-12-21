@@ -1067,8 +1067,8 @@ private fun Reading(
     depth: Int = 0, small: Boolean = false,
 ) {
     val paper = LocalPaper.current
-    val size = if (small) 14.sp else 17.sp
-    val body = Type.body.copy(color = paper.text, fontSize = size, lineHeight = if (small) 20.sp else LINE_H)
+    val fontSz = if (small) 14.sp else 17.sp
+    val body = Type.body.copy(color = paper.text, fontSize = fontSz, lineHeight = if (small) 20.sp else LINE_H)
     Column {
         blocks(text, withProps = depth == 0).forEach { b ->
             val tap = Modifier.fillMaxWidth().clickable(enabled = canEdit) { onLine(b.line) }

@@ -135,10 +135,10 @@ fun linkMention(text: String, line: Int, title: String): String {
     val lines = text.split("\n").toMutableList()
     if (line !in lines.indices) return text
     val re = Regex("(^|[^\\p{L}\\p{N}\\[])(" + Regex.escape(title) + ")(?![\\p{L}\\p{N}\\]])", RegexOption.IGNORE_CASE)
-    lines[line] = re.replaceFirst(lines[line]) { m ->
-        val word = m.groupValues[2]
-        m.groupValues[1] + if (word == title) "[[$title]]" else "[[$title|$word]]"
-    }
+    val m = re.find(lines[line]) ?: return text
+    val word = m.groupValues[2]
+    val link = if (word == title) "[[$title]]" else "[[$title|$word]]"
+    lines[line] = lines[line].replaceRange(m.range, m.groupValues[1] + link)
     return lines.joinToString("\n")
 }
 
