@@ -18,6 +18,27 @@ TUDU has a small chat for the people who have an account on your server.
   app checks for new messages when it syncs in the background (about every 15 minutes) and
   shows a note per room. **Mute notifications** in a room's menu turns them off for that room.
 
+## Boards (the forum)
+
+Next to the chat rooms, Chat has **Boards**: message boards for longer talks that people come
+back to, like a small forum. Switch between **Chat rooms** and **Boards** at the top of Chat.
+
+- **Boards** are for everyone on the server. Every server has a **General** board (it can't be
+  deleted). Anyone can make a new board with a name, an emoji and a short description.
+- **Topics**: on a board, press **New topic**, give it a title and write the first post. The
+  board lists its topics with the newest activity first; pinned topics stay at the top.
+- **Replies**: a topic reads from the top, oldest post first. Write at the bottom (Ctrl+Enter
+  posts on a computer). **Reply** on a post quotes it, so it's clear what you answer; click the
+  quote to jump to that post. Your own posts can be edited or deleted.
+- **What's new**: topics with posts you haven't read are bold with a "new" count, boards show how
+  many topics have news, and a topic opens at the first post you haven't read.
+- **Looking after a board**: the person who made a board (and any admin) can rename it, delete
+  it, and pin, lock (no new replies), move or delete topics, and remove posts. Whoever started a
+  topic can rename it, and delete it while nobody else has answered.
+- **Notifications**: you hear about new replies in topics you started or wrote in (the same
+  notification switch as chat). **Mute replies** in a topic's menu stops that. A new topic
+  doesn't notify everyone. The Chat badge counts these replies too.
+
 When an account is deleted, its messages stay in the rooms with its name, so conversations still
 read right.
 
@@ -40,3 +61,23 @@ All under `/api/chat`, with the usual login or API key:
 | `GET /rooms/{id}/changes?since=<time>` | messages edited or deleted since then |
 | `POST /rooms/{id}/messages` | `{body}` |
 | `PATCH` / `DELETE /rooms/{id}/messages/{mid}` | edit or delete a message |
+
+### Boards API
+
+Under `/api/forum`:
+
+| | |
+|---|---|
+| `GET /boards` | all boards with topic and post counts, topics with news, newest post |
+| `POST /boards` | `{name, icon, description}` |
+| `PATCH /boards/{id}` / `DELETE /boards/{id}` | change or delete (maker or admin) |
+| `POST /boards/{id}/read` | mark every topic on the board read |
+| `GET /boards/{id}/topics` | pinned first, then newest activity; unread count per topic |
+| `POST /boards/{id}/topics` | `{title, body}` (body is the first post) |
+| `GET /topics/{id}` / `PATCH /topics/{id}` / `DELETE /topics/{id}` | `{title, pinned, locked, board_id}` |
+| `POST /topics/{id}/read` | `{last_read_id}` and/or `{muted}` |
+| `GET /topics/{id}/posts` | first 100 posts; `?after=<id>` for newer, `?before=<id>` for older |
+| `GET /topics/{id}/changes?since=<time>` | posts edited or deleted since then |
+| `POST /topics/{id}/posts` | `{body, reply_to}` (reply_to: a post in the topic to quote) |
+| `PATCH` / `DELETE /topics/{id}/posts/{post_id}` | edit your post; delete yours (moderators: any) |
+| `GET /news` | topics you started or wrote in with replies you haven't read |
