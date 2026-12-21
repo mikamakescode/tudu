@@ -72,6 +72,7 @@ claude mcp add --transport http tudu https://tudu.tdgs.org/mcp --header "Authori
 | `list_projects`, `create_project` | Projects |
 | `list_labels` | Labels |
 | `list_calendar_events`, `create_calendar_event` | Your connected Nextcloud calendar |
+| `read_notes`, `write_note` | Your notes (and those shared with you): search or read them, make a note, or add to one |
 
 ## 2b. Use the JSON API
 
