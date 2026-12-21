@@ -27,6 +27,7 @@
   import Goals from './views/Goals.svelte'
   import GoalView from './views/Goal.svelte'
   import Journal from './views/Journal.svelte'
+  import Notes from './views/Notes.svelte'
   import ProjectMark from './lib/ProjectMark.svelte'
   import { goals } from './lib/goals.svelte'
   import { chat } from './lib/chat.svelte'
@@ -100,6 +101,7 @@
     { key: 'plants', href: '#/plants', label: 'Plants' },
     { key: 'goals', href: '#/goals', label: 'Goals' },
     { key: 'journal', href: '#/journal', label: 'Journal' },
+    { key: 'notes', href: '#/notes', label: 'Notes' },
     { key: 'prepare', href: '#/prepare', label: 'SHTF' },
     { key: 'chat', href: '#/chat', label: 'Chat' },
   ] as const
@@ -210,6 +212,8 @@
         <Chat id={router.route.id} />
       {:else if router.route.name === 'journal'}
         <Journal day={router.route.date} />
+      {:else if router.route.name === 'notes'}
+        <Notes uid={router.route.uid} />
       {:else if router.route.name === 'settings'}
         <Settings />
       {:else if router.route.name === 'project'}
@@ -453,10 +457,10 @@
       background: none;
       color: var(--side-text);
     }
-    /* Nine pictures share the bar: they shrink a little on narrow phones. */
+    /* Ten pictures share the bar: they shrink a little on narrow phones. */
     .pic {
-      width: min(36px, 9vw);
-      height: min(39px, 9.75vw);
+      width: min(36px, 8.6vw);
+      height: min(39px, 9.3vw);
     }
     .side a.tab.active .pic {
       transform: translateY(-2px) scale(1.06);

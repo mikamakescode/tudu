@@ -10,8 +10,20 @@
   import { addDays, today, shortDate, daysBetween } from '../lib/dates'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import ProjectMark from '../lib/ProjectMark.svelte'
+  import { notes } from '../lib/notes.svelte'
+  import { snippet } from '../lib/markdown'
+  import { onMount } from 'svelte'
 
   let { id }: { id: number } = $props()
+
+  onMount(() => {
+    if (!notes.loaded) notes.refresh()
+  })
+  const projectNotes = $derived(notes.forProject(id))
+  function newNote() {
+    const n = notes.create({ project_id: id })
+    go(`/notes/${n.uid}`)
+  }
 
   const project = $derived(store.projectById(id))
   const tasks = $derived(store.top.filter((x) => x.project_id === id))
@@ -123,6 +135,25 @@
     {#if showDone}<TaskList tasks={done} showProject={false} />{/if}
   {/if}
 
+  <section class="pnotes" aria-label="Notes">
+    <div class="section-head">
+      <h2>Notes</h2>
+      <button class="ghost small" onclick={newNote}>+ Note</button>
+    </div>
+    {#if projectNotes.length}
+      <div class="pnote-list">
+        {#each projectNotes as n (n.uid)}
+          <a class="pnote" href="#/notes/{encodeURIComponent(n.uid)}">
+            <strong>{n.title || 'Untitled'}</strong>
+            <span>{snippet(n.body, 90) || 'Empty note'}</span>
+          </a>
+        {/each}
+      </div>
+    {:else}
+      <p class="sub">Plans, links and meeting notes for this project can live here.</p>
+    {/if}
+  </section>
+
   <footer class="settings">
     <label class="deadline">Deadline
       <input type="date" value={project.deadline ?? ''} onchange={(e) => store.updateProject(project.id, { deadline: e.currentTarget.value || null })} />
@@ -163,6 +194,29 @@
 {/if}
 
 <style>
+  .pnotes {
+    margin-top: 26px;
+  }
+  .pnote-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+  }
+  .pnote {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    text-decoration: none;
+  }
+  .pnote span {
+    color: var(--muted);
+    font-size: 13px;
+  }
   .back {
     color: var(--muted);
     text-decoration: none;

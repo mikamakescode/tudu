@@ -72,9 +72,12 @@ def test_two_people_writing_at_once_are_merged(client):
     a = client.patch(f"/api/notes/{n['id']}", json={"body": "Packing\n- tent\n- stove\n- matches", "base_version": 1})
     assert a.json()["version"] == 2
     b = client.patch(f"/api/notes/{n['id']}", headers=kim, json={"body": "Packing\n- big tent\n- stove", "base_version": 1})
-    assert b.json()["merge"] == "merged"
+    assert b.json()["merge"] == "merged" and b.json()["merged_with"] == "admin"
     assert b.json()["body"] == "Packing\n- big tent\n- stove\n- matches"
     assert b.json()["version"] == 3 and b.json()["updated_by"] == "kim"
+    # Catching up with one's own earlier save isn't reported as a merge.
+    c = client.patch(f"/api/notes/{n['id']}", headers=kim, json={"body": b.json()["body"] + "\n- rope", "base_version": 2})
+    assert c.json()["merge"] == "" and c.json()["body"].endswith("- matches\n- rope")
     # Kim can't refile the owner's note.
     assert client.patch(f"/api/notes/{n['id']}", headers=kim, json={"pinned": True}).json()["pinned"] is False
 

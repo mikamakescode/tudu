@@ -605,3 +605,46 @@ export interface JournalPage {
   created_at: string
   updated_at: string
 }
+
+export interface NoteShare {
+  user_id: number
+  username: string
+  can_edit: boolean
+}
+
+export interface Note {
+  id: number
+  uid: string
+  title: string
+  /** Markdown. */
+  body: string
+  icon: string
+  notebook: string
+  pinned: boolean
+  project_id: number | null
+  version: number
+  trashed: boolean
+  owner_id: number
+  owner: string
+  mine: boolean
+  can_edit: boolean
+  shares: NoteShare[]
+  updated_by: string
+  created_at: string
+  updated_at: string
+  /** On a save's answer: someone else's changes were merged in, or clashed. */
+  merge?: '' | 'merged' | 'conflict'
+  merged_with?: string
+}
+
+export interface NoteRevision {
+  version: number
+  title: string
+  body: string
+  by: string
+  at: string
+}
+
+export type NoteInput = Partial<Pick<Note, 'title' | 'body' | 'icon' | 'notebook' | 'pinned' | 'project_id' | 'uid'>> & {
+  base_version?: number
+}

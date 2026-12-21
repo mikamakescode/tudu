@@ -62,7 +62,7 @@ def _access(session: Session, note: Note, user: User) -> tuple[bool, bool]:
     return (share is not None, bool(share and share.can_edit))
 
 
-def _read(session: Session, note: Note, user: User, people: dict[int, str] | None = None, merge: str = "") -> NoteRead:
+def _read(session: Session, note: Note, user: User, people: dict[int, str] | None = None, merge: str = "", merged_with: str = "") -> NoteRead:
     people = people or _people(session)
     mine = note.user_id == user.id
     shares = _shares(session, note.id)
@@ -88,6 +88,7 @@ def _read(session: Session, note: Note, user: User, people: dict[int, str] | Non
         created_at=note.created_at,
         updated_at=note.updated_at,
         merge=merge,
+        merged_with=merged_with,
     )
 
 
@@ -226,12 +227,21 @@ def update_note(note_id: int, body: NoteUpdate, session: Session = Depends(get_s
     note = _get(session, user, note_id, edit=True)
     mine = note.user_id == user.id
     merge = ""
+    others: set[str] = set()
     title, text = note.title, note.body
     if body.title is not None or body.body is not None:
         new_title = body.title.strip() if body.title is not None else note.title
         new_body = body.body if body.body is not None else note.body
         base_v = body.base_version if body.base_version is not None else note.version
         if base_v < note.version:
+            # Who saved since this writer's starting point: a merge with only one's own
+            # earlier saves (a phone catching up) is nothing to mention.
+            people = _people(session)
+            others = {
+                people.get(r.user_id, "")
+                for r in session.exec(select(NoteRevision).where(NoteRevision.note_id == note.id, NoteRevision.version > base_v))
+                if r.user_id != user.id
+            }
             base = session.exec(
                 select(NoteRevision).where(NoteRevision.note_id == note.id, NoteRevision.version == base_v)
             ).first()
@@ -266,7 +276,9 @@ def update_note(note_id: int, body: NoteUpdate, session: Session = Depends(get_s
     _prune(session, note.id)
     session.commit()
     session.refresh(note)
-    return _read(session, note, user, merge=merge)
+    if not others:
+        merge = ""
+    return _read(session, note, user, merge=merge, merged_with=", ".join(sorted(n for n in others if n)))
 
 
 @notes_api.delete("/{note_id}", status_code=204)

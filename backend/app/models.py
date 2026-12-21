@@ -1110,6 +1110,8 @@ class NoteRead(SQLModel):
     # Set on the answer to a save when someone else's changes were merged in
     # ("merged"), or couldn't be and are kept in History instead ("conflict").
     merge: str = ""
+    # Who else wrote in the note meanwhile, when there was a merge.
+    merged_with: str = ""
 
     @field_serializer("created_at", "updated_at")
     def _utc(self, dt: datetime) -> str:
