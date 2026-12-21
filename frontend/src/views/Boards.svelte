@@ -10,7 +10,7 @@
   import ChatSwitch from '../lib/ChatSwitch.svelte'
   import { textFor } from '../lib/myEmoji'
   import { linkParts } from '../lib/links'
-  import type { ForumBoard, ForumPost, ForumTopic } from '../lib/types'
+  import type { ForumBoard, ForumNotify, ForumPost, ForumTopic } from '../lib/types'
 
   let { board: boardId, topic: topicId }: { board?: number; topic?: number } = $props()
 
@@ -52,6 +52,15 @@
   }
   const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
   const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase()
+
+  // ---------- Notifications ----------
+
+  const NOTIFY: { level: ForumNotify; label: string; hint: string }[] = [
+    { level: 'all', label: 'Everything', hint: 'Every new topic and every reply' },
+    { level: 'topics', label: 'New topics and my topics', hint: 'New topics, and replies where I wrote or follow' },
+    { level: 'mine', label: 'Only my topics', hint: 'Replies where I wrote or follow' },
+    { level: 'off', label: 'Nothing', hint: 'Only when someone writes @me' },
+  ]
 
   // ---------- Board form ----------
 
@@ -256,7 +265,7 @@
         <a href="#/boards" class="back" aria-label="All boards">‹</a>
         <span class="head-icon" aria-hidden="true"><Emoji icon={board.icon || '📋'} /></span>
         <div class="head-text">
-          <h2>{board.name}</h2>
+          <h2>{board.name}{#if board.notify === 'off'} <span class="flag" title="Notifications off">🔕</span>{:else if board.notify === 'all'} <span class="flag" title="Notified about everything">🔔</span>{/if}</h2>
           {#if board.description}<p class="desc">{board.description}</p>{/if}
           {#if !board.everyone}<p class="desc">🔒 Private · {board.members.map((p) => p.username).join(', ')}</p>{/if}
         </div>
@@ -265,6 +274,15 @@
           {#if menu === 'board'}
             <div class="menu" role="menu">
               <button role="menuitem" onclick={() => ((menu = null), forum.markBoardRead(board.id))}>✔️ Mark all as read</button>
+              <p class="menu-label">Notify me about</p>
+              {#each NOTIFY as n (n.level)}
+                <button role="menuitemradio" aria-checked={board.notify === n.level} class="pick" class:on={board.notify === n.level}
+                  onclick={() => ((menu = null), forum.setBoardNotify(board.id, n.level))}>
+                  <span class="tick" aria-hidden="true">{board.notify === n.level ? '✓' : ''}</span>
+                  <span>{n.label}<small>{n.hint}</small></span>
+                </button>
+              {/each}
+              <hr />
               {#if board.can_manage}
                 <button role="menuitem" onclick={() => editBoard(board)}>✏️ Name, description and who's invited</button>
                 {#if !board.is_default}
@@ -294,6 +312,7 @@
                     <span class="topic-title">
                       {#if tp.pinned}<span class="flag" title="Pinned">📌</span>{/if}
                       {#if tp.locked}<span class="flag" title="Locked">🔒</span>{/if}
+                      {#if tp.following}<span class="flag" title="Following">🔔</span>{:else if tp.muted}<span class="flag" title="Muted">🔇</span>{/if}
                       <EmojiText text={tp.title} />
                     </span>
                     {#if tp.excerpt}<span class="excerpt"><EmojiText text={tp.excerpt} /></span>{/if}
@@ -342,8 +361,13 @@
               <button class="ghost small" aria-haspopup="menu" aria-expanded={menu === 'topic'} onclick={() => ((menu = menu === 'topic' ? null : 'topic'), (confirm = null))} aria-label="Topic options">⋯</button>
               {#if menu === 'topic'}
                 <div class="menu" role="menu">
+                  {#if !topic.muted && !topic.mine}
+                    <button role="menuitem" onclick={() => ((menu = null), forum.setFollowing(topic.id, !topic.following))}>
+                      {topic.following ? '🔕 Stop following' : '🔔 Follow (tell me about every reply)'}
+                    </button>
+                  {/if}
                   <button role="menuitem" onclick={() => ((menu = null), forum.setMuted(topic.id, !topic.muted))}>
-                    {topic.muted ? '🔔 Notify me about replies' : '🔕 Mute replies'}
+                    {topic.muted ? '🔔 Unmute replies' : '🔇 Mute replies (only @mentions come through)'}
                   </button>
                   {#if topic.can_edit}
                     <button role="menuitem" onclick={() => ((menu = null), (renaming = topic.title))}>✏️ Rename topic</button>
@@ -438,7 +462,7 @@
             {/if}
             <div class="compose-row">
               <button type="button" class="ghost emoji-btn" onclick={() => (pickingEmoji = true)} aria-label="Add an emoji" title="Emoji">☺</button>
-              <textarea bind:this={input} bind:value={text} onkeydown={onKey} rows="2" maxlength="10000" placeholder="Write a reply" aria-label="Reply"></textarea>
+              <textarea bind:this={input} bind:value={text} onkeydown={onKey} rows="2" maxlength="10000" placeholder="Write a reply (@name tells someone)" aria-label="Reply"></textarea>
               <button class="primary send" disabled={!text.trim() || sending} title="Ctrl+Enter">Reply</button>
             </div>
           </form>
@@ -499,7 +523,7 @@
       <h2>{board ? `New topic in ${board.name}` : 'New topic'}</h2>
       <!-- svelte-ignore a11y_autofocus -->
       <input bind:value={topicForm.title} placeholder="Title" maxlength="160" required autofocus aria-label="Title" class="big" />
-      <textarea bind:value={topicForm.body} rows="8" maxlength="10000" placeholder="Write the first post" aria-label="First post" required></textarea>
+      <textarea bind:value={topicForm.body} rows="8" maxlength="10000" placeholder="Write the first post (@name tells someone)" aria-label="First post" required></textarea>
       <div class="row end">
         <button type="button" class="ghost" onclick={() => (topicForm = null)}>Cancel</button>
         <button class="primary" disabled={!topicForm.title.trim() || !topicForm.body.trim() || saving}>Post topic</button>
@@ -702,6 +726,38 @@
   }
   .menu .danger {
     color: var(--danger);
+  }
+  .menu-label {
+    margin: 6px 12px 2px;
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .menu .pick {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .menu .pick .tick {
+    width: 1em;
+    flex: none;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .menu .pick small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .menu .pick.on {
+    font-weight: 600;
+  }
+  .menu hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 4px 0;
   }
 
   .topics {

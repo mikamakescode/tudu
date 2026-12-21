@@ -36,6 +36,8 @@ data class ChatRoom(
     val last_read_id: Long = 0,
     val last_message: ChatMessage? = null,
     val muted: Boolean = false,
+    /** Some unread messages @mention you (these come through when muted). */
+    val mentioned: Boolean = false,
     val can_manage: Boolean = false,
 ) {
     val shownIcon: String get() = icon.ifEmpty { if (everyone) "💬" else "👥" }
@@ -60,7 +62,7 @@ object Chat {
     /** The last messages seen in each room, so a room opens at once (and offline). */
     val cache = mutableMapOf<Long, List<ChatMessage>>()
 
-    val unread: Int get() = _rooms.value.sumOf { if (it.muted) 0 else it.unread }
+    val unread: Int get() = _rooms.value.sumOf { if (it.muted && !it.mentioned) 0 else it.unread }
 
     fun set(list: List<ChatRoom>) {
         _rooms.value = list
@@ -86,12 +88,12 @@ object Chat {
 
     private fun sp(context: Context) = context.getSharedPreferences("tudu-chat", Context.MODE_PRIVATE)
 
-    /** Rooms with messages newer than the last notification about them (muted rooms left out). */
+    /** Rooms with messages newer than the last notification about them (muted rooms only for an @mention). */
     fun news(context: Context, rooms: List<ChatRoom>): List<ChatRoom> {
         val sp = sp(context)
         return rooms.filter { r ->
             val last = r.last_message
-            !r.muted && r.unread > 0 && last != null && !last.mine && last.id > sp.getLong("n${r.id}", 0)
+            (!r.muted || r.mentioned) && r.unread > 0 && last != null && !last.mine && last.id > sp.getLong("n${r.id}", 0)
         }
     }
 

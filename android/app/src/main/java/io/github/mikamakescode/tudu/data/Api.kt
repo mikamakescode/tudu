@@ -205,11 +205,14 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun deleteTopic(id: Long) {
         call("DELETE", "/forum/topics/$id")
     }
-    suspend fun topicRead(id: Long, lastReadId: Long? = null, muted: Boolean? = null): ForumTopic =
+    suspend fun topicRead(id: Long, lastReadId: Long? = null, muted: Boolean? = null, following: Boolean? = null): ForumTopic =
         json.decodeFromString(call("POST", "/forum/topics/$id/read", buildJsonObject {
             lastReadId?.let { put("last_read_id", it) }
             muted?.let { put("muted", it) }
+            following?.let { put("following", it) }
         }))
+    suspend fun setBoardNotify(id: Long, level: String): ForumBoard =
+        json.decodeFromString(call("PUT", "/forum/boards/$id/notify", buildJsonObject { put("level", level) }))
     suspend fun forumPosts(id: Long, after: Long? = null): List<ForumPost> =
         json.decodeFromString(call("GET", "/forum/topics/$id/posts" + if (after != null) "?after=$after" else ""))
     suspend fun forumChanges(id: Long, since: String): List<ForumPost> =

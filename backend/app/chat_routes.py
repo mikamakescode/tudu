@@ -7,6 +7,7 @@ room list tells each person how many messages they haven't read yet.
 """
 
 import logging
+import re
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, func, update
@@ -47,6 +48,16 @@ def ensure_default_room(session: Session) -> None:
 
 def _people(session: Session) -> dict[int, str]:
     return {u.id: u.username for u in session.exec(select(User).order_by(col(User.username)))}
+
+
+def mentioned(people: dict[int, str], text: str) -> set[int]:
+    """The accounts @mentioned in a text (names are matched whole, any case)."""
+    low = text.lower()
+    out = set()
+    for uid, name in people.items():
+        if name and re.search(r"(?<![\w@])@" + re.escape(name.lower()) + r"(?![\w])", low):
+            out.add(uid)
+    return out
 
 
 def _member_ids(session: Session, room: ChatRoom, people: dict[int, str] | None = None) -> list[int]:
@@ -103,9 +114,22 @@ def _room(session: Session, room: ChatRoom, user: User, people: dict[int, str]) 
     ).first()
     members = [ChatPerson(id=i, username=people[i]) for i in _member_ids(session, room, people) if i in people]
     members.sort(key=lambda p: p.username)
+    # Unread messages that @mention you (these notify even in a muted room).
+    mention = False
+    if unread:
+        fresh = session.exec(
+            select(ChatMessage.body).where(
+                ChatMessage.room_id == room.id, ChatMessage.id > read.last_read_id,
+                (ChatMessage.user_id == None) | (ChatMessage.user_id != user.id),  # noqa: E711
+                ChatMessage.deleted == False,  # noqa: E712
+            ).order_by(col(ChatMessage.id).desc()).limit(200)
+        ).all()
+        mine = {user.id: user.username}
+        mention = any(mentioned(mine, b) for b in fresh)
     return ChatRoomRead(
         **room.model_dump(), members=members, unread=int(unread or 0), last_read_id=read.last_read_id,
-        last_message=_msg(last, user) if last else None, muted=read.muted, can_manage=_can_manage(room, user),
+        last_message=_msg(last, user) if last else None, muted=read.muted, mentioned=mention,
+        can_manage=_can_manage(room, user),
     )
 
 
@@ -264,10 +288,13 @@ def _notify(room_id: int, message_id: int) -> None:
             ))
             title = m.author if room.is_default else f"{m.author} in {room.name}"
             body = m.body if len(m.body) <= 180 else m.body[:177] + "…"
-            for uid in _member_ids(session, room):
-                if uid == m.user_id or uid in muted:
+            people = _people(session)
+            called = mentioned(people, m.body)
+            for uid in _member_ids(session, room, people):
+                if uid == m.user_id or (uid in muted and uid not in called):
                     continue
-                push.send_to(session, uid, {"title": title, "body": body, "tag": f"chat-{room.id}", "url": f"#/chat/{room.id}"})
+                t = f"{m.author} mentioned you" + ("" if room.is_default else f" in {room.name}") if uid in called else title
+                push.send_to(session, uid, {"title": t, "body": body, "tag": f"chat-{room.id}", "url": f"#/chat/{room.id}"})
     except Exception as e:  # never let a notification break sending
         log.warning("Chat notification failed: %s", e)
 

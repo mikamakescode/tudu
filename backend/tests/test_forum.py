@@ -98,9 +98,14 @@ def test_notifies_people_in_the_topic_and_deleted_account(client, monkeypatch):
     _login(client, "carl")
     general = client.get("/api/forum/boards").json()[0]
     t = client.post(f"/api/forum/boards/{general['id']}/topics", json={"title": "Car pool", "body": "Anyone driving?"}, headers=bob).json()
-    assert sent == []  # a new topic doesn't ping everyone
+    # A new topic reaches everyone who can see the board (not the person who wrote it).
+    people = {p["username"]: p["id"] for p in client.get("/api/chat/people").json()}
+    assert sorted(uid for uid, _ in sent) == sorted([people["admin"], people["carl"]])
+    assert sent[0][1]["title"] == "New topic on General: “Car pool”" and sent[0][1]["body"] == "bob: Anyone driving?"
+    sent.clear()
+    # A reply reaches the people in the topic, not everyone.
     client.post(f"/api/forum/topics/{t['id']}/posts", json={"body": "Me, at 10"})
-    assert len(sent) == 1 and sent[0][1]["title"] == "admin in “Car pool”"
+    assert len(sent) == 1 and sent[0][0] == people["bob"] and sent[0][1]["title"] == "admin in “Car pool”"
     assert sent[0][1]["url"] == f"#/boards/{general['id']}/{t['id']}"
     client.post(f"/api/forum/topics/{t['id']}/read", json={"muted": True}, headers=bob)
     client.post(f"/api/forum/topics/{t['id']}/posts", json={"body": "Or 11"})
@@ -146,3 +151,63 @@ def test_private_board(client):
     # Made private without a list: just the maker.
     b = client.patch(f"/api/forum/boards/{b['id']}", json={"everyone": False}, headers=bob).json()
     assert [p["username"] for p in b["members"]] == ["bob"]
+
+
+def test_notification_settings_follow_and_mentions(client, monkeypatch):
+    from app import push
+
+    sent = []
+    monkeypatch.setattr(push, "send_to", lambda session, uid, payload: sent.append((uid, payload)))
+    bob = _login(client, "bob")
+    carl = _login(client, "carl")
+    dina = _login(client, "dina")
+    people = {p["username"]: p["id"] for p in client.get("/api/chat/people").json()}
+    general = client.get("/api/forum/boards").json()[0]
+    gid = general["id"]
+    assert general["notify"] == "topics"
+
+    # Carl only wants his own topics, Dina hears nothing, admin hears everything.
+    assert client.put(f"/api/forum/boards/{gid}/notify", json={"level": "mine"}, headers=carl).json()["notify"] == "mine"
+    client.put(f"/api/forum/boards/{gid}/notify", json={"level": "off"}, headers=dina)
+    client.put(f"/api/forum/boards/{gid}/notify", json={"level": "all"})
+    assert client.put(f"/api/forum/boards/{gid}/notify", json={"level": "loud"}).status_code == 422
+
+    t = client.post(f"/api/forum/boards/{gid}/topics", json={"title": "Garden", "body": "Who waters?"}, headers=bob).json()
+    assert [uid for uid, _ in sent] == [people["admin"]]
+    # News: admin sees a new topic, Carl and Dina don't.
+    assert [(x["id"], x["reason"]) for x in client.get("/api/forum/news").json()] == [(t["id"], "new_topic")]
+    assert client.get("/api/forum/news", headers=carl).json() == []
+    assert client.get("/api/forum/news", headers=dina).json() == []
+
+    # Carl follows the topic without writing; a reply from Bob now reaches admin (all) and Carl (following).
+    f = client.post(f"/api/forum/topics/{t['id']}/read", json={"following": True}, headers=carl).json()
+    assert f["following"] and not f["muted"]
+    sent.clear()
+    client.post(f"/api/forum/topics/{t['id']}/posts", json={"body": "I can on Mondays"}, headers=bob)
+    assert sorted(uid for uid, _ in sent) == sorted([people["admin"], people["carl"]])
+    assert [x["reason"] for x in client.get("/api/forum/news", headers=carl).json()] == ["reply"]
+
+    # An @mention reaches Dina although her board is off, and shows as a mention in her news.
+    sent.clear()
+    client.post(f"/api/forum/topics/{t['id']}/posts", json={"body": "@Dina could you do Fridays? (mail me@dina.dk)"}, headers=bob)
+    dinas = [p for uid, p in sent if uid == people["dina"]]
+    assert len(dinas) == 1 and dinas[0]["title"] == "bob mentioned you in “Garden”"
+    assert [x["reason"] for x in client.get("/api/forum/news", headers=dina).json()] == ["mention"]
+    # Read it and it's gone.
+    last = client.get(f"/api/forum/topics/{t['id']}/posts", headers=dina).json()[-1]["id"]
+    client.post(f"/api/forum/topics/{t['id']}/read", json={"last_read_id": last}, headers=dina)
+    assert client.get("/api/forum/news", headers=dina).json() == []
+
+    # Editing a post to add a mention tells only the newly mentioned person.
+    mine = client.post(f"/api/forum/topics/{t['id']}/posts", json={"body": "Thanks all"}, headers=bob).json()
+    sent.clear()
+    client.patch(f"/api/forum/topics/{t['id']}/posts/{mine['id']}", json={"body": "Thanks all, esp. @carl"}, headers=bob)
+    assert [uid for uid, _ in sent] == [people["carl"]]
+    sent.clear()
+    client.patch(f"/api/forum/topics/{t['id']}/posts/{mine['id']}", json={"body": "Thanks all, esp. @carl!"}, headers=bob)
+    assert sent == []
+
+    # Muting a topic stops following it; back to the default removes the setting.
+    m = client.post(f"/api/forum/topics/{t['id']}/read", json={"muted": True}, headers=carl).json()
+    assert m["muted"] and not m["following"]
+    assert client.put(f"/api/forum/boards/{gid}/notify", json={"level": "topics"}, headers=carl).json()["notify"] == "topics"

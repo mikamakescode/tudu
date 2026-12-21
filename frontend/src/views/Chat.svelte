@@ -215,7 +215,7 @@
       <ul>
         {#each chat.rooms as r (r.id)}
           <li>
-            <a href="#/chat/{r.id}" class="room" class:active={r.id === id} class:unread={r.unread > 0 && !r.muted}>
+            <a href="#/chat/{r.id}" class="room" class:active={r.id === id} class:unread={r.unread > 0 && (!r.muted || r.mentioned)}>
               <span class="room-icon" aria-hidden="true"><Emoji icon={r.icon || (r.everyone ? '💬' : '👥')} /></span>
               <span class="room-body">
                 <span class="room-top">
@@ -224,7 +224,8 @@
                 </span>
                 <span class="room-last">{preview(r)}</span>
               </span>
-              {#if r.muted}<span class="muted-mark" title="Muted" aria-label="Muted">🔕</span>
+              {#if r.mentioned && r.unread}<span class="count" title="Someone mentioned you" aria-label="You were mentioned">@</span>{/if}
+              {#if r.muted}<span class="muted-mark" title="Muted (only @mentions come through)" aria-label="Muted">🔕</span>
               {:else if r.unread}<span class="count" aria-label="{r.unread} unread">{r.unread}</span>{/if}
             </a>
           </li>
@@ -251,7 +252,7 @@
           {#if menu}
             <div class="menu" role="menu">
               <button role="menuitem" onclick={() => ((menu = false), chat.setMuted(room.id, !room.muted))}>
-                {room.muted ? '🔔 Turn notifications on' : '🔕 Mute notifications'}
+                {room.muted ? '🔔 Turn notifications on' : '🔕 Mute (only @mentions come through)'}
               </button>
               {#if room.can_manage}
                 <button role="menuitem" onclick={() => editRoom(room)}>✏️ Name and who's invited</button>

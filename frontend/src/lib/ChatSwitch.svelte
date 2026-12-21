@@ -11,7 +11,7 @@
     Chat rooms{#if chat.unread}<span class="n" aria-label="{chat.unread} unread">{chat.unread}</span>{/if}
   </a>
   <a href="#/boards" aria-current={on === 'boards' ? 'page' : undefined}>
-    Boards{#if forum.unread}<span class="n" aria-label="{forum.unread} new replies">{forum.unread}</span>{/if}
+    Boards{#if forum.unread}<span class="n" aria-label="{forum.unread} with news">{forum.unread}</span>{/if}
   </a>
 </nav>
 
