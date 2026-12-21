@@ -144,7 +144,7 @@ fun BoardList(onRooms: () -> Unit, onOpen: (Long) -> Unit, onClose: () -> Unit) 
         }
         item("head") {
             Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Highlighted("Chat")
+                Highlighted("Forum")
                 Text("Message boards: topics with replies, for longer talks.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
             }
         }
@@ -170,7 +170,7 @@ private fun BoardRow(b: ForumBoard, onClick: () -> Unit) {
         EmojiIcon(b.shownIcon, 28.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(b.name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text((if (b.everyone) "" else "🔒 ") + b.name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (b.description.isNotBlank()) {
                 Text(b.description, style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -235,6 +235,9 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                 board?.description?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = Type.small.copy(fontSize = 13.sp), color = paper.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
+                board?.takeIf { !it.everyone }?.let { b ->
+                    Text("🔒 Private · " + b.members.joinToString(", ") { it.username }, style = Type.small.copy(fontSize = 13.sp), color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (board != null) Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Board options", tint = paper.text) }
@@ -250,7 +253,7 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                         }
                     })
                     if (board.can_manage) {
-                        DropdownMenuItem(text = { Text("✏️ Name and description") }, onClick = { menu = false; editing = true })
+                        DropdownMenuItem(text = { Text("✏️ Name, description and who's invited") }, onClick = { menu = false; editing = true })
                         if (!board.is_default) DropdownMenuItem(text = { Text("🗑️ Delete board", color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
                     }
                 }
@@ -678,9 +681,13 @@ private fun BoardDialog(board: ForumBoard?, onDismiss: () -> Unit, onSaved: (For
     var name by remember { mutableStateOf(board?.name ?: "") }
     var icon by remember { mutableStateOf(board?.icon ?: "") }
     var description by remember { mutableStateOf(board?.description ?: "") }
+    var everyone by remember { mutableStateOf(board?.everyone ?: true) }
+    var members by remember { mutableStateOf(board?.members?.map { it.id }?.toSet() ?: emptySet()) }
+    var people by remember { mutableStateOf<List<io.github.mikamakescode.tudu.data.ChatPerson>>(emptyList()) }
     var picking by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { runCatching { people = Tudu.api.chatPeople() } }
 
     if (picking) EmojiPicker(icon, "Board icon", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
     AlertDialog(
@@ -703,10 +710,31 @@ private fun BoardDialog(board: ForumBoard?, onDismiss: () -> Unit, onSaved: (For
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
-                Text(
-                    "Everyone on this TUDU can read and write here. You (and admins) can pin, lock and remove topics.",
-                    style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 10.dp),
-                )
+                if (board?.is_default != true) {
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PaperButton("Everyone", selected = everyone) { everyone = true }
+                        PaperButton("🔒 Private", selected = !everyone) { everyone = false }
+                    }
+                }
+                if (everyone) {
+                    Text(
+                        "Everyone on this TUDU can read and write here. You (and admins) can pin, lock and remove topics.",
+                        style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 10.dp),
+                    )
+                } else {
+                    Column(Modifier.padding(top = 6.dp)) {
+                        people.forEach { p ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { members = if (p.id in members) members - p.id else members + p.id },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                androidx.compose.material3.Checkbox(p.id in members, { on -> members = if (on) members + p.id else members - p.id })
+                                Text(p.username, style = Type.body, color = paper.text)
+                            }
+                        }
+                        Text("Invite only: just these people can see this board. You're always in your own boards.", style = Type.small, color = paper.muted)
+                    }
+                }
                 error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
             }
         },
@@ -715,8 +743,8 @@ private fun BoardDialog(board: ForumBoard?, onDismiss: () -> Unit, onSaved: (For
                 busy = true
                 scope.launch {
                     try {
-                        val saved = if (board == null) Tudu.api.createBoard(name.trim(), icon, description.trim())
-                        else Tudu.api.updateBoard(board.id, name.trim(), icon, description.trim())
+                        val saved = if (board == null) Tudu.api.createBoard(name.trim(), icon, description.trim(), everyone, members.toList())
+                        else Tudu.api.updateBoard(board.id, name.trim(), icon, description.trim(), everyone, members.toList())
                         Forum.putBoard(saved)
                         onSaved(saved)
                     } catch (e: Exception) {

@@ -95,7 +95,7 @@ fun ChatButton() {
     val news by Forum.news.collectAsState()
     // Unread chat messages, and topics you take part in with new replies.
     val unread = rooms.sumOf { if (it.muted) 0 else it.unread } + news.size
-    IconButton(onClick = open, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Chat, $unread unread" else "Chat" }) {
+    IconButton(onClick = open, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Forum, $unread unread" else "Forum" }) {
         BadgedBox(badge = { if (unread > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$unread") } }) {
             Icon(Icons.Outlined.ChatBubbleOutline, null, tint = paper.text)
         }
@@ -154,8 +154,8 @@ private fun ChatList(onOpen: (Long) -> Unit, onClose: () -> Unit, onBoards: () -
         }
         item("head") {
             Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Highlighted("Chat")
-                Text("Talk with everyone on this TUDU.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
+                Highlighted("Forum")
+                Text("Chat rooms: quick talk, with everyone or just the people you invite.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
             }
         }
         item("sides") { ChatSides(boards = false) { if (it) onBoards() } }
@@ -182,7 +182,7 @@ private fun RoomRow(r: ChatRoom, onClick: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(r.name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text((if (r.everyone) "" else "🔒 ") + r.name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 r.last_message?.let { Text(ChatTime.stamp(it.created_at), style = Type.small.copy(fontSize = 12.sp), color = paper.muted) }
             }
             Text(
@@ -322,7 +322,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                 Text(room?.name ?: "Chat", style = Type.heading.copy(fontSize = 20.sp, lineHeight = 24.sp), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 room?.let { r ->
                     Text(
-                        if (r.everyone) "Everyone · ${r.members.size} people" else r.members.joinToString(", ") { it.username },
+                        if (r.everyone) "Everyone · ${r.members.size} people" else "🔒 Private · " + r.members.joinToString(", ") { it.username },
                         style = Type.small.copy(fontSize = 13.sp), color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -334,7 +334,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                         text = { Text(if (room.muted) "🔔 Turn notifications on" else "🔕 Mute notifications") },
                         onClick = { menu = false; scope.launch { runCatching { Chat.put(Tudu.api.chatRead(roomId, muted = !room.muted)) } } },
                     )
-                    if (room.can_manage) DropdownMenuItem(text = { Text("✏️ Name and people") }, onClick = { menu = false; editRoom = true })
+                    if (room.can_manage) DropdownMenuItem(text = { Text("✏️ Name and who's invited") }, onClick = { menu = false; editRoom = true })
                     if (!room.everyone) DropdownMenuItem(text = { Text("🚪 Leave room") }, onClick = {
                         menu = false
                         scope.launch {
@@ -536,7 +536,7 @@ private fun RoomDialog(room: ChatRoom?, onDismiss: () -> Unit, onSaved: (ChatRoo
                 }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PaperButton("Everyone", selected = everyone) { everyone = true }
-                    PaperButton("People I pick", selected = !everyone) { everyone = false }
+                    PaperButton("🔒 Private", selected = !everyone) { everyone = false }
                 }
                 if (everyone) {
                     Text("Everyone with an account here, also people added later.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 10.dp))
@@ -551,7 +551,7 @@ private fun RoomDialog(room: ChatRoom?, onDismiss: () -> Unit, onSaved: (ChatRoo
                                 Text(p.username, style = Type.body, color = paper.text)
                             }
                         }
-                        Text("You're always in your own rooms.", style = Type.small, color = paper.muted)
+                        Text("Invite only: just these people can see this room. You're always in your own rooms.", style = Type.small, color = paper.muted)
                     }
                 }
                 error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }

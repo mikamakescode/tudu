@@ -22,7 +22,7 @@ object ChatNotice {
 
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Chat", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            NotificationChannel(CHANNEL, "Forum", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "New messages in your chat rooms, and replies on the boards"
             },
         )

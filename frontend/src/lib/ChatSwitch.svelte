@@ -6,7 +6,7 @@
 </script>
 
 <!-- Chat has two sides: quick chat rooms, and message boards with topics and replies. -->
-<nav class="switch" aria-label="Chat or boards">
+<nav class="switch" aria-label="Chat rooms or boards">
   <a href="#/chat" aria-current={on === 'rooms' ? 'page' : undefined}>
     Chat rooms{#if chat.unread}<span class="n" aria-label="{chat.unread} unread">{chat.unread}</span>{/if}
   </a>
