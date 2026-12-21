@@ -95,6 +95,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_TAB = "tab"
         /** Open this chat room, from a chat notification. */
         const val EXTRA_CHAT_ROOM = "chat_room"
+        /** Open this board topic (and its board), from a board notification. */
+        const val EXTRA_TOPIC = "forum_topic"
+        const val EXTRA_BOARD = "forum_board"
         val requestedTab = kotlinx.coroutines.flow.MutableStateFlow<Tab?>(null)
     }
 
@@ -125,6 +128,9 @@ class MainActivity : ComponentActivity() {
         val id = intent.getLongExtra(Reminders.EXTRA_TASK, 0)
         if (id != 0L) openTask.longValue = id
         intent.getLongExtra(EXTRA_CHAT_ROOM, 0L).takeIf { it != 0L }?.let { io.github.mikamakescode.tudu.data.Chat.requested.value = it }
+        intent.getLongExtra(EXTRA_TOPIC, 0L).takeIf { it != 0L }?.let {
+            io.github.mikamakescode.tudu.data.Forum.requested.value = intent.getLongExtra(EXTRA_BOARD, 0L) to it
+        }
         intent.getStringExtra(EXTRA_TAB)?.let { name -> Tab.entries.find { it.name == name } }?.let { requestedTab.value = it }
         // Text shared from another app: each line becomes a task in the Inbox.
         if (intent.action == Intent.ACTION_SEND && Tudu.loggedIn) {
@@ -210,6 +216,11 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     LaunchedEffect(askedChat) {
         askedChat?.let { chatOpen = true; chatRoom = it.takeIf { id -> id > 0 }; io.github.mikamakescode.tudu.data.Chat.requested.value = null }
     }
+    // A board topic to open: the chat screen opens it (and clears the request).
+    val askedTopic by io.github.mikamakescode.tudu.data.Forum.requested.collectAsState()
+    LaunchedEffect(askedTopic) {
+        if (askedTopic != null) chatOpen = true
+    }
     // Keep the unread count fresh while the app is open.
     LaunchedEffect(Unit) {
         while (true) {
@@ -217,6 +228,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                 val chat = io.github.mikamakescode.tudu.data.Chat
                 // Seen here already: no note about these later.
                 if (chat.refresh(Tudu.api) == null) chat.news(context, chat.rooms.value).forEach { chat.markNotified(context, it) }
+                val forum = io.github.mikamakescode.tudu.data.Forum
+                if (forum.refresh(Tudu.api) == null) forum.fresh(context, forum.news.value).forEach { forum.markNotified(context, it) }
             }
             kotlinx.coroutines.delay(30_000)
         }
