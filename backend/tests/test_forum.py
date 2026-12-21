@@ -111,3 +111,38 @@ def test_notifies_people_in_the_topic_and_deleted_account(client, monkeypatch):
     posts = client.get(f"/api/forum/topics/{t['id']}/posts").json()
     assert posts[0]["author"] == "bob" and posts[0]["user_id"] is None
     assert client.get(f"/api/forum/topics/{t['id']}").json()["can_moderate"]
+
+
+def test_private_board(client):
+    bob = _login(client, "bob")
+    carl = _login(client, "carl")
+    people = {p["username"]: p["id"] for p in client.get("/api/chat/people").json()}
+    b = client.post("/api/forum/boards", json={"name": "Gift secrets", "everyone": False, "member_ids": [people["carl"]]}, headers=bob).json()
+    assert not b["everyone"] and {p["username"] for p in b["members"]} == {"bob", "carl"}
+    # Admin isn't invited: can't see it, its topics or posts.
+    assert [x["name"] for x in client.get("/api/forum/boards").json()] == ["General"]
+    assert client.get(f"/api/forum/boards/{b['id']}/topics").status_code == 404
+    t = client.post(f"/api/forum/boards/{b['id']}/topics", json={"title": "For mum", "body": "A scarf?"}, headers=carl).json()
+    assert client.get(f"/api/forum/topics/{t['id']}/posts").status_code == 404
+    assert client.post(f"/api/forum/topics/{t['id']}/posts", json={"body": "hi"}).status_code == 404
+    assert "Gift secrets" in [x["name"] for x in client.get("/api/forum/boards", headers=carl).json()]
+
+    # Invite admin, then take Carl out: his topic is gone from his news and his view.
+    client.post(f"/api/forum/topics/{t['id']}/posts", json={"body": "Yes!"}, headers=bob)
+    assert len(client.get("/api/forum/news", headers=carl).json()) == 1
+    b = client.patch(f"/api/forum/boards/{b['id']}", json={"member_ids": [people["admin"]]}, headers=bob).json()
+    assert {p["username"] for p in b["members"]} == {"admin", "bob"}
+    assert client.get("/api/forum/news", headers=carl).json() == []
+    assert client.get(f"/api/forum/topics/{t['id']}", headers=carl).status_code == 404
+    assert client.get(f"/api/forum/topics/{t['id']}").status_code == 200
+    # Can't move a topic to a board you can't see.
+    assert client.patch(f"/api/forum/topics/{t['id']}", json={"board_id": 999}, headers=bob).status_code == 404
+
+    # Open it to everyone; General can't be made private.
+    assert client.patch(f"/api/forum/boards/{b['id']}", json={"everyone": True}, headers=bob).json()["members"] == []
+    assert client.get(f"/api/forum/topics/{t['id']}", headers=carl).status_code == 200
+    general = client.get("/api/forum/boards").json()[0]
+    assert client.patch(f"/api/forum/boards/{general['id']}", json={"everyone": False}).status_code == 409
+    # Made private without a list: just the maker.
+    b = client.patch(f"/api/forum/boards/{b['id']}", json={"everyone": False}, headers=bob).json()
+    assert [p["username"] for p in b["members"]] == ["bob"]

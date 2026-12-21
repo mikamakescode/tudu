@@ -173,16 +173,18 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun forumBoards(): List<ForumBoard> = json.decodeFromString(call("GET", "/forum/boards"))
     suspend fun forumNews(): List<ForumTopic> = json.decodeFromString(call("GET", "/forum/news"))
 
-    private fun boardBody(name: String, icon: String, description: String) = buildJsonObject {
+    private fun boardBody(name: String, icon: String, description: String, everyone: Boolean, members: List<Long>) = buildJsonObject {
         put("name", name)
         put("icon", icon)
         put("description", description)
+        put("everyone", everyone)
+        if (!everyone) put("member_ids", kotlinx.serialization.json.JsonArray(members.map { kotlinx.serialization.json.JsonPrimitive(it) }))
     }
 
-    suspend fun createBoard(name: String, icon: String, description: String): ForumBoard =
-        json.decodeFromString(call("POST", "/forum/boards", boardBody(name, icon, description)))
-    suspend fun updateBoard(id: Long, name: String, icon: String, description: String): ForumBoard =
-        json.decodeFromString(call("PATCH", "/forum/boards/$id", boardBody(name, icon, description)))
+    suspend fun createBoard(name: String, icon: String, description: String, everyone: Boolean = true, members: List<Long> = emptyList()): ForumBoard =
+        json.decodeFromString(call("POST", "/forum/boards", boardBody(name, icon, description, everyone, members)))
+    suspend fun updateBoard(id: Long, name: String, icon: String, description: String, everyone: Boolean = true, members: List<Long> = emptyList()): ForumBoard =
+        json.decodeFromString(call("PATCH", "/forum/boards/$id", boardBody(name, icon, description, everyone, members)))
     suspend fun deleteBoard(id: Long) {
         call("DELETE", "/forum/boards/$id")
     }

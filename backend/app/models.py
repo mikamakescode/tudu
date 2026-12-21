@@ -990,12 +990,21 @@ class ForumBoard(SQLModel, table=True):
     name: str = Field(max_length=80)
     icon: str = Field(default="", max_length=32)
     description: str = Field(default="", max_length=300)
+    # For everyone on the server, or private: only the people invited (see ForumBoardMember).
+    everyone: bool = True
     # The board every server starts with; it can't be deleted.
     is_default: bool = False
     created_by: int | None = Field(default=None, foreign_key="user.id")
     created_at: datetime = Field(default_factory=utcnow)
     # Time of the newest post (or of the board's making), for sorting.
     last_at: datetime = Field(default_factory=utcnow)
+
+
+class ForumBoardMember(SQLModel, table=True):
+    """Who is invited to a private board."""
+    id: int | None = Field(default=None, primary_key=True)
+    board_id: int = Field(foreign_key="forumboard.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
 
 
 class ForumTopic(SQLModel, table=True):
@@ -1106,10 +1115,13 @@ class ForumBoardRead(SQLModel):
     name: str
     icon: str
     description: str
+    everyone: bool = True
     is_default: bool
     created_by: int | None
     created_at: datetime
     last_at: datetime
+    # Who can see a private board.
+    members: list[ChatPerson] = []
     topics: int = 0
     posts: int = 0
     # Topics with posts you haven't read.
@@ -1126,12 +1138,17 @@ class ForumBoardCreate(SQLModel):
     name: str = Field(min_length=1, max_length=80)
     icon: str = Field(default="", max_length=32)
     description: str = Field(default="", max_length=300)
+    everyone: bool = True
+    # Who is invited to a private board (you always are).
+    member_ids: list[int] = Field(default=[], max_length=500)
 
 
 class ForumBoardUpdate(SQLModel):
     name: str | None = Field(default=None, min_length=1, max_length=80)
     icon: str | None = Field(default=None, max_length=32)
     description: str | None = Field(default=None, max_length=300)
+    everyone: bool | None = None
+    member_ids: list[int] | None = Field(default=None, max_length=500)
 
 
 class ForumTopicCreate(SQLModel):

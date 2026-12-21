@@ -204,8 +204,8 @@
 <div class="chat" class:in-room={id != null}>
   <section class="rooms" aria-label="Chat rooms">
     <header class="view-head">
-      <h1>Chat</h1>
-      <p class="sub">Talk with everyone on this TUDU.</p>
+      <h1>Forum</h1>
+      <p class="sub">Chat rooms: quick talk, with everyone or just the people you invite.</p>
     </header>
     <ChatSwitch on="rooms" />
     <button class="primary new-room" onclick={newRoom}>+ New room</button>
@@ -219,7 +219,7 @@
               <span class="room-icon" aria-hidden="true"><Emoji icon={r.icon || (r.everyone ? '💬' : '👥')} /></span>
               <span class="room-body">
                 <span class="room-top">
-                  <span class="room-name">{r.name}</span>
+                  <span class="room-name">{#if !r.everyone}<span class="lock" title="Private, invite only">🔒</span>{/if}{r.name}</span>
                   {#if r.last_message}<span class="when">{stamp(r.last_message.created_at)}</span>{/if}
                 </span>
                 <span class="room-last">{preview(r)}</span>
@@ -235,7 +235,7 @@
 
   <section class="room-view" aria-label={room?.name ?? 'Conversation'}>
     {#if id != null && !room && chat.loaded}
-      <p class="sub pad">This room is gone, or you're no longer in it. <a href="#/chat">Back to Chat</a></p>
+      <p class="sub pad">This room is gone, or you're no longer in it. <a href="#/chat">Back to the Forum</a></p>
     {:else if room}
       <header class="room-head">
         <a href="#/chat" class="back" aria-label="All rooms">‹</a>
@@ -243,7 +243,7 @@
         <div class="head-text">
           <h2>{room.name}</h2>
           <p class="members">
-            {room.everyone ? `Everyone · ${room.members.length} people` : room.members.map((p) => p.username).join(', ')}
+            {room.everyone ? `Everyone · ${room.members.length} people` : `🔒 Private · ${room.members.map((p) => p.username).join(', ')}`}
           </p>
         </div>
         <div class="menu-wrap">
@@ -254,7 +254,7 @@
                 {room.muted ? '🔔 Turn notifications on' : '🔕 Mute notifications'}
               </button>
               {#if room.can_manage}
-                <button role="menuitem" onclick={() => editRoom(room)}>✏️ Name and people</button>
+                <button role="menuitem" onclick={() => editRoom(room)}>✏️ Name and who's invited</button>
               {/if}
               {#if !room.everyone}
                 <button role="menuitem" onclick={() => leaveOrDelete(room, false)}>🚪 Leave room</button>
@@ -345,7 +345,7 @@
       </div>
       <div class="seg" role="group" aria-label="Who is in it">
         <button type="button" aria-pressed={form.everyone} onclick={() => form && (form.everyone = true)}>Everyone</button>
-        <button type="button" aria-pressed={!form.everyone} onclick={() => form && (form.everyone = false)}>People I pick</button>
+        <button type="button" aria-pressed={!form.everyone} onclick={() => form && (form.everyone = false)}>🔒 Private (invite only)</button>
       </div>
       {#if form.everyone}
         <p class="sub">Everyone with an account here, also people added later.</p>
@@ -360,7 +360,7 @@
             </li>
           {/each}
         </ul>
-        <p class="sub">You're always in your own rooms.</p>
+        <p class="sub">Only the people you invite can see this room. You're always in your own rooms.</p>
       {/if}
       <div class="row end">
         <button type="button" class="ghost" onclick={() => (form = null)}>Cancel</button>
@@ -470,6 +470,10 @@
     border-radius: 10px;
     padding: 1px 7px;
     flex: none;
+  }
+  .lock {
+    font-size: 0.8em;
+    margin-right: 4px;
   }
   .muted-mark {
     font-size: 13px;

@@ -44,6 +44,8 @@ class ForumShotTest {
             last = ForumLast(1, "Christmas dinner", 8, "sofie", created_at = at(4))),
         ForumBoard(2, "House & garden", "🏡", "Repairs, the garden and who fixes what", topics = 1, posts = 1, unread_topics = 1,
             last = ForumLast(4, "Leaking tap", 9, "sofie", created_at = at(60 * 20))),
+        ForumBoard(4, "Gift secrets", "🎁", "Christmas presents, don't tell!", everyone = false, topics = 1, posts = 1,
+            members = listOf(io.github.mikamakescode.tudu.data.ChatPerson(3, "mika"), io.github.mikamakescode.tudu.data.ChatPerson(4, "sofie"))),
         ForumBoard(3, "Recipes", "🍲", "Things we cook, and what we want to try", topics = 1, posts = 1,
             last = ForumLast(5, "Best æbleskiver", 10, "jens", created_at = at(60 * 30))),
     )

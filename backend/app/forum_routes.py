@@ -1,6 +1,7 @@
 """The /api/forum endpoints: message boards, the forum side of Chat.
 
-Boards are for everyone on the server. A board holds topics; a topic is a title, the
+Boards are for everyone on the server, or private: only for the people invited.
+A board holds topics; a topic is a title, the
 first post and the replies under it, oldest first. Every server starts with a
 "General" board. Anyone can make a board; the person who made it (and any admin)
 can change or delete it and look after its topics (pin, lock, delete, remove posts).
@@ -18,9 +19,12 @@ from sqlmodel import Session, col, select
 
 from . import db, push
 from .auth import require_auth
+from .chat_routes import _people
 from .db import get_session
 from .models import (
+    ChatPerson,
     ForumBoard,
+    ForumBoardMember,
     ForumBoardCreate,
     ForumBoardRead,
     ForumBoardUpdate,
@@ -64,18 +68,49 @@ def _can_manage(board: ForumBoard, user: User) -> bool:
     return user.is_admin or (board.created_by is not None and board.created_by == user.id)
 
 
-def _board(session: Session, board_id: int) -> ForumBoard:
+def _member_ids(session: Session, board: ForumBoard) -> list[int]:
+    return list(session.exec(select(ForumBoardMember.user_id).where(ForumBoardMember.board_id == board.id)))
+
+
+def _can_see(session: Session, board: ForumBoard, user: User) -> bool:
+    if board.everyone:
+        return True
+    return session.exec(
+        select(ForumBoardMember).where(ForumBoardMember.board_id == board.id, ForumBoardMember.user_id == user.id)
+    ).first() is not None
+
+
+def _board(session: Session, board_id: int, user: User) -> ForumBoard:
+    """A board you can see; a private one you're not invited to is "not found"."""
     board = session.get(ForumBoard, board_id)
-    if board is None:
+    if board is None or not _can_see(session, board, user):
         raise HTTPException(404, "Board not found")
     return board
 
 
-def _topic(session: Session, topic_id: int) -> tuple[ForumTopic, ForumBoard]:
+def _topic(session: Session, topic_id: int, user: User) -> tuple[ForumTopic, ForumBoard]:
     topic = session.get(ForumTopic, topic_id)
     if topic is None:
         raise HTTPException(404, "Topic not found")
-    return topic, _board(session, topic.board_id)
+    board = session.get(ForumBoard, topic.board_id)
+    if board is None or not _can_see(session, board, user):
+        raise HTTPException(404, "Topic not found")
+    return topic, board
+
+
+def _visible(user: User):
+    """Boards for everyone, and private ones you're invited to."""
+    mine = select(ForumBoardMember.board_id).where(ForumBoardMember.user_id == user.id)
+    return (ForumBoard.everyone == True) | col(ForumBoard.id).in_(mine)  # noqa: E712
+
+
+def _set_members(session: Session, board: ForumBoard, ids: list[int], me: User) -> None:
+    people = _people(session)
+    if any(i not in people for i in ids):
+        raise HTTPException(404, "Account not found")
+    session.exec(delete(ForumBoardMember).where(ForumBoardMember.board_id == board.id))
+    for i in sorted(set(ids) | {me.id}):
+        session.add(ForumBoardMember(board_id=board.id, user_id=i))
 
 
 def _reads(session: Session, user: User, topic_ids: list[int]) -> dict[int, ForumRead]:
@@ -145,7 +180,7 @@ def _topics(session: Session, topics: list[ForumTopic], user: User, boards: dict
         ).one()
         first = session.get(ForumPost, firsts[t.id]) if t.id in firsts else None
         excerpt = "" if first is None or first.deleted else " ".join(first.body.split())[:160]
-        board = boards.get(t.board_id) or _board(session, t.board_id)
+        board = boards.get(t.board_id) or session.get(ForumBoard, t.board_id)
         mod = _can_manage(board, user)
         out.append(ForumTopicRead(
             **t.model_dump(), replies=max(0, int(counts.get(t.id, 0)) - (0 if first is None or first.deleted else 1)),
@@ -179,8 +214,12 @@ def _board_read(session: Session, board: ForumBoard, user: User) -> ForumBoardRe
             t = session.get(ForumTopic, p.topic_id)
             last = ForumLast(topic_id=t.id, topic_title=t.title, post_id=p.id, author=p.author,
                              mine=p.user_id == user.id, created_at=p.created_at)
+    members: list[ChatPerson] = []
+    if not board.everyone:
+        people = _people(session)
+        members = sorted((ChatPerson(id=i, username=people[i]) for i in _member_ids(session, board) if i in people), key=lambda p: p.username)
     return ForumBoardRead(
-        **board.model_dump(), topics=len(topic_ids), posts=int(posts or 0), unread_topics=unread_topics,
+        **board.model_dump(), members=members, topics=len(topic_ids), posts=int(posts or 0), unread_topics=unread_topics,
         last=last, can_manage=_can_manage(board, user),
     )
 
@@ -212,15 +251,21 @@ def list_boards(session: Session = Depends(get_session), user: User = Depends(re
     """All boards: General first, then the most recently active."""
     ensure_default_board(session)
     boards = session.exec(
-        select(ForumBoard).order_by(col(ForumBoard.is_default).desc(), col(ForumBoard.last_at).desc(), col(ForumBoard.id).desc())
+        select(ForumBoard).where(_visible(user)).order_by(col(ForumBoard.is_default).desc(), col(ForumBoard.last_at).desc(), col(ForumBoard.id).desc())
     ).all()
     return [_board_read(session, b, user) for b in boards]
 
 
 @forum_api.post("/boards", response_model=ForumBoardRead, status_code=201)
 def create_board(body: ForumBoardCreate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
-    board = ForumBoard(name=body.name.strip() or "Board", icon=body.icon, description=body.description.strip(), created_by=user.id)
+    board = ForumBoard(
+        name=body.name.strip() or "Board", icon=body.icon, description=body.description.strip(),
+        everyone=body.everyone, created_by=user.id,
+    )
     session.add(board)
+    session.flush()
+    if not body.everyone:
+        _set_members(session, board, body.member_ids, user)
     session.commit()
     session.refresh(board)
     return _board_read(session, board, user)
@@ -228,14 +273,14 @@ def create_board(body: ForumBoardCreate, session: Session = Depends(get_session)
 
 @forum_api.get("/boards/{board_id}", response_model=ForumBoardRead)
 def get_board(board_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
-    return _board_read(session, _board(session, board_id), user)
+    return _board_read(session, _board(session, board_id, user), user)
 
 
 @forum_api.patch("/boards/{board_id}", response_model=ForumBoardRead)
 def update_board(
     board_id: int, body: ForumBoardUpdate, session: Session = Depends(get_session), user: User = Depends(require_auth)
 ):
-    board = _board(session, board_id)
+    board = _board(session, board_id, user)
     if not _can_manage(board, user):
         raise HTTPException(403, "Only the person who made this board (or an admin) can change it")
     changes = body.model_dump(exclude_unset=True)
@@ -245,6 +290,17 @@ def update_board(
         board.icon = changes["icon"]
     if changes.get("description") is not None:
         board.description = changes["description"].strip()
+    if board.is_default and changes.get("everyone") is False:
+        raise HTTPException(409, "The General board is always for everyone")
+    if changes.get("everyone") is not None:
+        if changes["everyone"]:
+            session.exec(delete(ForumBoardMember).where(ForumBoardMember.board_id == board.id))
+        elif board.everyone and body.member_ids is None:
+            # From everyone to private: start with just you; invite the others.
+            _set_members(session, board, [], user)
+        board.everyone = changes["everyone"]
+    if body.member_ids is not None and not board.everyone:
+        _set_members(session, board, body.member_ids, user)
     session.add(board)
     session.commit()
     session.refresh(board)
@@ -253,12 +309,13 @@ def update_board(
 
 @forum_api.delete("/boards/{board_id}", status_code=204)
 def delete_board(board_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
-    board = _board(session, board_id)
+    board = _board(session, board_id, user)
     if board.is_default:
         raise HTTPException(409, "The General board can't be deleted")
     if not _can_manage(board, user):
         raise HTTPException(403, "Only the person who made this board (or an admin) can delete it")
     _delete_topics(session, list(session.exec(select(ForumTopic.id).where(ForumTopic.board_id == board.id))))
+    session.exec(delete(ForumBoardMember).where(ForumBoardMember.board_id == board.id))
     session.delete(board)
     session.commit()
     return Response(status_code=204)
@@ -269,7 +326,7 @@ def delete_board(board_id: int, session: Session = Depends(get_session), user: U
 @forum_api.get("/boards/{board_id}/topics", response_model=list[ForumTopicRead])
 def list_topics(board_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """A board's topics: pinned ones first, then the most recently answered."""
-    board = _board(session, board_id)
+    board = _board(session, board_id, user)
     topics = session.exec(
         select(ForumTopic).where(ForumTopic.board_id == board.id)
         .order_by(col(ForumTopic.pinned).desc(), col(ForumTopic.last_at).desc(), col(ForumTopic.id).desc())
@@ -282,7 +339,7 @@ def list_topics(board_id: int, session: Session = Depends(get_session), user: Us
 def create_topic(
     board_id: int, body: ForumTopicCreate, session: Session = Depends(get_session), user: User = Depends(require_auth)
 ):
-    board = _board(session, board_id)
+    board = _board(session, board_id, user)
     title, text = body.title.strip(), body.body.strip()
     if not title or not text:
         raise HTTPException(422, "Give the topic a title and write something")
@@ -301,7 +358,7 @@ def create_topic(
 
 @forum_api.get("/topics/{topic_id}", response_model=ForumTopicRead)
 def get_topic(topic_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
-    topic, board = _topic(session, topic_id)
+    topic, board = _topic(session, topic_id, user)
     return _topics(session, [topic], user, {board.id: board})[0]
 
 
@@ -309,7 +366,7 @@ def get_topic(topic_id: int, session: Session = Depends(get_session), user: User
 def update_topic(
     topic_id: int, body: ForumTopicUpdate, session: Session = Depends(get_session), user: User = Depends(require_auth)
 ):
-    topic, board = _topic(session, topic_id)
+    topic, board = _topic(session, topic_id, user)
     mod = _can_manage(board, user)
     changes = body.model_dump(exclude_unset=True)
     if changes.get("title") is not None:
@@ -324,7 +381,7 @@ def update_topic(
     if changes.get("locked") is not None:
         topic.locked = changes["locked"]
     if changes.get("board_id") is not None and changes["board_id"] != topic.board_id:
-        board = _board(session, changes["board_id"])
+        board = _board(session, changes["board_id"], user)
         topic.board_id = board.id
     session.add(topic)
     session.commit()
@@ -335,7 +392,7 @@ def update_topic(
 @forum_api.delete("/topics/{topic_id}", status_code=204)
 def delete_topic(topic_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """The person who started it can delete it while nobody else has answered; the board's maker and admins always can."""
-    topic, board = _topic(session, topic_id)
+    topic, board = _topic(session, topic_id, user)
     if not _can_manage(board, user):
         if topic.user_id != user.id:
             raise HTTPException(403, "That's someone else's topic")
@@ -352,7 +409,7 @@ def mark_read(
     topic_id: int, body: ForumReadMark, session: Session = Depends(get_session), user: User = Depends(require_auth)
 ):
     """Mark posts up to last_read_id as read (never moves back), and/or mute the topic."""
-    topic, board = _topic(session, topic_id)
+    topic, board = _topic(session, topic_id, user)
     row = _read_row(session, topic.id, user.id)
     if body.last_read_id is not None:
         newest = session.exec(select(func.max(ForumPost.id)).where(ForumPost.topic_id == topic.id)).one() or 0
@@ -367,7 +424,7 @@ def mark_read(
 @forum_api.post("/boards/{board_id}/read", response_model=ForumBoardRead)
 def mark_board_read(board_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Mark every topic on a board as read."""
-    board = _board(session, board_id)
+    board = _board(session, board_id, user)
     newest = session.exec(
         select(ForumPost.topic_id, func.max(ForumPost.id)).join(ForumTopic, ForumTopic.id == ForumPost.topic_id)
         .where(ForumTopic.board_id == board.id).group_by(ForumPost.topic_id)
@@ -382,10 +439,11 @@ def mark_board_read(board_id: int, session: Session = Depends(get_session), user
 def news(session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Topics you started or wrote in that have replies you haven't read (muted ones left out)."""
     mine = select(ForumPost.topic_id).where(ForumPost.user_id == user.id)
+    boards = {b.id: b for b in session.exec(select(ForumBoard).where(_visible(user)))}
     topics = session.exec(
-        select(ForumTopic).where(col(ForumTopic.id).in_(mine)).order_by(col(ForumTopic.last_at).desc()).limit(200)
+        select(ForumTopic).where(col(ForumTopic.id).in_(mine), col(ForumTopic.board_id).in_(list(boards)))
+        .order_by(col(ForumTopic.last_at).desc()).limit(200)
     ).all()
-    boards = {b.id: b for b in session.exec(select(ForumBoard))}
     return [t for t in _topics(session, list(topics), user, boards) if t.unread > 0 and not t.muted]
 
 
@@ -401,7 +459,7 @@ def list_posts(
     user: User = Depends(require_auth),
 ):
     """Posts oldest first: the first ones, those after an id (new ones) or before one (older ones)."""
-    topic, _ = _topic(session, topic_id)
+    topic, _ = _topic(session, topic_id, user)
     q = select(ForumPost).where(ForumPost.topic_id == topic.id)
     if before is not None:
         rows = session.exec(q.where(ForumPost.id < before).order_by(col(ForumPost.id).desc()).limit(limit)).all()
@@ -415,7 +473,7 @@ def list_posts(
 @forum_api.get("/topics/{topic_id}/changes", response_model=list[ForumPostRead])
 def changed_posts(topic_id: int, since: str, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Posts edited or deleted since a time, so an open topic stays right."""
-    topic, _ = _topic(session, topic_id)
+    topic, _ = _topic(session, topic_id, user)
     try:
         t = as_utc(datetime.fromisoformat(since.replace("Z", "+00:00")))
     except ValueError:
@@ -437,6 +495,9 @@ def _notify(topic_id: int, post_id: int) -> None:
                 return
             people = set(session.exec(select(ForumPost.user_id).where(ForumPost.topic_id == topic.id)))
             people.add(topic.user_id)
+            board = session.get(ForumBoard, topic.board_id)
+            if board is not None and not board.everyone:
+                people &= set(_member_ids(session, board))
             muted = set(session.exec(
                 select(ForumRead.user_id).where(ForumRead.topic_id == topic.id, ForumRead.muted == True)  # noqa: E712
             ))
@@ -460,7 +521,7 @@ def create_post(
     session: Session = Depends(get_session),
     user: User = Depends(require_auth),
 ):
-    topic, board = _topic(session, topic_id)
+    topic, board = _topic(session, topic_id, user)
     if topic.locked and not _can_manage(board, user):
         raise HTTPException(409, "This topic is locked")
     text = body.body.strip()
@@ -484,7 +545,7 @@ def create_post(
 
 
 def _editable(session: Session, user: User, topic_id: int, post_id: int, moderator_ok: bool) -> ForumPost:
-    topic, board = _topic(session, topic_id)
+    topic, board = _topic(session, topic_id, user)
     p = session.get(ForumPost, post_id)
     if p is None or p.topic_id != topic.id or p.deleted:
         raise HTTPException(404, "Post not found")
@@ -528,4 +589,5 @@ def forget_user(session: Session, user_id: int) -> None:
     session.exec(update(ForumPost).where(ForumPost.user_id == user_id).values(user_id=None))
     session.exec(update(ForumTopic).where(ForumTopic.user_id == user_id).values(user_id=None))
     session.exec(delete(ForumRead).where(ForumRead.user_id == user_id))
+    session.exec(delete(ForumBoardMember).where(ForumBoardMember.user_id == user_id))
     session.exec(update(ForumBoard).where(ForumBoard.created_by == user_id).values(created_by=None))

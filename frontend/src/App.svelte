@@ -107,7 +107,7 @@
     { key: 'goals', href: '#/goals', label: 'Goals' },
     { key: 'journal', href: '#/journal', label: 'Journal' },
     { key: 'prepare', href: '#/prepare', label: 'SHTF' },
-    { key: 'chat', href: '#/chat', label: 'Chat' },
+    { key: 'chat', href: '#/chat', label: 'Forum' },
   ] as const
 
   const active = $derived(
@@ -182,7 +182,7 @@
 
     <main class="main" class:timing={!!store.timing}>
       {#if router.route.name !== 'chat' && router.route.name !== 'boards'}
-        <a href={chat.unread || !forum.unread ? '#/chat' : '#/boards'} class="phone-chat" aria-label={chatUnread ? `Chat, ${chatUnread} unread` : 'Chat'}>
+        <a href={chat.unread || !forum.unread ? '#/chat' : '#/boards'} class="phone-chat" aria-label={chatUnread ? `Forum, ${chatUnread} unread` : 'Forum'}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={bubble} /></svg>
           {#if chatUnread}<span class="dot">{chatUnread}</span>{/if}
         </a>

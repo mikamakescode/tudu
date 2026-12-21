@@ -612,10 +612,12 @@ export interface ForumBoard {
   name: string
   icon: string
   description: string
+  everyone: boolean
   is_default: boolean
   created_by: number | null
   created_at: string
   last_at: string
+  members: ChatPerson[]
   topics: number
   posts: number
   unread_topics: number
@@ -627,6 +629,8 @@ export interface ForumBoardInput {
   name?: string
   icon?: string
   description?: string
+  everyone?: boolean
+  member_ids?: number[]
 }
 
 export interface ForumTopic {

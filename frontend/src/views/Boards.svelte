@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from 'svelte'
   import { forum } from '../lib/forum.svelte'
+  import { chat } from '../lib/chat.svelte'
   import { go } from '../lib/router.svelte'
   import { shortDate, today, iso, addDays } from '../lib/dates'
   import Emoji from '../lib/Emoji.svelte'
@@ -54,20 +55,39 @@
 
   // ---------- Board form ----------
 
-  let boardForm = $state<null | { editing: number | null; name: string; icon: string; description: string }>(null)
+  let boardForm = $state<null | {
+    editing: number | null
+    name: string
+    icon: string
+    description: string
+    everyone: boolean
+    members: number[]
+  }>(null)
   let pickingIcon = $state(false)
 
-  function newBoard() {
-    boardForm = { editing: null, name: '', icon: '', description: '' }
+  async function newBoard() {
+    if (!chat.people.length) await chat.loadPeople()
+    boardForm = { editing: null, name: '', icon: '', description: '', everyone: true, members: [] }
   }
-  function editBoard(b: ForumBoard) {
+  async function editBoard(b: ForumBoard) {
     menu = null
-    boardForm = { editing: b.id, name: b.name, icon: b.icon, description: b.description }
+    if (!chat.people.length) await chat.loadPeople()
+    boardForm = { editing: b.id, name: b.name, icon: b.icon, description: b.description, everyone: b.everyone, members: b.members.map((p) => p.id) }
+  }
+  function toggleMember(pid: number) {
+    if (!boardForm) return
+    boardForm.members = boardForm.members.includes(pid) ? boardForm.members.filter((x) => x !== pid) : [...boardForm.members, pid]
   }
   async function saveBoard(e: SubmitEvent) {
     e.preventDefault()
     if (!boardForm || !boardForm.name.trim()) return
-    const input = { name: boardForm.name.trim(), icon: boardForm.icon, description: boardForm.description.trim() }
+    const input = {
+      name: boardForm.name.trim(),
+      icon: boardForm.icon,
+      description: boardForm.description.trim(),
+      everyone: boardForm.everyone,
+      ...(boardForm.everyone ? {} : { member_ids: boardForm.members }),
+    }
     const b = boardForm.editing ? await forum.updateBoard(boardForm.editing, input) : await forum.createBoard(input)
     if (b) {
       boardForm = null
@@ -198,7 +218,7 @@
 <div class="forum" class:in-board={view !== 'list'}>
   <section class="boards" aria-label="Boards">
     <header class="view-head">
-      <h1>Chat</h1>
+      <h1>Forum</h1>
       <p class="sub">Message boards: topics with replies, for longer talks.</p>
     </header>
     <ChatSwitch on="boards" />
@@ -212,7 +232,7 @@
             <a href="#/boards/{b.id}" class="board" class:active={b.id === boardId} class:unread={b.unread_topics > 0}>
               <span class="board-icon" aria-hidden="true"><Emoji icon={b.icon || '📋'} /></span>
               <span class="board-body">
-                <span class="board-name">{b.name}</span>
+                <span class="board-name">{#if !b.everyone}<span class="flag" title="Private, invite only">🔒</span>{/if}{b.name}</span>
                 <span class="board-meta">
                   {[plural(b.topics, 'topic'), plural(b.posts, 'post'), b.last ? stamp(b.last.created_at) : ''].filter(Boolean).join(' · ')}
                 </span>
@@ -238,6 +258,7 @@
         <div class="head-text">
           <h2>{board.name}</h2>
           {#if board.description}<p class="desc">{board.description}</p>{/if}
+          {#if !board.everyone}<p class="desc">🔒 Private · {board.members.map((p) => p.username).join(', ')}</p>{/if}
         </div>
         <div class="menu-wrap">
           <button class="ghost small" aria-haspopup="menu" aria-expanded={menu === 'board'} onclick={() => ((menu = menu === 'board' ? null : 'board'), (confirm = null))} aria-label="Board options">⋯</button>
@@ -245,7 +266,7 @@
             <div class="menu" role="menu">
               <button role="menuitem" onclick={() => ((menu = null), forum.markBoardRead(board.id))}>✔️ Mark all as read</button>
               {#if board.can_manage}
-                <button role="menuitem" onclick={() => editBoard(board)}>✏️ Name and description</button>
+                <button role="menuitem" onclick={() => editBoard(board)}>✏️ Name, description and who's invited</button>
                 {#if !board.is_default}
                   <button role="menuitem" class="danger" onclick={() => deleteBoard(board)}>
                     {confirm === `b${board.id}` ? 'Click again to delete it and all its topics' : '🗑️ Delete board'}
@@ -442,7 +463,27 @@
         <input bind:value={boardForm.name} placeholder="Board name, e.g. House or Recipes" maxlength="80" required autofocus aria-label="Board name" />
       </div>
       <textarea bind:value={boardForm.description} rows="2" maxlength="300" placeholder="What is it for? (optional)" aria-label="Description"></textarea>
-      <p class="sub">Everyone on this TUDU can read and write here. You (and admins) can pin, lock and remove topics.</p>
+      {#if !boardForm.editing || !forum.board(boardForm.editing)?.is_default}
+        <div class="seg" role="group" aria-label="Who can see it">
+          <button type="button" aria-pressed={boardForm.everyone} onclick={() => boardForm && (boardForm.everyone = true)}>Everyone</button>
+          <button type="button" aria-pressed={!boardForm.everyone} onclick={() => boardForm && (boardForm.everyone = false)}>🔒 Private (invite only)</button>
+        </div>
+      {/if}
+      {#if boardForm.everyone}
+        <p class="sub">Everyone on this TUDU can read and write here. You (and admins) can pin, lock and remove topics.</p>
+      {:else}
+        <ul class="people">
+          {#each chat.people as p (p.id)}
+            <li>
+              <label>
+                <input type="checkbox" checked={boardForm.members.includes(p.id)} onchange={() => toggleMember(p.id)} />
+                {p.username}
+              </label>
+            </li>
+          {/each}
+        </ul>
+        <p class="sub">Only the people you invite can see this board and its topics. You're always in your own boards.</p>
+      {/if}
       <div class="row end">
         <button type="button" class="ghost" onclick={() => (boardForm = null)}>Cancel</button>
         <button class="primary" disabled={!boardForm.name.trim()}>{boardForm.editing ? 'Save' : 'Create board'}</button>
@@ -957,6 +998,43 @@
   .row {
     display: flex;
     gap: 10px;
+  }
+  .seg {
+    display: inline-flex;
+    align-self: flex-start;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 6px 14px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .seg button + button {
+    border-left: 1px solid var(--border);
+  }
+  .seg button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .people {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 4px 12px;
+  }
+  .people label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
   }
   .row.end {
     justify-content: flex-end;
