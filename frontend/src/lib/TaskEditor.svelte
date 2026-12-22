@@ -10,6 +10,7 @@
   import { HIGHLIGHTERS } from './theme.svelte'
   import type { Recurrence } from './types'
   import { goals } from './goals.svelte'
+  import { gather, iconOf } from './gather.svelte'
 
   const task = $derived(store.tasks.find((t) => t.id === store.editing))
   const subs = $derived(task ? store.subtasksOf(task.id) : [])
@@ -24,6 +25,7 @@
   let priority = $state(0)
   let project = $state('')
   let goal = $state('')
+  let gathering = $state('')
   let milestone = $state(false)
   let repeat = $state<Recurrence | ''>('')
   let every = $state(1)
@@ -52,6 +54,7 @@
       priority = task.priority
       project = task.project_id == null ? '' : String(task.project_id)
       goal = task.goal_id == null ? '' : String(task.goal_id)
+      gathering = task.gathering_id == null ? '' : String(task.gathering_id)
       milestone = !!task.milestone
       repeat = task.recurrence ?? ''
       every = task.recur_every
@@ -103,6 +106,7 @@
       priority,
       project_id: project ? Number(project) : null,
       goal_id: goal ? Number(goal) : null,
+      gathering_id: gathering ? Number(gathering) : null,
       milestone: !!project && milestone,
       recurrence: repeat || null,
       recur_every: Math.max(1, Math.min(repeat === 'perweek' ? 7 : 730, Math.round(every || 1))),
@@ -392,6 +396,17 @@
               <option value="">No goal</option>
               {#each goals.list.filter((g) => g.status === 'active' || String(g.id) === goal) as g (g.id)}
                 <option value={String(g.id)}>{iconText(g.icon) || '🏆'} {g.title}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
+        {#if gather.upcoming.length || gathering}
+          <label class="field">
+            <span class="label">To do for</span>
+            <select bind:value={gathering}>
+              <option value="">No gathering</option>
+              {#each gather.list.filter((g) => gather.upcoming.includes(g) || String(g.id) === gathering) as g (g.id)}
+                <option value={String(g.id)}>{iconText(iconOf(g)) || '🎉'} {g.title}</option>
               {/each}
             </select>
           </label>

@@ -9,6 +9,7 @@
   import { drag, holdToDrag } from './drag.svelte'
   import ProjectMark from './ProjectMark.svelte'
   import { goals } from './goals.svelte'
+  import { gather, iconOf } from './gather.svelte'
   import { router } from './router.svelte'
 
   let { task, showDate = true, showProject = true, draggable = false, compact = false }: {
@@ -24,6 +25,9 @@
   const goal = $derived(
     router.route.name === 'goal' && router.route.id === task.goal_id ? undefined : goals.byId(task.goal_id),
   )
+  const gathering = $derived(
+    router.route.name === 'gathering' && router.route.id === task.gathering_id ? undefined : gather.byId(task.gathering_id),
+  )
   const overdue = $derived(!task.done && task.due_date !== null && task.due_date < today())
   const subs = $derived(store.subtasksOf(task.id))
   const subsDone = $derived(subs.filter((s) => s.done).length)
@@ -34,6 +38,7 @@
     (showDate && !!task.due_date) ||
       (showProject && !!project) ||
       (showProject && !!goal) ||
+      (showProject && !!gathering) ||
       !!task.notes ||
       !!task.plant_id ||
       !!task.event_uid ||
@@ -114,6 +119,9 @@
         {/if}
         {#if showProject && project}
           <span class="chip"><ProjectMark icon={project.icon} color={project.color} size={8} /><EmojiText text={project.name} /></span>
+        {/if}
+        {#if showProject && gathering}
+          <a class="chip goal" href="#/gather/{gathering.id}" title="To do for this gathering" onclick={(e) => e.stopPropagation()}><Emoji icon={iconOf(gathering)} /> <EmojiText text={gathering.title} /></a>
         {/if}
         {#if showProject && goal}
           <a class="chip goal" href="#/goals/{goal.id}" title="A step towards this goal" onclick={(e) => e.stopPropagation()}><Emoji icon={goal.icon || '🏆'} /> <EmojiText text={goal.title} /></a>

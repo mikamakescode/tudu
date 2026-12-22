@@ -205,6 +205,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         Tudu.prefs.token = ""
                         io.github.mikamakescode.tudu.data.Journal.clear()
                         io.github.mikamakescode.tudu.data.Notes.clear()
+                        io.github.mikamakescode.tudu.data.Gather.clear()
                         Tudu.store.clear()
                         Tudu.prepare.clear()
                         Tudu.calendar.clear()

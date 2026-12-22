@@ -10,6 +10,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Calendar on top of your Nextcloud calendar: Day (drag to move), Week, Month, Year and Agenda views; repeats, several reminders sent as notifications, travel time, checklists, tags, colours, time zones; type, say or paste an appointment; plans for things you do often; invite people, share calendars and subscribe to calendar addresses ([how](docs/calendar.md))
 - Projects to group related tasks, each with its own emoji if you like, and a choice of where its tasks show up (Today, Week and Calendar; the Inbox too; or only in the project)
 - Goals with steps or a number to reach, and a trophy shelf for the ones you've achieved ([how](docs/goals.md))
+- Gather: plan parties, dinners and trips with a to-do list, guests and their answers, things to get with a budget, and a programme ([how](docs/gather.md))
 - Notes: private Markdown pages with checklists you tick on the page, [[links]] between notes, #tags, notebooks and a + task button; share one to read or to write in together, with both people's changes kept ([how](docs/notes.md))
 - Chat: an Everyone room for all the people on your TUDU, plus rooms for the people you pick ([how](docs/chat.md))
 - Recurring tasks, quick add and a built-in timer

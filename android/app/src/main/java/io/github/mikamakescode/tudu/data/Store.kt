@@ -373,7 +373,7 @@ class Store(private val file: File, private val api: Api) {
 
         private val EDITABLE = setOf(
             "title", "notes", "due_date", "due_time", "duration_min", "priority", "project_id",
-            "parent_id", "sort_order", "recurrence", "recur_every", "remind_at", "label_ids", "goal_id",
+            "parent_id", "sort_order", "recurrence", "recur_every", "remind_at", "label_ids", "goal_id", "gathering_id",
         )
 
         fun applyFields(t: Task, fields: Fields): Task {

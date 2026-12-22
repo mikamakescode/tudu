@@ -30,6 +30,9 @@
   import Notes from './views/Notes.svelte'
   import ProjectMark from './lib/ProjectMark.svelte'
   import { goals } from './lib/goals.svelte'
+  import Gather from './views/Gather.svelte'
+  import GatheringView from './views/Gathering.svelte'
+  import { gather, GATHER } from './lib/gather.svelte'
   import { chat } from './lib/chat.svelte'
   import Chat from './views/Chat.svelte'
   import Boards from './views/Boards.svelte'
@@ -82,6 +85,9 @@
     if (store.loggedIn && !goals.loaded) goals.refresh()
   })
   $effect(() => {
+    if (store.loggedIn && !gather.loaded) gather.refresh()
+  })
+  $effect(() => {
     if (store.loggedIn && !chat.loaded) chat.refresh()
   })
   $effect(() => {
@@ -108,6 +114,7 @@
     { key: 'goals', href: '#/goals', label: 'Goals' },
     { key: 'journal', href: '#/journal', label: 'Journal' },
     { key: 'notes', href: '#/notes', label: 'Notes' },
+    { key: 'gather', href: '#/gather', label: GATHER },
     { key: 'prepare', href: '#/prepare', label: 'SHTF' },
     { key: 'chat', href: '#/chat', label: 'Forum' },
   ] as const
@@ -119,9 +126,11 @@
         ? 'plants'
         : router.route.name === 'goal'
           ? 'goals'
-          : router.route.name === 'boards'
-            ? 'chat'
-            : router.route.name,
+          : router.route.name === 'gathering'
+            ? 'gather'
+            : router.route.name === 'boards'
+              ? 'chat'
+              : router.route.name,
   )
   // Unread chat messages, and new replies in topics you take part in.
   const chatUnread = $derived(chat.unread + forum.unread)
@@ -218,6 +227,10 @@
         <Goals />
       {:else if router.route.name === 'goal'}
         {#key router.route.id}<GoalView id={router.route.id} />{/key}
+      {:else if router.route.name === 'gather'}
+        <Gather />
+      {:else if router.route.name === 'gathering'}
+        {#key router.route.id}<GatheringView id={router.route.id} />{/key}
       {:else if router.route.name === 'chat'}
         <Chat id={router.route.id} />
       {:else if router.route.name === 'boards'}

@@ -52,6 +52,7 @@ object Tudu {
         plants = io.github.mikamakescode.tudu.data.PlantsRepo(api)
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
         io.github.mikamakescode.tudu.data.Goals.init(context)
+        io.github.mikamakescode.tudu.data.Gather.init(context)
         io.github.mikamakescode.tudu.data.Journal.init(context)
         io.github.mikamakescode.tudu.data.Notes.init(context)
         io.github.mikamakescode.tudu.ui.MyEmoji.app = context.applicationContext
@@ -77,6 +78,8 @@ object Tudu {
             runCatching { io.github.mikamakescode.tudu.data.Journal.flush(api) }
             // Notes too, quietly: the list is fetched in the background, never in front of anything.
             runCatching { io.github.mikamakescode.tudu.data.Notes.sync(api) }
+            // Gatherings, for the flags on their days in Today.
+            runCatching { io.github.mikamakescode.tudu.data.Gather.refresh(api) }
         }
         when (result) {
             is Store.Result.Later -> syncSoon(context, result.ms + 200)

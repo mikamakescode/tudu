@@ -168,6 +168,8 @@ class TaskFields(SQLModel):
     week_count: int = Field(default=0, ge=0, le=7)
     # A step towards a goal (see Goals).
     goal_id: int | None = Field(default=None, index=True)
+    # Something to do for a gathering (see Gather).
+    gathering_id: int | None = Field(default=None, index=True)
 
     @field_validator("due_time")
     @classmethod
@@ -221,6 +223,7 @@ class TaskUpdate(SQLModel):
     event_uid: str | None = Field(default=None, max_length=300)
     milestone: bool | None = None
     goal_id: int | None = None
+    gathering_id: int | None = None
 
     @field_validator("due_time")
     @classmethod
@@ -865,6 +868,196 @@ class GoalEntryRead(SQLModel):
     day: date
     amount: float
     note: str
+
+
+# ---------- Gather (event planning) ----------
+
+GATHERING_KINDS = ("party", "dinner", "trip", "celebration", "meetup", "other")
+GATHERING_STATUSES = ("planning", "cancelled")
+GUEST_REPLIES = ("", "invited", "yes", "maybe", "no")
+
+
+def _one_of(v: str | None, allowed: tuple[str, ...], name: str) -> str | None:
+    if v is not None and v not in allowed:
+        raise ValueError(f"{name} must be one of {', '.join(a or repr(a) for a in allowed)}")
+    return v
+
+
+class GatheringFields(SQLModel):
+    title: str = Field(min_length=1, max_length=200)
+    icon: str = Field(default="", max_length=32)
+    kind: str = Field(default="party", max_length=20)
+    # No dates yet = still to be decided. A one-day gathering has no end_date.
+    start_date: date | None = None
+    end_date: date | None = None
+    start_time: str | None = Field(default=None, max_length=5)
+    end_time: str | None = Field(default=None, max_length=5)
+    place: str = Field(default="", max_length=300)
+    notes: str = Field(default="", max_length=20000)
+    budget: float | None = Field(default=None, ge=0, le=1e12)
+    currency: str = Field(default="", max_length=10)
+
+    @field_validator("kind")
+    @classmethod
+    def _v_kind(cls, v):
+        return _one_of(v, GATHERING_KINDS, "kind")
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+
+class Gathering(GatheringFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    status: str = Field(default="planning", max_length=10)
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+
+
+class GatheringCreate(GatheringFields):
+    # First things to do, one per line, made as tasks.
+    tasks: list[str] = Field(default=[], max_length=100)
+
+
+class GatheringUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    icon: str | None = Field(default=None, max_length=32)
+    kind: str | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    start_time: str | None = None
+    end_time: str | None = None
+    place: str | None = Field(default=None, max_length=300)
+    notes: str | None = Field(default=None, max_length=20000)
+    budget: float | None = Field(default=None, ge=0, le=1e12)
+    currency: str | None = Field(default=None, max_length=10)
+    status: str | None = None
+
+    @field_validator("kind")
+    @classmethod
+    def _v_kind(cls, v):
+        return _one_of(v, GATHERING_KINDS, "kind")
+
+    @field_validator("status")
+    @classmethod
+    def _v_status(cls, v):
+        return _one_of(v, GATHERING_STATUSES, "status")
+
+    @field_validator("start_time", "end_time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+
+class GuestFields(SQLModel):
+    name: str = Field(min_length=1, max_length=200)
+    # How many people this is: 1, or more for a couple or a family.
+    people: int = Field(default=1, ge=1, le=500)
+    # "" = not invited yet
+    reply: str = Field(default="", max_length=10)
+    # Allergies, needs a bed, brings a dog...
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("reply")
+    @classmethod
+    def _v_reply(cls, v):
+        return _one_of(v, GUEST_REPLIES, "reply")
+
+
+class GatheringGuest(GuestFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    gathering_id: int = Field(index=True)
+
+
+class GuestUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    people: int | None = Field(default=None, ge=1, le=500)
+    reply: str | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("reply")
+    @classmethod
+    def _v_reply(cls, v):
+        return _one_of(v, GUEST_REPLIES, "reply")
+
+
+class GuestRead(GuestFields):
+    id: int
+
+
+class SupplyFields(SQLModel):
+    """Something to buy or bring: food, drinks, decorations, a tent."""
+    title: str = Field(min_length=1, max_length=300)
+    # Who brings it; empty = you.
+    who: str = Field(default="", max_length=200)
+    cost: float | None = Field(default=None, ge=0, le=1e12)
+
+
+class GatheringSupply(SupplyFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    gathering_id: int = Field(index=True)
+    done: bool = False
+
+
+class SupplyUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    who: str | None = Field(default=None, max_length=200)
+    cost: float | None = Field(default=None, ge=0, le=1e12)
+    done: bool | None = None
+
+
+class SupplyRead(SupplyFields):
+    id: int
+    done: bool
+
+
+class MomentFields(SQLModel):
+    """A line in the programme: 18:00 dinner is served."""
+    title: str = Field(min_length=1, max_length=300)
+    day: date | None = None
+    time: str | None = Field(default=None, max_length=5)
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+
+class GatheringMoment(MomentFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    gathering_id: int = Field(index=True)
+
+
+class MomentUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    day: date | None = None
+    time: str | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+    @field_validator("time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+
+class MomentRead(MomentFields):
+    id: int
+
+
+class GatheringRead(GatheringFields):
+    id: int
+    status: str
+    created_at: datetime
+    updated_at: datetime
+    guests: list[GuestRead] = []
+    supplies: list[SupplyRead] = []
+    moments: list[MomentRead] = []
 
 
 # ---------- Chat ----------

@@ -7,9 +7,10 @@
     due_date = null,
     project_id = null,
     goal_id = null,
+    gathering_id = null,
     placeholder = 'Add a task',
     compact = false,
-  }: { due_date?: string | null; project_id?: number | null; goal_id?: number | null; placeholder?: string; compact?: boolean } = $props()
+  }: { due_date?: string | null; project_id?: number | null; goal_id?: number | null; gathering_id?: number | null; placeholder?: string; compact?: boolean } = $props()
 
   let title = $state('')
   let busy = $state(false)
@@ -28,6 +29,7 @@
       due_date,
       project_id,
       ...(goal_id != null ? { goal_id } : {}),
+      ...(gathering_id != null ? { gathering_id } : {}),
       due_time: p.due_time ?? null,
       duration_min: p.duration_min ?? null,
       label_ids,

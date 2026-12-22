@@ -35,6 +35,8 @@ data class Task(
     val prep_item_id: Long? = null,
     /** A step towards this goal (see Goals). */
     val goal_id: Long? = null,
+    /** Something to do for this gathering (see Gather). */
+    val gathering_id: Long? = null,
 )
 
 /** Seconds logged on a task, counting a timer that's running now. */
@@ -111,10 +113,10 @@ data class Snapshot(
             return tasks.filter { it.parent_id == null && it.project_id !in only }
         }
 
-    /** The Inbox: no date, no goal, and no project unless the project shows its tasks everywhere. */
+    /** The Inbox: no date, goal or gathering, and no project unless the project shows its tasks everywhere. */
     val inbox: List<Task>
         get() {
             val everywhere = projects.filter { it.show_tasks == "everywhere" }.map { it.id }.toSet()
-            return tasks.filter { it.parent_id == null && it.due_date == null && it.goal_id == null && (it.project_id == null || it.project_id in everywhere) }
+            return tasks.filter { it.parent_id == null && it.due_date == null && it.goal_id == null && it.gathering_id == null && (it.project_id == null || it.project_id in everywhere) }
         }
 }
