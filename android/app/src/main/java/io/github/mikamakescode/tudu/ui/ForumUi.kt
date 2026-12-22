@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -83,7 +84,7 @@ fun ChatSides(boards: Boolean, onPick: (Boolean) -> Unit) {
     val paper = LocalPaper.current
     val rooms by Chat.rooms.collectAsState()
     val news by Forum.news.collectAsState()
-    val roomsUnread = rooms.sumOf { if (it.muted) 0 else it.unread }
+    val roomsUnread = rooms.sumOf { if (it.muted && !it.mentioned) 0 else it.unread }
     Row(
         Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp, end = 8.dp).clip(RoundedCornerShape(8.dp))
             .border(BorderStroke(1.dp, paper.borderStrong), RoundedCornerShape(8.dp)),
@@ -231,7 +232,8 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
             EmojiIcon(board?.shownIcon ?: "📋", 26.sp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(board?.name ?: "Board", style = Type.heading.copy(fontSize = 20.sp, lineHeight = 24.sp), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val bell = when (board?.notify) { "off" -> " 🔕"; "all" -> " 🔔"; else -> "" }
+                Text((board?.name ?: "Board") + bell, style = Type.heading.copy(fontSize = 20.sp, lineHeight = 24.sp), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 board?.description?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = Type.small.copy(fontSize = 13.sp), color = paper.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -252,7 +254,31 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                             }
                         }
                     })
+                    HorizontalDivider()
+                    Text("NOTIFY ME ABOUT", style = Type.small.copy(fontSize = 11.sp), color = paper.muted, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+                    for ((level, label, hint) in Forum.notifyLevels) {
+                        val on = board.notify == level
+                        DropdownMenuItem(
+                            leadingIcon = { Text(if (on) "✓" else "", color = paper.accent, fontWeight = FontWeight.Bold, modifier = Modifier.width(14.dp)) },
+                            text = {
+                                Column {
+                                    Text(label, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                                    Text(hint, style = Type.small.copy(fontSize = 12.sp), color = paper.muted)
+                                }
+                            },
+                            onClick = {
+                                menu = false
+                                scope.launch {
+                                    runCatching {
+                                        Forum.putBoard(Tudu.api.setBoardNotify(boardId, level))
+                                        Forum.refresh(Tudu.api)
+                                    }
+                                }
+                            },
+                        )
+                    }
                     if (board.can_manage) {
+                        HorizontalDivider()
                         DropdownMenuItem(text = { Text("✏️ Name, description and who's invited") }, onClick = { menu = false; editing = true })
                         if (!board.is_default) DropdownMenuItem(text = { Text("🗑️ Delete board", color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
                     }
@@ -311,7 +337,8 @@ private fun TopicRow(t: ForumTopic, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                val flags = (if (t.pinned) "📌 " else "") + (if (t.locked) "🔒 " else "")
+                val flags = (if (t.pinned) "📌 " else "") + (if (t.locked) "🔒 " else "") +
+                    (if (t.following) "🔔 " else if (t.muted) "🔇 " else "")
                 EmojiText(
                     flags + t.title,
                     style = Type.body.copy(fontWeight = if (t.unread > 0) FontWeight.Bold else FontWeight.Medium),
@@ -464,8 +491,12 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Topic options", tint = paper.text) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (!t.muted && !t.mine) DropdownMenuItem(
+                            text = { Text(if (t.following) "🔕 Stop following" else "🔔 Follow (tell me about every reply)") },
+                            onClick = { menu = false; scope.launch { runCatching { put(Tudu.api.topicRead(topicId, following = !t.following)) } } },
+                        )
                         DropdownMenuItem(
-                            text = { Text(if (t.muted) "🔔 Notify me about replies" else "🔕 Mute replies") },
+                            text = { Text(if (t.muted) "🔔 Unmute replies" else "🔇 Mute replies (only @mentions come through)") },
                             onClick = { menu = false; scope.launch { runCatching { put(Tudu.api.topicRead(topicId, muted = !t.muted)) } } },
                         )
                         if (t.can_edit) DropdownMenuItem(text = { Text("✏️ Rename topic") }, onClick = { menu = false; renaming = true })
@@ -531,7 +562,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                     IconButton(onClick = { picking = true }) { Text("☺", fontSize = 22.sp, color = paper.muted) }
                     OutlinedTextField(
                         text, { text = it.take(10000) },
-                        placeholder = { Text("Write a reply") },
+                        placeholder = { Text("Write a reply (@name tells someone)") },
                         minLines = 2, maxLines = 7,
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

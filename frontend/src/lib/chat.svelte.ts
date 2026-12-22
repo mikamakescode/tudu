@@ -21,7 +21,7 @@ class Chat {
   private polling = false
 
   get unread() {
-    return this.rooms.reduce((n, r) => n + (r.muted ? 0 : r.unread), 0)
+    return this.rooms.reduce((n, r) => n + (r.muted && !r.mentioned ? 0 : r.unread), 0)
   }
 
   byId(id: number | null | undefined) {

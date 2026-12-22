@@ -966,6 +966,8 @@ class ChatRoomRead(SQLModel):
     last_read_id: int = 0
     last_message: ChatMessageRead | None = None
     muted: bool = False
+    # Some of the unread messages @mention you.
+    mentioned: bool = False
     # You made it (or are an admin): you can rename it, change who's in it and delete it.
     can_manage: bool = False
 
@@ -1040,8 +1042,35 @@ class ForumRead(SQLModel, table=True):
     topic_id: int = Field(foreign_key="forumtopic.id", index=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     last_read_id: int = 0
-    # No notifications about replies here.
+    # No notifications about replies here (an @mention still comes through).
     muted: bool = False
+    # Hear about every reply, also without having written here.
+    following: bool = False
+
+
+# How much a person hears from a board:
+#   all     every new topic and every reply
+#   topics  new topics, and replies in topics you follow (started, wrote in or followed) -- the default
+#   mine    only replies in topics you follow
+#   off     nothing (an @mention still comes through)
+FORUM_NOTIFY_LEVELS = ("all", "topics", "mine", "off")
+FORUM_NOTIFY_DEFAULT = "topics"
+
+
+class ForumBoardNotify(SQLModel, table=True):
+    """A person's notification setting for a board (no row: the default)."""
+    id: int | None = Field(default=None, primary_key=True)
+    board_id: int = Field(foreign_key="forumboard.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    level: str = Field(default=FORUM_NOTIFY_DEFAULT, max_length=10)
+
+
+class ForumMention(SQLModel, table=True):
+    """Someone was @mentioned in a post."""
+    id: int | None = Field(default=None, primary_key=True)
+    post_id: int = Field(foreign_key="forumpost.id", index=True)
+    topic_id: int = Field(foreign_key="forumtopic.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
 
 
 class ForumQuote(SQLModel):
@@ -1104,6 +1133,9 @@ class ForumTopicRead(SQLModel):
     can_edit: bool = False
     # You manage the board (or are an admin): pin, lock, delete, remove posts.
     can_moderate: bool = False
+    following: bool = False
+    # In the news list: why it's there ("mention", "new_topic" or "reply").
+    reason: str = ""
 
     @field_serializer("created_at", "last_at")
     def _utc(self, dt: datetime | None) -> str | None:
@@ -1128,6 +1160,8 @@ class ForumBoardRead(SQLModel):
     unread_topics: int = 0
     last: ForumLast | None = None
     can_manage: bool = False
+    # Your notification setting here: all, topics, mine or off.
+    notify: str = "topics"
 
     @field_serializer("created_at", "last_at")
     def _utc(self, dt: datetime | None) -> str | None:
@@ -1176,6 +1210,18 @@ class ForumPostUpdate(SQLModel):
 class ForumReadMark(SQLModel):
     last_read_id: int | None = Field(default=None, ge=0)
     muted: bool | None = None
+    following: bool | None = None
+
+
+class ForumNotifySet(SQLModel):
+    level: str
+
+    @field_validator("level")
+    @classmethod
+    def _level(cls, v: str) -> str:
+        if v not in FORUM_NOTIFY_LEVELS:
+            raise ValueError(f"level must be one of {', '.join(FORUM_NOTIFY_LEVELS)}")
+        return v
 
 
 # ---------- Journal ----------

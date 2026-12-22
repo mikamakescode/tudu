@@ -23,7 +23,7 @@ object ChatNotice {
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
             NotificationChannel(CHANNEL, "Forum", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "New messages in your chat rooms, and replies on the boards"
+                description = "New messages in your chat rooms; new topics, replies and @mentions on the boards"
             },
         )
     }
@@ -41,7 +41,8 @@ object ChatNotice {
                     .putExtra(MainActivity.EXTRA_CHAT_ROOM, r.id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val title = if (r.is_default) m.author else "${m.author} in ${r.name}"
+            val title = if (r.mentioned) "${m.author} mentioned you" + (if (r.is_default) "" else " in ${r.name}")
+                else if (r.is_default) m.author else "${m.author} in ${r.name}"
             val more = if (r.unread > 1) "${r.unread} new messages" else null
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
@@ -60,7 +61,7 @@ object ChatNotice {
         }
     }
 
-    /** Notify about board topics you take part in that got replies since the last note. */
+    /** Notify about new topics, replies in your topics and @mentions since the last note (the server picks them, see /forum/news). */
     fun showTopics(context: Context, news: List<ForumTopic>) {
         val fresh = Forum.fresh(context, news)
         if (fresh.isEmpty() || !Reminders.allowed(context)) return
@@ -75,12 +76,20 @@ object ChatNotice {
                     .putExtra(MainActivity.EXTRA_BOARD, t.board_id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val text = if (t.unread > 1) "${t.unread} new replies" else "New reply from ${last.author}"
+            val (title, text) = when (t.reason) {
+                "mention" -> "${last.author} mentioned you in “${t.title}”" to
+                    (if (t.unread > 1) "${t.unread} new posts" else "Tap to read it")
+                "new_topic" -> "New topic: “${t.title}”" to
+                    ("${t.author}: ${t.excerpt}".takeIf { t.excerpt.isNotBlank() } ?: "Started by ${t.author}")
+                else -> "${last.author} in “${t.title}”" to
+                    (if (t.unread > 1) "${t.unread} new replies" else "New reply from ${last.author}")
+            }
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(0xFF6E4126.toInt())
-                .setContentTitle("${last.author} in “${t.title}”")
+                .setContentTitle(title)
                 .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()

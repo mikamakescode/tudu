@@ -30,6 +30,7 @@ import type {
   ChatRoomInput,
   ForumBoard,
   ForumBoardInput,
+  ForumNotify,
   ForumPost,
   ForumTopic,
   Goal,
@@ -234,7 +235,8 @@ export const api = {
   updateTopic: (id: number, t: { title?: string; pinned?: boolean; locked?: boolean; board_id?: number }) =>
     request<ForumTopic>('PATCH', `/forum/topics/${id}`, t),
   deleteTopic: (id: number) => request<void>('DELETE', `/forum/topics/${id}`),
-  topicRead: (id: number, r: { last_read_id?: number; muted?: boolean }) => request<ForumTopic>('POST', `/forum/topics/${id}/read`, r),
+  setBoardNotify: (id: number, level: ForumNotify) => request<ForumBoard>('PUT', `/forum/boards/${id}/notify`, { level }),
+  topicRead: (id: number, r: { last_read_id?: number; muted?: boolean; following?: boolean }) => request<ForumTopic>('POST', `/forum/topics/${id}/read`, r),
   forumPosts: (id: number, q: { after?: number; before?: number } = {}) => {
     const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])).toString()
     return request<ForumPost[]>('GET', `/forum/topics/${id}/posts${qs ? `?${qs}` : ''}`)
