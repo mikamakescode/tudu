@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainText } from '../lib/myEmoji'
   import EmojiText from '../lib/EmojiText.svelte'
   import { iconText } from '../lib/myEmoji'
   import Emoji from '../lib/Emoji.svelte'
@@ -189,7 +190,7 @@
       <label class="field">Count a project's tasks
         <select value={goal.project_id == null ? '' : String(goal.project_id)} onchange={(e) => goals.update(goal.id, { project_id: e.currentTarget.value ? Number(e.currentTarget.value) : null })}>
           <option value="">— none —</option>
-          {#each store.listProjects as p (p.id)}<option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{p.name}</option>{/each}
+          {#each store.listProjects as p (p.id)}<option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{plainText(p.name)}</option>{/each}
         </select>
       </label>
     {/if}

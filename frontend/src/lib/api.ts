@@ -52,6 +52,7 @@ import type {
   TaskInput,
 } from './types'
 import { today } from './dates'
+import { fromServer, toServer } from './myEmoji'
 
 const TOKEN_KEY = 'tudu.token'
 const SERVER_KEY = 'tudu.server'
@@ -92,10 +93,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (token) headers['Authorization'] = `Bearer ${token}`
   const raw = body instanceof Blob
   if (body !== undefined) headers['Content-Type'] = raw ? body.type : 'application/json'
+  // An own emoji in a name that is part of the address (a note folder) goes back to ":id:" too.
+  path = path.replace(/(?:%F3%[AB][0-9A-F]%[0-9A-F]{2}%[0-9A-F]{2})+/g, (m) => encodeURIComponent(toServer(decodeURIComponent(m))))
   const res = await fetch(`${base}/api${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+    body: body === undefined ? undefined : raw ? body : toServer(JSON.stringify(body)),
     // Lets a delete still reach the server if the app is closed right after.
     keepalive: method === 'DELETE',
   })
@@ -112,7 +115,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail))
   }
-  return (res.status === 204 ? undefined : await res.json()) as T
+  return (res.status === 204 ? undefined : JSON.parse(fromServer(await res.text()))) as T
 }
 
 const USERNAME_KEY = 'tudu.username'

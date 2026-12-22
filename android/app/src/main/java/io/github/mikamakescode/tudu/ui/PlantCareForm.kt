@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -110,7 +109,7 @@ fun PlantCareForm(startDay: LocalDate, onDone: (String) -> Unit) {
             }
         }
     }
-    OutlinedTextField(note, { note = it }, singleLine = true, placeholder = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+    EmojiOutlinedField(note, { note = it }, singleLine = true, placeholder = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 10.dp)) }
     HorizontalDivider(Modifier.padding(top = 16.dp), color = paper.border)
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {

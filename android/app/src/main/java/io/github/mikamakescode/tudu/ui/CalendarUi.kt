@@ -484,7 +484,7 @@ fun EventEditor(
                 return@Column
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(
+                EmojiBasicField(
                     value = title,
                     onValueChange = { title = it.replace("\n", " ") },
                     readOnly = readOnly,
@@ -508,7 +508,7 @@ fun EventEditor(
                     }
                 }
                 EvField("Notes") {
-                    BasicTextField(
+                    EmojiBasicField(
                         value = notes, onValueChange = { notes = it },
                         textStyle = Type.body.copy(color = paper.text), cursorBrush = SolidColor(paper.pen),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -582,14 +582,14 @@ fun EventEditor(
                 }
             }
             EvField("Where") {
-                BasicTextField(
+                EmojiBasicField(
                     value = location, onValueChange = { location = it }, readOnly = readOnly, singleLine = true,
                     textStyle = Type.body.copy(color = paper.text), cursorBrush = SolidColor(paper.pen),
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(12.dp),
                 )
             }
             EvField("Notes") {
-                BasicTextField(
+                EmojiBasicField(
                     value = notes, onValueChange = { notes = it }, readOnly = readOnly,
                     textStyle = Type.body.copy(color = paper.text), cursorBrush = SolidColor(paper.pen),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

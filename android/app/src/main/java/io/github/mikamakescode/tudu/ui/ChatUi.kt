@@ -46,7 +46,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.activity.compose.BackHandler
@@ -392,7 +391,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { picking = true }) { Text("☺", fontSize = 22.sp, color = paper.muted) }
-            OutlinedTextField(
+            EmojiOutlinedField(
                 text, { text = it.take(4000) },
                 placeholder = { Text("Message ${room?.name ?: ""}".trim()) },
                 maxLines = 5,
@@ -434,7 +433,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text("Edit message") },
-            text = { OutlinedTextField(t, { t = it.take(4000) }, maxLines = 8, modifier = Modifier.fillMaxWidth()) },
+            text = { EmojiOutlinedField(t, { t = it.take(4000) }, maxLines = 8, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(enabled = t.isNotBlank(), onClick = {
                     editing = null
@@ -530,7 +529,7 @@ private fun RoomDialog(room: ChatRoom?, onDismiss: () -> Unit, onSaved: (ChatRoo
                         Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable { picking = true },
                         contentAlignment = Alignment.Center,
                     ) { EmojiIcon(icon.ifEmpty { "💬" }, 26.sp) }
-                    OutlinedTextField(
+                    EmojiOutlinedField(
                         name, { name = it.take(80) }, singleLine = true, label = { Text("Room name") },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )

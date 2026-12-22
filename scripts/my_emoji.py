@@ -17,6 +17,9 @@ The results go into the web app and the Android app:
     frontend/public/my-emoji/<name>.webp   + frontend/src/lib/my-emoji.json
     android/app/src/main/assets/my-emoji/<name>.webp + .../assets/my-emoji.json
 
+and into a font for each app (see my_emoji_font.py), so they also show in the
+fields you type in.
+
 Pictures that are no longer in the folder are removed from the app. The file
 name is the emoji's name and search word: "black_cat2.png" shows as "black cat".
 When the name matches an ordinary emoji ("cat_face" is 🐱, "tada" is 🎉), the
@@ -24,7 +27,7 @@ picture is shown instead of that emoji everywhere in Tudu, also in text.
 Renaming a picture changes its name, so projects that used the old one go back
 to their coloured dot. Your original pictures are only read, never changed.
 
-Needs Python 3, Pillow and rembg:  pip install "rembg[cpu]" pillow
+Needs Python 3, Pillow, fontTools and rembg:  pip install "rembg[cpu]" pillow fonttools
 The first run downloads rembg's background model (about 170 MB).
 """
 
@@ -36,6 +39,8 @@ import sys
 from pathlib import Path
 
 from PIL import Image
+
+from my_emoji_font import give_codes, list_text, make_fonts
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "frontend" / "public" / "my-emoji"
@@ -136,6 +141,7 @@ def main() -> None:
 
     WEB_DIR.mkdir(parents=True, exist_ok=True)
     ANDROID_DIR.mkdir(parents=True, exist_ok=True)
+    before: list[dict] = json.loads(WEB_LIST.read_text())["emoji"] if WEB_LIST.exists() else []
     items: list[dict] = []
     used: set[str] = set()
     taken: set[str] = set()
@@ -161,7 +167,7 @@ def main() -> None:
     if add_only:
         # --add: the folder holds only new or changed pictures. Keep every
         # emoji already in the app, so nothing is removed.
-        for old in json.loads(WEB_LIST.read_text())["emoji"] if WEB_LIST.exists() else []:
+        for old in before:
             if old["id"] not in used and all((d / f"{old['id']}.webp").exists() for d in (WEB_DIR, ANDROID_DIR)):
                 used.add(old["id"])
                 items.append({"id": old["id"], "name": old["name"]})
@@ -197,10 +203,16 @@ def main() -> None:
                 old.unlink()
                 print(f"  removed {old.stem} (no longer in the folder)")
 
-    rows = ",\n".join("  " + json.dumps(i, ensure_ascii=False) for i in items)
-    text = '{"emoji": [\n' + rows + "\n]}\n"
+    # Each picture keeps its private character in the font for good.
+    codes = {i["id"]: i["code"] for i in before if "code" in i}
+    for item in items:
+        if item["id"] in codes:
+            item["code"] = codes[item["id"]]
+    give_codes(items)
+    text = list_text(items)
     WEB_LIST.write_text(text)
     ANDROID_LIST.write_text(text)
+    make_fonts(items)
     print(f"{len(items)} emoji ready. Commit the changes and build a new release to use them.")
 
 

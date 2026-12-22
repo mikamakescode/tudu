@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainText } from '../lib/myEmoji'
   import EmojiText from '../lib/EmojiText.svelte'
   import { iconText } from '../lib/myEmoji'
   import Emoji from '../lib/Emoji.svelte'
@@ -121,7 +122,7 @@
             <span class="label">Also count a project's tasks</span>
             <select bind:value={projectId}>
               <option value="">— none —</option>
-              {#each store.listProjects as p (p.id)}<option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{p.name}</option>{/each}
+              {#each store.listProjects as p (p.id)}<option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{plainText(p.name)}</option>{/each}
             </select>
           </label>
         {/if}

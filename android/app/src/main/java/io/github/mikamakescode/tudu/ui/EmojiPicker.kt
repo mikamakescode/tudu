@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -129,7 +128,7 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
                 if (current.isNotEmpty()) TextButton(onClick = { onPick("") }) { Text("No icon") }
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
-            OutlinedTextField(
+            EmojiOutlinedField(
                 query, { query = it }, singleLine = true,
                 placeholder = { Text("Search, e.g. heart, plant, car") },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),

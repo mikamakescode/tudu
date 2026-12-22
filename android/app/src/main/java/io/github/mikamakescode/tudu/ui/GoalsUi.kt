@@ -211,7 +211,7 @@ private fun NewGoalDialog(data: Snapshot, onDismiss: () -> Unit, onCreated: (Lon
                         Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable { picking = true },
                         contentAlignment = Alignment.Center,
                     ) { Text(icon.ifEmpty { "🏆" }, fontSize = 26.sp) }
-                    OutlinedTextField(
+                    EmojiOutlinedField(
                         title, { title = it }, singleLine = true, label = { Text("What do you want to achieve?") },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
@@ -224,10 +224,10 @@ private fun NewGoalDialog(data: Snapshot, onDismiss: () -> Unit, onCreated: (Lon
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(target, { target = it }, singleLine = true, label = { Text("Target") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-                        OutlinedTextField(unit, { unit = it.take(30) }, singleLine = true, label = { Text("Unit") }, modifier = Modifier.weight(1f))
+                        EmojiOutlinedField(unit, { unit = it.take(30) }, singleLine = true, label = { Text("Unit") }, modifier = Modifier.weight(1f))
                     }
                 } else {
-                    OutlinedTextField(
+                    EmojiOutlinedField(
                         steps, { steps = it }, label = { Text("First steps, one per line") }, minLines = 3,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -437,8 +437,8 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
             title = { Text("Goal") },
             text = {
                 Column {
-                    OutlinedTextField(title, { title = it }, singleLine = true, label = { Text("Goal") })
-                    OutlinedTextField(why, { why = it }, label = { Text("Why it matters") }, minLines = 2, modifier = Modifier.padding(top = 8.dp))
+                    EmojiOutlinedField(title, { title = it }, singleLine = true, label = { Text("Goal") })
+                    EmojiOutlinedField(why, { why = it }, label = { Text("Why it matters") }, minLines = 2, modifier = Modifier.padding(top = 8.dp))
                 }
             },
             confirmButton = {

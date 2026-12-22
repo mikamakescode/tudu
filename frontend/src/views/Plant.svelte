@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainText } from '../lib/myEmoji'
   import Botanic from '../lib/Botanic.svelte'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
@@ -144,7 +145,7 @@
   }
 
   async function remove() {
-    if (!plant || !confirm(`Delete ${plant.name} and its care log? Finished care tasks stay.`)) return
+    if (!plant || !confirm(`Delete ${plainText(plant.name)} and its care log? Finished care tasks stay.`)) return
     await act('', () => api.deletePlant(id))
     plants.list = plants.list.filter((p) => p.id !== id)
     go('/plants')
