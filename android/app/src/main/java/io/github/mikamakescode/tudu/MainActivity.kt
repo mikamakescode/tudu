@@ -302,7 +302,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                             onClick = { if (tab == t && t == Tab.Notes) noteUid = null; tab = t; projectId = null; plantId = null; goalId = null },
                             icon = {
                                 BadgedBox(badge = {
-                                    if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
+                                    if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$todayCount") }
                                 }) { NavTile(icon, selected, paper) }
                             },
                             // The pictures say enough; only the open tab spells out its name.

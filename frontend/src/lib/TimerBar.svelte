@@ -77,7 +77,8 @@
     width: min(380px, calc(100vw - 32px));
     padding: 12px 12px 14px 16px;
     background: color-mix(in srgb, var(--hl) 88%, #fff);
-    color: #1f2b40;
+    --timer-ink: #1f2b40;
+    color: var(--timer-ink);
     border-radius: 2px;
     box-shadow: 0 1px 0 rgb(0 0 0 / 0.08), 0 14px 28px -14px rgb(0 0 0 / 0.55);
     transform: rotate(-0.6deg);
@@ -114,7 +115,7 @@
     opacity: 1;
   }
   .timer :global(button.ghost) {
-    color: #1f2b40;
+    color: var(--timer-ink);
     border-color: rgb(31 43 64 / 0.35);
     background: rgb(255 255 255 / 0.35);
   }
@@ -123,13 +124,17 @@
     left: 0;
     bottom: 0;
     height: 4px;
-    background: #1f2b40;
+    background: var(--timer-ink);
     opacity: 0.6;
     transition: width 1s linear;
   }
   :global(:root[data-theme='dark']) .timer {
     /* The sticky note stays bright at night, just a touch dimmer. */
     background: color-mix(in srgb, var(--hl) 90%, #1a202c);
+  }
+  :global(:root[data-look='black']) .timer {
+    --timer-ink: #0a0a0a;
+    background: var(--hl);
   }
   @media (max-width: 720px) {
     .timer {

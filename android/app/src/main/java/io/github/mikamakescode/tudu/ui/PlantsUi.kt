@@ -70,6 +70,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -790,6 +792,7 @@ private enum class G { Solo, Top, Mid, Bottom }
 
 private fun glassColor(paper: Paper) = when {
     paper.analogue -> Color(0xC2F0DEB4)
+    paper.black -> paper.surface
     paper.dark -> Color(0xDB141A16)
     else -> paper.surface.copy(alpha = 0.88f)
 }
@@ -821,10 +824,10 @@ private val PLUM = Color(0xFF5B2D5E)
 private val PLUM_DARK = Color(0xFFD1A6D4)
 
 @Composable
-private fun leaf() = LocalPaper.current.let { if (it.analogue) Color(0xFF4D5A27) else if (it.dark) LEAF_DARK else LEAF_LIGHT }
+private fun leaf() = LocalPaper.current.let { if (it.analogue) Color(0xFF4D5A27) else if (it.black) it.pen else if (it.dark) LEAF_DARK else LEAF_LIGHT }
 
 @Composable
-private fun plum() = LocalPaper.current.let { if (it.analogue) Color(0xFF5A2A2A) else if (it.dark) PLUM_DARK else PLUM }
+private fun plum() = LocalPaper.current.let { if (it.analogue) Color(0xFF5A2A2A) else if (it.black) it.text else if (it.dark) PLUM_DARK else PLUM }
 
 /** A section heading in a panel: handwritten, leaf green. */
 @Composable
@@ -849,10 +852,12 @@ private val moonIcon: ImageVector by lazy {
 /** A cat under the moon, at the foot of the page. */
 @Composable
 private fun NightFooter() {
+    val black = LocalPaper.current.black
+    val grey = if (black) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
     Row(Modifier.fillMaxWidth().padding(top = 18.dp, end = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.Bottom) {
-        Image(rememberVectorPainter(moonIcon), null, Modifier.padding(bottom = 36.dp).size(26.dp))
-        Text("✦ · ✧ · ✦", color = Color(0xFFD9B45A), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 48.dp))
-        Image(rememberVectorPainter(catIcon), null, Modifier.size(62.dp, 58.dp))
+        Image(rememberVectorPainter(moonIcon), null, colorFilter = grey, modifier = Modifier.padding(bottom = 36.dp).size(26.dp))
+        Text("✦ · ✧ · ✦", color = if (black) Color(0xFFA6A6A6) else Color(0xFFD9B45A), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 48.dp))
+        Image(rememberVectorPainter(catIcon), null, colorFilter = grey, modifier = Modifier.size(62.dp, 58.dp))
     }
 }
 

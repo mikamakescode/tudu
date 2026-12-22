@@ -144,6 +144,7 @@ class PlantShotTest {
 
     @Test fun projects() = shoot("projects")
     @Test fun list() = shoot("plants", plants = true)
+    @Test fun listBlack() = shoot("plants-black", ThemeMode.Black, plants = true)
     @Test fun listAnalogue() = shoot("plants-analogue", ThemeMode.Analogue, plants = true)
     @Test fun listDark() = shoot("plants-dark", ThemeMode.Dark, plants = true)
     @Test fun plant() = shoot("plant", plants = true, plant = 1)
