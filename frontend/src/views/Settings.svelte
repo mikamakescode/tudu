@@ -78,6 +78,25 @@
       </button>
     {/each}
   </div>
+  {#if theme.pictures.length}
+    <h3>Picture</h3>
+    <p class="sub">Shown on phones. Wide screens have plain paper in the same colours.</p>
+    <div class="pictures" role="radiogroup" aria-label="Picture">
+      {#each theme.pictures as p (p.id)}
+        <button
+          type="button"
+          class="look picture"
+          class:sel={theme.picture?.id === p.id}
+          role="radio"
+          aria-checked={theme.picture?.id === p.id}
+          onclick={() => theme.setPicture(p.id)}
+        >
+          <img src={p.url} alt="" />
+          <strong>{p.name}</strong>
+        </button>
+      {/each}
+    </div>
+  {/if}
 </section>
 
 <section class="block" id="tabs" use:reveal>
@@ -352,6 +371,25 @@
   }
   .preview.botanical span:first-child { background: #3d2140; }
   .preview.botanical span:last-child { background: url('../assets/botanic/frame-wide.webp') center / cover, #efe2c2; }
+  .preview.goose span:first-child { background: #dceaf5; }
+  .preview.goose span:last-child { background: url('../assets/pictures/goose/flock.webp') center bottom / cover; }
+  .pictures {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 130px));
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .look.picture {
+    padding: 6px;
+    align-items: center;
+    font-size: 14px;
+  }
+  .look.picture img {
+    width: 100%;
+    aspect-ratio: 1024 / 1792;
+    border-radius: 3px;
+    object-fit: cover;
+  }
   .cals {
     display: flex;
     flex-direction: column;

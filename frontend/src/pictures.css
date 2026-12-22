@@ -1,0 +1,79 @@
+/* ------------------------------------------------------------------
+ * Looks with a picture behind the page, such as Goose (watercolours of
+ * geese, gingham and fruit). Set as data-look on top of data-theme.
+ *
+ * To add a look: a block of colours here, its name in MODES in
+ * lib/theme.svelte.ts and in index.html, and its pictures in
+ * assets/pictures/<look>/. theme.svelte.ts sets --picture to the one
+ * the person chose.
+ *
+ * The pictures are upright, so they show on phones and upright tablets;
+ * wide screens get plain paper in the same colours.
+ * ------------------------------------------------------------------ */
+:root[data-look='goose'] {
+  --bg: #fefdee;
+  --surface: #fffef7;
+  --surface-2: #eff4f3;
+  --border: #dde4df;
+  --border-strong: #b3c6d4;
+  --rule: #e4e7d9;
+  --dots: transparent;
+  --text: #34455a;
+  --muted: #5f6b73;
+  --accent: #39688f;
+  --accent-strong: #2a5073;
+  --side: #dceaf5;
+  --side-text: #2f4b68;
+  --side-muted: #4b667f;
+  --pen: #a8475c;
+  --leaf: #4b6e3d;
+  --plum: #a8475c;
+}
+
+/* ---------- every look with a picture ---------- */
+:root[style*='--picture'],
+:root[style*='--picture'] body {
+  background-image: none;
+}
+:root[style*='--picture'] h1 {
+  color: var(--plum);
+}
+:root[style*='--picture'] .hand,
+:root[style*='--picture'] .section-head h2 {
+  color: var(--leaf);
+}
+/* Plain links are the browser's blue otherwise; links with a style of their own keep it. */
+:where(:root[style*='--picture'] a) {
+  color: var(--accent);
+}
+
+@media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+  :root[style*='--picture'] body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background: var(--picture) center bottom / cover no-repeat;
+  }
+  :root[style*='--picture'] #app {
+    position: relative;
+    z-index: 1;
+  }
+  /* A thin wash of paper behind the page, so a list that scrolls over it stays easy to read.
+     It fades out where the page ends, with room below for the picture to stand clear. */
+  :root[style*='--picture'] .main {
+    min-height: 0;
+    margin-bottom: 200px;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 62%, transparent) 90px calc(100% - 90px), transparent);
+  }
+}
+@media (max-width: 720px) {
+  /* The tab bar covers the bottom of the window; stand the picture on top of it. */
+  :root[style*='--picture']:has(.side) body::before {
+    bottom: 60px;
+  }
+  :root[style*='--picture'] .main {
+    padding-bottom: 40px;
+  }
+}

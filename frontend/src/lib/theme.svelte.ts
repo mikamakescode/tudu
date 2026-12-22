@@ -19,8 +19,34 @@ export const MODES = [
   { id: 'black', name: 'Black', hint: 'All black with grey, no pictures behind the page' },
   { id: 'analogue', name: 'Analogue', hint: 'An old leather-bound diary' },
   { id: 'botanical', name: 'Botanical', hint: 'Ferns and wildflowers on parchment; dark leaves when your device is dark' },
+  { id: 'goose', name: 'Goose', hint: 'Geese, gingham and fruit in watercolour. Always light' },
 ] as const
 export type Mode = (typeof MODES)[number]['id']
+
+/**
+ * Pictures that can stand behind the page, by look: every assets/pictures/<look>/<name>.webp.
+ * To add one, drop the file in; it shows up in Settings under its file name.
+ * The colours of each look are in pictures.css.
+ */
+export type Picture = { id: string; name: string; url: string }
+const PICTURES: Partial<Record<Mode, Picture[]>> = {}
+const files = import.meta.glob<string>('../assets/pictures/*/*.webp', { eager: true, query: '?url', import: 'default' })
+for (const [path, url] of Object.entries(files)) {
+  const [look, file] = path.split('/').slice(-2)
+  const id = file.replace('.webp', '')
+  ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url })
+}
+const pictureKey = (look: Mode) => `tudu-picture-${look}`
+
+function loadPictures(): Partial<Record<Mode, string>> {
+  const chosen: Partial<Record<Mode, string>> = {}
+  try {
+    for (const look of Object.keys(PICTURES) as Mode[]) chosen[look] = localStorage.getItem(pictureKey(look)) ?? undefined
+  } catch {
+    /* storage unavailable: use the first picture */
+  }
+  return chosen
+}
 
 function loadMode(): Mode {
   try {
@@ -47,12 +73,24 @@ function load(): string {
 class Theme {
   highlighter = $state(load())
   mode = $state<Mode>(loadMode())
+  private chosen = $state(loadPictures())
 
-  /** The look in use right now: light, dark or analogue. Botanical is light or dark underneath, like the device; Black is dark underneath. */
+  /** The look in use right now: light, dark or analogue. Botanical is light or dark underneath, like the device; Black is dark underneath, Goose light. */
   get resolved(): 'light' | 'dark' | 'analogue' {
     if (this.mode === 'auto' || this.mode === 'botanical') return darkQuery?.matches ? 'dark' : 'light'
     if (this.mode === 'black') return 'dark'
+    if (this.mode === 'goose') return 'light'
     return this.mode
+  }
+
+  /** The pictures to choose from in this look; empty for looks without any. */
+  get pictures(): Picture[] {
+    return PICTURES[this.mode] ?? []
+  }
+
+  /** The chosen picture, or the first one. */
+  get picture(): Picture | undefined {
+    return this.pictures.find((p) => p.id === this.chosen[this.mode]) ?? this.pictures[0]
   }
 
   /** The botanical drawings are laid over the light or dark planner. */
@@ -75,13 +113,17 @@ class Theme {
     // An old diary has no highlighter pens, so Analogue leaves marks out. Black marks in grey.
     root.style.setProperty('--hl', this.resolved === 'analogue' ? 'transparent' : this.black ? '#a6a6a6' : this.highlighter)
     root.dataset.theme = this.resolved
-    if (this.botanical || this.black) root.dataset.look = this.mode
+    if (this.botanical || this.black || this.picture) root.dataset.look = this.mode
     else delete root.dataset.look
+    if (this.picture) root.style.setProperty('--picture', `url("${this.picture.url}")`)
+    else root.style.removeProperty('--picture')
     const bar = this.botanical
       ? this.resolved === 'dark' ? '#22122a' : '#3d2140'
       : this.black
         ? '#000000'
-        : { light: '#23324a', dark: '#0c0f16', analogue: '#3a2416' }[this.resolved]
+        : this.picture
+          ? getComputedStyle(root).getPropertyValue('--side').trim()
+          : { light: '#23324a', dark: '#0c0f16', analogue: '#3a2416' }[this.resolved]
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar)
   }
 
@@ -90,6 +132,16 @@ class Theme {
     this.apply()
     try {
       localStorage.setItem(MODE_KEY, mode)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  setPicture(id: string) {
+    this.chosen[this.mode] = id
+    this.apply()
+    try {
+      localStorage.setItem(pictureKey(this.mode), id)
     } catch {
       /* ignore */
     }
