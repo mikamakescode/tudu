@@ -133,3 +133,33 @@ def test_old_database_moves_to_first_account(tmp_path, monkeypatch):
         assert [p["name"] for p in c.get("/api/projects").json()] == ["House"]
         # Old apps log in with just the password.
         assert c.post("/api/login", json={"password": "secret"}).status_code == 200
+
+
+def test_tabs_switched_off(client, monkeypatch):
+    from app import db, push
+
+    assert client.get("/api/me/tabs").json() == {"hidden": []}
+    # Today can't be switched off; doubles are dropped.
+    r = client.put("/api/me/tabs", json={"hidden": ["plants", "today", "chat", "plants"]})
+    assert r.json() == {"hidden": ["plants", "chat"]}
+    assert client.get("/api/me/tabs").json() == {"hidden": ["plants", "chat"]}
+    assert client.put("/api/me/tabs", json={"hidden": ["a,b"]}).status_code == 422
+    # Each person has their own choice.
+    client.post("/api/users", json={"username": "sam", "password": "sams-pass"})
+    sam = _login(client, "sam", "sams-pass")
+    assert client.get("/api/me/tabs", headers=sam).json() == {"hidden": []}
+
+    # With the Forum off, its notifications stay quiet; others still come.
+    sent = []
+    monkeypatch.setattr(push, "send", lambda session, sub, payload: sent.append(payload["title"]))
+    r = client.post("/api/push/subscribe", json={"endpoint": "https://push.example/1", "keys": {"p256dh": "k", "auth": "a"}})
+    assert r.status_code < 300, r.text
+    me = client.get("/api/me").json()["id"]
+    with db.Session(db.engine) as session:
+        push.send_to(session, me, {"title": "chat", "body": "", "url": "#/chat/1"})
+        push.send_to(session, me, {"title": "topic", "body": "", "url": "#/boards/1/2"})
+        push.send_to(session, me, {"title": "task", "body": ""})
+        client.put("/api/me/tabs", json={"hidden": []})
+        session.expire_all()
+        push.send_to(session, me, {"title": "chat again", "body": "", "url": "#/chat/1"})
+    assert sent == ["task", "chat again"]

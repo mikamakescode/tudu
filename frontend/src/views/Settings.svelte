@@ -15,7 +15,15 @@
   import CalendarSharing from '../lib/settings/CalendarSharing.svelte'
   import People from '../lib/settings/People.svelte'
   import ApiKeys from '../lib/settings/ApiKeys.svelte'
+  import TabChoice from '../lib/settings/TabChoice.svelte'
+  import { tabs } from '../lib/tabs.svelte'
   import { onMount } from 'svelte'
+
+  let { section }: { section?: string } = $props()
+  /** Opened from a link to one part of the page: go straight there. */
+  function reveal(node: HTMLElement) {
+    if (section === node.id) node.scrollIntoView()
+  }
 
   let me = $state<Me | null>(null)
   onMount(async () => {
@@ -30,6 +38,7 @@
     if (push.state === 'on') await push.disable().catch(() => {})
     await logout()
     calendar.reset()
+    tabs.reset()
     store.loggedIn = false
     store.loaded = false
     store.tasks = []
@@ -69,6 +78,12 @@
       </button>
     {/each}
   </div>
+</section>
+
+<section class="block" id="tabs" use:reveal>
+  <h2>Tabs</h2>
+  <p class="sub">Switch off the ones you don't use. Nothing in them is deleted, and they come back as you left them. Counts for all your devices.</p>
+  <TabChoice />
 </section>
 
 {#if theme.hasHighlighter}

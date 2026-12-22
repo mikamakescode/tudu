@@ -648,7 +648,7 @@
   }
 
   /**
-   * "Save for later": the appointment becomes an undated task in the Inbox, keeping its details,
+   * "Save for later": the appointment becomes an undated task under Someday, keeping its details,
    * to be scheduled again when there's a date (from the task's menu: "Make it an appointment").
    */
   async function saveForLater() {
@@ -682,7 +682,7 @@
       error = calendar.error
       return
     }
-    store.say(`“${task.title.slice(0, 40)}” saved for later in the Inbox`)
+    store.say(`“${task.title.slice(0, 40)}” saved for later under Someday`)
     close()
   }
 
@@ -1195,7 +1195,7 @@
           <button type="button" class="ghost" onclick={duplicate} disabled={saving}>Duplicate</button>
         {/if}
         {#if event && !readOnly && (!event.recurring || scope === 'this')}
-          <button type="button" class="ghost" onclick={saveForLater} disabled={saving} title="Take it off the calendar and keep it in the Inbox until there's a date">Save for later</button>
+          <button type="button" class="ghost" onclick={saveForLater} disabled={saving} title="Take it off the calendar and keep it under Someday until there's a date">Save for later</button>
         {/if}
         {#if !isTask && !readOnly}
           {#if naming}

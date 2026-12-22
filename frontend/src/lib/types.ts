@@ -11,7 +11,7 @@ export interface Project {
   deadline_time?: string | null
   /** An emoji shown instead of the coloured dot, or "". */
   icon?: string
-  /** Where its tasks show besides the project: dated ones in Today/Week/Calendar ("dated"), also undated ones in the Inbox ("everywhere"), or only in the project ("project"). */
+  /** Where its tasks show besides the project: dated ones in Today/Week/Calendar ("dated"), also undated ones under Someday ("everywhere"), or only in the project ("project"). */
   show_tasks?: 'dated' | 'everywhere' | 'project'
   created_at: string
   updated_at: string

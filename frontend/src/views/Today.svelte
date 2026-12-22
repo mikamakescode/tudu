@@ -7,6 +7,8 @@
   import { go } from '../lib/router.svelte'
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
+  import Someday from '../lib/Someday.svelte'
+  import { tabs } from '../lib/tabs.svelte'
 
   let { day }: { day?: string } = $props()
 
@@ -59,7 +61,7 @@
       <button class="ghost small arrow" aria-label="Previous day" onclick={() => show(addDays(t, -1))}>‹</button>
       <button class="ghost small" class:here={isToday} onclick={() => show(real)}>Today</button>
       <button class="ghost small arrow" aria-label="Next day" onclick={() => show(addDays(t, 1))}>›</button>
-      <a class="ghost small daynote" href="#/notes/daily:{t}" title="This day’s page in Notes">📓 Day note</a>
+      {#if tabs.on('notes')}<a class="ghost small daynote" href="#/notes/daily:{t}" title="This day’s page in Notes">📓 Day note</a>{/if}
       <label class="pick" title="Pick a day">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /></svg>
         <input type="date" value={t} aria-label="Pick a day" onchange={(e) => e.currentTarget.value && show(e.currentTarget.value)} />
@@ -108,6 +110,8 @@
       <TaskList tasks={doneToday} showDate={false} />
     </section>
   {/if}
+
+  {#if isToday}<Someday />{/if}
 
   <div class="lines" aria-hidden="true"></div>
 </article>

@@ -15,7 +15,6 @@
   import LabelView from './views/Label.svelte'
   import EventEditor from './lib/EventEditor.svelte'
   import Today from './views/Today.svelte'
-  import Inbox from './views/Inbox.svelte'
   import Week from './views/Week.svelte'
   import Projects from './views/Projects.svelte'
   import Project from './views/Project.svelte'
@@ -34,6 +33,9 @@
   import Chat from './views/Chat.svelte'
   import Boards from './views/Boards.svelte'
   import { forum } from './lib/forum.svelte'
+  import { tabs } from './lib/tabs.svelte'
+  import TabPicture from './lib/TabPicture.svelte'
+  import MoreTabs from './lib/MoreTabs.svelte'
 
   const SYNC_MS = 30_000
 
@@ -46,8 +48,11 @@
       if (document.visibilityState !== 'visible') return store.flushDeletes()
       store.refresh()
       calendar.refresh()
-      chat.refresh()
-      forum.refresh()
+      tabs.refresh()
+      if (tabs.on('chat')) {
+        chat.refresh()
+        forum.refresh()
+      }
     }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onVisible)
@@ -79,38 +84,22 @@
     if (store.loggedIn && !calendar.checked) calendar.checkStatus()
   })
   $effect(() => {
+    if (store.loggedIn) tabs.refresh()
+  })
+  $effect(() => {
     if (store.loggedIn && !goals.loaded) goals.refresh()
   })
   $effect(() => {
-    if (store.loggedIn && !chat.loaded) chat.refresh()
+    if (store.loggedIn && tabs.on('chat') && !chat.loaded) chat.refresh()
   })
   $effect(() => {
-    if (store.loggedIn && !forum.loaded) forum.refresh()
+    if (store.loggedIn && tabs.on('chat') && !forum.loaded) forum.refresh()
   })
 
   const t = $derived(today())
   const counts = $derived({
-    inbox: store.inbox.filter((x) => !x.done).length,
     today: store.planned.filter((x) => !x.done && x.due_date && x.due_date <= t).length,
   })
-
-  // The hand-painted tab pictures: parchment by day, forest green at night.
-  const art = import.meta.glob('./assets/nav/*.webp', { eager: true, import: 'default' }) as Record<string, string>
-  const pic = (key: string, v: 'light' | 'dark') => art[`./assets/nav/${key}-${v}.webp`]
-
-  const nav = [
-    { key: 'inbox', href: '#/inbox', label: 'Inbox' },
-    { key: 'today', href: '#/today', label: 'Today' },
-    { key: 'week', href: '#/week', label: 'Week' },
-    { key: 'calendar', href: '#/calendar', label: 'Calendar' },
-    { key: 'projects', href: '#/projects', label: 'Projects' },
-    { key: 'plants', href: '#/plants', label: 'Plants' },
-    { key: 'goals', href: '#/goals', label: 'Goals' },
-    { key: 'journal', href: '#/journal', label: 'Journal' },
-    { key: 'notes', href: '#/notes', label: 'Notes' },
-    { key: 'prepare', href: '#/prepare', label: 'SHTF' },
-    { key: 'chat', href: '#/chat', label: 'Forum' },
-  ] as const
 
   const active = $derived(
     router.route.name === 'project' || router.route.name === 'label'
@@ -123,6 +112,7 @@
             ? 'chat'
             : router.route.name,
   )
+  let more = $state(false)
   // Unread chat messages, and new replies in topics you take part in.
   const chatUnread = $derived(chat.unread + forum.unread)
   const bubble = 'M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12zM8.5 12h.01M12 12h.01M15.5 12h.01'
@@ -136,21 +126,26 @@
   <div class="shell">
     <aside class="side">
       <div class="brand"><img src="./icon-192.png" alt="" width="30" height="30" />TUDU</div>
+      <div class="scroll">
       <nav>
-        {#each nav as item (item.key)}
-          <a href={item.href} class="tab" class:phone-hidden={item.key === 'chat'} class:active={active === item.key} aria-current={active === item.key ? 'page' : undefined}>
-            <span class="pic" aria-hidden="true">
-              <img class="day" src={pic(item.key, 'light')} alt="" width="33" height="36" />
-              <img class="night" src={pic(item.key, 'dark')} alt="" width="33" height="36" />
-            </span>
+        {#each tabs.shown as item (item.key)}
+          <a href={item.href} class="tab" class:phone-hidden={!tabs.bar.some((t) => t.key === item.key)} class:active={active === item.key} aria-current={active === item.key ? 'page' : undefined}>
+            <span class="tile"><TabPicture tab={item.key} /></span>
             <span class="label">{item.label}</span>
-            {#if item.key === 'inbox' && counts.inbox}<span class="badge">{counts.inbox}</span>{/if}
             {#if item.key === 'today' && counts.today}<span class="badge">{counts.today}</span>{/if}
             {#if item.key === 'chat' && chatUnread}<span class="badge unread">{chatUnread}</span>{/if}
           </a>
         {/each}
+        {#if tabs.more.length}
+          <button type="button" class="tab more" class:active={tabs.more.some((t) => t.key === active)} aria-haspopup="dialog" onclick={() => (more = true)}>
+            <span class="tile minis">
+              {#each tabs.more.slice(0, 4) as t (t.key)}<TabPicture tab={t.key} />{/each}
+            </span>
+            <span class="label">More</span>
+          </button>
+        {/if}
       </nav>
-      {#if store.listProjects.length}
+      {#if tabs.on('projects') && store.listProjects.length}
         <div class="side-projects">
           <h3>Projects</h3>
           {#each store.listProjects as p (p.id)}
@@ -176,6 +171,7 @@
           {/each}
         </div>
       {/if}
+      </div>
       <a href="#/settings" class="settings-link" class:active={active === 'settings'}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={gear} /></svg>
         <span class="label">Settings</span>
@@ -183,7 +179,7 @@
     </aside>
 
     <main class="main" class:timing={!!store.timing}>
-      {#if router.route.name !== 'chat' && router.route.name !== 'boards'}
+      {#if tabs.on('chat') && router.route.name !== 'chat' && router.route.name !== 'boards'}
         <a href={chat.unread || !forum.unread ? '#/chat' : '#/boards'} class="phone-chat" aria-label={chatUnread ? `Forum, ${chatUnread} unread` : 'Forum'}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={bubble} /></svg>
           {#if chatUnread}<span class="dot">{chatUnread}</span>{/if}
@@ -200,8 +196,6 @@
       {/if}
       {#if !store.loaded && !store.error}
         <p class="sub">Loading…</p>
-      {:else if router.route.name === 'inbox'}
-        <Inbox />
       {:else if router.route.name === 'week'}
         <Week start={router.route.start} />
       {:else if router.route.name === 'calendar'}
@@ -227,7 +221,7 @@
       {:else if router.route.name === 'notes'}
         <Notes uid={router.route.uid} />
       {:else if router.route.name === 'settings'}
-        <Settings />
+        <Settings section={router.route.section} />
       {:else if router.route.name === 'project'}
         {#key router.route.id}<Project id={router.route.id} />{/key}
       {:else if router.route.name === 'label'}
@@ -237,6 +231,7 @@
       {/if}
     </main>
   </div>
+  <MoreTabs bind:open={more} {active} />
   <TaskEditor />
   <TaskMenu />
   <TimerBar />
@@ -256,7 +251,6 @@
     position: sticky;
     top: 0;
     height: 100dvh;
-    overflow-y: auto;
     padding: 22px 14px 16px;
     background: var(--side);
     color: var(--side-text);
@@ -279,8 +273,23 @@
     width: 30px;
     height: 30px;
   }
+  /* The tabs, projects and labels scroll together when they don't fit; Settings stays in view. */
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--side-muted) 45%, transparent) transparent;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    /* Room for the open tab's ring. */
+    margin: 0 -6px;
+    padding: 2px 6px;
+  }
   nav,
   .side-projects {
+    flex: none;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -330,52 +339,52 @@
     stroke-linejoin: round;
     flex: none;
   }
-  /* Tab pictures: the same size and spacing everywhere, the night version in dark mode. */
-  .pic {
-    position: relative;
+  /* Tab pictures: the same size and spacing everywhere. */
+  .tile {
     flex: none;
-    width: 33px;
-    height: 36px;
-    display: grid;
     border-radius: 8px;
     transition:
       transform 0.18s ease,
       box-shadow 0.18s ease;
   }
-  .pic img {
-    grid-area: 1 / 1;
-    width: 100%;
-    height: 100%;
-    display: block;
-    filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.28));
-  }
-  .pic .night,
-  :global(:root[data-theme='dark']) .pic .day {
-    display: none;
-  }
-  :global(:root[data-theme='dark']) .pic .night {
-    display: block;
-  }
   .side a.tab {
     padding: 5px 10px;
   }
-  .side a.tab:not(.active) .pic {
+  .tab:not(.active) .tile {
     opacity: 0.88;
   }
-  .side a.tab:hover .pic {
+  .tab:hover .tile {
     opacity: 1;
     transform: translateY(-1px);
   }
   /* The open tab: lifted a little, in a highlighter ring, the picture itself unchanged. */
-  .side a.tab.active .pic {
+  .tab.active .tile {
     transform: scale(1.06);
     box-shadow:
       0 0 0 2px var(--side),
       0 0 0 4px var(--tab-ring, var(--hl));
   }
   @media (prefers-reduced-motion: reduce) {
-    .pic {
+    .tile {
       transition: none;
+    }
+  }
+  .more {
+    display: none;
+  }
+  /* Laptops and other low windows: smaller pictures, so every tab fits without scrolling. */
+  @media (min-width: 721px) and (max-height: 860px) {
+    .side {
+      --pic-w: 26px;
+      gap: 12px;
+      padding: 14px 14px 10px;
+    }
+    .side a.tab {
+      padding: 4px 10px;
+      font-size: 14px;
+    }
+    .side .scroll {
+      gap: 12px;
     }
   }
   .mark {
@@ -398,7 +407,7 @@
     color: var(--side-muted);
   }
   .settings-link {
-    margin-top: auto;
+    flex: none;
   }
   .phone-settings,
   .phone-chat {
@@ -441,6 +450,10 @@
       padding: 6px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
       flex-direction: row;
       z-index: 10;
+      --pic-w: 36px;
+    }
+    .scroll {
+      display: contents;
     }
     .brand,
     .side-projects,
@@ -452,48 +465,57 @@
       width: 100%;
       justify-content: space-around;
     }
-    .side a,
-    .side a.tab {
+    .side .tab {
+      display: flex;
+      align-items: center;
       flex-direction: column;
       gap: 3px;
-      font-size: 10px;
-      line-height: 1.1;
+      font-size: 11px;
+      line-height: 1.2;
       padding: 4px 1px 2px;
       min-width: 0;
       flex: 1 1 0;
-      max-width: 72px;
+      max-width: 96px;
       position: relative;
       border-radius: 10px;
     }
-    .side a.tab.active {
+    .side .tab.active {
       background: none;
       color: var(--side-text);
     }
-    /* Ten pictures share the bar: they shrink a little on narrow phones. */
-    .pic {
-      width: min(36px, 8.6vw);
-      height: min(39px, 9.3vw);
+    .more {
+      border: 0;
+      background: none;
+      color: var(--side-text);
+      font-weight: 400;
     }
-    .side a.tab.active .pic {
+    .more.active {
+      font-weight: 600;
+    }
+    /* More: the first few tabs behind it, in miniature. */
+    .minis {
+      --pic-w: 15px;
+      width: 36px;
+      height: 39px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      place-items: center;
+      align-content: space-evenly;
+      padding: 1px;
+      background: rgb(255 255 255 / 0.1);
+      box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+    }
+    .tab.active .tile {
       transform: translateY(-2px) scale(1.06);
     }
-    /* The pictures say enough on a phone; only the open tab spells out its name. */
-    .side a.tab:not(.active) .label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-    .side a.tab .label {
+    .side .tab .label {
       flex: none;
       max-width: 100%;
     }
     .side a .badge {
       position: absolute;
       top: 1px;
-      right: 4px;
+      left: calc(50% + 8px);
       font-size: 10px;
       background: var(--pen);
       color: var(--on-pen);
@@ -510,7 +532,7 @@
     .main.timing {
       padding-bottom: 170px;
     }
-    .side a.tab.phone-hidden {
+    .side .tab.phone-hidden {
       display: none;
     }
     .phone-chat {
@@ -603,7 +625,9 @@
         inset 0 4px 0 rgb(230 200 130 / 0.45),
         0 -4px 14px rgb(60 35 10 / 0.35);
     }
-    :global(:root[data-theme='analogue']) .side a.active {
+    :global(:root[data-theme='analogue']) .side a.active,
+    :global(:root[data-theme='analogue']) .side .more.active {
+      color: #f0d68f;
       box-shadow: inset 0 -2px 0 #c99d4e;
     }
   }

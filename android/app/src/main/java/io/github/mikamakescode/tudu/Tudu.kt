@@ -77,6 +77,7 @@ object Tudu {
             runCatching { io.github.mikamakescode.tudu.data.Journal.flush(api) }
             // Notes too, quietly: the list is fetched in the background, never in front of anything.
             runCatching { io.github.mikamakescode.tudu.data.Notes.sync(api) }
+            runCatching { prefs.syncTabs(api) }
         }
         when (result) {
             is Store.Result.Later -> syncSoon(context, result.ms + 200)

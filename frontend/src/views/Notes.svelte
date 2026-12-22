@@ -353,7 +353,7 @@
     const title = plainLine(text)
     if (!title) return
     const t = await store.addTask({ title, project_id: note.project_id ?? undefined, notes: `From the note “${note.title || 'Untitled'}”` })
-    if (t) store.say(note.project_id ? `Added “${title}” to the project` : `Added “${title}” to the Inbox`)
+    if (t) store.say(note.project_id ? `Added “${title}” to the project` : `Added “${title}” to Someday, under Today`)
   }
 
   // ---------- Hover previews of [[links]] ----------

@@ -27,6 +27,9 @@ val json = Json {
     encodeDefaults = true
 }
 
+@kotlinx.serialization.Serializable
+data class HiddenTabs(val hidden: List<String> = emptyList())
+
 /** Talks to the TUDU server's JSON API, the same one the web app uses. */
 class Api(private val server: () -> String, private val token: () -> String) {
 
@@ -99,6 +102,12 @@ class Api(private val server: () -> String, private val token: () -> String) {
 
     suspend fun logout() {
         call("POST", "/logout")
+    }
+
+    /** The tabs this person switched off, by key. */
+    suspend fun tabs(): Set<String> = json.decodeFromString<HiddenTabs>(call("GET", "/me/tabs")).hidden.toSet()
+    suspend fun saveTabs(hidden: Set<String>) {
+        call("PUT", "/me/tabs", json.encodeToJsonElement(HiddenTabs.serializer(), HiddenTabs(hidden.toList())) as JsonObject)
     }
 
     suspend fun tasks(): List<Task> = json.decodeFromString(call("GET", "/tasks"))

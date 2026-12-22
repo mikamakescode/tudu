@@ -53,7 +53,7 @@ data class Project(
     val kind: String = "",
     /** An emoji shown instead of the coloured dot, or "". */
     val icon: String = "",
-    /** Where its tasks show besides the project: "dated" (Today, Week, Calendar), "everywhere" (Inbox too) or "project" (only here). */
+    /** Where its tasks show besides the project: "dated" (Today, Week, Calendar), "everywhere" (Someday too) or "project" (only here). */
     val show_tasks: String = "dated",
     /** The project's own date, and the time ("HH:MM") on it: shown in Today and Week too. */
     val deadline: String? = null,
@@ -151,7 +151,7 @@ data class Snapshot(
     fun projectsOn(day: java.time.LocalDate): List<Project> =
         projects.filter { !it.archived && it.kind.isEmpty() && it.deadline == day.toString() }
 
-    /** The Inbox: no date, no goal, and no project unless the project shows its tasks everywhere. */
+    /** Someday, at the bottom of Today: no date, no goal, and no project unless the project shows its tasks everywhere. */
     val inbox: List<Task>
         get() {
             val everywhere = projects.filter { it.show_tasks == "everywhere" }.map { it.id }.toSet()

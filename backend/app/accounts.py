@@ -37,6 +37,7 @@ from .models import (
     PrepItem,
     Project,
     PushSubscription,
+    TabSettings,
     Task,
     TaskLabel,
     User,
@@ -72,6 +73,21 @@ def change_password(
     )
     session.commit()
     return Response(status_code=204)
+
+
+@accounts.get("/me/tabs", response_model=TabSettings)
+def get_tabs(user: User = Depends(require_auth)):
+    return TabSettings(hidden=[t for t in user.hidden_tabs.split(",") if t])
+
+
+@accounts.put("/me/tabs", response_model=TabSettings)
+def put_tabs(body: TabSettings, user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    """Which tabs are switched off, on all of this person's devices. Today always stays."""
+    hidden = [t for t in dict.fromkeys(body.hidden) if t != "today"]
+    user.hidden_tabs = ",".join(hidden)
+    session.add(user)
+    session.commit()
+    return TabSettings(hidden=hidden)
 
 
 # ---------- Your API keys (for scripts and AI assistants) ----------

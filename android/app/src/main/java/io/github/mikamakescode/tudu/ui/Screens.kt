@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Stop
@@ -223,7 +224,12 @@ private fun DayPage(
     val listState = rememberLazyListState()
     val drag = rememberListDrag(listState, "t", todo, actions)
 
-    Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
+    // Tasks with no date and no project wait at the bottom of today's page.
+    val someday = if (isToday) sortTasks(data.inbox.filter { !it.done }) else emptyList()
+    val somedayOpen by Tudu.prefs.somedayOpen.collectAsState()
+    val somedayDrag = rememberListDrag(listState, "s", someday, actions)
+
+    Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState); DragOverlay(somedayDrag, listState) }) {
         item("top") {
             TopButtons(left = {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Day before") { go(day.minusDays(1)) }
@@ -271,7 +277,28 @@ private fun DayPage(
             item("done-head") { SectionHead("Done") }
             taskItems(done, data, h, keyPrefix = "d")
         }
-        item("lines") { RuledLines(if (left + done.size < 6) 4 else 1) }
+        if (isToday) {
+            item("someday-head") {
+                Row(
+                    Modifier.padding(top = 18.dp).fillMaxWidth()
+                        .clickable(onClickLabel = if (somedayOpen) "Fold" else "Unfold") { Tudu.prefs.setSomedayOpen(!somedayOpen) }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        if (somedayOpen) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        null, tint = paper.muted, modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (someday.isEmpty()) "Someday" else "Someday · ${someday.size}", style = Type.hand, color = paper.muted)
+                }
+            }
+            if (somedayOpen) {
+                item("someday-add") { QuickAdd("Write something down for later") { actions.quickAdd(it) } }
+                taskItems(someday, data, h, keyPrefix = "s", rowModifier = { Modifier.draggableTask(somedayDrag, it, "s${it.id}") })
+            }
+        }
+        item("lines") { RuledLines(if (left + done.size + someday.size < 6) 4 else 1) }
     }
 }
 
@@ -314,29 +341,6 @@ fun TimerBar(t: Task, actions: Actions, onOpen: () -> Unit) {
             )
         }
         PaperButton("Stop", icon = Icons.Outlined.Stop) { actions.timer(t.id, false) }
-    }
-}
-
-// ---------- Inbox ----------
-
-@Composable
-fun InboxScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onSettings: () -> Unit) {
-    val paper = LocalPaper.current
-    val inbox = sortTasks(data.inbox.filter { !it.done })
-    val listState = rememberLazyListState()
-    val drag = rememberListDrag(listState, "i", inbox, actions)
-    Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
-        item("top") { TopButtons(onSettings = onSettings) }
-        item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Highlighted("Inbox")
-                Spacer(Modifier.height(6.dp))
-                Text("Jot it down now, sort it out later", style = Type.hand, color = paper.muted)
-            }
-        }
-        item("add") { QuickAdd("Write something down") { actions.quickAdd(it) } }
-        taskItems(inbox, data, h, keyPrefix = "i", rowModifier = { Modifier.draggableTask(drag, it, "i${it.id}") })
-        item("lines") { RuledLines() }
     }
 }
 
@@ -489,7 +493,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
                         DropdownMenuItem(text = { Text("Rename, emoji or colour") }, onClick = { menu = false; onEdit() })
                         HorizontalDivider()
                         Text("Tasks show in", style = Type.small, color = paper.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                        for ((value, label) in listOf("dated" to "Today, Week & Calendar", "everywhere" to "Inbox too (undated ones)", "project" to "Only this project")) {
+                        for ((value, label) in listOf("dated" to "Today, Week & Calendar", "everywhere" to "Someday too (undated ones)", "project" to "Only this project")) {
                             DropdownMenuItem(
                                 text = { Text(label) },
                                 leadingIcon = { if (project.show_tasks == value) Icon(Icons.Outlined.Check, null, tint = paper.text) else Spacer(Modifier.size(24.dp)) },
