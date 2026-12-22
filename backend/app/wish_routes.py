@@ -18,6 +18,7 @@ from .auth import require_auth
 from .config import settings
 from .db import get_session
 from .models import User, utcnow
+from .public_links import drop_link, find_link, make_link, read_link
 from .wish_models import (
     PreviewRead,
     PreviewRequest,
@@ -33,6 +34,10 @@ from .wish_models import (
 )
 
 wish_api = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
+
+
+# What links to wish lists are called among the public links.
+LINK_KIND = "wishlist"
 
 
 # ---------- Pictures ----------
@@ -78,7 +83,11 @@ def visible(session: Session, list_id: int) -> list[Wish]:
 
 
 def _read(session: Session, w: WishList) -> WishListRead:
-    return WishListRead(**w.model_dump(), wishes=[WishRead(**x.model_dump()) for x in visible(session, w.id)])
+    return WishListRead(
+        **w.model_dump(),
+        link=read_link(find_link(session, LINK_KIND, w.id)),
+        wishes=[WishRead(**x.model_dump()) for x in visible(session, w.id)],
+    )
 
 
 def _get_list(session: Session, user: User, list_id: int) -> WishList:
@@ -145,6 +154,7 @@ def delete_wishlist(list_id: int, session: Session = Depends(get_session), user:
     pictures = list(session.exec(select(Wish.image).where(Wish.list_id == w.id)))
     session.exec(delete(WishReservation).where(WishReservation.list_id == w.id))
     session.exec(delete(Wish).where(Wish.list_id == w.id))
+    drop_link(session, LINK_KIND, w.id)
     session.delete(w)
     session.commit()
     drop_pictures(pictures)
@@ -159,6 +169,22 @@ def start_over(list_id: int, session: Session = Depends(get_session), user: User
     session.exec(delete(Wish).where(Wish.list_id == w.id, Wish.removed == True))  # noqa: E712
     session.commit()
     return Response(status_code=204)
+
+
+@wish_api.post("/wishlists/{list_id}/link", response_model=WishListRead)
+def share_wishlist(list_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Make the link that opens this list without an account."""
+    w = _get_list(session, user, list_id)
+    make_link(session, user.id, LINK_KIND, w.id)
+    return _save(session, w)
+
+
+@wish_api.delete("/wishlists/{list_id}/link", response_model=WishListRead)
+def unshare_wishlist(list_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """The link stops working. Reservations are kept, in case the list is shared again."""
+    w = _get_list(session, user, list_id)
+    drop_link(session, LINK_KIND, w.id)
+    return _save(session, w)
 
 
 # ---------- Wishes ----------

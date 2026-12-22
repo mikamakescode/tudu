@@ -1,9 +1,12 @@
 <script lang="ts">
   import { onMount, type Component } from 'svelte'
   import { call } from './client'
+  import WishList from './WishList.svelte'
 
   /** The kinds of page, by the name they have in the server (@open_page). */
-  const pages: Record<string, Component<{ data: any; refresh: () => Promise<void> }>> = {}
+  const pages: Record<string, Component<{ data: any; refresh: () => Promise<void> }>> = {
+    wishlist: WishList,
+  }
 
   interface Answer {
     kind: string

@@ -6,7 +6,7 @@ from pydantic import field_validator
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from .models import utcnow
+from .models import PublicLinkRead, utcnow
 
 
 def _web_address(v: str | None) -> str | None:
@@ -127,6 +127,8 @@ class WishListRead(WishListFields):
     id: int
     created_at: datetime
     updated_at: datetime
+    # The link people open it with; None = not shared.
+    link: PublicLinkRead | None = None
     wishes: list[WishRead] = []
 
 
