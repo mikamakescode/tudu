@@ -1,5 +1,7 @@
 package io.github.mikamakescode.tudu.ui
 
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +82,7 @@ data class Paper(
     val black: Boolean = false,
     /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
-    /** A picture the person chose stands behind the page, such as the geese. It is for upright screens, wide ones get plain paper. */
+    /** A picture the person chose stands behind the page, such as the geese. It is [frameImage]. */
     val picture: Boolean = false,
     /** Colour of the big page titles (plum in the botanical look, rose in Goose). */
     val titleInk: Color = text,
@@ -248,7 +250,9 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
         mode == ThemeMode.Black -> blackPaper()
         mode == ThemeMode.Goose -> {
             val pictures by Tudu.prefs.pictures.collectAsState()
-            goosePaper(hl).copy(frameImage = ImageBitmap.imageResource(pictures.getValue(mode).image))
+            val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+            val picture = pictures.getValue(mode)
+            goosePaper(hl).copy(frameImage = ImageBitmap.imageResource(if (upright) picture.image else picture.wide))
         }
         dark -> darkPaper(hl).copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> lightPaper(hl)
@@ -350,10 +354,10 @@ private fun cover(img: ImageBitmap, size: Size): Triple<ImageBitmap, IntOffset, 
 
 /**
  * Looks with a picture, such as Goose: it stands on the bottom of the page, under a thin wash of paper so a list that
- * scrolls over it stays easy to read. The picture is upright, so wide screens get plain paper.
+ * scrolls over it stays easy to read.
  */
 private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {
-    val picture = paper.frameImage?.takeIf { size.width < size.height }?.let { cover(it, size) }
+    val picture = paper.frameImage?.let { cover(it, size) }
     onDrawBehind {
         picture?.let { (img, offset, dst) ->
             drawImage(img, dstOffset = offset.copy(y = offset.y * 2), dstSize = dst)

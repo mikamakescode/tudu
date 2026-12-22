@@ -24,17 +24,19 @@ export const MODES = [
 export type Mode = (typeof MODES)[number]['id']
 
 /**
- * Pictures that can stand behind the page, by look: every assets/pictures/<look>/<name>.webp.
- * To add one, drop the file in; it shows up in Settings under its file name.
+ * Pictures that can stand behind the page, by look: every assets/pictures/<look>/<name>.webp (upright,
+ * for phones) with its <name>-wide.webp (for wide screens).
+ * To add one, drop the files in; it shows up in Settings under its file name.
  * The colours of each look are in pictures.css.
  */
-export type Picture = { id: string; name: string; url: string }
+export type Picture = { id: string; name: string; url: string; wide: string }
 const PICTURES: Partial<Record<Mode, Picture[]>> = {}
 const files = import.meta.glob<string>('../assets/pictures/*/*.webp', { eager: true, query: '?url', import: 'default' })
 for (const [path, url] of Object.entries(files)) {
   const [look, file] = path.split('/').slice(-2)
   const id = file.replace('.webp', '')
-  ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url })
+  if (id.endsWith('-wide')) continue
+  ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url, wide: files[path.replace('.webp', '-wide.webp')] })
 }
 const pictureKey = (look: Mode) => `tudu-picture-${look}`
 
@@ -115,8 +117,13 @@ class Theme {
     root.dataset.theme = this.resolved
     if (this.botanical || this.black || this.picture) root.dataset.look = this.mode
     else delete root.dataset.look
-    if (this.picture) root.style.setProperty('--picture', `url("${this.picture.url}")`)
-    else root.style.removeProperty('--picture')
+    if (this.picture) {
+      root.style.setProperty('--picture', `url("${this.picture.url}")`)
+      root.style.setProperty('--picture-wide', `url("${this.picture.wide}")`)
+    } else {
+      root.style.removeProperty('--picture')
+      root.style.removeProperty('--picture-wide')
+    }
     const bar = this.botanical
       ? this.resolved === 'dark' ? '#22122a' : '#3d2140'
       : this.black

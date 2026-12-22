@@ -80,7 +80,7 @@
   </div>
   {#if theme.pictures.length}
     <h3>Picture</h3>
-    <p class="sub">Shown on phones. Wide screens have plain paper in the same colours.</p>
+    <p class="sub">Each one has an upright version for phones and a wide one for computers.</p>
     <div class="pictures" role="radiogroup" aria-label="Picture">
       {#each theme.pictures as p (p.id)}
         <button
@@ -91,7 +91,10 @@
           aria-checked={theme.picture?.id === p.id}
           onclick={() => theme.setPicture(p.id)}
         >
-          <img src={p.url} alt="" />
+          <picture>
+            <source media="(max-width: 720px)" srcset={p.url} />
+            <img src={p.wide} alt="" />
+          </picture>
           <strong>{p.name}</strong>
         </button>
       {/each}
@@ -372,10 +375,10 @@
   .preview.botanical span:first-child { background: #3d2140; }
   .preview.botanical span:last-child { background: url('../assets/botanic/frame-wide.webp') center / cover, #efe2c2; }
   .preview.goose span:first-child { background: #dceaf5; }
-  .preview.goose span:last-child { background: url('../assets/pictures/goose/flock.webp') center bottom / cover; }
+  .preview.goose span:last-child { background: url('../assets/pictures/goose/flock-wide.webp') center bottom / cover; }
   .pictures {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 130px));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
     margin-top: 10px;
   }
@@ -386,9 +389,15 @@
   }
   .look.picture img {
     width: 100%;
-    aspect-ratio: 1024 / 1792;
+    display: block;
+    aspect-ratio: 1792 / 1024;
     border-radius: 3px;
     object-fit: cover;
+  }
+  @media (max-width: 720px) {
+    .look.picture img {
+      aspect-ratio: 1024 / 1792;
+    }
   }
   .cals {
     display: flex;

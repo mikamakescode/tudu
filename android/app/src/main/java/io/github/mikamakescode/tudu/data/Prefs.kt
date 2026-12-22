@@ -21,12 +21,12 @@ enum class ThemeMode(val label: String, val hint: String) {
     val hasHighlighter get() = this != Analogue && this != Black
 }
 
-/** Pictures that stand behind the page, by look; the person picks one in Settings. To add one, add its line here. */
-enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes val image: Int) {
-    GooseBows(ThemeMode.Goose, "Bows", R.drawable.goose_bows),
-    GooseBunting(ThemeMode.Goose, "Bunting", R.drawable.goose_bunting),
-    GooseFlock(ThemeMode.Goose, "Flock", R.drawable.goose_flock),
-    GoosePicnic(ThemeMode.Goose, "Picnic", R.drawable.goose_picnic);
+/** Pictures that stand behind the page, by look, upright and wide; the person picks one in Settings. To add one, add its line here. */
+enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes val image: Int, @param:DrawableRes val wide: Int) {
+    GooseBows(ThemeMode.Goose, "Bows", R.drawable.goose_bows, R.drawable.goose_bows_wide),
+    GooseBunting(ThemeMode.Goose, "Bunting", R.drawable.goose_bunting, R.drawable.goose_bunting_wide),
+    GooseFlock(ThemeMode.Goose, "Flock", R.drawable.goose_flock, R.drawable.goose_flock_wide),
+    GoosePicnic(ThemeMode.Goose, "Picnic", R.drawable.goose_picnic, R.drawable.goose_picnic_wide);
 
     companion object {
         fun of(look: ThemeMode) = entries.filter { it.look == look }

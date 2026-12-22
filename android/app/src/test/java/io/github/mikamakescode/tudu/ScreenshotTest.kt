@@ -213,6 +213,11 @@ class ScreenshotTest {
     @Test fun todayGooseBows() = picture(Picture.GooseBows)
     @Test fun todayGoosePicnic() = picture(Picture.GoosePicnic)
     @Test fun todayGooseFlock() = picture(Picture.GooseFlock)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletGoose() {
+        Tudu.prefs.setPicture(Picture.GoosePicnic)
+        shoot("tablet-goose", ThemeMode.Goose)
+    }
     @Test fun projectsGoose() = shoot("projects-goose", ThemeMode.Goose, tab = Tab.Projects)
 
     /** Holding "Buy wood screws" and dragging it up to today. */
