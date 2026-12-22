@@ -12,6 +12,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Projects to group related tasks, each with its own emoji if you like, and a choice of where its tasks show up (Today, Week and Calendar; Someday too; or only in the project). A project page also holds its date and time, notes, ideas, a materials list to tick off, and pictures
 - Goals with steps or a number to reach, and a trophy shelf for the ones you've achieved ([how](docs/goals.md))
 - Gather: plan parties, dinners and trips with a to-do list, guests and their answers, things to get with a budget, and a programme ([how](docs/gather.md))
+- Wishes: wish lists you share with a link; people reserve a gift without an account, and you never find out what ([how](docs/wishes.md))
 - Notes: private Markdown pages with checklists you tick on the page, [[links]] between notes, #tags, notebooks and a + task button; share one to read or to write in together, with both people's changes kept ([how](docs/notes.md))
 - Chat: an Everyone room for all the people on your TUDU, plus rooms for the people you pick ([how](docs/chat.md))
 - Recurring tasks, quick add and a built-in timer

@@ -1,0 +1,38 @@
+# Wishes
+
+The **Wishes** tab (web and Android, the present) is for wish lists: a birthday, Christmas, a new
+home. You write the list, send its link, and people reserve what they want to give.
+
+- **Add a wish** by hand, or paste a link to a shop: Tudu reads the name, price and picture from
+  the shop's page. Some shops don't let it, and then you fill in the rest yourself. A wish can have
+  a note, a number ("3 pairs"), and be marked as wished for the most, which puts it first.
+- **Make a link** and send it. Whoever has it can open the list without an account. **Stop
+  sharing** switches the link off; a new link gets another address. If your Tudu can't be reached
+  from the internet, set up the [guest site](guest-site.md).
+- **I've got it** takes a wish off the list your guests see.
+- **Clear all reservations** makes the list ready to use again next year.
+
+## Reservations are a secret
+
+Tudu never tells the person who made the list what is reserved, or whether anything is. No page
+behind the login shows it, no answer from the API holds it, and changing or deleting a reserved
+wish works just like any other. If a wish disappears from the list, whoever reserved it is told
+when they open the link again.
+
+The page a link opens has to show what's taken, so that two people don't buy the same thing. It
+first asks whether the list is your own, and shows nothing about reservations until the visitor
+says no. That guards against accidents, not against someone who wants to peek.
+
+Guests aren't asked for their name, and nobody is told who reserved something. Their browser
+remembers what they reserved, so they can change their mind there. To undo it from another device,
+they can choose a secret word while reserving.
+
+## API
+
+- `GET/POST /api/wishlists`, `GET/PATCH/DELETE /api/wishlists/{id}`, `POST/DELETE .../link`,
+  `POST .../start-over`, `POST .../wishes`; `PATCH/DELETE /api/wishes/{id}` and
+  `GET/PUT/DELETE .../picture`. Changes answer with the whole list.
+- `POST /api/wish-preview` with `{"url": ...}` reads a shop's page. It won't fetch addresses on a
+  private network.
+- For guests, without a login: `GET /api/open/{token}`, `GET .../taken`, `POST .../reserve`,
+  `POST .../undo`, `GET .../pictures/{name}`.

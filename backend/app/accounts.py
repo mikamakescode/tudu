@@ -18,6 +18,7 @@ from .forum_routes import forget_user as forget_forum_user
 from .note_routes import forget_user_notes
 from .db import get_session
 from .project_extras import forget_extras
+from .wish_routes import drop_pictures, forget_wishes
 from .models import (
     ApiKeyCreate,
     ApiKeyCreated,
@@ -40,6 +41,7 @@ from .models import (
     PrepHome,
     PrepItem,
     Project,
+    PublicLink,
     PushSubscription,
     TabSettings,
     Task,
@@ -202,6 +204,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     forget_forum_user(session, user.id)
     forget_user_notes(session, user.id)
     pictures = forget_extras(session, user_id=user.id)
+    wish_pictures = forget_wishes(session, user.id)
     task_ids = select(Task.id).where(Task.user_id == user.id)
     label_ids = select(Label.id).where(Label.user_id == user.id)
     session.exec(delete(TaskLabel).where(col(TaskLabel.task_id).in_(task_ids)))
@@ -209,7 +212,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     # Subtasks first, as they point at their parent.
     session.exec(delete(Task).where(Task.user_id == user.id, Task.parent_id != None))  # noqa: E711
     session.exec(delete(Task).where(Task.user_id == user.id))
-    for model in (JournalEntry, GatheringGuest, GatheringSupply, GatheringMoment, Gathering, GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
+    for model in (PublicLink, JournalEntry, GatheringGuest, GatheringSupply, GatheringMoment, Gathering, GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
         session.exec(delete(model).where(model.user_id == user.id))
     session.exec(delete(CalendarShare).where(
         (CalendarShare.owner_id == user.id) | (CalendarShare.with_user_id == user.id)
@@ -218,4 +221,5 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     session.commit()
     for path in pictures:
         path.unlink(missing_ok=True)
+    drop_pictures(wish_pictures)
     return Response(status_code=204)

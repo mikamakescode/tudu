@@ -39,3 +39,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t tudu .
+      - run: docker build -f guest/Dockerfile -t tudu-guests .

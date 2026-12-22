@@ -280,6 +280,33 @@ class Api(private val server: () -> String, private val token: () -> String) {
         http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
     }
 
+    // ---------- Wish lists ----------
+
+    suspend fun wishLists(): List<WishList> = json.decodeFromString(call("GET", "/wishlists"))
+    suspend fun createWishList(fields: JsonObject): WishList = json.decodeFromString(call("POST", "/wishlists", fields))
+    suspend fun updateWishList(id: Long, fields: JsonObject): WishList = json.decodeFromString(call("PATCH", "/wishlists/$id", fields))
+    suspend fun deleteWishList(id: Long) {
+        call("DELETE", "/wishlists/$id")
+    }
+    /** Make the link that opens the list without an account, or stop it working. */
+    suspend fun shareWishList(id: Long, on: Boolean): WishList = json.decodeFromString(call(if (on) "POST" else "DELETE", "/wishlists/$id/link"))
+    suspend fun startWishListOver(id: Long) {
+        call("POST", "/wishlists/$id/start-over")
+    }
+    suspend fun previewWish(url: String): WishPreview = json.decodeFromString(call("POST", "/wish-preview", buildJsonObject { put("url", url) }))
+    suspend fun addWish(listId: Long, fields: JsonObject): WishList = json.decodeFromString(call("POST", "/wishlists/$listId/wishes", fields))
+    suspend fun updateWish(id: Long, fields: JsonObject): WishList = json.decodeFromString(call("PATCH", "/wishes/$id", fields))
+    suspend fun deleteWish(id: Long): WishList = json.decodeFromString(call("DELETE", "/wishes/$id"))
+    suspend fun setWishPicture(id: Long, jpeg: ByteArray): WishList = json.decodeFromString(call("PUT", "/wishes/$id/picture", raw = jpeg to "image/jpeg"))
+    suspend fun deleteWishPicture(id: Long): WishList = json.decodeFromString(call("DELETE", "/wishes/$id/picture"))
+
+    /** A wish's picture, or null. */
+    suspend fun wishPicture(id: Long): ByteArray? = withContext(Dispatchers.IO) {
+        val base = normalizeServer(server())
+        val req = Request.Builder().url("$base/api/wishes/$id/picture").header("Authorization", "Bearer ${token()}").build()
+        http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
+    }
+
     // ---------- Goals ----------
 
     suspend fun goals(): List<Goal> = json.decodeFromString(call("GET", "/goals"))

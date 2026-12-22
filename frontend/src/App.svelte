@@ -31,6 +31,8 @@
   import { goals } from './lib/goals.svelte'
   import Gather from './views/Gather.svelte'
   import GatheringView from './views/Gathering.svelte'
+  import Wishes from './views/Wishes.svelte'
+  import WishListView from './views/WishList.svelte'
   import { gather } from './lib/gather.svelte'
   import { chat } from './lib/chat.svelte'
   import Chat from './views/Chat.svelte'
@@ -116,9 +118,11 @@
           ? 'goals'
           : router.route.name === 'gathering'
             ? 'gather'
-            : router.route.name === 'boards'
-              ? 'chat'
-              : router.route.name,
+            : router.route.name === 'wishlist'
+              ? 'wishes'
+              : router.route.name === 'boards'
+                ? 'chat'
+                : router.route.name,
   )
   let more = $state(false)
   // Unread chat messages, and new replies in topics you take part in.
@@ -224,6 +228,10 @@
         <Gather />
       {:else if router.route.name === 'gathering'}
         {#key router.route.id}<GatheringView id={router.route.id} />{/key}
+      {:else if router.route.name === 'wishes'}
+        <Wishes />
+      {:else if router.route.name === 'wishlist'}
+        {#key router.route.id}<WishListView id={router.route.id} />{/key}
       {:else if router.route.name === 'chat'}
         <Chat id={router.route.id} />
       {:else if router.route.name === 'boards'}
