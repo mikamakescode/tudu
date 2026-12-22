@@ -131,10 +131,8 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
             }, onSettings = onSettings)
         }
         item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 12.dp)) {
-                Highlighted(Dates.dayName(date))
-                Spacer(Modifier.size(6.dp))
-                Text(date.format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.getDefault())), style = Type.hand, color = paper.pen)
+            Box(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
+                TitleLine(Dates.dayName(date), date.format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.getDefault())))
             }
         }
         item("page") {

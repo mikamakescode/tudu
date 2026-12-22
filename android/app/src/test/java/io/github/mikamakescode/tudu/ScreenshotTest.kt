@@ -239,8 +239,9 @@ class ScreenshotTest {
         }
         compose.waitForIdle()
         // The day's list (the pager around it scrolls sideways).
+        // Scroll past the report: held near the bottom edge, the list would scroll by itself.
         compose.onNode(hasScrollToNodeAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
-            .performScrollToNode(hasText("Write the quarterly report"))
+            .performScrollToNode(hasText("Water the plants"))
         compose.waitForIdle()
         val top = compose.onNodeWithText("Morning run").fetchSemanticsNode().boundsInRoot.top
         val report = compose.onNodeWithText("Write the quarterly report").fetchSemanticsNode().boundsInRoot

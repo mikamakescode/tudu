@@ -92,11 +92,12 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
 
     Page(status, data.outbox.size) {
         item("top") {
-            Row(Modifier.padding(top = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                Spacer(Modifier.width(16.dp))
+                Highlighted("Settings")
             }
         }
-        item("head") { Column(Modifier.padding(top = 18.dp)) { Highlighted("Settings") } }
         item("look") {
             Group("Look") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

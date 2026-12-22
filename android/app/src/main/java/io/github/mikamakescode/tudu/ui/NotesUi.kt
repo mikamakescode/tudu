@@ -146,8 +146,7 @@ fun NotesScreen(data: Snapshot, status: SyncStatus, actions: Actions, open: Stri
 private fun GraphPage(status: SyncStatus, data: Snapshot, onOpen: (String?) -> Unit, onSettings: () -> Unit) {
     val paper = LocalPaper.current
     Column(Modifier.fillMaxSize().background(paper.bg).padding(start = 18.dp, end = 10.dp)) {
-        TopButtons(left = { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") { onOpen(null) } }, onSettings = onSettings)
-        Highlighted("Graph")
+        TopButtons(left = { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") { onOpen(null) }; Highlighted("Graph") }, onSettings = onSettings)
         Text("Every note, and the links between them. Tap a dot to open it.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
         NoteGraph(null, onOpen = { onOpen(it) }, modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 90.dp))
     }
@@ -211,10 +210,10 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
     }
 
     Page(status, data.outbox.size) {
-        item("top") { TopButtons(left = { PaperButton("+ New note") { newNote() } }, onSettings = onSettings) }
-        item("head") { Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) { Highlighted("Notes") } }
+        item("top") { TopButtons(left = { Highlighted("Notes") }, onSettings = onSettings) }
         item("ribbon") {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PaperButton("+ New note") { newNote() }
                 Chip("🗓️ Today", false) { onOpen(Notes.daily(java.time.LocalDate.now()).uid) }
                 Chip("🔎 Jump to", false) { switcher = true }
                 Chip("🕸️ Graph", false) { onOpen("graph") }

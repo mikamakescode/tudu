@@ -175,7 +175,7 @@ fun PlantsScreen(status: SyncStatus, outbox: Int, onOpen: (Long) -> Unit, onSett
 
     Page(status, outbox) {
         item("top") {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(text = "+ Add a plant", onClick = { adding = true }, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
                 Spacer(Modifier.weight(1f))
                 Box(Modifier.padding(end = 6.dp).clip(CircleShape).background(glassColor(paper))) { ChatButton() }
@@ -493,7 +493,7 @@ fun PlantScreen(id: Long, status: SyncStatus, outbox: Int, onBack: () -> Unit) {
 
     Page(status, outbox) {
         item("top") {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(glassColor(paper)))
                 Spacer(Modifier.weight(1f))
                 Box {

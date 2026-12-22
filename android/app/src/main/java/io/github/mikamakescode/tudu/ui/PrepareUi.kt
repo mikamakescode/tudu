@@ -140,12 +140,9 @@ fun PrepareScreen(status: SyncStatus, outbox: Int, onSettings: () -> Unit) {
     fun update(it: PrepItem, reminders: Boolean = false, fields: JsonObject) = change(reminders) { Tudu.api.updatePrepItem(it.id, fields) }
 
     Page(status, outbox) {
-        item("top") { TopButtons(onSettings = onSettings) }
+        item("top") { TopButtons(left = { Highlighted("SHTF") }, onSettings = onSettings) }
         item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 4.dp)) {
-                Highlighted("SHTF")
-                Text("Your home preparedness: manage on your own for three days if a crisis hits.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
-            }
+            Text("Your home preparedness: manage on your own for three days if a crisis hits.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
         }
         error?.let { e -> item("err") { Text(e, style = Type.small, color = paper.danger, modifier = Modifier.padding(vertical = 6.dp)) } }
         val d = data ?: return@Page

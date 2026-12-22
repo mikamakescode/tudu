@@ -117,12 +117,9 @@ fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSe
     val dropped = goals.filter { it.status == "dropped" }
 
     Page(status, data.outbox.size) {
-        item("top") { TopButtons(onSettings = onSettings) }
+        item("top") { TopButtons(left = { Highlighted("Goals") }, onSettings = onSettings) }
         item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Highlighted("Goals")
-                Text("The bigger things you're working towards, one step at a time.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
-            }
+            Text("The bigger things you're working towards, one step at a time.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }
         item("new") {
             Row(Modifier.padding(vertical = 6.dp)) { PaperButton("New goal", icon = Icons.Outlined.Add) { adding = true } }
@@ -315,7 +312,7 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
 
     Page(status, data.outbox.size) {
         item("top") {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
                 Spacer(Modifier.weight(1f))
                 Box {
@@ -340,7 +337,7 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
             }
         }
         item("head") {
-            Column(Modifier.padding(top = 14.dp, bottom = 8.dp)) {
+            Column(Modifier.padding(top = 8.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     EmojiIcon(g.icon.ifEmpty { "🏆" }, 34.sp, Modifier.clickable { picking = true }.padding(end = 10.dp))
                     Highlighted(g.title, Type.title.copy(fontSize = Type.title.fontSize * 0.75f, lineHeight = Type.title.lineHeight * 0.8f))

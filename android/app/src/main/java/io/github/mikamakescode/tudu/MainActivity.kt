@@ -12,12 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -282,7 +279,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).background(paper.bg)) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            // [pad] already keeps clear of the status bar; adding it here again leaves an empty strip.
+            Column(Modifier.fillMaxSize()) {
                 val project = data.projects.find { it.id == projectId }
                 when {
                     settings -> SettingsScreen(data, status, onBack = { settings = false }, onLoggedOut = { settings = false })

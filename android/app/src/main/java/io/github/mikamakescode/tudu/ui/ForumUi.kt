@@ -139,15 +139,14 @@ fun BoardList(onRooms: () -> Unit, onOpen: (Long) -> Unit, onClose: () -> Unit) 
         contentPadding = PaddingValues(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 40.dp),
     ) {
         item("top") {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onClose)
+                Spacer(Modifier.width(16.dp))
+                Highlighted("Forum")
             }
         }
         item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Highlighted("Forum")
-                Text("Message boards: topics with replies, for longer talks.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
-            }
+            Text("Message boards: topics with replies, for longer talks.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }
         item("sides") { ChatSides(boards = true) { if (!it) onRooms() } }
         item("new") {

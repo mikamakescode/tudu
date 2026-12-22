@@ -140,12 +140,9 @@ fun GatherScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onS
     val past = over.sortedByDescending { it.start_date ?: "" }
 
     Page(status, data.outbox.size) {
-        item("top") { TopButtons(onSettings = onSettings) }
+        item("top") { TopButtons(left = { Highlighted(Tab.Gather.title) }, onSettings = onSettings) }
         item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Highlighted(Tab.Gather.title)
-                Text("Parties, dinners and trips: who's coming, what to get, and how the day goes.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
-            }
+            Text("Parties, dinners and trips: who's coming, what to get, and how the day goes.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }
         item("new") {
             Row(Modifier.padding(vertical = 6.dp)) { PaperButton("Plan something", icon = Icons.Outlined.Add) { adding = true } }
@@ -434,7 +431,7 @@ fun GatheringScreen(id: Long, data: Snapshot, status: SyncStatus, actions: Actio
 
     Page(status, data.outbox.size) {
         item("top") {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
                 Spacer(Modifier.weight(1f))
                 Box {
@@ -454,7 +451,7 @@ fun GatheringScreen(id: Long, data: Snapshot, status: SyncStatus, actions: Actio
             }
         }
         item("head") {
-            Column(Modifier.padding(top = 14.dp, bottom = 4.dp)) {
+            Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     EmojiIcon(g.iconOrKind, 34.sp, Modifier.clickable { picking = true }.padding(end = 10.dp))
                     Highlighted(g.title, Type.title.copy(fontSize = Type.title.fontSize * 0.75f, lineHeight = Type.title.lineHeight * 0.8f))

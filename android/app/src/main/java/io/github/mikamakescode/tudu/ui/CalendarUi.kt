@@ -199,10 +199,8 @@ fun CalendarScreen(
             }, onSettings = onSettings)
         }
         item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 10.dp)) {
-                Highlighted(month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()).replaceFirstChar { it.uppercase() })
-                Spacer(Modifier.height(6.dp))
-                Text("${month.year}", style = Type.hand, color = paper.pen)
+            Box(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
+                TitleLine(month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()).replaceFirstChar { it.uppercase() }, "${month.year}")
             }
         }
         if (!cal.status.configured) {
