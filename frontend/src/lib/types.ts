@@ -797,6 +797,8 @@ export interface Note {
   icon: string
   notebook: string
   pinned: boolean
+  /** The text stays covered, here and in lists and previews, until someone asks to see it. */
+  hidden?: boolean
   /** "" for a page, "canvas" for a board of cards (JSON Canvas in the body). */
   kind: '' | 'canvas'
   project_id: number | null
@@ -831,6 +833,6 @@ export interface NoteFile {
   owner_id: number
 }
 
-export type NoteInput = Partial<Pick<Note, 'title' | 'body' | 'icon' | 'notebook' | 'pinned' | 'project_id' | 'uid' | 'kind'>> & {
+export type NoteInput = Partial<Pick<Note, 'title' | 'body' | 'icon' | 'notebook' | 'pinned' | 'hidden' | 'project_id' | 'uid' | 'kind'>> & {
   base_version?: number
 }

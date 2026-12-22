@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.mikamakescode.tudu.data.HIDDEN_TEXT
 import io.github.mikamakescode.tudu.data.Notes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -330,6 +331,7 @@ private fun CardContent(n: CanvasNode, owner: Long) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 1.dp, max = 1.dp).background(paper.border))
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     when {
+                        target?.hidden == true -> Text(HIDDEN_TEXT, style = Type.small, color = paper.muted)
                         target != null && target.kind != "canvas" -> NoteText(target.body, owner)
                         target != null -> Text("A canvas", style = Type.small, color = paper.muted)
                         else -> Notes.findFile(n.file.orEmpty(), owner)?.let { NotePicture(it.id, it.name) }

@@ -76,6 +76,7 @@ def _read(session: Session, note: Note, user: User, people: dict[int, str] | Non
         notebook=note.notebook,
         kind=note.kind,
         pinned=note.pinned,
+        hidden=note.hidden,
         project_id=note.project_id if mine else None,
         version=note.version,
         trashed=note.trashed_at is not None,
@@ -219,6 +220,7 @@ def create_note(body: NoteCreate, session: Session = Depends(get_session), user:
         notebook=clean_folder(body.notebook),
         kind="canvas" if body.kind == "canvas" else "",
         pinned=body.pinned,
+        hidden=body.hidden,
         project_id=_check_project(session, user, body.project_id),
         updated_by=user.id,
     )
@@ -283,6 +285,8 @@ def update_note(note_id: int, body: NoteUpdate, session: Session = Depends(get_s
             note.notebook = clean_folder(body.notebook)
         if body.pinned is not None:
             note.pinned = body.pinned
+        if body.hidden is not None:
+            note.hidden = body.hidden
         if body.project_id is not None:
             note.project_id = _check_project(session, user, body.project_id)
     session.add(note)
