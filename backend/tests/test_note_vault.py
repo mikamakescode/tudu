@@ -69,3 +69,13 @@ def test_vault_round_trip(client):
     assert ("Daily notes", "2026-12-21") in notes
     assert "Daily notes" in client.get("/api/note-folders").json()
     assert client.post("/api/notes-vault/import", content=b"nope").status_code == 422
+
+
+def test_hidden_notes_stay_hidden_through_a_vault(client):
+    client.post("/api/notes", json={"title": "Gifts", "hidden": True, "body": "A scarf"})
+    r = client.get("/api/notes-vault/export")
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert z.read("Gifts.md").decode() == "---\nhidden: true\n---\nA scarf"
+    client.post("/api/notes-vault/import", content=r.content)
+    back = next(n for n in client.get("/api/notes").json() if n["title"] == "Gifts (2)")
+    assert back["hidden"] and back["body"] == "A scarf"

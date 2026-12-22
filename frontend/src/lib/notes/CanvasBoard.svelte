@@ -30,7 +30,7 @@
 
 <script lang="ts">
   import { onMount, tick } from 'svelte'
-  import { render } from '../markdown'
+  import { HIDDEN, render } from '../markdown'
   import { notes } from '../notes.svelte'
   import { noteFileUrl } from '../api'
   import { hydrate } from './hydrate'
@@ -356,7 +356,7 @@
     if (target)
       return {
         title: target.title || 'Untitled',
-        html: target.kind === 'canvas' ? '<p class="sub">A canvas</p>' : render(target.body, { resolve: notes.resolver(owner), depth: 1 }),
+        html: target.hidden ? `<p class="sub">${HIDDEN}</p>` : target.kind === 'canvas' ? '<p class="sub">A canvas</p>' : render(target.body, { resolve: notes.resolver(owner), depth: 1 }),
         missing: false,
       }
     const f = notes.findFile(n.file ?? '', owner)

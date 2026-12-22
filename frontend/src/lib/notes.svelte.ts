@@ -92,7 +92,7 @@ class Notes {
   resolver(owner = 0): (target: string) => Resolved {
     return (target) => {
       const n = this.findByTitle(target)
-      if (n) return { kind: 'note', title: n.title, uid: n.uid, body: n.body }
+      if (n) return { kind: 'note', title: n.title, uid: n.uid, body: n.body, hidden: n.hidden }
       const f = this.findFile(target, owner)
       return f ? { kind: 'file', id: f.id, name: f.name, mime: f.mime } : null
     }
@@ -260,6 +260,7 @@ class Notes {
       icon: fields.icon ?? '',
       notebook: fields.notebook ?? '',
       pinned: false,
+      hidden: false,
       kind: fields.kind ?? '',
       project_id: fields.project_id ?? null,
       version: 1,
@@ -379,7 +380,7 @@ class Notes {
 
 function pick(u: NoteInput): NoteInput {
   const out: NoteInput = {}
-  for (const k of ['title', 'body', 'icon', 'notebook', 'pinned', 'project_id', 'kind'] as const) if (u[k] !== undefined) (out as Record<string, unknown>)[k] = u[k]
+  for (const k of ['title', 'body', 'icon', 'notebook', 'pinned', 'hidden', 'project_id', 'kind'] as const) if (u[k] !== undefined) (out as Record<string, unknown>)[k] = u[k]
   return out
 }
 

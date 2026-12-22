@@ -560,13 +560,14 @@ def write_journal(session: Session, user: User, args: dict[str, Any]):
     return saved.model_dump(mode="json", include={"day", "mood", "text"}) if saved else {"day": day.isoformat(), "deleted": True}
 
 
-NOTE_FIELDS = {"id", "title", "body", "notebook", "pinned", "owner", "mine", "can_edit", "updated_at"}
+NOTE_FIELDS = {"id", "title", "body", "notebook", "pinned", "hidden", "owner", "mine", "can_edit", "updated_at"}
 
 
 @tool(
     "read_notes",
     "Read the person's notes (Markdown), newest change first, including notes others shared with them. Give `id` "
-    "for one note, or `search` (words that must all appear in the title or text).",
+    "for one note, or `search` (words that must all appear in the title or text). A note marked hidden has its text "
+    "left out of lists; read it by `id` only when the person asks for that note.",
     {"id": {"type": "integer"}, "search": {"type": "string"}},
     read_only=True,
 )
@@ -574,7 +575,7 @@ def read_notes(session: Session, user: User, args: dict[str, Any]):
     if args.get("id"):
         return note_routes.get_note(int(args["id"]), session=session, user=user).model_dump(mode="json", include=NOTE_FIELDS)
     notes = note_routes.list_notes(q=args.get("search", ""), session=session, user=user)
-    return {"notes": [n.model_dump(mode="json", include=NOTE_FIELDS) for n in notes[:100]]}
+    return {"notes": [n.model_dump(mode="json", include=NOTE_FIELDS - ({"body"} if n.hidden else set())) for n in notes[:100]]}
 
 
 @tool(

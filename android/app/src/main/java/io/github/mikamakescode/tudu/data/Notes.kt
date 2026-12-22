@@ -30,6 +30,8 @@ data class Note(
     val icon: String = "",
     val notebook: String = "",
     val pinned: Boolean = false,
+    /** The text stays covered, here and in lists and previews, until someone asks to see it. */
+    val hidden: Boolean = false,
     /** "" for a page, "canvas" for a board of cards (JSON Canvas in the body). */
     val kind: String = "",
     val project_id: Long? = null,
@@ -47,6 +49,9 @@ data class Note(
     val merged_with: String = "",
 )
 
+/** Shown in place of the text of a note whose contents are hidden. */
+const val HIDDEN_TEXT = "🙈 Contents hidden"
+
 /** What was changed on this phone and not sent yet. Null fields are unchanged. */
 @Serializable
 data class NoteChange(
@@ -59,6 +64,7 @@ data class NoteChange(
     val icon: String? = null,
     val notebook: String? = null,
     val pinned: Boolean? = null,
+    val hidden: Boolean? = null,
     /** 0 = no project. */
     val project_id: Long? = null,
     /** Only when the note is made. */
@@ -217,6 +223,7 @@ object Notes {
         icon = c.icon ?: n.icon,
         notebook = c.notebook ?: n.notebook,
         pinned = c.pinned ?: n.pinned,
+        hidden = c.hidden ?: n.hidden,
         project_id = c.project_id?.let { if (it == 0L) null else it } ?: n.project_id,
     )
 
@@ -226,6 +233,7 @@ object Notes {
         icon = c.icon ?: old.icon,
         notebook = c.notebook ?: old.notebook,
         pinned = c.pinned ?: old.pinned,
+        hidden = c.hidden ?: old.hidden,
         project_id = c.project_id ?: old.project_id,
     )
 
@@ -353,6 +361,7 @@ fun NoteChange.toJson(): JsonObject = buildJsonObject {
     icon?.let { put("icon", it) }
     notebook?.let { put("notebook", it) }
     pinned?.let { put("pinned", it) }
+    hidden?.let { put("hidden", it) }
     project_id?.let { put("project_id", it) }
     kind?.let { put("kind", it) }
 }

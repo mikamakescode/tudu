@@ -2,6 +2,8 @@ package io.github.mikamakescode.tudu
 
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,6 +29,7 @@ import io.github.mikamakescode.tudu.ui.canvasText
 import io.github.mikamakescode.tudu.ui.parseCanvas
 import io.github.mikamakescode.tudu.data.plainLine
 import io.github.mikamakescode.tudu.data.tagsOf
+import io.github.mikamakescode.tudu.data.toJson
 import io.github.mikamakescode.tudu.data.toggleCheck
 import io.github.mikamakescode.tudu.ui.TuduTheme
 import org.junit.Assert.assertEquals
@@ -109,6 +112,20 @@ class NotesShotTest {
     @Test fun folders() = shoot("folders", tap = "Folders")
     @Test fun noteReadOnly() = shoot("note-read-only", ThemeMode.Dark, note = "wifi")
 
+    private fun hide() = Notes.set(Notes.list.value.map { if (it.uid == "cat") it.copy(hidden = true) else it })
+    private fun absent(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
+    @Test fun hiddenInList() { hide(); shoot("hidden-list"); absent("Calathea") }
+    @Test fun hiddenNote() { hide(); shoot("hidden-note", note = "cat"); absent("Calathea") }
+    @Test fun hiddenEmbed() { hide(); shoot("hidden-embed", note = "rich"); absent("Calathea") }
+    @Test fun hiddenOnCanvas() { hide(); shoot("hidden-canvas", note = "board"); absent("Calathea") }
+    @Test fun hiddenShown() {
+        hide()
+        shoot("hidden-shown", note = "cat", tap = "Show the contents")
+        assertTrue(compose.onAllNodesWithText("Calathea", substring = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithText("🙈 Hide").performClick()
+        absent("Calathea")
+    }
+
     @Test fun offlineWriting() {
         val n = Notes.create(title = "Packing")
         assertTrue(Notes.unsent.value[n.uid]?.isNew == true)
@@ -117,6 +134,9 @@ class NotesShotTest {
         assertEquals("- [ ] Tent", Notes.unsent.value[n.uid]?.body)
         Notes.edit("herbs", NoteChange("herbs", pinned = true))
         assertEquals(1, Notes.unsent.value["herbs"]?.base)
+        Notes.edit("herbs", NoteChange("herbs", hidden = true))
+        assertTrue(Notes.note("herbs")!!.hidden && Notes.unsent.value["herbs"]?.pinned == true)
+        assertTrue(Notes.unsent.value["herbs"]!!.toJson().containsKey("hidden"))
         Notes.clear()
         assertTrue(Notes.list.value.isEmpty() && Notes.unsent.value.isEmpty())
     }

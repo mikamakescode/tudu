@@ -121,3 +121,28 @@ def test_notes_over_mcp(client):
     assert out["body"] == "- Dune\n\n- Emma"
     res = _call(client, key, "read_notes", search="emma")["structuredContent"]
     assert [n["title"] for n in res["notes"]] == ["Books"]
+
+
+def test_hidden_contents(client):
+    n = client.post("/api/notes", json={"title": "Gifts", "body": "A scarf"}).json()
+    assert n["hidden"] is False
+    n = client.patch(f"/api/notes/{n['id']}", json={"hidden": True}).json()
+    # Hiding isn't an edit of the text, and the text is still there to show.
+    assert n["hidden"] and n["version"] == 1 and n["body"] == "A scarf"
+
+    # Someone it's shared with gets it covered too, but only the owner decides.
+    kim = _login(client, "kim")
+    people = {p["username"]: p["id"] for p in client.get("/api/chat/people").json()}
+    client.put(f"/api/notes/{n['id']}/shares", json=[{"user_id": people["kim"], "can_edit": True}])
+    assert client.patch(f"/api/notes/{n['id']}", headers=kim, json={"hidden": False}).json()["hidden"] is True
+    assert client.patch(f"/api/notes/{n['id']}", json={"hidden": False}).json()["hidden"] is False
+
+
+def test_mcp_leaves_hidden_text_out_of_lists(client):
+    from .test_api_keys import _call, _key
+
+    key = _key(client)["key"]
+    n = client.post("/api/notes", json={"title": "Gifts", "body": "A scarf", "hidden": True}).json()
+    listed = _call(client, key, "read_notes")["structuredContent"]["notes"][0]
+    assert listed["hidden"] and "body" not in listed
+    assert _call(client, key, "read_notes", id=n["id"])["structuredContent"]["body"] == "A scarf"

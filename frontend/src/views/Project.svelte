@@ -12,7 +12,7 @@
   import ProjectMark from '../lib/ProjectMark.svelte'
   import { notes } from '../lib/notes.svelte'
   import type { ProjectItem } from '../lib/types'
-  import { snippet } from '../lib/markdown'
+  import { HIDDEN, snippet } from '../lib/markdown'
   import { onMount } from 'svelte'
   import { projectExtras as extras } from '../lib/projectExtras.svelte'
   import { projectImageUrl } from '../lib/api'
@@ -194,7 +194,7 @@
         {#each projectNotes as n (n.uid)}
           <a class="pnote" href="#/notes/{encodeURIComponent(n.uid)}">
             <strong>{n.title || 'Untitled'}</strong>
-            <span>{snippet(n.body, 90) || 'Empty note'}</span>
+            <span>{n.hidden ? HIDDEN : snippet(n.body, 90) || 'Empty note'}</span>
           </a>
         {/each}
       </div>

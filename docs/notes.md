@@ -49,6 +49,13 @@ you** until you share one.
   merged, and when both changed the same lines, both versions are kept one under the other, so
   nothing anyone wrote is lost. Only the owner can share, file or delete a note; someone it's
   shared with can take it off their own list.
+- **Hiding the contents**: ⋯ → **🙈 Hide the contents** covers a note's text. Lists, search
+  results, link previews, canvases and the project page then show only its title, and opening it
+  shows a cover with a **Show the contents** button. Leaving the note (or **🙈 Hide**) covers it
+  again. This is for keeping text away from people looking at your screen. It isn't a lock:
+  there is no password, and the text is stored like any other note. Searching still finds the
+  note by its words. Only the owner can switch it on or off, and people it's shared with get
+  the cover too.
 - **Earlier versions** (web): every save is kept for two days, and after that the last version
   of each writing session. Pick one to see it and go back to it.
 - **Trash**: deleted notes stay in the trash for 30 days, and can be put back.
