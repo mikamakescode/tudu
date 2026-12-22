@@ -129,7 +129,7 @@ fun DateSheet(
                     Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                 ) {
-                    roundPlants.forEach { k -> Chip(k.title.substringAfter(' '), false) { onSnoozeOne(k); onDismiss() } }
+                    roundPlants.forEach { k -> PaperChip(k.title.substringAfter(' '), false) { onSnoozeOne(k); onDismiss() } }
                 }
             }
             if ((task.plant_id != null || task.plant_care?.startsWith("round-") == true) && !task.done) {
@@ -139,8 +139,8 @@ fun DateSheet(
                     Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(1, 2, 3, 5).forEach { d -> Chip(if (d == 1) "+1 day" else "+$d days", false) { onSnooze?.invoke(d); onDismiss() } }
-                    if (onPlant != null) Chip("🌱 Plant", false) { onPlant(); onDismiss() }
+                    listOf(1, 2, 3, 5).forEach { d -> PaperChip(if (d == 1) "+1 day" else "+$d days", false) { onSnooze?.invoke(d); onDismiss() } }
+                    if (onPlant != null) PaperChip("🌱 Plant", false) { onPlant(); onDismiss() }
                 }
             }
         }
@@ -148,7 +148,7 @@ fun DateSheet(
 }
 
 @Composable
-private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+internal fun PaperChip(text: String, selected: Boolean, onClick: () -> Unit) {
     val paper = LocalPaper.current
     FilterChip(
         selected = selected,
@@ -256,26 +256,26 @@ fun TaskEditor(
             Field("When") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val today = Dates.today()
-                    Chip("No date", date == null) { date = null; time = null }
-                    Chip("Today", date == today) { date = today }
-                    Chip("Tomorrow", date == today.plusDays(1)) { date = today.plusDays(1) }
+                    PaperChip("No date", date == null) { date = null; time = null }
+                    PaperChip("Today", date == today) { date = today }
+                    PaperChip("Tomorrow", date == today.plusDays(1)) { date = today.plusDays(1) }
                     val other = date != null && date != today && date != today.plusDays(1)
-                    Chip(if (other) Dates.relative(date!!) else "Pick a date…", other) { pickDate(context, date) { date = it } }
+                    PaperChip(if (other) Dates.relative(date!!) else "Pick a date…", other) { pickDate(context, date) { date = it } }
                 }
             }
             if (date != null) {
                 Field("Time") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Chip("Any time", time == null) { time = null }
-                        Chip(time?.let { Dates.time(it.toString().take(5)) } ?: "Set a time…", time != null) { pickTime(context, time) { time = it } }
+                        PaperChip("Any time", time == null) { time = null }
+                        PaperChip(time?.let { Dates.time(it.toString().take(5)) } ?: "Set a time…", time != null) { pickTime(context, time) { time = it } }
                     }
                 }
             }
             Field("How long") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("—", duration == null) { duration = null }
-                    listOf(15, 30, 45, 60, 90, 120).forEach { m -> Chip(Dates.duration(m)!!, duration == m) { duration = m } }
-                    duration?.takeIf { it !in listOf(15, 30, 45, 60, 90, 120) }?.let { Chip(Dates.duration(it)!!, true) {} }
+                    PaperChip("—", duration == null) { duration = null }
+                    listOf(15, 30, 45, 60, 90, 120).forEach { m -> PaperChip(Dates.duration(m)!!, duration == m) { duration = m } }
+                    duration?.takeIf { it !in listOf(15, 30, 45, 60, 90, 120) }?.let { PaperChip(Dates.duration(it)!!, true) {} }
                 }
             }
             Field("Timer") {
@@ -291,8 +291,8 @@ fun TaskEditor(
                 }
                 val spent = live.spentSec(now)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (running) Chip("Stop timer", true) { actions.timer(task.id, false) }
-                    else Chip(if (spent > 0) "Start again" else "Start timer", false) { actions.timer(task.id, true) }
+                    if (running) PaperChip("Stop timer", true) { actions.timer(task.id, false) }
+                    else PaperChip(if (spent > 0) "Start again" else "Start timer", false) { actions.timer(task.id, true) }
                     if (spent > 0 || running) {
                         Text(
                             clock(spent) + (live.duration_min?.let { " of ${Dates.duration(it)}" } ?: ""),
@@ -305,16 +305,16 @@ fun TaskEditor(
             Field("Reminder") {
                 val at = Dates.localDateTime(remind)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("None", remind == null) { remind = null }
+                    PaperChip("None", remind == null) { remind = null }
                     val d = date
                     val t = time
                     if (d != null && t != null) {
                         listOf(0L to "At the time", 10L to "10 min before", 30L to "30 min before", 60L to "1 h before").forEach { (before, label) ->
                             val iso = isoReminder(d, t.minusMinutes(before))
-                            Chip(label, remind != null && Instant.parse(remind).toString() == iso) { remind = iso }
+                            PaperChip(label, remind != null && Instant.parse(remind).toString() == iso) { remind = iso }
                         }
                     }
-                    Chip(
+                    PaperChip(
                         at?.let { "${Dates.relative(it.toLocalDate())} ${Dates.time(it.toLocalTime().toString().take(5))}" } ?: "Pick a time…",
                         remind != null && (d == null || t == null),
                     ) {
@@ -324,14 +324,14 @@ fun TaskEditor(
             }
             Field("Priority") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("None", "Low", "Medium", "High").forEachIndexed { i, label -> Chip(label, priority == i) { priority = i } }
+                    listOf("None", "Low", "Medium", "High").forEachIndexed { i, label -> PaperChip(label, priority == i) { priority = i } }
                 }
             }
             Field("Project") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("None", project == null) { project = null }
+                    PaperChip("None", project == null) { project = null }
                     projects.filter { !it.archived || it.id == project }.forEach { p ->
-                        Chip(p.name, project == p.id) { project = p.id }
+                        PaperChip(p.name, project == p.id) { project = p.id }
                     }
                 }
             }
@@ -340,7 +340,7 @@ fun TaskEditor(
                     (listOf(null to "Never", "daily" to "Daily", "weekdays" to "Weekdays", "weekly" to "Weekly", "monthly" to "Monthly", "yearly" to "Yearly") +
                         // Set on the web: N times a week on any days. Shown so it can be kept or changed.
                         (if (task.recurrence == "perweek") listOf("perweek" to "${task.recur_every}× a week") else emptyList()))
-                        .forEach { (v, label) -> Chip(label, repeat == v) { repeat = v } }
+                        .forEach { (v, label) -> PaperChip(label, repeat == v) { repeat = v } }
                 }
             }
             Field("Notes") {

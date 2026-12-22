@@ -291,7 +291,7 @@ class Store {
     }
   }
 
-  async updateProject(id: number, changes: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline' | 'icon' | 'show_tasks'>>) {
+  async updateProject(id: number, changes: Partial<Pick<Project, 'name' | 'color' | 'archived' | 'deadline' | 'deadline_time' | 'icon' | 'show_tasks'>>) {
     try {
       const p = await api.updateProject(id, changes)
       this.projects = this.projects.map((x) => (x.id === id ? p : x)).filter((x) => !x.archived)

@@ -39,6 +39,8 @@ class ProjectBase(SQLModel):
     kind: str = Field(default="", max_length=20)
     # When the project must be finished; shown in Today, Week and the Calendar.
     deadline: date | None = None
+    # The time of day on that date, "HH:MM" (only means something with a deadline).
+    deadline_time: str | None = Field(default=None, max_length=5)
     # An emoji shown next to the project's name, or "" for the coloured dot.
     icon: str = Field(default="", max_length=32)
     # Where the project's tasks show up besides the project itself:
@@ -51,6 +53,11 @@ class ProjectBase(SQLModel):
     @classmethod
     def _check_show_tasks(cls, v: str) -> str:
         return _show_tasks(v)
+
+    @field_validator("deadline_time")
+    @classmethod
+    def _check_deadline_time(cls, v: str | None) -> str | None:
+        return _check_time(v)
 
 
 class Project(ProjectBase, table=True):
@@ -69,6 +76,7 @@ class ProjectUpdate(SQLModel):
     color: str | None = Field(default=None, max_length=20)
     archived: bool | None = None
     deadline: date | None = None
+    deadline_time: str | None = Field(default=None, max_length=5)
     icon: str | None = Field(default=None, max_length=32)
     show_tasks: str | None = Field(default=None, max_length=12)
 
@@ -77,6 +85,11 @@ class ProjectUpdate(SQLModel):
     def _check_show_tasks(cls, v: str | None) -> str | None:
         return v if v is None else _show_tasks(v)
 
+    @field_validator("deadline_time")
+    @classmethod
+    def _check_deadline_time(cls, v: str | None) -> str | None:
+        return _check_time(v)
+
 
 class ProjectRead(ProjectBase):
     id: int
@@ -84,6 +97,79 @@ class ProjectRead(ProjectBase):
     updated_at: datetime
     task_count: int = 0
     done_count: int = 0
+
+
+ITEM_KINDS = ("idea", "material")
+
+
+class ProjectItem(SQLModel, table=True):
+    """A line in a project's Ideas or Materials list."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    project_id: int = Field(foreign_key="project.id", index=True, ondelete="CASCADE")
+    kind: str = Field(max_length=12)
+    text: str = Field(max_length=1000)
+    # How much of a material: free text, like "3 bags" or "2 m".
+    amount: str = Field(default="", max_length=60)
+    # A material you have.
+    done: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ProjectItemCreate(SQLModel):
+    kind: str
+    text: str = Field(min_length=1, max_length=1000)
+    amount: str = Field(default="", max_length=60)
+    done: bool = False
+
+    @field_validator("kind")
+    @classmethod
+    def _check_kind(cls, v: str) -> str:
+        if v not in ITEM_KINDS:
+            raise ValueError(f"kind must be one of {', '.join(ITEM_KINDS)}")
+        return v
+
+
+class ProjectItemUpdate(SQLModel):
+    text: str | None = Field(default=None, min_length=1, max_length=1000)
+    amount: str | None = Field(default=None, max_length=60)
+    done: bool | None = None
+
+
+class ProjectItemRead(SQLModel):
+    id: int
+    project_id: int
+    kind: str
+    text: str
+    amount: str
+    done: bool
+
+
+class ProjectImage(SQLModel, table=True):
+    """A picture on a project's page; the file itself is in the data folder."""
+    # Never give a deleted picture's number to a new one: apps keep pictures by number.
+    __table_args__ = {"sqlite_autoincrement": True}
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    project_id: int = Field(foreign_key="project.id", index=True, ondelete="CASCADE")
+    mime: str = Field(max_length=40)
+    caption: str = Field(default="", max_length=300)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ProjectImageUpdate(SQLModel):
+    caption: str = Field(max_length=300)
+
+
+class ProjectImageRead(SQLModel):
+    id: int
+    project_id: int
+    caption: str
+
+
+class ProjectExtras(SQLModel):
+    items: list[ProjectItemRead]
+    images: list[ProjectImageRead]
 
 
 # ---------- Labels ----------

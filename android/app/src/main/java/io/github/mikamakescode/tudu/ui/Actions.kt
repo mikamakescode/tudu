@@ -102,6 +102,18 @@ class Actions(private val context: Context) {
     fun archiveProject(id: Long, archived: Boolean) {
         store.updateProject(id, archived = archived); Tudu.syncSoon(context)
     }
+    fun setProjectDate(id: Long, date: LocalDate?, time: java.time.LocalTime?) {
+        store.setProjectDate(id, date, time); Tudu.syncSoon(context)
+    }
+    fun addItem(projectId: Long, kind: String, text: String, amount: String = "") {
+        store.addItem(projectId, kind, text, amount); Tudu.syncSoon(context)
+    }
+    fun updateItem(item: io.github.mikamakescode.tudu.data.ProjectItem) {
+        store.updateItem(item); Tudu.syncSoon(context)
+    }
+    fun deleteItem(id: Long) {
+        store.deleteItem(id); Tudu.syncSoon(context)
+    }
     fun deleteProject(id: Long) {
         store.deleteProject(id); Tudu.syncSoon(context)
     }
