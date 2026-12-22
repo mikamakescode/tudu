@@ -80,6 +80,8 @@ class MainActivity : ComponentActivity() {
         /** Open this board topic (and its board), from a board notification. */
         const val EXTRA_TOPIC = "forum_topic"
         const val EXTRA_BOARD = "forum_board"
+        /** Open this event, from a note that a guest answered. */
+        const val EXTRA_GATHERING = "gathering"
         val requestedTab = kotlinx.coroutines.flow.MutableStateFlow<Tab?>(null)
     }
 
@@ -113,6 +115,7 @@ class MainActivity : ComponentActivity() {
         intent.getLongExtra(EXTRA_TOPIC, 0L).takeIf { it != 0L }?.let {
             io.github.mikamakescode.tudu.data.Forum.requested.value = intent.getLongExtra(EXTRA_BOARD, 0L) to it
         }
+        intent.getLongExtra(EXTRA_GATHERING, 0L).takeIf { it != 0L }?.let { io.github.mikamakescode.tudu.data.requestedGathering.value = it }
         intent.getStringExtra(EXTRA_TAB)?.let { name -> Tab.entries.find { it.name == name } }?.let { requestedTab.value = it }
         // Text shared from another app: each line becomes a task under Someday.
         if (intent.action == Intent.ACTION_SEND && Tudu.loggedIn) {
@@ -220,6 +223,14 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         if (openTask != 0L) {
             editing = openTask
             onOpened()
+        }
+    }
+
+    val askedGathering by io.github.mikamakescode.tudu.data.requestedGathering.collectAsState()
+    LaunchedEffect(askedGathering) {
+        askedGathering?.let {
+            tab = Tab.Gather; gatheringId = it; projectId = null; plantId = null; goalId = null; settings = false; chatOpen = false
+            io.github.mikamakescode.tudu.data.requestedGathering.value = null
         }
     }
 

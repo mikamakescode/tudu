@@ -17,6 +17,7 @@ fun jsonOf(v: Any?): JsonElement = when (v) {
     is Number -> JsonPrimitive(v)
     is Boolean -> JsonPrimitive(v)
     is LocalDate -> JsonPrimitive(v.toString())
+    is JsonElement -> v
     is List<*> -> JsonArray(v.map { jsonOf(it) })
     else -> JsonPrimitive(v.toString())
 }

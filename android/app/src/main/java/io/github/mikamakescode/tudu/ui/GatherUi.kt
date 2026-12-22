@@ -1,7 +1,5 @@
 package io.github.mikamakescode.tudu.ui
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,48 +52,41 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.Tab
 import io.github.mikamakescode.tudu.Tudu
-import io.github.mikamakescode.tudu.data.Api
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.GUEST_REPLIES
 import io.github.mikamakescode.tudu.data.Gather
 import io.github.mikamakescode.tudu.data.Gathering
 import io.github.mikamakescode.tudu.data.GatheringGuest
 import io.github.mikamakescode.tudu.data.GatheringKind
-import io.github.mikamakescode.tudu.data.GatheringMoment
-import io.github.mikamakescode.tudu.data.GatheringSupply
+import io.github.mikamakescode.tudu.data.GatheringPart
+import io.github.mikamakescode.tudu.data.GatheringTemplate
+import io.github.mikamakescode.tudu.data.PlanTask
+import io.github.mikamakescode.tudu.data.daysText
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.countdown
 import io.github.mikamakescode.tudu.data.guestLine
 import io.github.mikamakescode.tudu.data.isPast
-import io.github.mikamakescode.tudu.data.money
-import io.github.mikamakescode.tudu.data.num
-import io.github.mikamakescode.tudu.data.spent
 import io.github.mikamakescode.tudu.data.whenText
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import java.time.LocalDate
 import java.time.LocalTime
 
-private val GREEN = Color(0xFF3F9B5F)
+/** "Coming", "Booked" and "Paid". */
+internal val COMING = Color(0xFF3F9B5F)
 
 /** Open a gathering from anywhere, such as its flag in Today. */
 val LocalOpenGathering = compositionLocalOf<(Long) -> Unit> { {} }
 
-/** Changes go one at a time: each answer holds the whole gathering, so a late one could undo a newer change. */
-private val oneAtATime = Mutex()
+internal fun body(vararg pairs: Pair<String, Any?>) = JsonObject(fields(*pairs))
 
-private fun body(vararg pairs: Pair<String, Any?>) = JsonObject(fields(*pairs))
-
-private fun amount(text: String): Double? = text.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it >= 0 }
+internal fun amount(text: String): Double? = text.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it >= 0 }
 
 /** The gatherings on a day, as flags under its date. */
 @Composable
@@ -122,13 +112,15 @@ fun GatheringFlags(list: List<Gathering>) {
 @Composable
 fun GatherScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
     val paper = LocalPaper.current
+    val context = LocalContext.current
     val all by Gather.list.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var showPast by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         error = try {
-            oneAtATime.withLock { Gather.refresh(Tudu.api) }
+            Gather.refresh(Tudu.api)
+            Gather.markSeen(context)
             null
         } catch (e: Exception) {
             e.message ?: "Couldn't reach the server"
@@ -205,13 +197,14 @@ private fun GatheringCard(g: Gathering, data: Snapshot, onClick: () -> Unit) {
                 listOfNotNull(g.whenText().takeIf { g.first != null }, g.place.ifBlank { null }).joinToString(" · "),
                 g.guestLine(),
                 if (todo.isEmpty()) "" else "${todo.count { it.done }} of ${todo.size} things done",
+                if (g.others.isEmpty()) "" else "With ${g.others.joinToString(", ")}",
             ).filter { it.isNotEmpty() }.forEach { Text(it, style = Type.small, color = paper.muted) }
         }
     }
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     value: String, label: String, modifier: Modifier = Modifier, number: Boolean = false, lines: Int = 1, onChange: (String) -> Unit,
 ) = EmojiOutlinedField(
     value, onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
@@ -221,7 +214,7 @@ private fun Field(
 
 /** A button that shows the picked day or time, with a way to clear it. */
 @Composable
-private fun <T> Picked(value: T?, empty: String, show: (T) -> String, onPick: () -> Unit, onClear: () -> Unit) {
+internal fun <T> Picked(value: T?, empty: String, show: (T) -> String, onPick: () -> Unit, onClear: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         PaperButton(value?.let(show) ?: empty, onClick = onPick)
         if (value != null) TextButton(onClick = onClear) { Text("Clear") }
@@ -236,7 +229,7 @@ private class WhenState(g: Gathering? = null) {
     var end by mutableStateOf(g?.end_time?.let { runCatching { LocalTime.parse(it) }.getOrNull() })
 }
 
-private fun LocalTime.hhmm() = "%02d:%02d".format(java.util.Locale.ROOT, hour, minute)
+internal fun LocalTime.hhmm() = "%02d:%02d".format(java.util.Locale.ROOT, hour, minute)
 
 @Composable
 private fun WhenFields(w: WhenState) {
@@ -262,20 +255,29 @@ private fun WhenFields(w: WhenState) {
     }
 }
 
+/** How far from the day a task of the plan can be. */
+private val PLAN_DAYS = listOf(null, -360, -270, -180, -120, -90, -60, -42, -28, -21, -14, -10, -7, -5, -3, -2, -1, 0, 1, 2, 3, 7, 14, 21, 30)
+
 @Composable
 private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val templates by Gather.templates.collectAsState()
     var title by remember { mutableStateOf("") }
     var icon by remember { mutableStateOf("") }
-    var kind by remember { mutableStateOf(GatheringKind.Party) }
+    var chosen by remember { mutableStateOf<GatheringTemplate?>(null) }
+    var plan by remember { mutableStateOf<List<PlanTask>>(emptyList()) }
+    var showPlan by remember { mutableStateOf(false) }
     var place by remember { mutableStateOf("") }
-    var tasks by remember { mutableStateOf(GatheringKind.Party.tasks.joinToString("\n")) }
     val w = remember { WhenState() }
     var picking by remember { mutableStateOf(false) }
+    var forgetting by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        runCatching { Gather.loadTemplates(Tudu.api) }.onFailure { error = it.message ?: "Couldn't reach the server" }
+    }
 
     if (picking) EmojiPicker(icon, "Icon", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
     AlertDialog(
@@ -287,21 +289,53 @@ private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit)
                     Box(
                         Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable { picking = true },
                         contentAlignment = Alignment.Center,
-                    ) { EmojiIcon(icon.ifEmpty { kind.icon }, 26.sp) }
+                    ) { EmojiIcon(icon.ifEmpty { chosen?.icon?.ifEmpty { null } ?: "🎉" }, 26.sp) }
                     Field(title, "What are you planning?") { title = it.take(200) }
                 }
                 FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GatheringKind.entries.forEach { k ->
-                        PaperButton(k.label, selected = kind == k) {
-                            // Another kind brings its own list to start from, unless the list was changed by hand.
-                            if (tasks == kind.tasks.joinToString("\n")) tasks = k.tasks.joinToString("\n")
-                            kind = k
+                    templates.filter { it.what == "plan" }.forEach { t ->
+                        PaperButton("${t.icon.ifEmpty { "⭐" }} ${t.name}", selected = chosen?.key == t.key) {
+                            chosen = t
+                            plan = t.plan
+                            forgetting = false
                         }
                     }
                 }
+                chosen?.takeIf { it.mine }?.let { t ->
+                    TextButton(onClick = {
+                        if (!forgetting) forgetting = true
+                        else scope.launch {
+                            runCatching { Tudu.api.deleteGatheringTemplate(t.key); Gather.loadTemplates(Tudu.api) }
+                                .onSuccess { chosen = null; plan = emptyList() }
+                                .onFailure { error = it.message ?: "Couldn't reach the server" }
+                        }
+                    }) { Text(if (forgetting) "Tap again to forget this template" else "Your own template. Forget it…", color = if (forgetting) paper.danger else paper.muted) }
+                }
                 WhenFields(w)
                 Field(place, "Where", Modifier.padding(top = 6.dp)) { place = it.take(300) }
-                Field(tasks, "Things to do, one per line", Modifier.padding(top = 8.dp), lines = 3) { tasks = it }
+                if (plan.isNotEmpty()) {
+                    Row(Modifier.padding(top = 12.dp)) {
+                        PaperButton("${plan.size} things to do ${if (showPlan) "▴" else "▾"}") { showPlan = !showPlan }
+                    }
+                    Text(
+                        if (w.first != null) "Spread out up to the day; they move along if the day does." else "They get their days once you've picked the event's.",
+                        style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                if (showPlan) {
+                    plan.forEachIndexed { i, t ->
+                        Column(Modifier.padding(top = 8.dp)) {
+                            Field(t.title, "Task") { v -> plan = plan.mapIndexed { n, x -> if (n == i) x.copy(title = v.take(500)) else x } }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Choice(daysText(t.days), (PLAN_DAYS + t.days).distinct().sortedBy { it ?: Int.MIN_VALUE }.map { it to daysText(it) }) { d ->
+                                    plan = plan.mapIndexed { n, x -> if (n == i) x.copy(days = d) else x }
+                                }
+                                TextButton(onClick = { plan = plan.filterIndexed { n, _ -> n != i } }) { Text("Leave out") }
+                            }
+                        }
+                    }
+                    TextButton(onClick = { plan = plan + PlanTask("") }) { Text("Add a task") }
+                }
                 error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
             }
         },
@@ -310,12 +344,15 @@ private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit)
                 busy = true
                 scope.launch {
                     try {
-                        val g = oneAtATime.withLock {
+                        val t = chosen
+                        val g = Gather.inTurn {
                             Tudu.api.createGathering(body(
-                                "title" to title.trim(), "icon" to icon, "kind" to kind.key, "place" to place.trim(),
+                                "title" to title.trim(), "icon" to icon, "kind" to (t?.kind ?: "other"), "place" to place.trim(),
                                 "start_date" to w.first, "end_date" to w.last, "start_time" to w.start?.hhmm(), "end_time" to w.end?.hhmm(),
                                 "currency" to (Gather.list.value.lastOrNull { it.currency.isNotEmpty() }?.currency ?: ""),
-                                "tasks" to tasks.lines().map { it.trim() }.filter { it.isNotEmpty() },
+                                "template" to (t?.key ?: ""),
+                                "parts" to (t?.parts ?: listOf("todo", "guests", "supplies", "programme", "notes")),
+                                "plan" to plan.filter { it.title.isNotBlank() }.map { body("title" to it.title.trim(), "days" to it.days) },
                             )).also { Gather.put(it) }
                         }
                         Tudu.syncNow(context)
@@ -332,9 +369,21 @@ private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit)
     )
 }
 
+/** A button that shows what is chosen, and opens a list to choose from. */
+@Composable
+internal fun <T> Choice(label: String, options: List<Pair<T, String>>, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        PaperButton("$label ▾") { open = true }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            options.forEach { (key, text) -> DropdownMenuItem(text = { EmojiText(text, style = Type.body) }, onClick = { open = false; onPick(key) }) }
+        }
+    }
+}
+
 /** A ruled line in one of the lists; tap to change it. */
 @Composable
-private fun Line(onClick: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+internal fun Line(onClick: () -> Unit, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     val paper = LocalPaper.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick)
@@ -345,11 +394,11 @@ private fun Line(onClick: () -> Unit, content: @Composable androidx.compose.foun
 }
 
 @Composable
-private fun ReplyChip(guest: GatheringGuest, onPick: (String) -> Unit) {
+internal fun ReplyChip(guest: GatheringGuest, onPick: (String) -> Unit) {
     val paper = LocalPaper.current
     var open by remember { mutableStateOf(false) }
     val color = when (guest.reply) {
-        "yes" -> GREEN
+        "yes" -> COMING
         "maybe", "invited" -> paper.prio[2]
         else -> paper.borderStrong
     }
@@ -370,7 +419,7 @@ private fun ReplyChip(guest: GatheringGuest, onPick: (String) -> Unit) {
 
 /** A dialog with Save, Cancel and, for something that exists, Remove. */
 @Composable
-private fun EditDialog(title: String, ok: Boolean, onSave: () -> Unit, onRemove: (() -> Unit)? = null, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun EditDialog(title: String, ok: Boolean, onSave: () -> Unit, onRemove: (() -> Unit)? = null, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -395,25 +444,14 @@ fun GatheringScreen(id: Long, data: Snapshot, status: SyncStatus, actions: Actio
     var error by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf(false) }
-    var budgeting by remember { mutableStateOf(false) }
-    var noting by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    var guest by remember { mutableStateOf<GatheringGuest?>(null) }
-    var supply by remember { mutableStateOf<GatheringSupply?>(null) }
-    var moment by remember { mutableStateOf<GatheringMoment?>(null) }
+    var showDone by rememberSaveable(id) { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf<GatherDialog?>(null) }
 
-    fun save(work: suspend Api.() -> Gathering) {
-        scope.launch {
-            error = try {
-                oneAtATime.withLock { Gather.put(Tudu.api.work()) }
-                null
-            } catch (e: Exception) {
-                e.message ?: "Couldn't reach the server"
-            }
-        }
+    LaunchedEffect(id) {
+        runCatching { Gather.refresh(Tudu.api) }
+        Gather.markSeen(context)
+        runCatching { Gather.loadTemplates(Tudu.api) }
     }
-    LaunchedEffect(id) { runCatching { oneAtATime.withLock { Gather.refresh(Tudu.api) } } }
 
     if (g == null) {
         Page(status, data.outbox.size) {
@@ -422,29 +460,43 @@ fun GatheringScreen(id: Long, data: Snapshot, status: SyncStatus, actions: Actio
         }
         return
     }
-    val tasks = data.tasks.filter { it.parent_id == null && it.gathering_id == id }
-    val open = sortTasks(tasks.filter { !it.done })
-    val done = tasks.filter { it.done }.sortedByDescending { it.done_at }
-    val manyDays = g.first != null && g.last != g.first
-    val overBudget = g.budget != null && g.spent > g.budget
+    val p = GatherEditor(
+        g, data, actions, h,
+        run = { tasks, work ->
+            scope.launch {
+                error = try {
+                    Gather.inTurn { Tudu.api.work()?.let { Gather.put(it) } }
+                    // Its tasks changed too.
+                    if (tasks) Tudu.syncNow(context)
+                    null
+                } catch (e: Exception) {
+                    e.message ?: "Couldn't reach the server"
+                }
+            }
+        },
+        show = { dialog = it },
+        fail = { error = it },
+    )
 
     Page(status, data.outbox.size) {
         item("top") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
                 Spacer(Modifier.weight(1f))
+                PaperButton("What it has") { p.show { e, close -> PartsDialog(e, close) } }
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; editing = true })
-                        DropdownMenuItem(text = { Text("Change icon") }, onClick = { menu = false; picking = true })
-                        DropdownMenuItem(text = { Text("Budget") }, onClick = { menu = false; budgeting = true })
+                        @Composable
+                        fun entry(text: String, color: Color = Color.Unspecified, onClick: () -> Unit) =
+                            DropdownMenuItem(text = { Text(text, color = color) }, onClick = { menu = false; onClick() })
+                        entry("Edit") { p.show { e, close -> EditGatheringDialog(e, close) } }
+                        entry("Change icon") { picking = true }
+                        entry("Plan it together") { p.show { e, close -> TogetherDialog(e, close, onLeft = onBack) } }
+                        entry("Save as a template") { p.show { e, close -> SaveTemplateDialog(e, close) } }
                         val off = g.status == "cancelled"
-                        DropdownMenuItem(text = { Text(if (off) "It's on again" else "Cancel this plan") }, onClick = {
-                            menu = false
-                            save { updateGathering(id, body("status" to if (off) "planning" else "cancelled")) }
-                        })
-                        DropdownMenuItem(text = { Text("Delete", color = paper.danger) }, onClick = { menu = false; deleting = true })
+                        entry(if (off) "It's on again" else "Cancel this plan") { p.change("status" to if (off) "planning" else "cancelled") }
+                        if (g.mine) entry("Delete", paper.danger) { p.show { e, close -> DeleteGatheringDialog(e, close, onGone = onBack) } }
                     }
                 }
             }
@@ -455,190 +507,83 @@ fun GatheringScreen(id: Long, data: Snapshot, status: SyncStatus, actions: Actio
                     EmojiIcon(g.iconOrKind, 34.sp, Modifier.clickable { picking = true }.padding(end = 10.dp))
                     Highlighted(g.title, Type.title.copy(fontSize = Type.title.fontSize * 0.75f, lineHeight = Type.title.lineHeight * 0.8f))
                 }
+                val edit = { p.show { e, close -> EditGatheringDialog(e, close) } }
                 Text(g.countdown(), style = Type.hand, color = paper.pen, modifier = Modifier.padding(top = 8.dp))
-                if (g.first != null) Text(g.whenText(), style = Type.body, color = paper.text, modifier = Modifier.clickable { editing = true })
-                else Row(Modifier.padding(top = 6.dp)) { PaperButton("Pick a day") { editing = true } }
-                if (g.place.isNotBlank()) Text(
-                    g.place, style = Type.body.copy(textDecoration = TextDecoration.Underline), color = paper.text,
-                    modifier = Modifier.clickable(onClickLabel = "Show on a map") {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(g.place)))) }
-                            .onFailure { error = "No map app on this phone" }
-                    },
-                )
+                if (g.first != null) Text(g.whenText(), style = Type.body, color = paper.text, modifier = Modifier.clickable { edit() })
+                else Row(Modifier.padding(top = 6.dp)) { PaperButton("Pick a day") { edit() } }
+                if (g.place.isNotBlank()) LinkText(g.place, "Show on a map", Type.body) { p.openMap(context, g.place) }
+                if (g.others.isNotEmpty()) Text("With ${g.others.joinToString(", ")}", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 2.dp))
             }
         }
         error?.let { e -> item("err") { Text(e, style = Type.small, color = paper.danger) } }
 
-        item("todohead") { SectionHead(if (tasks.isEmpty()) "To do" else "To do · ${done.size} of ${tasks.size} done") }
-        item("todoadd") { QuickAdd("Add something to do") { actions.quickAdd(it, gatheringId = id) } }
-        taskItems(open, data, h, showDate = true, showProject = false, keyPrefix = "o")
-        taskItems(done, data, h, showProject = false, keyPrefix = "d")
-
-        item("guesthead") { SectionHead(g.guestLine().let { if (it.isEmpty()) "Guests" else "Guests · $it" }) }
-        item("guestadd") { QuickAdd("Add a guest") { name -> save { addGatheringPart(id, "guests", body("name" to name.trim().take(200))) } } }
-        items(g.guests, key = { "gu" + it.id }) { x ->
-            Line(onClick = { guest = x }) {
-                Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
-                    Text(if (x.people > 1) "${x.name}  × ${x.people}" else x.name, style = Type.body, color = if (x.reply == "no") paper.muted else paper.text)
-                    if (x.note.isNotBlank()) Text(x.note, style = Type.small, color = paper.muted)
-                }
-                ReplyChip(x) { r -> save { updateGatheringPart(id, "guests", x.id, body("reply" to r)) } }
-                Spacer(Modifier.width(8.dp))
-            }
-        }
-
-        item("supplyhead") { SectionHead("To get and bring") }
-        if (g.budget != null || g.spent > 0) item("budget") {
-            Column(Modifier.clickable { budgeting = true }.padding(bottom = 4.dp, end = 8.dp)) {
-                Text(
-                    g.money(g.spent) + (g.budget?.let { " of ${g.money(it)}" } ?: ""), style = Type.small, color = if (overBudget) paper.danger else paper.muted,
-                )
-                if (g.budget != null && g.budget > 0) Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(paper.border)) {
-                    Box(Modifier.fillMaxWidth((g.spent / g.budget).toFloat().coerceIn(0f, 1f)).height(6.dp).background(if (overBudget) paper.danger else GREEN))
-                }
-            }
-        }
-        item("supplyadd") { QuickAdd("Food, drinks, decorations…") { t -> save { addGatheringPart(id, "supplies", body("title" to t.trim().take(300))) } } }
-        items(g.supplies, key = { "su" + it.id }) { s ->
-            Line(onClick = { supply = s }) {
-                TickBox(s.done, 0) { save { updateGatheringPart(id, "supplies", s.id, body("done" to !s.done)) } }
-                Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                    EmojiText(s.title, style = Type.body, color = if (s.done) paper.muted else paper.text)
-                    if (s.who.isNotBlank()) Text("Brought by ${s.who}", style = Type.small, color = paper.muted)
-                }
-                s.cost?.let { Text(g.money(it), style = Type.small, color = paper.muted) }
-                Spacer(Modifier.width(8.dp))
-            }
-        }
-
-        item("proghead") { SectionHead("Programme") }
-        item("progadd") {
-            Row(Modifier.padding(vertical = 4.dp)) { PaperButton("Add to the programme", icon = Icons.Outlined.Add) { moment = GatheringMoment(0, "", day = if (manyDays) g.start_date else null) } }
-        }
-        val byDay = g.moments.groupBy { if (manyDays) it.day ?: g.start_date.orEmpty() else "" }.toSortedMap()
-        byDay.forEach { (day, list) ->
-            if (day.isNotEmpty()) item("day$day") {
-                val d = Dates.parse(day)
-                Text(d?.let { "${Dates.dayName(it)}, ${Dates.monthDay(it)}" } ?: day, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text, modifier = Modifier.padding(top = 12.dp, start = 6.dp))
-            }
-            items(list, key = { "mo" + it.id }) { m ->
-                Line(onClick = { moment = m }) {
-                    Text(Dates.time(m.time) ?: "", style = Type.handSmall, color = paper.pen, modifier = Modifier.width(84.dp).padding(start = 6.dp))
-                    EmojiText(m.title, style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-
-        item("notehead") { SectionHead("Notes") }
-        item("note") {
-            Text(
-                g.notes.ifBlank { "Ideas, the menu, the wifi password, links…" }, style = Type.body, color = if (g.notes.isBlank()) paper.muted else paper.text,
-                modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Write") { noting = true }.padding(6.dp),
-            )
-        }
+        if (g.has(GatheringPart.Todo)) todoPart(p, showDone) { showDone = !showDone }
+        if (g.has(GatheringPart.Guests)) guestsPart(p)
+        if (g.has(GatheringPart.Invite)) invitePart(p)
+        if (g.has(GatheringPart.Programme) || g.has(GatheringPart.Trip)) programmePart(p)
+        if (g.has(GatheringPart.Menu)) menuPart(p)
+        if (g.has(GatheringPart.Supplies)) suppliesPart(p)
+        if (g.has(GatheringPart.Packing)) packingPart(p)
+        if (g.has(GatheringPart.Budget)) budgetPart(p)
+        if (g.has(GatheringPart.Split)) splitPart(p)
+        if (g.has(GatheringPart.Notes)) notesPart(p)
     }
 
-    if (picking) EmojiPicker(g.icon, "Icon", onPick = { icon -> picking = false; save { updateGathering(id, body("icon" to icon)) } }, onDismiss = { picking = false })
-    if (editing) {
-        var title by remember { mutableStateOf(g.title) }
-        var place by remember { mutableStateOf(g.place) }
-        val w = remember { WhenState(g) }
-        EditDialog("Edit", title.isNotBlank(), onDismiss = { editing = false }, onSave = {
-            save {
-                updateGathering(id, body(
-                    "title" to title.trim(), "place" to place.trim(), "start_date" to w.first, "end_date" to w.last,
-                    "start_time" to w.start?.hhmm(), "end_time" to w.end?.hhmm(),
-                ))
-            }
-        }) {
-            Field(title, "Name") { title = it.take(200) }
-            Field(place, "Where") { place = it.take(300) }
-            WhenFields(w)
-        }
-    }
-    if (budgeting) {
-        var budget by remember { mutableStateOf(g.budget?.let { num(it) } ?: "") }
-        var currency by remember { mutableStateOf(g.currency) }
-        EditDialog("Budget", budget.isBlank() || amount(budget) != null, onDismiss = { budgeting = false }, onSave = {
-            save { updateGathering(id, body("budget" to amount(budget), "currency" to currency.trim())) }
-        }) {
-            Field(budget, "Budget", number = true) { budget = it }
-            Field(currency, "Currency, such as kr") { currency = it.take(10) }
-        }
-    }
-    if (noting) {
-        var notes by remember { mutableStateOf(g.notes) }
-        EditDialog("Notes", true, onDismiss = { noting = false }, onSave = { save { updateGathering(id, body("notes" to notes.trimEnd())) } }) {
-            Field(notes, "Notes", lines = 6) { notes = it.take(20000) }
-        }
-    }
-    guest?.let { x ->
-        var name by remember { mutableStateOf(x.name) }
-        var people by remember { mutableStateOf(x.people.toString()) }
-        var note by remember { mutableStateOf(x.note) }
-        val n = people.trim().toIntOrNull()
-        EditDialog("Guest", name.isNotBlank() && n != null && n in 1..500, onDismiss = { guest = null },
-            onSave = { save { updateGatheringPart(id, "guests", x.id, body("name" to name.trim(), "people" to n, "note" to note.trim())) } },
-            onRemove = { save { deleteGatheringPart(id, "guests", x.id) } },
-        ) {
-            Field(name, "Name") { name = it.take(200) }
-            Field(people, "How many people", number = true) { people = it }
-            Field(note, "Note, such as allergies") { note = it.take(500) }
-        }
-    }
-    supply?.let { s ->
-        var title by remember { mutableStateOf(s.title) }
-        var who by remember { mutableStateOf(s.who) }
-        var cost by remember { mutableStateOf(s.cost?.let { num(it) } ?: "") }
-        EditDialog("To get or bring", title.isNotBlank() && (cost.isBlank() || amount(cost) != null), onDismiss = { supply = null },
-            onSave = { save { updateGatheringPart(id, "supplies", s.id, body("title" to title.trim(), "who" to who.trim(), "cost" to amount(cost))) } },
-            onRemove = { save { deleteGatheringPart(id, "supplies", s.id) } },
-        ) {
-            Field(title, "What") { title = it.take(300) }
-            Field(who, "Who brings it") { who = it.take(200) }
-            Field(cost, if (g.currency.isEmpty()) "Cost" else "Cost (${g.currency})", number = true) { cost = it }
-        }
-    }
-    moment?.let { m ->
-        var title by remember { mutableStateOf(m.title) }
-        var time by remember { mutableStateOf(m.time?.let { runCatching { LocalTime.parse(it) }.getOrNull() }) }
-        var day by remember { mutableStateOf(Dates.parse(m.day) ?: g.first) }
-        EditDialog("Programme", title.isNotBlank(), onDismiss = { moment = null },
-            onSave = {
-                val f = body("title" to title.trim(), "time" to time?.hhmm(), "day" to if (manyDays) day else Dates.parse(m.day))
-                save { if (m.id == 0L) addGatheringPart(id, "moments", f) else updateGatheringPart(id, "moments", m.id, f) }
-            },
-            onRemove = if (m.id == 0L) null else ({ save { deleteGatheringPart(id, "moments", m.id) } }),
-        ) {
-            Field(title, "What happens") { title = it.take(300) }
-            Picked(time, "Pick a time", { Dates.time(it.hhmm()) ?: "" }, onPick = { pickTime(context, time ?: LocalTime.of(18, 0)) { time = it } }, onClear = { time = null })
-            if (manyDays) PaperButton(day?.let { Dates.monthDay(it) } ?: "Pick a day") { pickDate(context, day) { day = it } }
-        }
-    }
-    if (deleting) {
-        fun delete(keep: Boolean) {
-            deleting = false
-            scope.launch {
-                try {
-                    oneAtATime.withLock { Tudu.api.deleteGathering(id, keep); Gather.remove(id) }
-                    Tudu.syncNow(context)
-                    onBack()
-                } catch (e: Exception) {
-                    error = e.message ?: "Couldn't reach the server"
-                }
-            }
-        }
-        AlertDialog(
-            onDismissRequest = { deleting = false },
-            title = { Text("Delete “${g.title}”?") },
-            text = { Text(if (tasks.isEmpty()) "This can't be undone." else "Its tasks can be deleted with it, or kept as ordinary tasks.") },
-            confirmButton = { TextButton(onClick = { delete(false) }) { Text(if (tasks.isEmpty()) "Delete" else "Delete with tasks", color = paper.danger) } },
-            dismissButton = {
-                Row {
-                    if (tasks.isNotEmpty()) TextButton(onClick = { delete(true) }) { Text("Keep tasks") }
-                    TextButton(onClick = { deleting = false }) { Text("Cancel") }
-                }
-            },
+    if (picking) EmojiPicker(g.icon, "Icon", onPick = { icon -> picking = false; p.change("icon" to icon) }, onDismiss = { picking = false })
+    // Always the newest version of the plan, also while the dialog is open.
+    dialog?.let { show -> show(p) { dialog = null } }
+}
+
+@Composable
+private fun EditGatheringDialog(p: GatherEditor, close: () -> Unit) {
+    val g = p.g
+    var title by remember { mutableStateOf(g.title) }
+    var kind by remember { mutableStateOf(GatheringKind.of(g.kind) ?: GatheringKind.Other) }
+    var place by remember { mutableStateOf(g.place) }
+    val w = remember { WhenState(g) }
+    EditDialog("Edit", title.isNotBlank(), onDismiss = close, onSave = {
+        p.change(
+            "title" to title.trim(), "kind" to kind.key, "place" to place.trim(), "start_date" to w.first, "end_date" to w.last,
+            "start_time" to w.start?.hhmm(), "end_time" to w.end?.hhmm(), tasks = true,
         )
+    }) {
+        Field(title, "Name") { title = it.take(200) }
+        Choice("${kind.icon} ${kind.label}", GatheringKind.entries.map { it to "${it.icon} ${it.label}" }) { kind = it }
+        WhenFields(w)
+        Field(place, "Where") { place = it.take(300) }
     }
+}
+
+@Composable
+private fun DeleteGatheringDialog(p: GatherEditor, close: () -> Unit, onGone: () -> Unit) {
+    val g = p.g
+    val none = p.data.tasks.none { it.gathering_id == g.id }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    fun delete(keep: Boolean) {
+        busy = true
+        scope.launch {
+            try {
+                Gather.inTurn { Tudu.api.deleteGathering(g.id, keep); Gather.remove(g.id) }
+                Tudu.syncSoon(context, 0)
+                onGone()
+            } catch (e: Exception) {
+                p.fail(e.message ?: "Couldn't reach the server")
+                close()
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Delete “${g.title}”?") },
+        text = { Text(if (none) "This can't be undone." else "Its tasks can be deleted with it, or kept as ordinary tasks.") },
+        confirmButton = { TextButton(enabled = !busy, onClick = { delete(false) }) { Text(if (none) "Delete" else "Delete with tasks", color = LocalPaper.current.danger) } },
+        dismissButton = {
+            Row {
+                if (!none) TextButton(enabled = !busy, onClick = { delete(true) }) { Text("Keep tasks") }
+                TextButton(onClick = close) { Text("Cancel") }
+            }
+        },
+    )
 }

@@ -10,8 +10,13 @@
   let saving = $state(false)
   let name = $state('')
 
-  const set = (key: GatheringPart, on: boolean) =>
-    gather.update(g.id, { parts: PARTS.map((p) => p.key).filter((k) => (k === key ? on : g.parts.includes(k))) })
+  /** Kept here until the server answers, so that several quick clicks all count. */
+  let parts = $derived(g.parts)
+
+  function set(key: GatheringPart, on: boolean) {
+    parts = PARTS.map((p) => p.key).filter((k) => (k === key ? on : parts.includes(k)))
+    gather.update(g.id, { parts })
+  }
 
   async function save(e: SubmitEvent) {
     e.preventDefault()
@@ -27,7 +32,7 @@
   <div class="parts">
     {#each PARTS as p (p.key)}
       <label>
-        <input type="checkbox" role="switch" checked={g.parts.includes(p.key)} onchange={(e) => set(p.key, e.currentTarget.checked)} />
+        <input type="checkbox" role="switch" checked={parts.includes(p.key)} onchange={(e) => set(p.key, e.currentTarget.checked)} />
         <span>{p.label}<small>{p.hint}</small></span>
       </label>
     {/each}

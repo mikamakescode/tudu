@@ -1,28 +1,37 @@
 package io.github.mikamakescode.tudu
 
 import android.app.Application
+import android.os.Looper
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.mikamakescode.tudu.data.Gather
 import io.github.mikamakescode.tudu.data.Gathering
 import io.github.mikamakescode.tudu.data.GatheringGuest
-import io.github.mikamakescode.tudu.data.GatheringMoment
-import io.github.mikamakescode.tudu.data.GatheringSupply
+import io.github.mikamakescode.tudu.data.GatheringLink
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.data.countdown
-import io.github.mikamakescode.tudu.data.guestLine
 import io.github.mikamakescode.tudu.data.isOn
 import io.github.mikamakescode.tudu.data.isPast
+import io.github.mikamakescode.tudu.data.inviteUrl
+import io.github.mikamakescode.tudu.data.json
+import io.github.mikamakescode.tudu.data.daysText
+import io.github.mikamakescode.tudu.data.whenText
+import io.github.mikamakescode.tudu.reminders.GuestNotice
 import io.github.mikamakescode.tudu.data.money
-import io.github.mikamakescode.tudu.data.spent
 import io.github.mikamakescode.tudu.ui.TuduTheme
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,8 +40,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
 import java.time.LocalDate
 
 /** Pictures of the Gather tab, saved to app/build/screenshots/gather. */
@@ -45,32 +56,14 @@ class GatherShotTest {
 
     private val today = LocalDate.now()
 
-    private val birthday = Gathering(
-        1, "Freja's 40th birthday", kind = "celebration", start_date = today.plusDays(25).toString(), start_time = "18:00", end_time = "23:30",
-        place = "Village hall, Nygade 4", budget = 4000.0, currency = "kr", notes = "Hall key is with Lars, pick it up the day before.",
-        guests = listOf(
-            GatheringGuest(1, "Anna and Per", 2, "yes", "Anna: no nuts"),
-            GatheringGuest(2, "Grandma", 1, "yes", "Needs a lift home"),
-            GatheringGuest(3, "The Holm family", 4, "maybe"),
-            GatheringGuest(4, "Jonas", 1, "invited"),
-            GatheringGuest(5, "Mikkel"),
-        ),
-        supplies = listOf(
-            GatheringSupply(1, "Birthday cake", cost = 650.0, done = true),
-            GatheringSupply(2, "Drinks and ice", cost = 900.0),
-            GatheringSupply(3, "Salads", who = "Anna and Per"),
-        ),
-        moments = listOf(
-            GatheringMoment(1, "Guests arrive", time = "18:00"),
-            GatheringMoment(2, "Dinner is served", time = "19:00"),
-            GatheringMoment(3, "Cake", time = "21:00"),
-        ),
-    )
-    private val trip = Gathering(
-        2, "Long weekend in Berlin", kind = "trip", start_date = today.minusDays(1).toString(), end_date = today.plusDays(2).toString(), place = "Berlin",
-        moments = listOf(GatheringMoment(4, "Museum Island", today.toString(), "10:00"), GatheringMoment(5, "Flea market", today.plusDays(1).toString())),
-    )
-    private val list = listOf(birthday, trip, Gathering(3, "Summer garden party"), Gathering(4, "Christmas lunch", kind = "dinner", start_date = "2020-12-12"))
+    /** Answers of the real server (see resources/gather.json); "{day+25}" is a day from now. */
+    private val answers = Regex("\\{day([+-]\\d+)\\}").replace(javaClass.getResource("/gather.json")!!.readText()) { today.plusDays(it.groupValues[1].toLong()).toString() }
+        .let { json.parseToJsonElement(it).jsonObject }
+    private val planned: List<Gathering> = json.decodeFromJsonElement(answers.getValue("gatherings"))
+    private val birthday = planned.first { it.id == 1L }
+    private val trip = planned.first { it.id == 2L }
+    private val undecided = planned.first { it.id == 3L }.copy(start_date = null, start_time = null)
+    private val list = planned.filter { it.id != 3L } + undecided + Gathering(4, "Christmas lunch", kind = "dinner", start_date = "2020-12-12")
 
     @Before fun seed() {
         Tudu.init(ApplicationProvider.getApplicationContext(), fresh = true)
@@ -87,9 +80,10 @@ class GatherShotTest {
             ),
         )
         Gather.set(list)
+        Gather.setTemplates(json.decodeFromJsonElement(answers.getValue("templates")))
     }
 
-    private fun shoot(name: String, tab: Tab = Tab.Gather, mode: ThemeMode = ThemeMode.Light, gathering: Long? = null, scrollTo: Int = 0) {
+    private fun shoot(name: String, tab: Tab = Tab.Gather, mode: ThemeMode = ThemeMode.Light, gathering: Long? = null, scrollTo: Int = 0, tap: List<String> = emptyList()) {
         Tudu.prefs.setTheme(mode)
         compose.setContent {
             TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0, gathering = gathering) }
@@ -99,26 +93,70 @@ class GatherShotTest {
             compose.onNode(hasScrollToIndexAction()).performScrollToIndex(scrollTo)
             compose.waitForIdle()
         }
-        compose.onRoot().captureRoboImage("build/screenshots/gather/$name.png")
+        // A dialog with a text field never comes to rest (its cursor blinks), so step the clock by hand.
+        compose.mainClock.autoAdvance = tap.isEmpty()
+        tap.forEach { compose.onAllNodesWithText(it, substring = true).onFirst().performClick(); step() }
+        if (tap.isEmpty()) compose.onRoot().captureRoboImage("build/screenshots/gather/$name.png")
+        else captureScreenRoboImage("build/screenshots/gather/$name.png")
+    }
+
+    private fun step() = repeat(20) {
+        compose.mainClock.advanceTimeBy(50)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
     }
 
     @Test fun gather() = shoot("gather")
     @Test fun gatherDark() = shoot("gather-dark", mode = ThemeMode.Dark)
     @Test fun plan() = shoot("plan", gathering = 1)
-    @Test fun planBelow() = shoot("plan-below", gathering = 1, scrollTo = 14)
+    @Test fun plan2() = shoot("plan-2", gathering = 1, scrollTo = 8)
+    @Test fun plan3() = shoot("plan-3", gathering = 1, scrollTo = 22)
+    @Test fun plan4() = shoot("plan-4", gathering = 1, scrollTo = 36)
+    @Test fun plan5() = shoot("plan-5", gathering = 1, scrollTo = 50)
     @Test fun planAnalogue() = shoot("plan-analogue", mode = ThemeMode.Analogue, gathering = 1)
-    @Test fun trip() = shoot("trip", gathering = 2)
+    @Test fun trip() = shoot("trip", mode = ThemeMode.Dark, gathering = 2)
+    @Test fun trip2() = shoot("trip-2", gathering = 2, scrollTo = 10)
+    @Test fun trip3() = shoot("trip-3", gathering = 2, scrollTo = 30)
+    @Test fun vote() = shoot("vote", gathering = 3, scrollTo = 4)
+    @Test fun parts() = shoot("parts", gathering = 1, tap = listOf("What it has"))
+    @Test fun new() = shoot("new", tap = listOf("Plan something"))
+    @Test fun guest() = shoot("guest", gathering = 1, scrollTo = 8, tap = listOf("Anna and Per"))
     @Test fun todayFlag() = shoot("today", Tab.Today)
 
     @Test fun words() {
-        assertEquals("3 coming · 4 maybe · 1 to answer · 1 to invite", birthday.guestLine())
-        assertEquals("1550 kr", birthday.money(birthday.spent))
         assertEquals("In 25 days", birthday.countdown())
-        assertEquals("On now", trip.countdown())
-        assertEquals("No date yet", list[2].countdown())
-        assertTrue(trip.isOn(today) && !trip.isOn(today.plusDays(3)) && !list[2].isOn(today))
-        assertFalse(trip.copy(status = "cancelled").isOn(today))
-        assertTrue(list[3].isPast() && !trip.isPast())
+        assertEquals("No date yet", undecided.countdown())
+        val away = Gathering(9, "Berlin", start_date = today.minusDays(1).toString(), end_date = today.plusDays(2).toString())
+        assertEquals("On now", away.countdown())
+        assertTrue(away.isOn(today) && !away.isOn(today.plusDays(3)) && !undecided.isOn(today))
+        assertFalse(away.copy(status = "cancelled").isOn(today))
+        assertTrue(list.last().isPast() && !trip.isPast())
+        assertEquals("1550 kr", birthday.money(1550.0))
+        assertEquals(listOf("3 weeks before", "On the day", "1 day after", "2 months before", "No day"), listOf(-21, 0, 1, -60, null).map { daysText(it) })
+        assertEquals(4, away.days.size)
+    }
+
+    /** What the server works out arrives, and the links lead where they should. */
+    @Test fun readsTheServer() {
+        assertTrue(birthday.dishes.any { it.clashes.isNotEmpty() })
+        assertTrue(birthday.cooking.isNotEmpty() && birthday.cooking.all { it.whenText().isNotBlank() })
+        assertTrue(birthday.totals.expected > 0)
+        assertTrue(undecided.dates.any { it.yes.isNotEmpty() })
+        val guest = birthday.guests.first()
+        assertTrue(birthday.inviteUrl("tudu.example.com/").startsWith("https://tudu.example.com/open/"))
+        assertTrue(birthday.inviteUrl("tudu.example.com", guest).endsWith("#" + guest.key))
+        assertEquals("https://guests.example.com/open/x", birthday.copy(link = GatheringLink("x", "https://guests.example.com/open/x")).inviteUrl("tudu.example.com"))
+    }
+
+    /** A note for each new answer, but not for the ones from before, and once each. */
+    @Test fun freshAnswers() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        fun answered(at: String?) = birthday.copy(guests = listOf(GatheringGuest(1, "Anna", 2, "yes", answered_at = "2026-01-01T10:00:00Z"), GatheringGuest(2, "Jonas", reply = "no", answered_at = at)))
+        Gather.set(listOf(answered(null)))
+        assertTrue(Gather.freshAnswers(app).isEmpty())
+        Gather.set(listOf(answered("2026-01-02T10:00:00Z")))
+        assertEquals(listOf("Jonas can't come"), Gather.freshAnswers(app).map { GuestNotice.line(it.second) })
+        Gather.markSeen(app)
+        assertTrue(Gather.freshAnswers(app).isEmpty())
     }
 
     @Test fun tasksStayOutOfTheInbox() = assertTrue(Tudu.store.data.value.inbox.isEmpty())

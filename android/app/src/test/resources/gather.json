@@ -1,0 +1,1944 @@
+{
+ "gatherings": [
+  {
+   "title": "Freja's 40th birthday",
+   "icon": "🎂",
+   "kind": "party",
+   "start_date": "{day+25}",
+   "end_date": null,
+   "start_time": "18:00",
+   "end_time": "23:30",
+   "place": "Village hall, Nygade 4",
+   "notes": "Hall key is with Lars, pick it up the day before.",
+   "budget": 9000.0,
+   "currency": "kr",
+   "serve_time": null,
+   "invite_host": "",
+   "invite_text": "We're celebrating Freja, with dinner and dancing.\nThere's parking behind the hall, and the 21 bus stops right outside.",
+   "invite_question": "Which song gets you dancing?",
+   "answer_by": null,
+   "ask_people": true,
+   "ask_diet": true,
+   "show_guests": false,
+   "show_programme": true,
+   "id": 1,
+   "status": "planning",
+   "created_at": "2026-12-22T13:34:19.875509Z",
+   "updated_at": "2026-12-22T13:34:20.140626Z",
+   "parts": [
+    "todo",
+    "guests",
+    "invite",
+    "supplies",
+    "budget",
+    "menu",
+    "programme",
+    "notes"
+   ],
+   "sharers": [],
+   "mine": true,
+   "members": [
+    {
+     "user_id": 1,
+     "username": "admin",
+     "owner": true,
+     "me": true
+    },
+    {
+     "user_id": 2,
+     "username": "mikkel",
+     "owner": false,
+     "me": false
+    }
+   ],
+   "link": {
+    "token": "j8U0CuFmRiJTDxYxM8nDAGgf",
+    "url": "/open/j8U0CuFmRiJTDxYxM8nDAGgf"
+   },
+   "guests": [
+    {
+     "name": "Anna and Per",
+     "people": 2,
+     "reply": "yes",
+     "note": "",
+     "id": 1,
+     "diet": [
+      "nuts"
+     ],
+     "message": "",
+     "answer": "",
+     "answered_at": null,
+     "key": "1Taa87FQ6ZOmLeOb"
+    },
+    {
+     "name": "Grandma",
+     "people": 1,
+     "reply": "yes",
+     "note": "Needs a lift home",
+     "id": 2,
+     "diet": [],
+     "message": "",
+     "answer": "",
+     "answered_at": null,
+     "key": "ELXzXekTmDO95-Pi"
+    },
+    {
+     "name": "The Holm family",
+     "people": 4,
+     "reply": "maybe",
+     "note": "",
+     "id": 3,
+     "diet": [
+      "vegetarian"
+     ],
+     "message": "",
+     "answer": "",
+     "answered_at": null,
+     "key": "ysoepF2OXUD52YJy"
+    },
+    {
+     "name": "Jonas",
+     "people": 1,
+     "reply": "invited",
+     "note": "",
+     "id": 4,
+     "diet": [],
+     "message": "",
+     "answer": "",
+     "answered_at": null,
+     "key": "y_Lisuz1k1PqlW_c"
+    },
+    {
+     "name": "Sofie",
+     "people": 1,
+     "reply": "no",
+     "note": "",
+     "id": 5,
+     "diet": [],
+     "message": "",
+     "answer": "",
+     "answered_at": null,
+     "key": "qvY3NLpM0hzmYHnP"
+    },
+    {
+     "name": "Mikkel",
+     "people": 1,
+     "reply": "",
+     "note": "",
+     "id": 6,
+     "diet": [],
+     "message": "",
+     "answer": "",
+     "answered_at": null,
+     "key": "bSmQWlFe8fk7Rl9A"
+    },
+    {
+     "name": "Rosa",
+     "people": 2,
+     "reply": "yes",
+     "note": "",
+     "id": 9,
+     "diet": [
+      "vegan"
+     ],
+     "message": "Yay",
+     "answer": "ABBA",
+     "answered_at": "2026-12-22T13:34:21.058104Z",
+     "key": "L1uk6t2-qoBGuJCZ"
+    },
+    {
+     "name": "Nora",
+     "people": 1,
+     "reply": "no",
+     "note": "",
+     "id": 11,
+     "diet": [],
+     "message": "",
+     "answer": "",
+     "answered_at": "2026-12-22T13:34:50.575817Z",
+     "key": "YGIXNEthrBTIGteb"
+    },
+    {
+     "name": "Emil",
+     "people": 1,
+     "reply": "no",
+     "note": "",
+     "id": 12,
+     "diet": [],
+     "message": "",
+     "answer": "",
+     "answered_at": "2026-12-22T13:35:42.427524Z",
+     "key": "xFjkzlhjnxbze57U"
+    }
+   ],
+   "supplies": [
+    {
+     "title": "Birthday cake",
+     "who": "",
+     "cost": 650.0,
+     "wanted": false,
+     "paid_by": "",
+     "id": 1,
+     "done": true,
+     "guest_id": null,
+     "dish_id": null
+    },
+    {
+     "title": "Drinks and ice",
+     "who": "",
+     "cost": 900.0,
+     "wanted": false,
+     "paid_by": "",
+     "id": 2,
+     "done": false,
+     "guest_id": null,
+     "dish_id": null
+    },
+    {
+     "title": "Green salad",
+     "who": "Rosa",
+     "cost": null,
+     "wanted": true,
+     "paid_by": "",
+     "id": 3,
+     "done": false,
+     "guest_id": 9,
+     "dish_id": null
+    },
+    {
+     "title": "Bread and butter",
+     "who": "",
+     "cost": null,
+     "wanted": true,
+     "paid_by": "",
+     "id": 4,
+     "done": false,
+     "guest_id": null,
+     "dish_id": null
+    },
+    {
+     "title": "Candles and flags",
+     "who": "Grandma",
+     "cost": 120.0,
+     "wanted": true,
+     "paid_by": "",
+     "id": 5,
+     "done": true,
+     "guest_id": null,
+     "dish_id": null
+    }
+   ],
+   "moments": [
+    {
+     "title": "Guests arrive",
+     "day": null,
+     "time": "18:00",
+     "note": "",
+     "kind": "",
+     "end_day": null,
+     "end_time": null,
+     "place": "",
+     "ref": "",
+     "url": "",
+     "idea": false,
+     "id": 1
+    },
+    {
+     "title": "Food",
+     "day": null,
+     "time": "19:00",
+     "note": "",
+     "kind": "",
+     "end_day": null,
+     "end_time": null,
+     "place": "",
+     "ref": "",
+     "url": "",
+     "idea": false,
+     "id": 2
+    },
+    {
+     "title": "Cake and singing",
+     "day": null,
+     "time": "20:00",
+     "note": "",
+     "kind": "",
+     "end_day": null,
+     "end_time": null,
+     "place": "",
+     "ref": "",
+     "url": "",
+     "idea": false,
+     "id": 3
+    }
+   ],
+   "costs": [
+    {
+     "title": "Village hall",
+     "category": "Venue",
+     "estimate": 2500.0,
+     "actual": 2400.0,
+     "deposit": 500.0,
+     "deposit_paid": true,
+     "paid": false,
+     "booked": true,
+     "due_date": "{day+18}",
+     "contact": "Lars",
+     "phone": "12 34 56 78",
+     "email": "",
+     "url": "",
+     "note": "",
+     "paid_by": "",
+     "id": 1
+    },
+    {
+     "title": "Caterer",
+     "category": "Food and drinks",
+     "estimate": 4200.0,
+     "actual": null,
+     "deposit": null,
+     "deposit_paid": false,
+     "paid": false,
+     "booked": false,
+     "due_date": "{day+2}",
+     "contact": "",
+     "phone": "",
+     "email": "",
+     "url": "",
+     "note": "",
+     "paid_by": "",
+     "id": 2
+    },
+    {
+     "title": "Sound system",
+     "category": "Entertainment",
+     "estimate": 600.0,
+     "actual": 750.0,
+     "deposit": null,
+     "deposit_paid": false,
+     "paid": true,
+     "booked": false,
+     "due_date": null,
+     "contact": "",
+     "phone": "",
+     "email": "",
+     "url": "",
+     "note": "",
+     "paid_by": "",
+     "id": 3
+    }
+   ],
+   "dishes": [
+    {
+     "title": "Smoked salmon on rye",
+     "course": "starter",
+     "ingredients": "",
+     "url": "",
+     "note": "",
+     "prep_min": 30,
+     "cook_min": null,
+     "rest_min": null,
+     "id": 1,
+     "contains": [
+      "gluten",
+      "fish"
+     ],
+     "clashes": [
+      {
+       "name": "The Holm family",
+       "avoids": [
+        "fish"
+       ]
+      },
+      {
+       "name": "Rosa",
+       "avoids": [
+        "fish"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Roast lamb",
+     "course": "main",
+     "ingredients": "Leg of lamb\nGarlic\nRosemary",
+     "url": "",
+     "note": "",
+     "prep_min": 30,
+     "cook_min": 150,
+     "rest_min": 20,
+     "id": 2,
+     "contains": [
+      "meat"
+     ],
+     "clashes": [
+      {
+       "name": "The Holm family",
+       "avoids": [
+        "meat"
+       ]
+      },
+      {
+       "name": "Rosa",
+       "avoids": [
+        "meat"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "Walnut mousse",
+     "course": "dessert",
+     "ingredients": "Walnuts\nCream\nEggs",
+     "url": "",
+     "note": "",
+     "prep_min": 25,
+     "cook_min": null,
+     "rest_min": 720,
+     "id": 3,
+     "contains": [
+      "milk",
+      "egg",
+      "nuts"
+     ],
+     "clashes": [
+      {
+       "name": "Anna and Per",
+       "avoids": [
+        "nuts"
+       ]
+      },
+      {
+       "name": "Rosa",
+       "avoids": [
+        "milk",
+        "egg"
+       ]
+      }
+     ]
+    }
+   ],
+   "packing": [],
+   "dates": [],
+   "cooking": [
+    {
+     "before_min": 745,
+     "time": "05:35",
+     "days_before": 0,
+     "text": "Start on Walnut mousse",
+     "dish_id": 3
+    },
+    {
+     "before_min": 720,
+     "time": "06:00",
+     "days_before": 0,
+     "text": "Walnut mousse is ready to rest or cool",
+     "dish_id": 3
+    },
+    {
+     "before_min": 200,
+     "time": "14:40",
+     "days_before": 0,
+     "text": "Start on Roast lamb",
+     "dish_id": 2
+    },
+    {
+     "before_min": 170,
+     "time": "15:10",
+     "days_before": 0,
+     "text": "Cook Roast lamb",
+     "dish_id": 2
+    },
+    {
+     "before_min": 30,
+     "time": "17:30",
+     "days_before": 0,
+     "text": "Start on Smoked salmon on rye",
+     "dish_id": 1
+    },
+    {
+     "before_min": 20,
+     "time": "17:40",
+     "days_before": 0,
+     "text": "Roast lamb is ready to rest or cool",
+     "dish_id": 2
+    }
+   ],
+   "totals": {
+    "expected": 9020.0,
+    "paid": 2020.0,
+    "categories": [
+     {
+      "category": "Venue",
+      "expected": 2400.0,
+      "estimate": 2500.0,
+      "actual": 2400.0
+     },
+     {
+      "category": "Food and drinks",
+      "expected": 4200.0,
+      "estimate": 4200.0,
+      "actual": 0.0
+     },
+     {
+      "category": "Entertainment",
+      "expected": 750.0,
+      "estimate": 600.0,
+      "actual": 750.0
+     },
+     {
+      "category": "Things to get",
+      "expected": 1670.0,
+      "estimate": 0.0,
+      "actual": 1670.0
+     }
+    ]
+   },
+   "settle": [],
+   "others_tasks": [
+    {
+     "id": 10,
+     "title": "Make a playlist",
+     "done": false,
+     "due_date": "{day+18}",
+     "user_id": 2,
+     "username": "mikkel"
+    }
+   ]
+  },
+  {
+   "title": "Summer garden party",
+   "icon": "☕",
+   "kind": "meetup",
+   "start_date": "{day+31}",
+   "end_date": null,
+   "start_time": "15:00",
+   "end_time": null,
+   "place": "",
+   "notes": "",
+   "budget": null,
+   "currency": "",
+   "serve_time": null,
+   "invite_host": "",
+   "invite_text": "",
+   "invite_question": "",
+   "answer_by": null,
+   "ask_people": true,
+   "ask_diet": true,
+   "show_guests": false,
+   "show_programme": false,
+   "id": 3,
+   "status": "planning",
+   "created_at": "2026-12-22T13:34:20.273522Z",
+   "updated_at": "2026-12-22T13:34:22.683358Z",
+   "parts": [
+    "todo",
+    "guests",
+    "invite",
+    "supplies",
+    "notes"
+   ],
+   "sharers": [],
+   "mine": true,
+   "members": [
+    {
+     "user_id": 1,
+     "username": "admin",
+     "owner": true,
+     "me": true
+    }
+   ],
+   "link": {
+    "token": "A1tEkBZywGbcoIPrWv3bv3cQ",
+    "url": "/open/A1tEkBZywGbcoIPrWv3bv3cQ"
+   },
+   "guests": [
+    {
+     "name": "Anna",
+     "people": 1,
+     "reply": "maybe",
+     "note": "",
+     "id": 7,
+     "diet": [],
+     "message": "",
+     "answer": "",
+     "answered_at": "2026-12-22T13:34:20.315741Z",
+     "key": "PjRJGVGp3ZhhymGX"
+    },
+    {
+     "name": "Jonas",
+     "people": 1,
+     "reply": "yes",
+     "note": "",
+     "id": 8,
+     "diet": [],
+     "message": "",
+     "answer": "",
+     "answered_at": "2026-12-22T13:34:20.326736Z",
+     "key": "SXKNtrlM2farfGvT"
+    },
+    {
+     "name": "Rosa",
+     "people": 1,
+     "reply": "yes",
+     "note": "",
+     "id": 10,
+     "diet": [],
+     "message": "",
+     "answer": "",
+     "answered_at": "2026-12-22T13:34:22.240796Z",
+     "key": "1FORDOjdwl0Q2Qub"
+    }
+   ],
+   "supplies": [],
+   "moments": [],
+   "costs": [],
+   "dishes": [],
+   "packing": [],
+   "dates": [
+    {
+     "day": "{day+30}",
+     "time": "15:00",
+     "id": 1,
+     "yes": [
+      "Anna",
+      "Jonas"
+     ],
+     "maybe": [],
+     "no": []
+    },
+    {
+     "day": "{day+31}",
+     "time": "15:00",
+     "id": 2,
+     "yes": [
+      "Jonas",
+      "Rosa"
+     ],
+     "maybe": [
+      "Anna"
+     ],
+     "no": []
+    },
+    {
+     "day": "{day+37}",
+     "time": "15:00",
+     "id": 3,
+     "yes": [],
+     "maybe": [
+      "Jonas"
+     ],
+     "no": [
+      "Anna"
+     ]
+    }
+   ],
+   "cooking": [],
+   "totals": {
+    "expected": 0.0,
+    "paid": 0.0,
+    "categories": []
+   },
+   "settle": [],
+   "others_tasks": []
+  },
+  {
+   "title": "Long weekend in Berlin",
+   "icon": "🧳",
+   "kind": "trip",
+   "start_date": "{day+40}",
+   "end_date": "{day+43}",
+   "start_time": null,
+   "end_time": null,
+   "place": "Berlin",
+   "notes": "",
+   "budget": 1200.0,
+   "currency": "€",
+   "serve_time": null,
+   "invite_host": "",
+   "invite_text": "",
+   "invite_question": "",
+   "answer_by": null,
+   "ask_people": true,
+   "ask_diet": true,
+   "show_guests": false,
+   "show_programme": false,
+   "id": 2,
+   "status": "planning",
+   "created_at": "2026-12-22T13:34:20.148619Z",
+   "updated_at": "2026-12-22T13:34:20.266388Z",
+   "parts": [
+    "todo",
+    "budget",
+    "programme",
+    "trip",
+    "packing",
+    "split",
+    "notes"
+   ],
+   "sharers": [
+    "Freja",
+    "Mikkel",
+    "Anna"
+   ],
+   "mine": true,
+   "members": [
+    {
+     "user_id": 1,
+     "username": "admin",
+     "owner": true,
+     "me": true
+    }
+   ],
+   "link": null,
+   "guests": [],
+   "supplies": [],
+   "moments": [
+    {
+     "title": "Train to Berlin",
+     "day": null,
+     "time": "08:26",
+     "note": "",
+     "kind": "train",
+     "end_day": null,
+     "end_time": "15:22",
+     "place": "",
+     "ref": "XK42P9",
+     "url": "",
+     "idea": false,
+     "id": 4
+    },
+    {
+     "title": "Hotel am Park",
+     "day": null,
+     "time": "16:00",
+     "note": "",
+     "kind": "stay",
+     "end_day": "{day+43}",
+     "end_time": "11:00",
+     "place": "Prenzlauer Allee 10, Berlin",
+     "ref": "88213",
+     "url": "",
+     "idea": false,
+     "id": 5
+    },
+    {
+     "title": "Museum Island",
+     "day": "{day+41}",
+     "time": "10:00",
+     "note": "",
+     "kind": "place",
+     "end_day": null,
+     "end_time": null,
+     "place": "",
+     "ref": "",
+     "url": "",
+     "idea": false,
+     "id": 6
+    },
+    {
+     "title": "Dinner in Kreuzberg",
+     "day": "{day+41}",
+     "time": "19:30",
+     "note": "",
+     "kind": "food",
+     "end_day": null,
+     "end_time": null,
+     "place": "",
+     "ref": "",
+     "url": "",
+     "idea": false,
+     "id": 7
+    },
+    {
+     "title": "Train home",
+     "day": "{day+43}",
+     "time": "12:40",
+     "note": "",
+     "kind": "train",
+     "end_day": null,
+     "end_time": null,
+     "place": "",
+     "ref": "",
+     "url": "",
+     "idea": false,
+     "id": 8
+    },
+    {
+     "title": "Flea market at Mauerpark",
+     "day": null,
+     "time": null,
+     "note": "",
+     "kind": "place",
+     "end_day": null,
+     "end_time": null,
+     "place": "",
+     "ref": "",
+     "url": "",
+     "idea": true,
+     "id": 9
+    },
+    {
+     "title": "Currywurst",
+     "day": null,
+     "time": null,
+     "note": "",
+     "kind": "food",
+     "end_day": null,
+     "end_time": null,
+     "place": "",
+     "ref": "",
+     "url": "",
+     "idea": true,
+     "id": 10
+    }
+   ],
+   "costs": [
+    {
+     "title": "Travel",
+     "category": "Travel",
+     "estimate": null,
+     "actual": 420.0,
+     "deposit": null,
+     "deposit_paid": false,
+     "paid": true,
+     "booked": false,
+     "due_date": null,
+     "contact": "",
+     "phone": "",
+     "email": "",
+     "url": "",
+     "note": "",
+     "paid_by": "Freja",
+     "id": 4
+    },
+    {
+     "title": "Stay",
+     "category": "Stay",
+     "estimate": null,
+     "actual": 390.0,
+     "deposit": null,
+     "deposit_paid": false,
+     "paid": true,
+     "booked": false,
+     "due_date": null,
+     "contact": "",
+     "phone": "",
+     "email": "",
+     "url": "",
+     "note": "",
+     "paid_by": "Mikkel",
+     "id": 5
+    },
+    {
+     "title": "Food",
+     "category": "Food",
+     "estimate": null,
+     "actual": null,
+     "deposit": null,
+     "deposit_paid": false,
+     "paid": false,
+     "booked": false,
+     "due_date": null,
+     "contact": "",
+     "phone": "",
+     "email": "",
+     "url": "",
+     "note": "",
+     "paid_by": "",
+     "id": 6
+    },
+    {
+     "title": "Things to do",
+     "category": "Things to do",
+     "estimate": null,
+     "actual": null,
+     "deposit": null,
+     "deposit_paid": false,
+     "paid": false,
+     "booked": false,
+     "due_date": null,
+     "contact": "",
+     "phone": "",
+     "email": "",
+     "url": "",
+     "note": "",
+     "paid_by": "",
+     "id": 7
+    }
+   ],
+   "dishes": [],
+   "packing": [
+    {
+     "title": "Phone and charger",
+     "who": "",
+     "id": 1,
+     "done": true
+    },
+    {
+     "title": "Wallet and cards",
+     "who": "",
+     "id": 2,
+     "done": true
+    },
+    {
+     "title": "Keys",
+     "who": "",
+     "id": 3,
+     "done": true
+    },
+    {
+     "title": "Underwear and socks",
+     "who": "",
+     "id": 4,
+     "done": false
+    },
+    {
+     "title": "Nightwear",
+     "who": "",
+     "id": 5,
+     "done": false
+    },
+    {
+     "title": "Toothbrush and toothpaste",
+     "who": "",
+     "id": 6,
+     "done": false
+    },
+    {
+     "title": "Toiletries",
+     "who": "",
+     "id": 7,
+     "done": false
+    },
+    {
+     "title": "Medicine",
+     "who": "",
+     "id": 8,
+     "done": false
+    },
+    {
+     "title": "Passport or ID",
+     "who": "",
+     "id": 9,
+     "done": false
+    },
+    {
+     "title": "Tickets and bookings",
+     "who": "",
+     "id": 10,
+     "done": false
+    },
+    {
+     "title": "Travel insurance card",
+     "who": "",
+     "id": 11,
+     "done": false
+    },
+    {
+     "title": "Summer clothes",
+     "who": "",
+     "id": 12,
+     "done": false
+    },
+    {
+     "title": "Something for the evening",
+     "who": "",
+     "id": 13,
+     "done": false
+    },
+    {
+     "title": "Swimwear",
+     "who": "",
+     "id": 14,
+     "done": false
+    },
+    {
+     "title": "Towel",
+     "who": "",
+     "id": 15,
+     "done": false
+    },
+    {
+     "title": "Sun cream",
+     "who": "",
+     "id": 16,
+     "done": false
+    },
+    {
+     "title": "Sunglasses",
+     "who": "",
+     "id": 17,
+     "done": false
+    },
+    {
+     "title": "Sun hat",
+     "who": "",
+     "id": 18,
+     "done": false
+    },
+    {
+     "title": "Sandals",
+     "who": "",
+     "id": 19,
+     "done": false
+    },
+    {
+     "title": "Water bottle",
+     "who": "",
+     "id": 20,
+     "done": false
+    },
+    {
+     "title": "Plug adapter",
+     "who": "",
+     "id": 21,
+     "done": false
+    },
+    {
+     "title": "Something to read",
+     "who": "",
+     "id": 22,
+     "done": false
+    }
+   ],
+   "dates": [],
+   "cooking": [],
+   "totals": {
+    "expected": 810.0,
+    "paid": 810.0,
+    "categories": [
+     {
+      "category": "Travel",
+      "expected": 420.0,
+      "estimate": 0.0,
+      "actual": 420.0
+     },
+     {
+      "category": "Stay",
+      "expected": 390.0,
+      "estimate": 0.0,
+      "actual": 390.0
+     },
+     {
+      "category": "Food",
+      "expected": 0.0,
+      "estimate": 0.0,
+      "actual": 0.0
+     },
+     {
+      "category": "Things to do",
+      "expected": 0.0,
+      "estimate": 0.0,
+      "actual": 0.0
+     }
+    ]
+   },
+   "settle": [
+    {
+     "from_name": "Anna",
+     "to_name": "Freja",
+     "amount": 150.0
+    },
+    {
+     "from_name": "Anna",
+     "to_name": "Mikkel",
+     "amount": 120.0
+    }
+   ],
+   "others_tasks": []
+  }
+ ],
+ "templates": [
+  {
+   "key": "1",
+   "mine": true,
+   "what": "plan",
+   "name": "Big day",
+   "icon": "",
+   "kind": "celebration",
+   "parts": [
+    "todo",
+    "guests",
+    "invite",
+    "supplies",
+    "budget",
+    "menu",
+    "programme",
+    "packing",
+    "notes"
+   ],
+   "plan": [
+    {
+     "title": "Agree on the budget",
+     "days": -360
+    },
+    {
+     "title": "Write the first guest list",
+     "days": -360
+    },
+    {
+     "title": "Book the venue",
+     "days": -360
+    },
+    {
+     "title": "Book the ceremony",
+     "days": -330
+    },
+    {
+     "title": "Book a photographer",
+     "days": -300
+    },
+    {
+     "title": "Book the caterer",
+     "days": -270
+    },
+    {
+     "title": "Book music",
+     "days": -270
+    },
+    {
+     "title": "Choose the witnesses and ask them",
+     "days": -240
+    },
+    {
+     "title": "Send a save-the-date",
+     "days": -240
+    },
+    {
+     "title": "Find the outfits",
+     "days": -210
+    },
+    {
+     "title": "Order the rings",
+     "days": -180
+    },
+    {
+     "title": "Book the wedding night and the trip",
+     "days": -150
+    },
+    {
+     "title": "Sort out the paperwork",
+     "days": -120
+    },
+    {
+     "title": "Send the invitations",
+     "days": -90
+    },
+    {
+     "title": "Order flowers",
+     "days": -90
+    },
+    {
+     "title": "Order the cake",
+     "days": -90
+    },
+    {
+     "title": "Choose the menu with the caterer",
+     "days": -60
+    },
+    {
+     "title": "Book hair and make-up",
+     "days": -42
+    },
+    {
+     "title": "Outfit fitting",
+     "days": -42
+    },
+    {
+     "title": "Chase the last answers",
+     "days": -28
+    },
+    {
+     "title": "Make the seating plan",
+     "days": -21
+    },
+    {
+     "title": "Give the caterer the final headcount",
+     "days": -14
+    },
+    {
+     "title": "Write the day's programme and share it",
+     "days": -14
+    },
+    {
+     "title": "Write the speech",
+     "days": -14
+    },
+    {
+     "title": "Confirm times with everyone you booked",
+     "days": -7
+    },
+    {
+     "title": "Pay what is left",
+     "days": -7
+    },
+    {
+     "title": "Pack for the wedding night",
+     "days": -1
+    },
+    {
+     "title": "Bring decorations to the venue",
+     "days": -1
+    },
+    {
+     "title": "Return what was borrowed or hired",
+     "days": 7
+    },
+    {
+     "title": "Send thank-you cards",
+     "days": 21
+    }
+   ],
+   "packing": []
+  },
+  {
+   "key": "birthday",
+   "mine": false,
+   "what": "plan",
+   "name": "Birthday",
+   "icon": "🎂",
+   "kind": "party",
+   "parts": [
+    "todo",
+    "guests",
+    "invite",
+    "supplies",
+    "budget",
+    "menu",
+    "programme",
+    "notes"
+   ],
+   "plan": [
+    {
+     "title": "Set the budget and the number of guests",
+     "days": -42
+    },
+    {
+     "title": "Find a place, or decide on home",
+     "days": -42
+    },
+    {
+     "title": "Write the guest list",
+     "days": -35
+    },
+    {
+     "title": "Send the invitations",
+     "days": -28
+    },
+    {
+     "title": "Plan food and drinks",
+     "days": -21
+    },
+    {
+     "title": "Order the cake",
+     "days": -14
+    },
+    {
+     "title": "Get decorations",
+     "days": -14
+    },
+    {
+     "title": "Chase the last answers",
+     "days": -10
+    },
+    {
+     "title": "Final headcount",
+     "days": -7
+    },
+    {
+     "title": "Make a playlist",
+     "days": -7
+    },
+    {
+     "title": "Shop for food and drinks",
+     "days": -3
+    },
+    {
+     "title": "Tidy up and decorate",
+     "days": -1
+    },
+    {
+     "title": "Pick up the cake",
+     "days": 0
+    },
+    {
+     "title": "Say thank you for the presents",
+     "days": 3
+    }
+   ],
+   "packing": []
+  },
+  {
+   "key": "dinner",
+   "mine": false,
+   "what": "plan",
+   "name": "Dinner party",
+   "icon": "🍽️",
+   "kind": "dinner",
+   "parts": [
+    "todo",
+    "guests",
+    "invite",
+    "supplies",
+    "menu",
+    "notes"
+   ],
+   "plan": [
+    {
+     "title": "Invite the guests",
+     "days": -14
+    },
+    {
+     "title": "Ask about allergies",
+     "days": -10
+    },
+    {
+     "title": "Plan the menu",
+     "days": -7
+    },
+    {
+     "title": "Check plates, glasses and chairs",
+     "days": -4
+    },
+    {
+     "title": "Shop for food and wine",
+     "days": -2
+    },
+    {
+     "title": "Make what can be made ahead",
+     "days": -1
+    },
+    {
+     "title": "Set the table",
+     "days": 0
+    },
+    {
+     "title": "Chill the drinks",
+     "days": 0
+    }
+   ],
+   "packing": []
+  },
+  {
+   "key": "wedding",
+   "mine": false,
+   "what": "plan",
+   "name": "Wedding",
+   "icon": "💍",
+   "kind": "celebration",
+   "parts": [
+    "todo",
+    "guests",
+    "invite",
+    "supplies",
+    "budget",
+    "menu",
+    "programme",
+    "notes"
+   ],
+   "plan": [
+    {
+     "title": "Agree on the budget",
+     "days": -360
+    },
+    {
+     "title": "Write the first guest list",
+     "days": -360
+    },
+    {
+     "title": "Book the venue",
+     "days": -360
+    },
+    {
+     "title": "Book the ceremony",
+     "days": -330
+    },
+    {
+     "title": "Book a photographer",
+     "days": -300
+    },
+    {
+     "title": "Book the caterer",
+     "days": -270
+    },
+    {
+     "title": "Book music",
+     "days": -270
+    },
+    {
+     "title": "Choose the witnesses and ask them",
+     "days": -240
+    },
+    {
+     "title": "Send a save-the-date",
+     "days": -240
+    },
+    {
+     "title": "Find the outfits",
+     "days": -210
+    },
+    {
+     "title": "Order the rings",
+     "days": -180
+    },
+    {
+     "title": "Book the wedding night and the trip",
+     "days": -150
+    },
+    {
+     "title": "Sort out the paperwork",
+     "days": -120
+    },
+    {
+     "title": "Send the invitations",
+     "days": -90
+    },
+    {
+     "title": "Order flowers",
+     "days": -90
+    },
+    {
+     "title": "Order the cake",
+     "days": -90
+    },
+    {
+     "title": "Choose the menu with the caterer",
+     "days": -60
+    },
+    {
+     "title": "Book hair and make-up",
+     "days": -42
+    },
+    {
+     "title": "Outfit fitting",
+     "days": -42
+    },
+    {
+     "title": "Chase the last answers",
+     "days": -28
+    },
+    {
+     "title": "Make the seating plan",
+     "days": -21
+    },
+    {
+     "title": "Give the caterer the final headcount",
+     "days": -14
+    },
+    {
+     "title": "Write the day's programme and share it",
+     "days": -14
+    },
+    {
+     "title": "Write the speech",
+     "days": -14
+    },
+    {
+     "title": "Confirm times with everyone you booked",
+     "days": -7
+    },
+    {
+     "title": "Pay what is left",
+     "days": -7
+    },
+    {
+     "title": "Pack for the wedding night",
+     "days": -1
+    },
+    {
+     "title": "Bring decorations to the venue",
+     "days": -1
+    },
+    {
+     "title": "Return what was borrowed or hired",
+     "days": 7
+    },
+    {
+     "title": "Send thank-you cards",
+     "days": 21
+    }
+   ],
+   "packing": []
+  },
+  {
+   "key": "bigday",
+   "mine": false,
+   "what": "plan",
+   "name": "Confirmation or christening",
+   "icon": "🕊️",
+   "kind": "celebration",
+   "parts": [
+    "todo",
+    "guests",
+    "invite",
+    "supplies",
+    "budget",
+    "menu",
+    "programme",
+    "notes"
+   ],
+   "plan": [
+    {
+     "title": "Book the place",
+     "days": -300
+    },
+    {
+     "title": "Agree on the budget",
+     "days": -270
+    },
+    {
+     "title": "Book the caterer or a cook",
+     "days": -180
+    },
+    {
+     "title": "Write the guest list",
+     "days": -120
+    },
+    {
+     "title": "Find the outfit",
+     "days": -90
+    },
+    {
+     "title": "Send the invitations",
+     "days": -60
+    },
+    {
+     "title": "Plan the menu",
+     "days": -42
+    },
+    {
+     "title": "Order the cake",
+     "days": -28
+    },
+    {
+     "title": "Write a speech or a song",
+     "days": -28
+    },
+    {
+     "title": "Chase the last answers",
+     "days": -21
+    },
+    {
+     "title": "Give the final headcount",
+     "days": -14
+    },
+    {
+     "title": "Get decorations",
+     "days": -14
+    },
+    {
+     "title": "Make the seating plan",
+     "days": -7
+    },
+    {
+     "title": "Confirm times with everyone you booked",
+     "days": -7
+    },
+    {
+     "title": "Set the tables and decorate",
+     "days": -1
+    },
+    {
+     "title": "Send thank-you cards",
+     "days": 14
+    }
+   ],
+   "packing": []
+  },
+  {
+   "key": "holiday",
+   "mine": false,
+   "what": "plan",
+   "name": "Christmas or another holiday",
+   "icon": "🎄",
+   "kind": "celebration",
+   "parts": [
+    "todo",
+    "guests",
+    "invite",
+    "supplies",
+    "budget",
+    "menu",
+    "programme",
+    "notes"
+   ],
+   "plan": [
+    {
+     "title": "Agree on who hosts and who comes",
+     "days": -42
+    },
+    {
+     "title": "Set a budget for presents and food",
+     "days": -35
+    },
+    {
+     "title": "Make the present list",
+     "days": -28
+    },
+    {
+     "title": "Buy the presents",
+     "days": -21
+    },
+    {
+     "title": "Plan the menu and share out the dishes",
+     "days": -21
+    },
+    {
+     "title": "Order the meat or fish",
+     "days": -14
+    },
+    {
+     "title": "Decorate",
+     "days": -10
+    },
+    {
+     "title": "Wrap the presents",
+     "days": -7
+    },
+    {
+     "title": "Buy drinks and what keeps",
+     "days": -7
+    },
+    {
+     "title": "Shop for fresh food",
+     "days": -2
+    },
+    {
+     "title": "Cook what can be made ahead",
+     "days": -1
+    },
+    {
+     "title": "Set the table",
+     "days": 0
+    }
+   ],
+   "packing": []
+  },
+  {
+   "key": "trip",
+   "mine": false,
+   "what": "plan",
+   "name": "Holiday trip",
+   "icon": "🧳",
+   "kind": "trip",
+   "parts": [
+    "todo",
+    "budget",
+    "programme",
+    "trip",
+    "packing",
+    "split",
+    "notes"
+   ],
+   "plan": [
+    {
+     "title": "Decide where to go and what it may cost",
+     "days": -120
+    },
+    {
+     "title": "Check passports and visas",
+     "days": -90
+    },
+    {
+     "title": "Book travel",
+     "days": -90
+    },
+    {
+     "title": "Book somewhere to stay",
+     "days": -90
+    },
+    {
+     "title": "Sort out travel insurance",
+     "days": -60
+    },
+    {
+     "title": "Check vaccinations and medicine",
+     "days": -42
+    },
+    {
+     "title": "Plan what to see",
+     "days": -28
+    },
+    {
+     "title": "Find someone to look after the home and the pets",
+     "days": -21
+    },
+    {
+     "title": "Book tables and tickets",
+     "days": -14
+    },
+    {
+     "title": "Check in on travel times and bookings",
+     "days": -7
+    },
+    {
+     "title": "Wash clothes for the trip",
+     "days": -3
+    },
+    {
+     "title": "Pack",
+     "days": -1
+    },
+    {
+     "title": "Check in online",
+     "days": -1
+    },
+    {
+     "title": "Water the plants, empty the fridge, lock up",
+     "days": 0
+    }
+   ],
+   "packing": []
+  },
+  {
+   "key": "weekend",
+   "mine": false,
+   "what": "plan",
+   "name": "Weekend away",
+   "icon": "🏕️",
+   "kind": "trip",
+   "parts": [
+    "todo",
+    "budget",
+    "programme",
+    "trip",
+    "packing",
+    "split",
+    "notes"
+   ],
+   "plan": [
+    {
+     "title": "Agree on the weekend",
+     "days": -42
+    },
+    {
+     "title": "Book somewhere to stay",
+     "days": -35
+    },
+    {
+     "title": "Sort out who drives, or the tickets",
+     "days": -28
+    },
+    {
+     "title": "Share out the food and the cooking",
+     "days": -10
+    },
+    {
+     "title": "Look at the weather and plan something for rain too",
+     "days": -7
+    },
+    {
+     "title": "Pack",
+     "days": -1
+    }
+   ],
+   "packing": []
+  },
+  {
+   "key": "meetup",
+   "mine": false,
+   "what": "plan",
+   "name": "Get-together",
+   "icon": "☕",
+   "kind": "meetup",
+   "parts": [
+    "todo",
+    "guests",
+    "invite",
+    "supplies",
+    "notes"
+   ],
+   "plan": [
+    {
+     "title": "Agree on a day",
+     "days": -21
+    },
+    {
+     "title": "Choose a place",
+     "days": -14
+    },
+    {
+     "title": "Tell everyone",
+     "days": -14
+    },
+    {
+     "title": "Remind everyone",
+     "days": -1
+    }
+   ],
+   "packing": []
+  },
+  {
+   "key": "blank",
+   "mine": false,
+   "what": "plan",
+   "name": "Something else",
+   "icon": "✨",
+   "kind": "other",
+   "parts": [
+    "todo",
+    "guests",
+    "supplies",
+    "programme",
+    "notes"
+   ],
+   "plan": [],
+   "packing": []
+  },
+  {
+   "key": "weekend",
+   "mine": false,
+   "what": "packing",
+   "name": "Weekend",
+   "icon": "🎒",
+   "kind": "other",
+   "parts": [],
+   "plan": [],
+   "packing": [
+    "Phone and charger",
+    "Wallet and cards",
+    "Keys",
+    "Underwear and socks",
+    "Nightwear",
+    "Toothbrush and toothpaste",
+    "Toiletries",
+    "Medicine",
+    "A change of clothes",
+    "Something warm",
+    "Rain jacket",
+    "Good shoes"
+   ]
+  },
+  {
+   "key": "holiday",
+   "mine": false,
+   "what": "packing",
+   "name": "Beach holiday",
+   "icon": "🏖️",
+   "kind": "other",
+   "parts": [],
+   "plan": [],
+   "packing": [
+    "Phone and charger",
+    "Wallet and cards",
+    "Keys",
+    "Underwear and socks",
+    "Nightwear",
+    "Toothbrush and toothpaste",
+    "Toiletries",
+    "Medicine",
+    "Passport or ID",
+    "Tickets and bookings",
+    "Travel insurance card",
+    "Summer clothes",
+    "Something for the evening",
+    "Swimwear",
+    "Towel",
+    "Sun cream",
+    "Sunglasses",
+    "Sun hat",
+    "Sandals",
+    "Water bottle",
+    "Plug adapter",
+    "Something to read"
+   ]
+  },
+  {
+   "key": "city",
+   "mine": false,
+   "what": "packing",
+   "name": "City break",
+   "icon": "🏙️",
+   "kind": "other",
+   "parts": [],
+   "plan": [],
+   "packing": [
+    "Phone and charger",
+    "Wallet and cards",
+    "Keys",
+    "Underwear and socks",
+    "Nightwear",
+    "Toothbrush and toothpaste",
+    "Toiletries",
+    "Medicine",
+    "Passport or ID",
+    "Tickets and bookings",
+    "Clothes for each day",
+    "Comfortable shoes",
+    "Small day bag",
+    "Umbrella",
+    "Power bank",
+    "Plug adapter"
+   ]
+  },
+  {
+   "key": "camping",
+   "mine": false,
+   "what": "packing",
+   "name": "Camping",
+   "icon": "⛺",
+   "kind": "other",
+   "parts": [],
+   "plan": [],
+   "packing": [
+    "Phone and charger",
+    "Wallet and cards",
+    "Keys",
+    "Underwear and socks",
+    "Nightwear",
+    "Toothbrush and toothpaste",
+    "Toiletries",
+    "Medicine",
+    "Tent, pegs and mallet",
+    "Sleeping bag",
+    "Sleeping mat",
+    "Pillow",
+    "Torch and batteries",
+    "Stove and fuel",
+    "Pots, plates and cutlery",
+    "Matches or lighter",
+    "Cool box",
+    "Water container",
+    "First aid kit",
+    "Insect repellent",
+    "Rain clothes",
+    "Warm jumper",
+    "Rubbish bags",
+    "Folding chairs"
+   ]
+  },
+  {
+   "key": "winter",
+   "mine": false,
+   "what": "packing",
+   "name": "Ski and winter",
+   "icon": "⛷️",
+   "kind": "other",
+   "parts": [],
+   "plan": [],
+   "packing": [
+    "Phone and charger",
+    "Wallet and cards",
+    "Keys",
+    "Underwear and socks",
+    "Nightwear",
+    "Toothbrush and toothpaste",
+    "Toiletries",
+    "Medicine",
+    "Passport or ID",
+    "Tickets and bookings",
+    "Thermal underwear",
+    "Ski jacket and trousers",
+    "Gloves",
+    "Hat and scarf",
+    "Warm socks",
+    "Goggles or sunglasses",
+    "Sun cream and lip balm",
+    "Helmet",
+    "Winter boots",
+    "Swimwear"
+   ]
+  }
+ ]
+}
