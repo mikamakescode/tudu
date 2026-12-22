@@ -39,6 +39,12 @@
     --glass: rgb(240 222 180 / 0.72);
   }
 
+  :global(:root[data-look='black']) .botanic {
+    --leaf: #b3b3b3;
+    --plum: var(--text);
+    --glass: var(--surface);
+  }
+
   /* Frosted paper panels, so text stays easy to read over the drawings. */
   .botanic :global(.panel),
   .botanic :global(section) {
@@ -98,5 +104,15 @@
   }
   :global(:root[data-theme='dark']) .cat {
     fill: #05070a;
+  }
+  :global(:root[data-look='black']) .cat {
+    fill: #2b2b2b;
+  }
+  :global(:root[data-look='black']) .cat .eye,
+  :global(:root[data-look='black']) .moon {
+    fill: #a6a6a6;
+  }
+  :global(:root[data-look='black']) .stars {
+    color: #a6a6a6;
   }
 </style>

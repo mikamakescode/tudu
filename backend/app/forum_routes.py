@@ -6,12 +6,18 @@ first post and the replies under it, oldest first. Every server starts with a
 "General" board. Anyone can make a board; the person who made it (and any admin)
 can change or delete it and look after its topics (pin, lock, delete, remove posts).
 
-Each person's place in each topic is kept, so lists show what's new. People who
-started or wrote in a topic hear about new replies there (unless they muted it).
+Each person's place in each topic is kept, so lists show what's new.
+
+Notifications (Web Push, and the Android app's background check of /news):
+- each person picks per board how much they hear: everything, new topics and
+  replies in their topics (the default), only replies in their topics, or nothing;
+- "their topics" are ones they started, wrote in or chose to follow; a topic can
+  also be muted;
+- an @mention of someone always reaches them, whatever they muted.
 """
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, func, update
@@ -19,16 +25,20 @@ from sqlmodel import Session, col, select
 
 from . import db, push
 from .auth import require_auth
-from .chat_routes import _people
+from .chat_routes import _people, mentioned
 from .db import get_session
 from .models import (
     ChatPerson,
     ForumBoard,
     ForumBoardMember,
+    ForumBoardNotify,
     ForumBoardCreate,
     ForumBoardRead,
     ForumBoardUpdate,
+    FORUM_NOTIFY_DEFAULT,
     ForumLast,
+    ForumMention,
+    ForumNotifySet,
     ForumPost,
     ForumPostCreate,
     ForumPostRead,
@@ -51,6 +61,9 @@ forum_api = APIRouter(prefix="/api/forum", dependencies=[Depends(require_auth)])
 
 DEFAULT_BOARD = "General"
 PAGE = 100
+# New topics (and, on "all" boards, replies) older than this don't show up as news,
+# so turning the feature on doesn't bring up every old topic at once.
+NEWS_DAYS = 3
 
 
 def ensure_default_board(session: Session) -> None:
@@ -185,7 +198,7 @@ def _topics(session: Session, topics: list[ForumTopic], user: User, boards: dict
         out.append(ForumTopicRead(
             **t.model_dump(), replies=max(0, int(counts.get(t.id, 0)) - (0 if first is None or first.deleted else 1)),
             unread=int(unread or 0), last_read_id=last_read, last=_last(session, t, user), excerpt=excerpt,
-            muted=bool(read and read.muted), mine=t.user_id == user.id,
+            muted=bool(read and read.muted), following=bool(read and read.following), mine=t.user_id == user.id,
             can_edit=mod or t.user_id == user.id, can_moderate=mod,
         ))
     return out
@@ -220,8 +233,45 @@ def _board_read(session: Session, board: ForumBoard, user: User) -> ForumBoardRe
         members = sorted((ChatPerson(id=i, username=people[i]) for i in _member_ids(session, board) if i in people), key=lambda p: p.username)
     return ForumBoardRead(
         **board.model_dump(), members=members, topics=len(topic_ids), posts=int(posts or 0), unread_topics=unread_topics,
-        last=last, can_manage=_can_manage(board, user),
+        last=last, can_manage=_can_manage(board, user), notify=_levels(session, user.id, [board.id]).get(board.id, FORUM_NOTIFY_DEFAULT),
     )
+
+
+def _levels(session: Session, user_id: int, board_ids: list[int]) -> dict[int, str]:
+    """A person's notification setting per board (boards left out use the default)."""
+    if not board_ids:
+        return {}
+    rows = session.exec(
+        select(ForumBoardNotify).where(ForumBoardNotify.user_id == user_id, col(ForumBoardNotify.board_id).in_(board_ids))
+    )
+    return {r.board_id: r.level for r in rows}
+
+
+def _audience(session: Session, board: ForumBoard) -> list[int]:
+    """Everyone who can see a board."""
+    if board.everyone:
+        return list(session.exec(select(User.id)))
+    return _member_ids(session, board)
+
+
+def _involved(session: Session, topic: ForumTopic) -> set[int]:
+    """People who started, wrote in or follow a topic."""
+    ids = set(session.exec(select(ForumPost.user_id).where(ForumPost.topic_id == topic.id)))
+    ids |= set(session.exec(select(ForumRead.user_id).where(ForumRead.topic_id == topic.id, ForumRead.following == True)))  # noqa: E712
+    ids.add(topic.user_id)
+    ids.discard(None)
+    return ids
+
+
+def _add_mentions(session: Session, board: ForumBoard, p: ForumPost) -> set[int]:
+    """Record who a post @mentions (among those who can see the board); returns the newly mentioned."""
+    people = _people(session)
+    can_see = set(_audience(session, board))
+    called = {i for i in mentioned(people, p.body) if i in can_see and i != p.user_id}
+    have = set(session.exec(select(ForumMention.user_id).where(ForumMention.post_id == p.id)))
+    for uid in called - have:
+        session.add(ForumMention(post_id=p.id, topic_id=p.topic_id, user_id=uid))
+    return called - have
 
 
 def _mark_read(session: Session, topic_id: int, user_id: int, post_id: int) -> None:
@@ -239,6 +289,7 @@ def _touch(session: Session, topic: ForumTopic, board: ForumBoard) -> None:
 def _delete_topics(session: Session, topic_ids: list[int]) -> None:
     if not topic_ids:
         return
+    session.exec(delete(ForumMention).where(col(ForumMention.topic_id).in_(topic_ids)))
     session.exec(delete(ForumPost).where(col(ForumPost.topic_id).in_(topic_ids)))
     session.exec(delete(ForumRead).where(col(ForumRead.topic_id).in_(topic_ids)))
     session.exec(delete(ForumTopic).where(col(ForumTopic.id).in_(topic_ids)))
@@ -316,9 +367,30 @@ def delete_board(board_id: int, session: Session = Depends(get_session), user: U
         raise HTTPException(403, "Only the person who made this board (or an admin) can delete it")
     _delete_topics(session, list(session.exec(select(ForumTopic.id).where(ForumTopic.board_id == board.id))))
     session.exec(delete(ForumBoardMember).where(ForumBoardMember.board_id == board.id))
+    session.exec(delete(ForumBoardNotify).where(ForumBoardNotify.board_id == board.id))
     session.delete(board)
     session.commit()
     return Response(status_code=204)
+
+
+@forum_api.put("/boards/{board_id}/notify", response_model=ForumBoardRead)
+def set_board_notify(
+    board_id: int, body: ForumNotifySet, session: Session = Depends(get_session), user: User = Depends(require_auth)
+):
+    """How much you hear from this board: all, topics (the default), mine or off."""
+    board = _board(session, board_id, user)
+    row = session.exec(
+        select(ForumBoardNotify).where(ForumBoardNotify.board_id == board.id, ForumBoardNotify.user_id == user.id)
+    ).first()
+    if body.level == FORUM_NOTIFY_DEFAULT:
+        if row is not None:
+            session.delete(row)
+    else:
+        row = row or ForumBoardNotify(board_id=board.id, user_id=user.id)
+        row.level = body.level
+        session.add(row)
+    session.commit()
+    return _board_read(session, board, user)
 
 
 # ---------- Topics ----------
@@ -337,7 +409,7 @@ def list_topics(board_id: int, session: Session = Depends(get_session), user: Us
 
 @forum_api.post("/boards/{board_id}/topics", response_model=ForumTopicRead, status_code=201)
 def create_topic(
-    board_id: int, body: ForumTopicCreate, session: Session = Depends(get_session), user: User = Depends(require_auth)
+    board_id: int, body: ForumTopicCreate, background: BackgroundTasks, session: Session = Depends(get_session), user: User = Depends(require_auth)
 ):
     board = _board(session, board_id, user)
     title, text = body.title.strip(), body.body.strip()
@@ -351,8 +423,10 @@ def create_topic(
     _touch(session, topic, board)
     session.flush()
     _mark_read(session, topic.id, user.id, p.id)
+    called = _add_mentions(session, board, p)
     session.commit()
     session.refresh(topic)
+    background.add_task(_notify, topic.id, p.id, called, True)
     return _topics(session, [topic], user, {board.id: board})[0]
 
 
@@ -416,6 +490,12 @@ def mark_read(
         row.last_read_id = max(row.last_read_id, min(body.last_read_id, newest))
     if body.muted is not None:
         row.muted = body.muted
+        if body.muted:
+            row.following = False
+    if body.following is not None:
+        row.following = body.following
+        if body.following:
+            row.muted = False
     session.add(row)
     session.commit()
     return _topics(session, [topic], user, {board.id: board})[0]
@@ -437,14 +517,50 @@ def mark_board_read(board_id: int, session: Session = Depends(get_session), user
 
 @forum_api.get("/news", response_model=list[ForumTopicRead])
 def news(session: Session = Depends(get_session), user: User = Depends(require_auth)):
-    """Topics you started or wrote in that have replies you haven't read (muted ones left out)."""
-    mine = select(ForumPost.topic_id).where(ForumPost.user_id == user.id)
+    """Topics with posts you haven't read that you'd be told about, newest first, each with a reason:
+    "mention" (someone @mentioned you), "reply" (in a topic you started, wrote in or follow,
+    or any topic on a board set to "all") or "new_topic" (a topic you haven't opened yet)."""
     boards = {b.id: b for b in session.exec(select(ForumBoard).where(_visible(user)))}
+    levels = _levels(session, user.id, list(boards))
+    since = utcnow() - timedelta(days=NEWS_DAYS)
+    mine = select(ForumPost.topic_id).where(ForumPost.user_id == user.id)
+    followed = select(ForumRead.topic_id).where(ForumRead.user_id == user.id, ForumRead.following == True)  # noqa: E712
+    called = select(ForumMention.topic_id).where(ForumMention.user_id == user.id)
     topics = session.exec(
-        select(ForumTopic).where(col(ForumTopic.id).in_(mine), col(ForumTopic.board_id).in_(list(boards)))
-        .order_by(col(ForumTopic.last_at).desc()).limit(200)
+        select(ForumTopic).where(
+            col(ForumTopic.board_id).in_(list(boards)),
+            col(ForumTopic.id).in_(mine) | col(ForumTopic.id).in_(followed) | col(ForumTopic.id).in_(called)
+            | (ForumTopic.user_id == user.id) | (col(ForumTopic.last_at) > since),
+        ).order_by(col(ForumTopic.last_at).desc()).limit(300)
     ).all()
-    return [t for t in _topics(session, list(topics), user, boards) if t.unread > 0 and not t.muted]
+    wrote = set(session.exec(mine))
+    out = []
+    for t in _topics(session, list(topics), user, boards):
+        if t.unread <= 0:
+            continue
+        unread_mention = session.exec(
+            select(func.count()).select_from(ForumMention).where(
+                ForumMention.topic_id == t.id, ForumMention.user_id == user.id, ForumMention.post_id > t.last_read_id,
+            )
+        ).one()
+        level = levels.get(t.board_id, FORUM_NOTIFY_DEFAULT)
+        involved = t.following or t.mine or t.id in wrote
+        recent = t.last is not None and as_utc(t.last.created_at) > since
+        fresh_topic = t.last_read_id == 0 and as_utc(t.created_at) > since
+        reason = ""
+        if unread_mention:
+            reason = "mention"
+        elif t.muted or level == "off":
+            continue
+        elif involved:
+            reason = "reply"
+        elif level in ("all", "topics") and fresh_topic:
+            reason = "new_topic"
+        elif level == "all" and recent:
+            reason = "reply"
+        if reason:
+            out.append(t.model_copy(update={"reason": reason}))
+    return out
 
 
 # ---------- Posts ----------
@@ -485,30 +601,44 @@ def changed_posts(topic_id: int, since: str, session: Session = Depends(get_sess
     return [_post(session, p, user) for p in rows]
 
 
-def _notify(topic_id: int, post_id: int) -> None:
-    """Tell the people who started or wrote in the topic, on devices where notifications are on."""
+def _notify(topic_id: int, post_id: int, called: set[int] | None = None, new_topic: bool = False,
+            only_mentions: bool = False) -> None:
+    """Send Web Push about a new topic or reply, following each person's settings (see the top of this file).
+    called: the people the post @mentions; only_mentions: tell only them (a post edited to add a mention)."""
     try:
         with Session(db.engine) as session:
             topic = session.get(ForumTopic, topic_id)
             p = session.get(ForumPost, post_id)
-            if topic is None or p is None:
+            board = session.get(ForumBoard, topic.board_id) if topic is not None else None
+            if topic is None or p is None or board is None:
                 return
-            people = set(session.exec(select(ForumPost.user_id).where(ForumPost.topic_id == topic.id)))
-            people.add(topic.user_id)
-            board = session.get(ForumBoard, topic.board_id)
-            if board is not None and not board.everyone:
-                people &= set(_member_ids(session, board))
-            muted = set(session.exec(
-                select(ForumRead.user_id).where(ForumRead.topic_id == topic.id, ForumRead.muted == True)  # noqa: E712
-            ))
-            body = p.body if len(p.body) <= 180 else p.body[:177] + "…"
-            for uid in people:
-                if uid is None or uid == p.user_id or uid in muted:
+            called = called or set()
+            involved = _involved(session, topic)
+            reads = {r.user_id: r for r in session.exec(select(ForumRead).where(ForumRead.topic_id == topic.id))}
+            levels = {
+                r.user_id: r.level
+                for r in session.exec(select(ForumBoardNotify).where(ForumBoardNotify.board_id == board.id))
+            }
+            text = " ".join(p.body.split())
+            body = text if len(text) <= 180 else text[:177] + "…"
+            for uid in _audience(session, board):
+                if uid is None or uid == p.user_id:
                     continue
-                push.send_to(session, uid, {
-                    "title": f"{p.author} in “{topic.title}”", "body": body,
-                    "tag": f"topic-{topic.id}", "url": f"#/boards/{topic.board_id}/{topic.id}",
-                })
+                level = levels.get(uid, FORUM_NOTIFY_DEFAULT)
+                read = reads.get(uid)
+                say = body
+                if uid in called:
+                    title = f"{p.author} mentioned you in “{topic.title}”"
+                elif only_mentions or (read and read.muted) or level == "off":
+                    continue
+                elif new_topic and level in ("all", "topics"):
+                    title = f"New topic on {board.name}: “{topic.title}”"
+                    say = f"{p.author}: {body}"
+                elif not new_topic and (level == "all" or uid in involved):
+                    title = f"{p.author} in “{topic.title}”"
+                else:
+                    continue
+                push.send_to(session, uid, {"title": title, "body": say, "tag": f"topic-{topic.id}", "url": f"#/boards/{board.id}/{topic.id}"})
     except Exception as e:  # never let a notification break posting
         log.warning("Board notification failed: %s", e)
 
@@ -538,9 +668,10 @@ def create_post(
     _touch(session, topic, board)
     session.flush()
     _mark_read(session, topic.id, user.id, p.id)
+    called = _add_mentions(session, board, p)
     session.commit()
     session.refresh(p)
-    background.add_task(_notify, topic.id, p.id)
+    background.add_task(_notify, topic.id, p.id, called)
     return _post(session, p, user)
 
 
@@ -556,7 +687,7 @@ def _editable(session: Session, user: User, topic_id: int, post_id: int, moderat
 
 @forum_api.patch("/topics/{topic_id}/posts/{post_id}", response_model=ForumPostRead)
 def edit_post(
-    topic_id: int, post_id: int, body: ForumPostUpdate,
+    topic_id: int, post_id: int, body: ForumPostUpdate, background: BackgroundTasks,
     session: Session = Depends(get_session), user: User = Depends(require_auth),
 ):
     p = _editable(session, user, topic_id, post_id, moderator_ok=False)
@@ -566,8 +697,12 @@ def edit_post(
     p.body = text
     p.edited_at = utcnow()
     session.add(p)
+    topic, board = _topic(session, topic_id, user)
+    called = _add_mentions(session, board, p)
     session.commit()
     session.refresh(p)
+    if called:
+        background.add_task(_notify, topic.id, p.id, called, only_mentions=True)
     return _post(session, p, user)
 
 
@@ -589,5 +724,7 @@ def forget_user(session: Session, user_id: int) -> None:
     session.exec(update(ForumPost).where(ForumPost.user_id == user_id).values(user_id=None))
     session.exec(update(ForumTopic).where(ForumTopic.user_id == user_id).values(user_id=None))
     session.exec(delete(ForumRead).where(ForumRead.user_id == user_id))
+    session.exec(delete(ForumMention).where(ForumMention.user_id == user_id))
+    session.exec(delete(ForumBoardNotify).where(ForumBoardNotify.user_id == user_id))
     session.exec(delete(ForumBoardMember).where(ForumBoardMember.user_id == user_id))
     session.exec(update(ForumBoard).where(ForumBoard.created_by == user_id).values(created_by=None))

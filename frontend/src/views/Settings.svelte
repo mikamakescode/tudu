@@ -71,7 +71,7 @@
   </div>
 </section>
 
-{#if theme.resolved !== 'analogue'}
+{#if theme.hasHighlighter}
 <section class="block">
   <h2>Highlighter colour</h2>
   <p class="sub">Used to mark today and the page you're on. Saved on this device.</p>
@@ -328,6 +328,8 @@
   .preview.dark span:last-child { background: radial-gradient(#262d3a 1px, transparent 1.3px) 0 0 / 8px 8px, #12161f; }
   .preview.auto span:first-child { background: linear-gradient(135deg, #23324a 50%, #0c0f16 50%); }
   .preview.auto span:last-child { background: linear-gradient(135deg, #f6f2e9 50%, #12161f 50%); }
+  .preview.black span:first-child { background: #000; box-shadow: inset -1px 0 #333; }
+  .preview.black span:last-child { background: #000; }
   .preview.analogue span:first-child { background: #4a2b18; box-shadow: inset -2px 0 #d8b66c; }
   .preview.analogue span:last-child {
     background: repeating-linear-gradient(transparent 0 9px, rgb(95 110 140 / 0.25) 9px 10px),

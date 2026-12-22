@@ -95,8 +95,8 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                     ThemeMode.entries.forEach { m -> PaperButton(m.label, selected = mode == m) { Tudu.prefs.setTheme(m) } }
                 }
                 Text(mode.hint, style = Type.small, color = paper.muted)
-                if (mode != ThemeMode.Analogue) Text("Highlighter", style = Type.label, color = paper.text)
-                if (mode != ThemeMode.Analogue) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (mode.hasHighlighter) Text("Highlighter", style = Type.label, color = paper.text)
+                if (mode.hasHighlighter) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HIGHLIGHTERS.forEach { (name, color) ->
                         Box(
                             Modifier.size(38.dp).clip(CircleShape).background(Color(color))
@@ -207,6 +207,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         io.github.mikamakescode.tudu.data.Notes.clear()
                         io.github.mikamakescode.tudu.data.Gather.clear()
                         Tudu.store.clear()
+                        io.github.mikamakescode.tudu.data.ProjectPictures.clear(context)
                         Tudu.prepare.clear()
                         Tudu.calendar.clear()
                         SyncWork.cancelAll(context)

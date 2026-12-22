@@ -257,6 +257,7 @@ private fun DayPage(
         }
         val gatherings = gathered.filter { it.isOn(day) }
         if (gatherings.isNotEmpty()) item("gatherings") { GatheringFlags(gatherings) }
+        projectFlags(data, day, "pf")
         val timing = if (isToday) data.tasks.firstOrNull { it.timer_started_at != null && !it.done } else null
         if (timing != null) item("timer") { TimerBar(timing, actions) { h.open(timing) } }
         if (events.isNotEmpty()) {
@@ -403,6 +404,7 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
                     )
                 }
             }
+            projectFlags(data, d, "pf$d")
             if (showEvents) {
                 val evs = cal.events.filter { it.calendar_url !in hidden && it.on(d) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
                 eventItems(evs, d, "we$d") { onEvent(EventEdit.Existing(it)) }
@@ -477,6 +479,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
     val open = sortTasks(tasks.filter { !it.done }).sortedWith(compareBy({ it.sort_order }, { it.due_date ?: "9999" }))
     val done = tasks.filter { it.done }.sortedByDescending { it.done_at }
     var menu by remember { mutableStateOf(false) }
+    val extras = rememberProjectExtras(project, data, actions)
     val listState = rememberLazyListState()
     val drag = rememberListDrag(listState, "o", open, actions)
     Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
@@ -514,6 +517,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
                 }
                 Spacer(Modifier.height(6.dp))
                 Text("${open.size} to go · ${done.size} done", style = Type.hand, color = paper.pen)
+                ProjectDate(project, actions)
             }
         }
         item("add") { QuickAdd("Add to ${project.name}") { actions.quickAdd(it, projectId = project.id) } }
@@ -522,6 +526,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
             item("done") { SectionHead("Done") }
             taskItems(done, data, h, showProject = false, keyPrefix = "d")
         }
+        projectExtras(extras)
         item("lines") { RuledLines(2) }
     }
 }

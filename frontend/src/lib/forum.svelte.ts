@@ -1,6 +1,6 @@
 import { api } from './api'
 import { store } from './store.svelte'
-import type { ForumBoard, ForumBoardInput, ForumPost, ForumTopic } from './types'
+import type { ForumBoard, ForumBoardInput, ForumNotify, ForumPost, ForumTopic } from './types'
 
 /** How often an open topic asks for new posts. */
 const OPEN_POLL_MS = 6000
@@ -9,7 +9,7 @@ const OPEN_POLL_MS = 6000
 class Forum {
   boards = $state<ForumBoard[]>([])
   loaded = $state(false)
-  /** Topics you started or wrote in that have replies you haven't read. */
+  /** Topics with unread posts you'd be told about: new topics, replies in your topics, @mentions. */
   news = $state<ForumTopic[]>([])
 
   boardId = $state<number | null>(null)
@@ -56,7 +56,7 @@ class Forum {
       this.topics = this.topics.filter((x) => x.id !== t.id)
     }
     if (this.topicId === t.id) this.topic = t
-    this.news = t.unread > 0 && !t.muted ? this.news.map((x) => (x.id === t.id ? t : x)) : this.news.filter((x) => x.id !== t.id)
+    this.news = t.unread > 0 && !t.muted ? this.news.map((x) => (x.id === t.id ? { ...t, reason: x.reason } : x)) : this.news.filter((x) => x.id !== t.id)
     return t
   }
 
@@ -149,6 +149,23 @@ class Forum {
   async setMuted(id: number, muted: boolean) {
     try {
       this.putTopic(await api.topicRead(id, { muted }))
+    } catch (e) {
+      store.fail(e)
+    }
+  }
+
+  async setFollowing(id: number, following: boolean) {
+    try {
+      this.putTopic(await api.topicRead(id, { following }))
+    } catch (e) {
+      store.fail(e)
+    }
+  }
+
+  async setBoardNotify(id: number, level: ForumNotify) {
+    try {
+      this.putBoard(await api.setBoardNotify(id, level))
+      this.news = await api.forumNews()
     } catch (e) {
       store.fail(e)
     }

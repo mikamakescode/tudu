@@ -419,7 +419,7 @@
   }
   .badge.unread {
     background: var(--pen);
-    color: #fff;
+    color: var(--on-pen);
     border-radius: 9px;
     padding: 0 6px;
     font-weight: 600;
@@ -509,7 +509,7 @@
       right: 4px;
       font-size: 10px;
       background: var(--pen);
-      color: #fff;
+      color: var(--on-pen);
       border-radius: 8px;
       padding: 0 5px;
     }
@@ -551,7 +551,7 @@
       box-sizing: border-box;
       border-radius: 8px;
       background: var(--pen);
-      color: #fff;
+      color: var(--on-pen);
       font-size: 10px;
       font-weight: 700;
       display: grid;

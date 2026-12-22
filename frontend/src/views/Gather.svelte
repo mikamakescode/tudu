@@ -260,7 +260,7 @@
   }
   .month {
     background: var(--pen);
-    color: #fff;
+    color: var(--on-pen);
     font-size: 12px;
     font-weight: 600;
     padding: 2px 0;

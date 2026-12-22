@@ -57,7 +57,31 @@ data class Project(
     val icon: String = "",
     /** Where its tasks show besides the project: "dated" (Today, Week, Calendar), "everywhere" (Inbox too) or "project" (only here). */
     val show_tasks: String = "dated",
+    /** The project's own date, and the time ("HH:MM") on it: shown in Today and Week too. */
+    val deadline: String? = null,
+    val deadline_time: String? = null,
 )
+
+/** An idea or a material on a project's page. See backend/app/project_extras.py. */
+@Serializable
+data class ProjectItem(
+    val id: Long,
+    val project_id: Long,
+    /** "idea" or "material". */
+    val kind: String,
+    val text: String,
+    /** How much of a material, like "3 bags". */
+    val amount: String = "",
+    /** A material you have. */
+    val done: Boolean = false,
+)
+
+/** A picture on a project's page. */
+@Serializable
+data class ProjectImage(val id: Long, val project_id: Long, val caption: String = "")
+
+@Serializable
+data class ProjectExtras(val items: List<ProjectItem> = emptyList(), val images: List<ProjectImage> = emptyList())
 
 @Serializable
 data class Label(
@@ -94,6 +118,16 @@ sealed interface Change {
 
     @Serializable
     data class DeleteProject(val id: Long) : Change
+
+    @Serializable
+    data class CreateItem(val item: ProjectItem) : Change
+
+    /** Sends the whole line as it is now. */
+    @Serializable
+    data class UpdateItem(val item: ProjectItem) : Change
+
+    @Serializable
+    data class DeleteItem(val id: Long) : Change
 }
 
 /** Everything kept on the phone, saved as one small JSON file. */
@@ -102,6 +136,8 @@ data class Snapshot(
     val tasks: List<Task> = emptyList(),
     val projects: List<Project> = emptyList(),
     val labels: List<Label> = emptyList(),
+    val items: List<ProjectItem> = emptyList(),
+    val images: List<ProjectImage> = emptyList(),
     val outbox: List<Change> = emptyList(),
     val nextTempId: Long = -1,
     val lastSync: Long = 0,
@@ -112,6 +148,10 @@ data class Snapshot(
             val only = projects.filter { it.show_tasks == "project" }.map { it.id }.toSet()
             return tasks.filter { it.parent_id == null && it.project_id !in only }
         }
+
+    /** Projects whose own date is [day]. */
+    fun projectsOn(day: java.time.LocalDate): List<Project> =
+        projects.filter { !it.archived && it.kind.isEmpty() && it.deadline == day.toString() }
 
     /** The Inbox: no date, goal or gathering, and no project unless the project shows its tasks everywhere. */
     val inbox: List<Task>

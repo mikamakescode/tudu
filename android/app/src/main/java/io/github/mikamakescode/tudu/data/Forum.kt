@@ -32,6 +32,8 @@ data class ForumBoard(
     val unread_topics: Int = 0,
     val last: ForumLast? = null,
     val can_manage: Boolean = false,
+    /** How much you hear from this board: all, topics (the default), mine or off. */
+    val notify: String = "topics",
 ) {
     val shownIcon: String get() = icon.ifEmpty { "📋" }
 }
@@ -53,9 +55,12 @@ data class ForumTopic(
     val last: ForumLast? = null,
     val excerpt: String = "",
     val muted: Boolean = false,
+    val following: Boolean = false,
     val mine: Boolean = false,
     val can_edit: Boolean = false,
     val can_moderate: Boolean = false,
+    /** In the news list: why it is there ("mention", "new_topic" or "reply"). */
+    val reason: String = "",
 )
 
 @Serializable
@@ -80,7 +85,7 @@ object Forum {
     private val _boards = MutableStateFlow<List<ForumBoard>>(emptyList())
     val boards: StateFlow<List<ForumBoard>> = _boards
 
-    /** Topics you started or wrote in that have replies you haven't read. */
+    /** Topics with unread posts you'd be told about: new topics, replies in your topics, @mentions. */
     private val _news = MutableStateFlow<List<ForumTopic>>(emptyList())
     val news: StateFlow<List<ForumTopic>> = _news
 
@@ -107,7 +112,7 @@ object Forum {
 
     /** A topic changed (read, muted...): keep the news list right. */
     fun seen(t: ForumTopic) {
-        _news.value = if (t.unread > 0 && !t.muted) _news.value.map { if (it.id == t.id) t else it } else _news.value.filter { it.id != t.id }
+        _news.value = if (t.unread > 0 && !t.muted) _news.value.map { if (it.id == t.id) t.copy(reason = it.reason) else it } else _news.value.filter { it.id != t.id }
     }
 
     /** Fetch the boards and news again. Null when it worked, else what went wrong. */
@@ -117,6 +122,14 @@ object Forum {
     } catch (e: Exception) {
         e.message ?: "Couldn't reach the server"
     }
+
+    /** The choices for a board's notifications, with what each means. */
+    val notifyLevels = listOf(
+        Triple("all", "Everything", "Every new topic and every reply"),
+        Triple("topics", "New topics and my topics", "New topics, and replies where I wrote or follow"),
+        Triple("mine", "Only my topics", "Replies where I wrote or follow"),
+        Triple("off", "Nothing", "Only when someone writes @me"),
+    )
 
     // ---------- What has been shown as a notification ----------
 

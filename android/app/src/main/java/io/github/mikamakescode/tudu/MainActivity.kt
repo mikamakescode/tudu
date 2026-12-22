@@ -192,11 +192,11 @@ fun TuduApp(openTask: Long, onOpened: () -> Unit) {
 
 /** For screenshots: start on [tab], optionally with a task open. */
 @Composable
-fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null, gathering: Long? = null) =
-    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note, gathering)
+fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null, project: Long? = null, gathering: Long? = null) =
+    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note, project, gathering)
 
 @Composable
-fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null, startGathering: Long? = null) {
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null, startProject: Long? = null, startGathering: Long? = null) {
     val context = LocalContext.current
     val paper = LocalPaper.current
     val data by Tudu.store.data.collectAsState()
@@ -236,7 +236,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
             kotlinx.coroutines.delay(30_000)
         }
     }
-    var projectId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var projectId by rememberSaveable { mutableStateOf(startProject) }
     var plantId by rememberSaveable { mutableStateOf(startPlant) }
     var goalId by rememberSaveable { mutableStateOf(startGoal) }
     var gatheringId by rememberSaveable { mutableStateOf(startGathering) }
@@ -289,6 +289,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
+        io.github.mikamakescode.tudu.ui.LocalOpenProject provides { id -> projectId = id },
+        io.github.mikamakescode.tudu.ui.LocalOpenNote provides { uid -> tab = Tab.Notes; noteUid = uid; projectId = null },
         io.github.mikamakescode.tudu.ui.LocalOpenChat provides { chatOpen = true; chatRoom = null },
         io.github.mikamakescode.tudu.ui.LocalOpenGathering provides { id: Long -> tab = Tab.Gather; gatheringId = id },
     ) {
@@ -306,7 +308,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                             onClick = { if (tab == t && t == Tab.Notes) noteUid = null; tab = t; projectId = null; plantId = null; goalId = null; gatheringId = null },
                             icon = {
                                 BadgedBox(badge = {
-                                    if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$todayCount") }
+                                    if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$todayCount") }
                                 }) { NavTile(icon, selected, paper) }
                             },
                             // The pictures say enough; only the open tab spells out its name.

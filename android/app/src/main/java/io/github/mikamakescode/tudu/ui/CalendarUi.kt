@@ -244,7 +244,7 @@ fun CalendarScreen(
                 val dd = d
                 val evs = visible.filter { it.on(dd) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
                 val tks = sortTasks(data.planned.filter { !it.done && it.due_date == dd.toString() })
-                if (evs.isNotEmpty() || tks.isNotEmpty()) {
+                if (evs.isNotEmpty() || tks.isNotEmpty() || data.projectsOn(dd).isNotEmpty()) {
                     any = true
                     item("ah$dd") {
                         Row(Modifier.padding(top = 18.dp, bottom = 2.dp), verticalAlignment = Alignment.Bottom) {
@@ -254,6 +254,7 @@ fun CalendarScreen(
                             Text(Dates.relative(dd).let { if (it.first().isDigit() || it.length > 9) Dates.shortMonthDay(dd) else it }, style = Type.handSmall, color = paper.pen)
                         }
                     }
+                    projectFlags(data, dd, "apf$dd")
                     eventItems(evs, dd, "a$dd") { onEvent(EventEdit.Existing(it)) }
                     taskItems(tks, data, h, keyPrefix = "at$dd")
                 }
@@ -274,9 +275,10 @@ fun CalendarScreen(
                 IconButton(onClick = { onEvent(EventEdit.New(day)) }) { Icon(Icons.Outlined.Add, "Add a task, appointment or plant care", tint = paper.pen) }
             }
         }
-        if (dayEvents.isEmpty() && dayTasks.isEmpty()) {
+        if (dayEvents.isEmpty() && dayTasks.isEmpty() && data.projectsOn(day).isEmpty()) {
             item("free") { Text("Nothing planned", style = Type.hand, color = paper.muted, modifier = Modifier.padding(vertical = 8.dp)) }
         }
+        projectFlags(data, day, "pf")
         eventItems(dayEvents, day, "e") { onEvent(EventEdit.Existing(it)) }
         if (dayTasks.isNotEmpty()) {
             item("tasks") { SectionHead("Tasks") }
@@ -334,7 +336,7 @@ private fun MonthGrid(
                                 "${d.dayOfMonth}",
                                 style = Type.label.copy(fontSize = 15.sp),
                                 color = when {
-                                    d == today -> Color.White
+                                    d == today -> paper.onPen
                                     inMonth -> paper.text
                                     else -> paper.muted.copy(alpha = 0.5f)
                                 },

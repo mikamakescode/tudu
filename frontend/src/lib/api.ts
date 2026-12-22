@@ -30,6 +30,7 @@ import type {
   ChatRoomInput,
   ForumBoard,
   ForumBoardInput,
+  ForumNotify,
   ForumPost,
   ForumTopic,
   Goal,
@@ -45,6 +46,8 @@ import type {
   NoteRevision,
   NoteShare,
   Project,
+  ProjectImage,
+  ProjectItem,
   Task,
   TaskInput,
 } from './types'
@@ -144,18 +147,24 @@ async function authedBlob(path: string, method = 'GET'): Promise<Blob> {
   return res.blob()
 }
 
-const fileUrls = new Map<number, Promise<string>>()
+const fileUrls = new Map<string, Promise<string>>()
 
-/** A note attachment as an object URL (fetched once with the login, then kept for the page's life). */
-export function noteFileUrl(id: number): Promise<string> {
-  let p = fileUrls.get(id)
+/** A file as an object URL (fetched once with the login, then kept for the page's life). */
+function fileUrl(path: string): Promise<string> {
+  let p = fileUrls.get(path)
   if (!p) {
-    p = authedBlob(`/note-files/${id}`).then((b) => URL.createObjectURL(b))
-    p.catch(() => fileUrls.delete(id))
-    fileUrls.set(id, p)
+    p = authedBlob(path).then((b) => URL.createObjectURL(b))
+    p.catch(() => fileUrls.delete(path))
+    fileUrls.set(path, p)
   }
   return p
 }
+
+/** A note attachment. */
+export const noteFileUrl = (id: number) => fileUrl(`/note-files/${id}`)
+
+/** A picture on a project's page. */
+export const projectImageUrl = (id: number) => fileUrl(`/project-images/${id}`)
 
 /** All notes, folders and files as an Obsidian vault zip. */
 export const exportVault = () => authedBlob('/notes-vault/export')
@@ -199,6 +208,17 @@ export const api = {
   deleteLog: (id: number, logId: number) => request<void>('DELETE', `/plants/${id}/log/${logId}`),
   snooze: (taskId: number, days: number, reason = '') => request<Task>('POST', `/tasks/${taskId}/snooze`, { days, reason }),
 
+  projectExtras: (projectId: number) =>
+    request<{ items: ProjectItem[]; images: ProjectImage[] }>('GET', `/project-extras?project_id=${projectId}`),
+  addProjectItem: (projectId: number, i: Pick<ProjectItem, 'kind' | 'text' | 'amount'> & { done?: boolean }) =>
+    request<ProjectItem>('POST', `/projects/${projectId}/items`, { kind: i.kind, text: i.text, amount: i.amount, done: i.done ?? false }),
+  updateProjectItem: (id: number, c: Partial<Pick<ProjectItem, 'text' | 'amount' | 'done'>>) =>
+    request<ProjectItem>('PATCH', `/project-items/${id}`, c),
+  deleteProjectItem: (id: number) => request<void>('DELETE', `/project-items/${id}`),
+  addProjectImage: (projectId: number, picture: Blob) => request<ProjectImage>('POST', `/projects/${projectId}/images`, picture),
+  captionProjectImage: (id: number, caption: string) => request<ProjectImage>('PATCH', `/project-images/${id}`, { caption }),
+  deleteProjectImage: (id: number) => request<void>('DELETE', `/project-images/${id}`),
+
   tasks: () => request<Task[]>('GET', '/tasks'),
   createTask: (t: TaskInput & { title: string }) => request<Task>('POST', '/tasks', t),
   updateTask: (id: number, t: TaskInput) => request<Task>('PATCH', `/tasks/${id}`, t),
@@ -237,7 +257,8 @@ export const api = {
   updateTopic: (id: number, t: { title?: string; pinned?: boolean; locked?: boolean; board_id?: number }) =>
     request<ForumTopic>('PATCH', `/forum/topics/${id}`, t),
   deleteTopic: (id: number) => request<void>('DELETE', `/forum/topics/${id}`),
-  topicRead: (id: number, r: { last_read_id?: number; muted?: boolean }) => request<ForumTopic>('POST', `/forum/topics/${id}/read`, r),
+  setBoardNotify: (id: number, level: ForumNotify) => request<ForumBoard>('PUT', `/forum/boards/${id}/notify`, { level }),
+  topicRead: (id: number, r: { last_read_id?: number; muted?: boolean; following?: boolean }) => request<ForumTopic>('POST', `/forum/topics/${id}/read`, r),
   forumPosts: (id: number, q: { after?: number; before?: number } = {}) => {
     const qs = new URLSearchParams(Object.entries(q).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])).toString()
     return request<ForumPost[]>('GET', `/forum/topics/${id}/posts${qs ? `?${qs}` : ''}`)

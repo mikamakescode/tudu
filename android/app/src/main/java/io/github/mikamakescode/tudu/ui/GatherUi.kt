@@ -178,7 +178,7 @@ private fun DateLeaf(d: LocalDate?) {
     val shape = RoundedCornerShape(8.dp)
     Column(Modifier.width(56.dp).clip(shape).background(paper.bg).border(BorderStroke(1.dp, paper.borderStrong), shape), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            d?.let { Dates.shortMonthDay(it).filter { c -> !c.isDigit() }.trim() } ?: " ", style = Type.small.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
+            d?.let { Dates.shortMonthDay(it).filter { c -> !c.isDigit() }.trim() } ?: " ", style = Type.small.copy(fontWeight = FontWeight.SemiBold), color = if (d != null) paper.onPen else paper.muted,
             textAlign = TextAlign.Center, maxLines = 1,
             modifier = Modifier.fillMaxWidth().background(if (d != null) paper.pen else paper.borderStrong).padding(vertical = 1.dp),
         )

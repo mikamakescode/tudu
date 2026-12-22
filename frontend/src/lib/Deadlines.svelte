@@ -3,7 +3,7 @@
   import Emoji from './Emoji.svelte'
   /** Project deadlines and milestones falling on a day, as small flags. */
   import { store } from './store.svelte'
-  import { today } from './dates'
+  import { timeLabel, today } from './dates'
   import { goals } from './goals.svelte'
   import { gather, iconOf } from './gather.svelte'
 
@@ -21,7 +21,7 @@
     {#each projects as p (p.id)}
       <li>
         <a class="flag" class:late style:--p={p.color} href="#/projects/{p.id}" title="Deadline: {p.name}">
-          <span aria-hidden="true">⚑</span>{#if !compact} Deadline:{/if} {p.name}
+          <span aria-hidden="true">⚑</span>{#if !compact} Deadline:{/if} {p.name}{#if p.deadline_time} {timeLabel(p.deadline_time)}{/if}
         </a>
       </li>
     {/each}

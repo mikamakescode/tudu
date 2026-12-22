@@ -104,3 +104,10 @@ def test_notifies_others(client, monkeypatch):
     client.post(f"/api/chat/rooms/{room['id']}/read", json={"muted": True})
     client.post(f"/api/chat/rooms/{room['id']}/messages", json={"body": "Or 7"}, headers=bob)
     assert len(sent) == 1
+    # An @mention comes through a muted room, and the room says so.
+    client.post(f"/api/chat/rooms/{room['id']}/messages", json={"body": "@admin you there?"}, headers=bob)
+    assert len(sent) == 2 and sent[1][1]["title"] == "bob mentioned you"
+    assert client.get("/api/chat/rooms").json()[0]["mentioned"]
+    # Not a mention: a longer name, or an email address.
+    client.post(f"/api/chat/rooms/{room['id']}/messages", json={"body": "@administrator or me@admin"}, headers=bob)
+    assert len(sent) == 2

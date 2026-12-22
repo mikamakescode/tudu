@@ -23,6 +23,7 @@ talks to the same JSON API as the web app.
   notification, counting down the planned time, with a ring when it's up.
 - **Morning summary**: a notification with the day's appointments and tasks,
   at a time you pick in Settings (or off).
+- **Black** look: plain black with greys, no pictures behind the page.
 - **Analogue** look: an old leather diary on yellowed paper, besides Light,
   Dark and Auto.
 - Share text from another app to TUDU: each line becomes a task in the Inbox.
