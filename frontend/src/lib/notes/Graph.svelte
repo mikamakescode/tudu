@@ -226,7 +226,7 @@
       } else ctx.fill()
     }
     // Labels once zoomed in enough, and always for the hovered note and its neighbours.
-    ctx.font = `${12 / view.k}px system-ui, sans-serif`
+    ctx.font = `${12 / view.k}px 'Tudu My Emoji', system-ui, sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
     for (const p of nodes) {
@@ -264,6 +264,13 @@
     readColours()
     kick()
   }
+
+  // The own emoji come from a font that may arrive after the first drawing.
+  onMount(() => {
+    const again = () => draw()
+    document.fonts.addEventListener('loadingdone', again)
+    return () => document.fonts.removeEventListener('loadingdone', again)
+  })
 
   onMount(() => {
     resize()

@@ -39,8 +39,12 @@ import java.util.concurrent.ConcurrentHashMap
  * A project or goal stores one as "my:<id>".
  */
 object MyEmoji {
-    /** [char]: the ordinary emoji this picture is shown instead of, if any. */
-    data class Item(val id: String, val name: String, val char: String? = null)
+    /** [char]: the ordinary emoji this picture is shown instead of, if any.
+     *  [glyph]: its own private character in the my_emoji font. */
+    data class Item(val id: String, val name: String, val char: String? = null, val glyph: String = "")
+
+    /** A place in a text that is shown as one of the pictures. */
+    data class Hit(val start: Int, val end: Int, val item: Item)
 
     @Volatile private var cached: List<Item>? = null
     private val bitmaps = ConcurrentHashMap<String, ImageBitmap>()
@@ -55,13 +59,17 @@ object MyEmoji {
 
     private fun noVs(s: String) = s.replace("\uFE0F", "")
 
-    @Volatile private var index: Triple<Map<String, Item>, Map<String, Item>, Regex>? = null
+    private class Index(val byId: Map<String, Item>, val byChar: Map<String, Item>, val byGlyph: Map<String, Item>, val pattern: Regex)
 
-    /** By id, by ordinary emoji, and a pattern for ":id:" or any ordinary emoji that has a picture. */
+    @Volatile private var index: Index? = null
+
+    /** By id, by ordinary emoji, and a pattern for ":id:", any ordinary emoji that has a picture, or a picture's own character. */
     private fun index(context: Context) = index ?: synchronized(this) {
         index ?: run {
             val items = list(context)
             val byChar = items.filter { it.char != null }.associateBy { noVs(it.char!!) }
+            val byGlyph = items.filter { it.glyph.isNotEmpty() }.associateBy { it.glyph }
+            fun first(s: String) = Regex.escape(String(Character.toChars(s.codePointAt(0))))
             val alts = byChar.keys.sortedByDescending { it.length }.map { c ->
                 buildString {
                     var i = 0
@@ -72,32 +80,43 @@ object MyEmoji {
                     }
                 }
             }
-            Triple(items.associateBy { it.id }, byChar, Regex((listOf(":([a-z0-9_]{1,29}):") + alts).joinToString("|")))
+            // An emoji that is part of a bigger joined one (the pan in the cook) is left alone.
+            val chars = if (alts.isEmpty()) emptyList() else listOf("(?<!\u200D)(?:${alts.joinToString("|")})(?!\uFE0F?\u200D)")
+            // Skips quickly past ordinary letters, so long notes stay fast to type in.
+            val starts = (listOf(":") + byChar.keys.map(::first) + byGlyph.keys.map(::first)).distinct().joinToString("", "(?=[", "])")
+            val all = listOf(":([a-z0-9_]{1,29}):") + chars + byGlyph.keys.map(Regex::escape)
+            Index(items.associateBy { it.id }, byChar, byGlyph, Regex(starts + all.joinToString("|", "(?:", ")")))
         }.also { index = it }
     }
 
     /** The own emoji shown for an icon: "my:<id>", or an ordinary emoji that has one. */
     fun ownFor(context: Context, icon: String): Item? {
         if (icon.isEmpty()) return null
-        val (byId, byChar) = index(context)
-        return if (isMine(icon)) byId[icon.removePrefix("my:")] ?: Item(icon.removePrefix("my:"), icon.removePrefix("my:"))
-        else byChar[noVs(icon)]
+        val ix = index(context)
+        return if (isMine(icon)) ix.byId[icon.removePrefix("my:")] ?: Item(icon.removePrefix("my:"), icon.removePrefix("my:"))
+        else ix.byChar[noVs(icon)]
+    }
+
+    /** Every place in [text] that is shown as a picture, in order. */
+    fun find(context: Context, text: String): List<Hit> {
+        if (text.isEmpty()) return emptyList()
+        val ix = index(context)
+        if (ix.byId.isEmpty()) return emptyList()
+        return ix.pattern.findAll(text).mapNotNull { m ->
+            val code = m.groups[1]?.value
+            val own = if (code != null) ix.byId[code] else ix.byChar[noVs(m.value)] ?: ix.byGlyph[m.value]
+            own?.let { Hit(m.range.first, m.range.last + 1, it) }
+        }.toList()
     }
 
     /** Text as plain parts (String) and own emoji (Item). */
     fun split(context: Context, text: String): List<Any> {
-        if (text.isEmpty()) return listOf(text)
-        val (byId, byChar, pattern) = index(context)
-        if (byId.isEmpty()) return listOf(text)
         val out = mutableListOf<Any>()
         var last = 0
-        for (m in pattern.findAll(text)) {
-            val code = m.groups[1]?.value
-            val own = if (code != null) byId[code] else byChar[noVs(m.value)]
-            if (own == null) continue
-            if (m.range.first > last) out += text.substring(last, m.range.first)
-            out += own
-            last = m.range.last + 1
+        for (h in find(context, text)) {
+            if (h.start > last) out += text.substring(last, h.start)
+            out += h.item
+            last = h.end
         }
         if (last == 0) return listOf(text)
         if (last < text.length) out += text.substring(last)
@@ -108,7 +127,7 @@ object MyEmoji {
      *  the ordinary emoji it stands for, or is left out. */
     fun plainText(context: Context, text: String): String {
         if (!text.contains(':')) return text
-        val byId = index(context).first
+        val byId = index(context).byId
         return Regex(":([a-z0-9_]{1,29}):").replace(text) { m -> byId[m.groupValues[1]]?.let { it.char ?: "" } ?: m.value }
             .replace(Regex("^my:[a-z0-9_]+\\s?"), "").replace(Regex("\\s{2,}"), " ").trim()
     }
@@ -117,7 +136,7 @@ object MyEmoji {
     fun textFor(context: Context, choice: String): String {
         if (!isMine(choice)) return choice
         val id = choice.removePrefix("my:")
-        return index(context).first[id]?.char ?: ":$id:"
+        return index(context).byId[id]?.char ?: ":$id:"
     }
 
     fun list(context: Context): List<Item> = cached ?: synchronized(this) {
@@ -125,7 +144,8 @@ object MyEmoji {
             val text = context.assets.open("my-emoji.json").bufferedReader().use { it.readText() }
             json.parseToJsonElement(text).jsonObject["emoji"]!!.jsonArray.map {
                 val o = it.jsonObject
-                Item(o["id"]!!.jsonPrimitive.content, o["name"]!!.jsonPrimitive.content, o["char"]?.jsonPrimitive?.content)
+                Item(o["id"]!!.jsonPrimitive.content, o["name"]!!.jsonPrimitive.content, o["char"]?.jsonPrimitive?.content,
+                    o["code"]?.jsonPrimitive?.content?.let { c -> String(Character.toChars(c.toInt(16))) }.orEmpty())
             }
         }.getOrDefault(emptyList()).also { cached = it }
     }

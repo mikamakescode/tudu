@@ -17,13 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -168,7 +166,7 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
                     Text("↻", style = Type.body, color = paper.muted, modifier = Modifier.clickable { shift++ }.padding(10.dp).semantics { contentDescription = "Another idea" })
                 }
                 val lh = LINE
-                BasicTextField(
+                EmojiBasicField(
                     value = text,
                     onValueChange = { change(mood, it) },
                     textStyle = Type.body.copy(color = paper.text, fontSize = 17.sp, lineHeight = lh),
@@ -245,7 +243,7 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
 
         item("past-head") { SectionHead("Past pages") }
         item("search") {
-            OutlinedTextField(
+            EmojiOutlinedField(
                 value = search, onValueChange = { search = it }, singleLine = true,
                 placeholder = { Text("Search your journal", style = Type.body) },
                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 6.dp),

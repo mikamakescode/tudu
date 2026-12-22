@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -304,8 +303,8 @@ private fun ItemSheet(item: ProjectItem, onSave: (ProjectItem) -> Unit, onDelete
     var amount by remember(item.id) { mutableStateOf(item.amount) }
     ProjectSheet(onDismiss) {
         Text(if (material) "Material" else "Idea", style = Type.heading, color = paper.text)
-        OutlinedTextField(text, { text = it.take(1000) }, label = { Text(if (material) "What" else "Idea") }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
-        if (material) OutlinedTextField(amount, { amount = it.take(60) }, singleLine = true, label = { Text("Amount") }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
+        EmojiOutlinedField(text, { text = it.take(1000) }, label = { Text(if (material) "What" else "Idea") }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
+        if (material) EmojiOutlinedField(amount, { amount = it.take(60) }, singleLine = true, label = { Text("Amount") }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
         Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PaperButton("Save", selected = true) {
                 if (text.isNotBlank()) onSave(item.copy(text = text.trim(), amount = amount.trim()))
@@ -419,7 +418,7 @@ private fun PictureSheet(img: ProjectImage, onDismiss: () -> Unit) {
             Loaded.Failed -> Text("This picture needs a connection the first time it's shown.", style = Type.body, color = paper.muted)
             Loaded.Waiting -> Text("Loading…", style = Type.body, color = paper.muted)
         }
-        OutlinedTextField(caption, { caption = it.take(300) }, label = { Text("Caption") }, modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
+        EmojiOutlinedField(caption, { caption = it.take(300) }, label = { Text("Caption") }, modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
         Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             PaperButton("Done", selected = true) {
                 if (caption.trim() == img.caption) onDismiss()

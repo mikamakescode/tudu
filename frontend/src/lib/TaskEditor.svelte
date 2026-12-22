@@ -1,6 +1,6 @@
 <script lang="ts">
   import EmojiInsert from './EmojiInsert.svelte'
-  import { iconText } from './myEmoji'
+  import { iconText, plainText } from './myEmoji'
   import { store, spentSeconds } from './store.svelte'
   import { addDays, at, durationLabel, shortDuration, toLocalInput, today, mondayOf } from './dates'
   import { splitLines } from './quickparse'
@@ -382,7 +382,7 @@
           <select bind:value={project}>
             <option value="">No project</option>
             {#each store.projects as p (p.id)}
-              <option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{p.name}</option>
+              <option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{plainText(p.name)}</option>
             {/each}
           </select>
           {#if project}
@@ -395,7 +395,7 @@
             <select bind:value={goal}>
               <option value="">No goal</option>
               {#each goals.list.filter((g) => g.status === 'active' || String(g.id) === goal) as g (g.id)}
-                <option value={String(g.id)}>{iconText(g.icon) || '🏆'} {g.title}</option>
+                <option value={String(g.id)}>{iconText(g.icon) || '🏆'} {plainText(g.title)}</option>
               {/each}
             </select>
           </label>
@@ -406,7 +406,7 @@
             <select bind:value={gathering}>
               <option value="">No gathering</option>
               {#each gather.list.filter((g) => gather.upcoming.includes(g) || String(g.id) === gathering) as g (g.id)}
-                <option value={String(g.id)}>{iconText(iconOf(g)) || '🎉'} {g.title}</option>
+                <option value={String(g.id)}>{iconText(iconOf(g)) || '🎉'} {plainText(g.title)}</option>
               {/each}
             </select>
           </label>

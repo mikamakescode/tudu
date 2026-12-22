@@ -44,7 +44,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -560,7 +559,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { picking = true }) { Text("☺", fontSize = 22.sp, color = paper.muted) }
-                    OutlinedTextField(
+                    EmojiOutlinedField(
                         text, { text = it.take(10000) },
                         placeholder = { Text("Write a reply (@name tells someone)") },
                         minLines = 2, maxLines = 7,
@@ -589,7 +588,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text("Edit post") },
-            text = { OutlinedTextField(t, { t = it.take(10000) }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth()) },
+            text = { EmojiOutlinedField(t, { t = it.take(10000) }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(enabled = t.isNotBlank(), onClick = {
                     editing = null
@@ -604,7 +603,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { renaming = false },
             title = { Text("Rename topic") },
-            text = { OutlinedTextField(t, { t = it.take(160) }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
+            text = { EmojiOutlinedField(t, { t = it.take(160) }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(enabled = t.isNotBlank(), onClick = {
                     renaming = false
@@ -731,12 +730,12 @@ private fun BoardDialog(board: ForumBoard?, onDismiss: () -> Unit, onSaved: (For
                         Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable { picking = true },
                         contentAlignment = Alignment.Center,
                     ) { EmojiIcon(icon.ifEmpty { "📋" }, 26.sp) }
-                    OutlinedTextField(
+                    EmojiOutlinedField(
                         name, { name = it.take(80) }, singleLine = true, label = { Text("Board name") },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
                 }
-                OutlinedTextField(
+                EmojiOutlinedField(
                     description, { description = it.take(300) }, label = { Text("What is it for? (optional)") }, maxLines = 3,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -804,11 +803,11 @@ private fun TopicDialog(board: ForumBoard, onDismiss: () -> Unit, onSaved: (Foru
         title = { Text("New topic in ${board.name}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
+                EmojiOutlinedField(
                     title, { title = it.take(160) }, singleLine = true, label = { Text("Title") },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
                 )
-                OutlinedTextField(
+                EmojiOutlinedField(
                     body, { body = it.take(10000) }, label = { Text("First post") }, minLines = 5, maxLines = 12,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),

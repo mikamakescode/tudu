@@ -7,11 +7,15 @@ import '@fontsource/im-fell-english/400-italic.css'
 import '@fontsource-variable/eb-garamond'
 import '@fontsource-variable/eb-garamond/wght-italic.css'
 import '@fontsource/la-belle-aurore'
+import './my-emoji-font.css'
 import './app.css'
 import App from './App.svelte'
+import { copyAsText } from './lib/myEmoji'
 import { theme } from './lib/theme.svelte'
 
 theme.apply()
+document.addEventListener('copy', copyAsText)
+document.addEventListener('cut', copyAsText)
 
 const app = mount(App, { target: document.getElementById('app')! })
 

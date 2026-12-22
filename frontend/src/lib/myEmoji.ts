@@ -3,14 +3,21 @@ import list from './my-emoji.json'
 /** M's own painted emoji, made by scripts/my_emoji.py.
  *
  *  - As an icon (project, goal, event) one is stored as "my:<id>".
- *  - In text (a task or event title) one is written ":<id>:".
+ *  - In text (a task or event title) one is written ":<id>:" on the server.
+ *    In this app it is one private character (code) instead, see fromServer.
  *  - One that stands for an ordinary emoji (char) is shown instead of that
  *    emoji everywhere, so "Christmas shopping 🎁" shows the painted gift, and
- *    is stored as the ordinary emoji so it still reads right everywhere else. */
+ *    is stored as the ordinary emoji so it still reads right everywhere else.
+ *
+ *  A text field can only show letters, so the pictures are also in a font
+ *  (my-emoji-font.css, made by scripts/my_emoji_font.py). It comes first in
+ *  every --font- variable, which is what shows them while you type. */
 export interface MyEmoji {
   id: string
   name: string
   char?: string
+  /** Its private character in the font, in hex. */
+  code: string
 }
 
 export const MY_EMOJI: MyEmoji[] = (list as { emoji: MyEmoji[] }).emoji
@@ -29,10 +36,50 @@ function escape(s: string): string {
 // ":id:" or any ordinary emoji that has an own picture (longest first, so a
 // ZWJ sequence like 🐈‍⬛ wins over 🐈), with or without the variation mark.
 const chars = [...byChar.keys()].sort((a, b) => b.length - a.length)
+const standard = chars.map((c) => [...c].map((ch) => escape(ch) + '\\uFE0F?').join('')).join('|')
 const TOKEN = new RegExp(
-  [':([a-z0-9_]{1,29}):', ...chars.map((c) => [...c].map((ch) => escape(ch) + '\\uFE0F?').join(''))].join('|'),
+  // An emoji that is part of a bigger joined one (the pan in the cook) is left alone.
+  [':([a-z0-9_]{1,29}):', ...(standard ? [`(?<!\\u200D)(?:${standard})(?!\\uFE0F?\\u200D)`] : []), '[\\u{F0000}-\\u{FFFFD}]'].join('|'),
   'gu',
 )
+
+function glyph(e: MyEmoji): string {
+  return String.fromCodePoint(parseInt(e.code, 16))
+}
+
+const byGlyph = new Map(MY_EMOJI.map((e) => [glyph(e), e]))
+const GLYPHS = /[\u{F0000}-\u{FFFFD}]/gu
+
+/** Text from the server: ":id:" of an own emoji with no ordinary one becomes its
+ *  private character, so text fields show the picture and it acts as one letter. */
+export function fromServer(text: string): string {
+  return text.replace(/:([a-z0-9_]{1,29}):/g, (all, id) => {
+    const e = byId.get(id)
+    return e && !e.char ? glyph(e) : all
+  })
+}
+
+/** The other way, for everything that leaves the app. */
+export function toServer(text: string): string {
+  return text.replace(GLYPHS, (g) => {
+    const e = byGlyph.get(g)
+    return e ? (e.char ?? `:${e.id}:`) : g
+  })
+}
+
+/** Copied text has to make sense in other apps too. */
+export function copyAsText(e: ClipboardEvent) {
+  if (e.defaultPrevented) return
+  const el = e.target
+  const field = el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? el : null
+  const picked = field ? field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0) : String(getSelection() ?? '')
+  const text = toServer(picked)
+  if (text === picked) return
+  e.clipboardData?.setData('text/plain', text)
+  e.preventDefault()
+  // Taking over a cut means removing the text too; this keeps undo working.
+  if (e.type === 'cut' && field) document.execCommand('delete')
+}
 
 function urlFor(id: string): string {
   return `./my-emoji/${id}.webp`
@@ -41,7 +88,7 @@ function urlFor(id: string): string {
 /** The own emoji shown for an icon value: "my:<id>", or an ordinary emoji that has one. */
 export function ownFor(icon: string | null | undefined): MyEmoji | null {
   if (!icon) return null
-  if (icon.startsWith('my:')) return byId.get(icon.slice(3)) ?? { id: icon.slice(3), name: icon.slice(3).replace(/_/g, ' ') }
+  if (icon.startsWith('my:')) return byId.get(icon.slice(3)) ?? { id: icon.slice(3), name: icon.slice(3).replace(/_/g, ' '), code: '' }
   return byChar.get(plain(icon)) ?? null
 }
 
@@ -63,11 +110,11 @@ export function iconText(icon: string | null | undefined): string {
 }
 
 /** What to put in text for a picker choice: the ordinary emoji when there is
- *  one, otherwise ":id:". */
+ *  one, otherwise its private character. */
 export function textFor(choice: string): string {
   if (!choice.startsWith('my:')) return choice
   const e = byId.get(choice.slice(3))
-  return e?.char ?? `:${choice.slice(3)}:`
+  return e ? (e.char ?? glyph(e)) : ''
 }
 
 export type Piece = string | { id: string; name: string; url: string }
@@ -78,7 +125,7 @@ export function splitEmoji(text: string): Piece[] {
   const out: Piece[] = []
   let last = 0
   for (const m of text.matchAll(TOKEN)) {
-    const own = m[1] !== undefined ? byId.get(m[1]) : byChar.get(plain(m[0]))
+    const own = m[1] !== undefined ? byId.get(m[1]) : (byChar.get(plain(m[0])) ?? byGlyph.get(m[0]))
     if (!own) continue
     if (m.index! > last) out.push(text.slice(last, m.index))
     out.push({ id: own.id, name: own.name, url: urlFor(own.id) })
@@ -89,11 +136,8 @@ export function splitEmoji(text: string): Piece[] {
   return out
 }
 
-/** Text for places that can't show pictures (notifications, page titles):
- *  ":id:" becomes the ordinary emoji, or is left out. */
+/** Text for places that can't show pictures (drop-down lists, tooltips):
+ *  an own emoji becomes the ordinary emoji, or is left out. */
 export function plainText(text: string): string {
-  return text.replace(/:([a-z0-9_]{1,29}):/g, (all, id) => {
-    const e = byId.get(id)
-    return e ? (e.char ?? '') : all
-  })
+  return text.replace(GLYPHS, (g) => byGlyph.get(g)?.char ?? '').trim()
 }

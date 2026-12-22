@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.splitLines
 import io.github.mikamakescode.tudu.reminders.Reminders
+import io.github.mikamakescode.tudu.ui.EmojiOutlinedField
 import io.github.mikamakescode.tudu.ui.Actions
 import io.github.mikamakescode.tudu.ui.EmojiPicker
 import io.github.mikamakescode.tudu.ui.GoalScreen
@@ -378,7 +378,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                                     .background(paper.surface2).clickable { picking = true },
                                 contentAlignment = androidx.compose.ui.Alignment.Center,
                             ) { Text(icon.ifEmpty { "☺" }, fontSize = 26.sp, color = if (icon.isEmpty()) paper.muted else paper.text) }
-                            OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") })
+                            EmojiOutlinedField(name, { name = it }, singleLine = true, label = { Text("Name") })
                         }
                         androidx.compose.foundation.layout.Row(Modifier.padding(top = 16.dp)) {
                             PROJECT_COLORS.forEach { c ->

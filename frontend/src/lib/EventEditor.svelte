@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainText } from './myEmoji'
   import EmojiPicker from './EmojiPicker.svelte'
   import EmojiInsert from './EmojiInsert.svelte'
   import Emoji from './Emoji.svelte'
@@ -743,7 +744,7 @@
             <span class="label">Start from a plan</span>
             <select onchange={(e) => usePlan(e.currentTarget.value)}>
               <option value="">— none —</option>
-              {#each plans.list as p (p.id)}<option value={String(p.id)}>{p.name}{p.items.length > 1 ? ` (${p.items.length} steps)` : ''}</option>{/each}
+              {#each plans.list as p (p.id)}<option value={String(p.id)}>{plainText(p.name)}{p.items.length > 1 ? ` (${p.items.length} steps)` : ''}</option>{/each}
             </select>
           </label>
         {/if}
@@ -1150,7 +1151,7 @@
               <span class="label">Project</span>
               <select bind:value={projectId} disabled={readOnly}>
                 <option value={null}>None</option>
-                {#each store.listProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+                {#each store.listProjects as p (p.id)}<option value={p.id}>{plainText(p.name)}</option>{/each}
               </select>
             </label>
             {#if !allDay}

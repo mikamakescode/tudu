@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainText } from '../lib/myEmoji'
   import { onDestroy, tick, untrack } from 'svelte'
   import { forum } from '../lib/forum.svelte'
   import { chat } from '../lib/chat.svelte'
@@ -390,7 +391,7 @@
                             if (await forum.updateTopic(topic.id, { board_id: to })) go(`/boards/${to}/${topic.id}`)
                           }}
                         >
-                          {#each forum.boards as b (b.id)}<option value={b.id}>{b.name}</option>{/each}
+                          {#each forum.boards as b (b.id)}<option value={b.id}>{plainText(b.name)}</option>{/each}
                         </select>
                       </label>
                     {/if}

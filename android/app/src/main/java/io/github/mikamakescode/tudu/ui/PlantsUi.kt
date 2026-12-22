@@ -408,11 +408,11 @@ fun AddPlantSheet(rooms: List<String>, onDismiss: () -> Unit, onAdded: (Long) ->
                     }
                 }
             }
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
-            OutlinedTextField(species, { species = it }, label = { Text("Species (if you know it)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+            EmojiOutlinedField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 10.dp))
+            EmojiOutlinedField(species, { species = it }, label = { Text("Species (if you know it)") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
             petWarning?.let { PoisonBox(it, Modifier.padding(top = 10.dp), "Not one for a home with a cat.") }
             Row(Modifier.padding(top = 6.dp)) {
-                OutlinedTextField(room, { room = it }, label = { Text("Room") }, singleLine = true, modifier = Modifier.weight(1f))
+                EmojiOutlinedField(room, { room = it }, label = { Text("Room") }, singleLine = true, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
                 OutlinedTextField(pot, { pot = it.filter(Char::isDigit).take(3) }, label = { Text("Pot cm") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.width(100.dp))

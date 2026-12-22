@@ -31,7 +31,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -217,7 +216,7 @@ private fun GatheringCard(g: Gathering, data: Snapshot, onClick: () -> Unit) {
 @Composable
 private fun Field(
     value: String, label: String, modifier: Modifier = Modifier, number: Boolean = false, lines: Int = 1, onChange: (String) -> Unit,
-) = OutlinedTextField(
+) = EmojiOutlinedField(
     value, onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
     keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Decimal) else KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     modifier = modifier.fillMaxWidth(),

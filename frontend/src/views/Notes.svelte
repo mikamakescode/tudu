@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainText } from '../lib/myEmoji'
   import { onMount, tick } from 'svelte'
   import { notes, DAILY_FOLDER, TEMPLATE_FOLDER } from '../lib/notes.svelte'
   import { store } from '../lib/store.svelte'
@@ -832,7 +833,7 @@
   async function removeFolder(path: string) {
     folderMenu = null
     const count = live.filter((n) => n.mine && (n.notebook === path || n.notebook.startsWith(path + '/'))).length
-    if (count && !confirm(`Delete the folder “${path}”? Its ${count} note${count === 1 ? '' : 's'} go to the trash (kept 30 days).`)) return
+    if (count && !confirm(`Delete the folder “${plainText(path)}”? Its ${count} note${count === 1 ? '' : 's'} go to the trash (kept 30 days).`)) return
     await notes.deleteFolder(path)
     if (folder === path || folder.startsWith(path + '/')) folder = ''
     store.say(count ? `Folder deleted. Its notes are in the trash.` : 'Folder deleted')
@@ -1509,7 +1510,7 @@
         <span>Project</span>
         <select bind:value={projectDraft}>
           <option value={0}>No project</option>
-          {#each store.listProjects as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+          {#each store.listProjects as p (p.id)}<option value={p.id}>{plainText(p.name)}</option>{/each}
         </select>
       </label>
       <p class="sub">A note in a project shows on the project’s page, and its “+ task” lines go to that project.</p>
@@ -2083,7 +2084,7 @@
     line-height: 1.5;
   }
   .reading :global(code) {
-    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-family: 'Tudu My Emoji', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     font-size: 0.9em;
     background: var(--surface-2);
     padding: 1px 4px;

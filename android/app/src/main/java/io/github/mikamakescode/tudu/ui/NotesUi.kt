@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -35,7 +34,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -222,7 +220,7 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
             }
         }
         item("search") {
-            OutlinedTextField(
+            EmojiOutlinedField(
                 value = search, onValueChange = { search = it; if (it.isNotEmpty()) pane = "recent" }, singleLine = true,
                 placeholder = { Text("Search notes (#tag, path:folder)", style = Type.body) },
                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
@@ -331,7 +329,7 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
         AlertDialog(
             onDismissRequest = { newFolder = null },
             title = { Text("New folder") },
-            text = { OutlinedTextField(value, { value = it }, singleLine = true, label = { Text("Folder (Home/Garden for one inside another)") }) },
+            text = { EmojiOutlinedField(value, { value = it }, singleLine = true, label = { Text("Folder (Home/Garden for one inside another)") }) },
             confirmButton = {
                 TextButton(enabled = value.trim('/', ' ').isNotEmpty(), onClick = {
                     val path = value.trim('/', ' ')
@@ -377,7 +375,7 @@ private fun QuickSwitcher(onDismiss: () -> Unit, onPick: (String) -> Unit) {
         title = { Text("Jump to a note") },
         text = {
             Column {
-                OutlinedTextField(q, { q = it }, singleLine = true, placeholder = { Text("Type a name…") }, modifier = Modifier.fillMaxWidth().focusRequester(focus))
+                EmojiOutlinedField(q, { q = it }, singleLine = true, placeholder = { Text("Type a name…") }, modifier = Modifier.fillMaxWidth().focusRequester(focus))
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
                     hits.forEach { (n, _) ->
                         Row(Modifier.fillMaxWidth().clickable { onPick(n.uid) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -645,7 +643,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                         contentAlignment = Alignment.Center,
                     ) { NoteMark(note.icon, 26.sp) }
                     Spacer(Modifier.width(8.dp))
-                    if (canEdit) BasicTextField(
+                    if (canEdit) EmojiBasicField(
                         value = title,
                         onValueChange = { title = it; Notes.edit(uid, NoteChange(uid, title = it)) },
                         singleLine = true,
@@ -666,7 +664,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                                 inner()
                             }
                         },
-                    ) else Text(note.title.ifBlank { "Untitled" }, style = Type.heading.copy(fontSize = 26.sp, lineHeight = 30.sp), color = paper.titleInk, modifier = Modifier.weight(1f))
+                    ) else EmojiText(note.title.ifBlank { "Untitled" }, style = Type.heading.copy(fontSize = 26.sp, lineHeight = 30.sp), color = paper.titleInk, modifier = Modifier.weight(1f))
                 }
                 FlowRow(Modifier.padding(top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (!note.mine) MetaChip("Shared by ${note.owner} · ${if (note.can_edit) "you can write" else "read only"}")
@@ -720,7 +718,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                         }
                     }
                     val hl = highlighter(paper)
-                    BasicTextField(
+                    EmojiBasicField(
                         value = field,
                         onValueChange = { setBody(it) },
                         textStyle = Type.body.copy(color = paper.text, fontSize = 17.sp, lineHeight = LINE_H),
@@ -983,7 +981,11 @@ private fun blocks(text: String, withProps: Boolean = true): List<Block> {
 
 private val INLINE = Regex("`([^`\\n]+)`|!?\\[\\[([^\\]\\n]{1,300})\\]\\]|\\*\\*([^*\\n]+)\\*\\*|~~([^~\\n]+)~~|==([^=\\n]+)==|(?<![*\\w])\\*([^*\\n]+)\\*(?!\\w)|\\[([^\\]\\n]+)\\]\\((https?://[^\\s)]+)\\)|(https?://[^\\s)]+[^\\s).,!?;:'\"])|(?<=^|[\\s(])(#[\\p{L}\\p{N}_/-]*\\p{L}[\\p{L}\\p{N}_/-]*)")
 
-private fun inline(text: String, paper: Paper, onWiki: (String) -> Unit): AnnotatedString = buildAnnotatedString {
+@Composable
+private fun inline(text: String, paper: Paper, onWiki: (String) -> Unit): AnnotatedString =
+    paintEmoji(LocalContext.current, inlineStyles(text, paper, onWiki)).text
+
+private fun inlineStyles(text: String, paper: Paper, onWiki: (String) -> Unit): AnnotatedString = buildAnnotatedString {
     val src = text.replace(Regex("%%.*?%%"), "").replace(Regex("\\s\\^[\\w-]+\\s*$"), "")
     var at = 0
     for (m in INLINE.findAll(src)) {
@@ -1345,7 +1347,7 @@ private fun FilingDialog(note: Note, data: Snapshot, onDone: () -> Unit) {
         title = { Text("Where it belongs") },
         text = {
             Column {
-                OutlinedTextField(notebook, { notebook = it }, singleLine = true, label = { Text("Folder") }, placeholder = { Text("None, or type one (Home/Garden)") })
+                EmojiOutlinedField(notebook, { notebook = it }, singleLine = true, label = { Text("Folder") }, placeholder = { Text("None, or type one (Home/Garden)") })
                 if (notebooks.isNotEmpty()) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     notebooks.forEach { nb -> Chip(nb, notebook == nb) { notebook = nb } }
                 }

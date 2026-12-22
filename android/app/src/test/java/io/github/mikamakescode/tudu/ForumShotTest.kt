@@ -1,8 +1,10 @@
 package io.github.mikamakescode.tudu
 
 import android.app.Application
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -89,6 +91,15 @@ class ForumShotTest {
     @Test fun topic() = shoot("topic", 1, 1)
     @Test fun topicDark() = shoot("topic-dark", 1, 1, ThemeMode.Dark)
     @Test fun topicAnalogue() = shoot("topic-analogue", 1, 1, ThemeMode.Analogue)
+
+    /** The reply being written shows the same emoji pictures as the posts. */
+    @Test fun writingAReply() {
+        Forum.requested.value = 1L to 1L
+        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0, chat = 0) } }
+        compose.onNode(hasSetTextAction()).performTextInput("I'll bring the 🎄 and a 🎁 for the :grey_cat: ☕")
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$dir/writing.png")
+    }
 
     @Test fun newsCountsAndClears() {
         assertEquals(1, Forum.news.value.size)

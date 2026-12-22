@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -241,7 +240,7 @@ fun TaskEditor(
                 .padding(bottom = 24.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(
+                EmojiBasicField(
                     value = title,
                     onValueChange = { title = it.replace("\n", " ") },
                     textStyle = Type.heading.copy(color = paper.text),
@@ -344,7 +343,7 @@ fun TaskEditor(
                 }
             }
             Field("Notes") {
-                BasicTextField(
+                EmojiBasicField(
                     value = notes,
                     onValueChange = { notes = it },
                     textStyle = Type.body.copy(color = paper.text),
@@ -370,7 +369,7 @@ fun TaskEditor(
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.padding(horizontal = 15.dp).size(14.dp).clip(CircleShape).background(paper.border))
-                            BasicTextField(
+                            EmojiBasicField(
                                 value = newSub,
                                 onValueChange = {
                                     if (it.endsWith("\n")) {

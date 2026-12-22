@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -301,7 +300,7 @@ fun CanvasBoard(body: String, canEdit: Boolean, owner: Long, onChange: (String) 
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(if (n.type == "group") "Group name" else "Card") },
-            text = { OutlinedTextField(text, { text = it }, minLines = if (n.type == "group") 1 else 4, modifier = Modifier.fillMaxWidth()) },
+            text = { EmojiOutlinedField(text, { text = it }, minLines = if (n.type == "group") 1 else 4, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(onClick = {
                     save(board.copy(nodes = board.nodes.map { if (it.id == n.id) (if (n.type == "group") it.copy(label = text) else it.copy(text = text)) else it }))

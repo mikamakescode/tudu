@@ -17,6 +17,10 @@ other apps, notifications and calendar sync. The few with no ordinary match
 are written `:name:`, for example `:grey_cat:`. Widgets and notifications
 can't show pictures, so they show the ordinary emoji, or leave `:name:` out.
 
+They show as your pictures while you type, too. A text field can only show
+letters, so the pictures are also packed into a font that the text fields use
+(`scripts/my_emoji_font.py` makes it; the script below runs it for you).
+
 They are built into the app, so adding new ones means updating the app.
 
 ## Adding or changing them
@@ -28,7 +32,7 @@ opens a pull request.
 To do it yourself, from the `tudu` folder:
 
 ```sh
-pip install "rembg[cpu]" pillow          # once
+pip install "rembg[cpu]" pillow fonttools # once
 python3 scripts/my_emoji.py ~/Pictures/My_Emojis
 git add -A && git commit -m "Update my emoji" && git push
 ```
@@ -43,6 +47,7 @@ What the script does:
   128×128 WebP (about 8 KB each).
 - Puts them in `frontend/public/my-emoji/` (web) and
   `android/app/src/main/assets/my-emoji/` (Android), with a list of names.
+- Packs all of them into one font for the web and one for Android (about 1.5 MB each).
 - Matches each name to an ordinary emoji (names and shortcodes from
   emojibase-data, in `scripts/emoji-names.json`). If two pictures match the
   same emoji, the first by name wins (`black_cat` before `black_cat2`).

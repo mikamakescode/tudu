@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainText } from './myEmoji'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
   import { calendar, colorOf, dayOf } from './calendar.svelte'
@@ -103,7 +104,7 @@
                   style:--cal={colorOf(e)}
                   class:cancelled={e.status === 'cancelled'}
                   class:tentative={e.status === 'tentative'}
-                  title={e.title}
+                  title={plainText(e.title)}
                   onclick={(ev) => {
                     ev.stopPropagation()
                     calendar.editing = { event: e }

@@ -35,9 +35,9 @@
   --prio-2: #d08a12;
   --prio-3: #c0392b;
   --radius: 6px;
-  --font-head: 'Fraunces Variable', Georgia, serif;
-  --font-hand: 'Caveat', 'Segoe Print', cursive;
-  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-head: 'Tudu My Emoji', 'Fraunces Variable', Georgia, serif;
+  --font-hand: 'Tudu My Emoji', 'Caveat', 'Segoe Print', cursive;
+  --font-body: 'Tudu My Emoji', 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: light;
 }
 
@@ -311,9 +311,9 @@ button.small {
   --prio-2: #a26f1c;
   --prio-3: #9a2e1d;
   --radius: 2px;
-  --font-head: 'IM Fell English', 'Iowan Old Style', Georgia, serif;
-  --font-body: 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
-  --font-hand: 'La Belle Aurore', 'Segoe Script', cursive;
+  --font-head: 'Tudu My Emoji', 'IM Fell English', 'Iowan Old Style', Georgia, serif;
+  --font-body: 'Tudu My Emoji', 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
+  --font-hand: 'Tudu My Emoji', 'La Belle Aurore', 'Segoe Script', cursive;
   --paper-grain: url('./assets/analogue/paper-grain.svg');
   --paper-mottle: url('./assets/analogue/paper-mottle.svg');
   --paper-edges: url('./assets/analogue/paper-edges.svg');

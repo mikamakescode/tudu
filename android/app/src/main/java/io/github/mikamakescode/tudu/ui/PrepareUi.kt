@@ -341,7 +341,7 @@ private fun PrepItemSheet(item: PrepItem, remindDays: Int, onDismiss: () -> Unit
                     PaperButton(text = PrepText.every(m), selected = item.check_months == m, onClick = { onChange(buildJsonObject { put("check_months", m) }, true) })
                 }
             }
-            OutlinedTextField(note, { v -> note = v }, label = { Text("Note") }, placeholder = { Text("Where it's kept, brand…") },
+            EmojiOutlinedField(note, { v -> note = v }, label = { Text("Note") }, placeholder = { Text("Where it's kept, brand…") },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 item.page?.let { p -> Text("Forberedt på kriser, page $p", style = Type.small, color = paper.muted, modifier = Modifier.weight(1f)) } ?: Spacer(Modifier.weight(1f))
@@ -364,17 +364,17 @@ private fun NumbersSheet(d: Prepare, onDismiss: () -> Unit, onSave: (JsonObject)
             Text("Your numbers and plan", style = Type.heading, color = paper.text)
             contacts.forEachIndexed { i, c ->
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(c.name, { v -> contacts[i] = c.copy(name = v) }, label = { Text("Who") }, singleLine = true, modifier = Modifier.weight(1f))
+                    EmojiOutlinedField(c.name, { v -> contacts[i] = c.copy(name = v) }, label = { Text("Who") }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(c.number, { v -> contacts[i] = c.copy(number = v) }, label = { Text("Number") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), modifier = Modifier.weight(1f))
                     Text("×", style = Type.heading, color = paper.muted, modifier = Modifier.clickable { contacts.removeAt(i) }.padding(6.dp))
                 }
             }
             PaperButton(text = "+ Add a number", modifier = Modifier.padding(top = 8.dp), onClick = { contacts.add(PrepContact()) })
-            OutlinedTextField(p4, { p4 = it }, label = { Text("Your P4 channel on FM") }, placeholder = { Text("e.g. P4 København 96.5 MHz") },
+            EmojiOutlinedField(p4, { p4 = it }, label = { Text("Your P4 channel on FM") }, placeholder = { Text("e.g. P4 København 96.5 MHz") },
                 singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
             Text("Find it on kriseinformation.dk before a crisis.", style = Type.small, color = paper.muted)
-            OutlinedTextField(plan, { plan = it }, label = { Text("Your plan") }, placeholder = { Text("Medicine and doses, aids, who helps whom, where you meet…") },
+            EmojiOutlinedField(plan, { plan = it }, label = { Text("Your plan") }, placeholder = { Text("Medicine and doses, aids, who helps whom, where you meet…") },
                 minLines = 4, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
             PaperButton(text = "Save", selected = true, modifier = Modifier.padding(top = 16.dp), onClick = {
                 onSave(buildJsonObject {
@@ -395,7 +395,7 @@ private fun AddOwnSheet(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = paper.surface) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().imePadding()) {
             Text("Add your own", style = Type.heading, color = paper.text)
-            OutlinedTextField(title, { title = it }, label = { Text("What") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            EmojiOutlinedField(title, { title = it }, label = { Text("What") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             PaperButton(text = "Add", selected = true, modifier = Modifier.padding(top = 12.dp), onClick = { if (title.isNotBlank()) onAdd(title.trim()) })
         }
     }

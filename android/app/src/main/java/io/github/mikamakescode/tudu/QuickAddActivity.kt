@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -50,6 +49,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.splitLines
+import io.github.mikamakescode.tudu.ui.EmojiBasicField
 import io.github.mikamakescode.tudu.ui.Actions
 import io.github.mikamakescode.tudu.ui.LocalPaper
 import io.github.mikamakescode.tudu.ui.PaperButton
@@ -150,7 +150,7 @@ fun QuickAddSheet(
                     .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 if (text.isEmpty()) Text("Dentist 14:30 45m", style = Type.body, color = paper.muted)
-                BasicTextField(
+                EmojiBasicField(
                     value = text,
                     onValueChange = { text = it },
                     textStyle = Type.body.copy(color = paper.text),
