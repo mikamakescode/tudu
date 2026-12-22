@@ -24,6 +24,7 @@ from .plant_routes import plants_api
 from .prepare_routes import prepare_api
 from .project_extras import extras_api
 from .routes import api, public
+from .wish_routes import wish_api
 
 
 def create_app(database_url: str | None = None, reminders: bool = True) -> FastAPI:
@@ -58,6 +59,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(plants_api)
     app.include_router(goals_api)
     app.include_router(gather_api)
+    app.include_router(wish_api)
     app.include_router(chat_api)
     app.include_router(forum_api)
     app.include_router(journal_api)

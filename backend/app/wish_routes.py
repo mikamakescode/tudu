@@ -1,0 +1,242 @@
+"""The /api/wishlists endpoints: the Wishes tab.
+
+A person makes a list of wishes and shares its link; whoever has the link can reserve
+a wish without an account (see wish_open.py). Reservations are a secret from the owner
+of the list: nothing here answers with them, or behaves differently because of them.
+Every change answers with the whole list.
+"""
+
+import secrets
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import delete
+from sqlmodel import Session, col, select
+
+from . import shop_page
+from .auth import require_auth
+from .config import settings
+from .db import get_session
+from .models import User, utcnow
+from .wish_models import (
+    PreviewRead,
+    PreviewRequest,
+    Wish,
+    WishCreate,
+    WishList,
+    WishListFields,
+    WishListRead,
+    WishListUpdate,
+    WishRead,
+    WishReservation,
+    WishUpdate,
+)
+
+wish_api = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
+
+
+# ---------- Pictures ----------
+
+def _picture_path(name: str) -> Path:
+    return settings.data_dir / "wish-images" / name
+
+
+def _keep_picture(data: bytes) -> str:
+    name = secrets.token_hex(16)
+    path = _picture_path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return name
+
+
+def drop_pictures(names: list[str]) -> None:
+    for name in names:
+        if name:
+            _picture_path(name).unlink(missing_ok=True)
+
+
+def picture_response(name: str) -> Response:
+    path = _picture_path(name)
+    if not name or not path.exists():
+        raise HTTPException(404, "No such picture")
+    data = path.read_bytes()
+    return Response(
+        data,
+        media_type=shop_page.picture_type(data) or "application/octet-stream",
+        headers={"Cache-Control": "private, max-age=604800", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+# ---------- Reading and saving ----------
+
+def visible(session: Session, list_id: int) -> list[Wish]:
+    """The wishes on a list, most wanted first."""
+    return list(session.exec(
+        select(Wish).where(Wish.list_id == list_id, Wish.removed == False)  # noqa: E712
+        .order_by(col(Wish.favourite).desc(), col(Wish.id))
+    ))
+
+
+def _read(session: Session, w: WishList) -> WishListRead:
+    return WishListRead(**w.model_dump(), wishes=[WishRead(**x.model_dump()) for x in visible(session, w.id)])
+
+
+def _get_list(session: Session, user: User, list_id: int) -> WishList:
+    w = session.get(WishList, list_id)
+    if w is None or w.user_id != user.id:
+        raise HTTPException(404, "Wish list not found")
+    return w
+
+
+def _get_wish(session: Session, user: User, wish_id: int) -> tuple[WishList, Wish]:
+    wish = session.get(Wish, wish_id)
+    if wish is None or wish.user_id != user.id or wish.removed:
+        raise HTTPException(404, "Wish not found")
+    return _get_list(session, user, wish.list_id), wish
+
+
+def _save(session: Session, w: WishList) -> WishListRead:
+    w.updated_at = utcnow()
+    session.add(w)
+    session.commit()
+    session.refresh(w)
+    return _read(session, w)
+
+
+def forget_wishes(session: Session, user_id: int) -> list[str]:
+    """Drop an account's wish lists. Doesn't commit; returns the pictures to drop afterwards."""
+    pictures = [n for n in session.exec(select(Wish.image).where(Wish.user_id == user_id)) if n]
+    lists = select(WishList.id).where(WishList.user_id == user_id)
+    session.exec(delete(WishReservation).where(col(WishReservation.list_id).in_(lists)))
+    session.exec(delete(Wish).where(Wish.user_id == user_id))
+    session.exec(delete(WishList).where(WishList.user_id == user_id))
+    return pictures
+
+
+# ---------- Lists ----------
+
+@wish_api.get("/wishlists", response_model=list[WishListRead])
+def list_wishlists(session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    found = session.exec(select(WishList).where(WishList.user_id == user.id).order_by(col(WishList.id))).all()
+    return [_read(session, w) for w in found]
+
+
+@wish_api.post("/wishlists", response_model=WishListRead, status_code=201)
+def create_wishlist(body: WishListFields, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    return _save(session, WishList(**body.model_dump(), user_id=user.id))
+
+
+@wish_api.get("/wishlists/{list_id}", response_model=WishListRead)
+def get_wishlist(list_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    return _read(session, _get_list(session, user, list_id))
+
+
+@wish_api.patch("/wishlists/{list_id}", response_model=WishListRead)
+def update_wishlist(list_id: int, body: WishListUpdate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    w = _get_list(session, user, list_id)
+    changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "day"}
+    w.sqlmodel_update(changes)
+    return _save(session, w)
+
+
+@wish_api.delete("/wishlists/{list_id}", status_code=204)
+def delete_wishlist(list_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    w = _get_list(session, user, list_id)
+    pictures = list(session.exec(select(Wish.image).where(Wish.list_id == w.id)))
+    session.exec(delete(WishReservation).where(WishReservation.list_id == w.id))
+    session.exec(delete(Wish).where(Wish.list_id == w.id))
+    session.delete(w)
+    session.commit()
+    drop_pictures(pictures)
+    return Response(status_code=204)
+
+
+@wish_api.post("/wishlists/{list_id}/start-over", status_code=204)
+def start_over(list_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Forget every reservation, to use the list again next year. Doesn't say whether there were any."""
+    w = _get_list(session, user, list_id)
+    session.exec(delete(WishReservation).where(WishReservation.list_id == w.id))
+    session.exec(delete(Wish).where(Wish.list_id == w.id, Wish.removed == True))  # noqa: E712
+    session.commit()
+    return Response(status_code=204)
+
+
+# ---------- Wishes ----------
+
+@wish_api.post("/wish-preview", response_model=PreviewRead)
+async def preview_wish(body: PreviewRequest):
+    """Name, price and picture from a shop's page, to fill in a new wish."""
+    try:
+        return await shop_page.preview(body.url)
+    except shop_page.ShopError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+@wish_api.post("/wishlists/{list_id}/wishes", response_model=WishListRead, status_code=201)
+async def add_wish(list_id: int, body: WishCreate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    w = _get_list(session, user, list_id)
+    data = await shop_page.picture(body.image_url) if body.image_url else None
+    wish = Wish(**body.model_dump(exclude={"image_url"}), list_id=w.id, user_id=user.id)
+    if data:
+        wish.image = _keep_picture(data)
+    session.add(wish)
+    return _save(session, w)
+
+
+@wish_api.patch("/wishes/{wish_id}", response_model=WishListRead)
+async def update_wish(wish_id: int, body: WishUpdate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    w, wish = _get_wish(session, user, wish_id)
+    changes = body.model_dump(exclude_unset=True, exclude={"image_url"})
+    wish.sqlmodel_update({k: v for k, v in changes.items() if v is not None or k == "price"})
+    old = ""
+    data = await shop_page.picture(body.image_url) if body.image_url else None
+    if data:
+        old, wish.image = wish.image, _keep_picture(data)
+    session.add(wish)
+    saved = _save(session, w)
+    drop_pictures([old])
+    return saved
+
+
+@wish_api.delete("/wishes/{wish_id}", response_model=WishListRead)
+def delete_wish(wish_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Takes a wish off the list. The answer is the same whether or not someone had reserved it."""
+    w, wish = _get_wish(session, user, wish_id)
+    old, wish.image, wish.removed = wish.image, "", True
+    session.add(wish)
+    if session.exec(select(WishReservation.id).where(WishReservation.wish_id == wish.id)).first() is None:
+        session.delete(wish)
+    saved = _save(session, w)
+    drop_pictures([old])
+    return saved
+
+
+@wish_api.put("/wishes/{wish_id}/picture", response_model=WishListRead)
+async def set_picture(wish_id: int, request: Request, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """The picture itself is the body."""
+    w, wish = _get_wish(session, user, wish_id)
+    data = await request.body()
+    if len(data) > shop_page.MAX_PICTURE:
+        raise HTTPException(413, "The picture is too big (10 MB at most)")
+    if shop_page.picture_type(data) is None:
+        raise HTTPException(415, "Send a JPEG, PNG, WebP or GIF picture")
+    old, wish.image = wish.image, _keep_picture(data)
+    session.add(wish)
+    saved = _save(session, w)
+    drop_pictures([old])
+    return saved
+
+
+@wish_api.delete("/wishes/{wish_id}/picture", response_model=WishListRead)
+def remove_picture(wish_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    w, wish = _get_wish(session, user, wish_id)
+    old, wish.image = wish.image, ""
+    session.add(wish)
+    saved = _save(session, w)
+    drop_pictures([old])
+    return saved
+
+
+@wish_api.get("/wishes/{wish_id}/picture")
+def get_picture(wish_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    return picture_response(_get_wish(session, user, wish_id)[1].image)

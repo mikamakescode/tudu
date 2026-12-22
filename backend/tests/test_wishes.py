@@ -1,0 +1,137 @@
+import asyncio
+
+import httpx
+import pytest
+
+from app import shop_page
+from app.config import settings
+
+from .test_accounts import _login
+
+PNG = b"\x89PNG\r\n\x1a\nnot really a picture"
+
+SHOP = """<html><head><title>Shop</title><meta property="og:title" content="Lamp | Shop">
+<meta property="og:image" content="/lamp.png">
+<script type="application/ld+json">{"@graph": [{"@type": "BreadcrumbList"}, {"@type": "Product",
+"name": "Desk &amp; lamp", "offers": {"@type": "Offer", "price": "1.299,00", "priceCurrency": "DKK"}}]}</script></head></html>"""
+
+
+@pytest.fixture
+def shop(monkeypatch):
+    """A pretend web with one shop, one home router and a redirect between them."""
+    def answer(r: httpx.Request) -> httpx.Response:
+        if r.url.path == "/lamp":
+            return httpx.Response(200, html=SHOP)
+        if r.url.path == "/lamp.png":
+            return httpx.Response(200, content=PNG, headers={"Content-Type": "image/png"})
+        if r.url.path == "/script.png":
+            return httpx.Response(200, content=b"<svg onload='x'/>", headers={"Content-Type": "image/png"})
+        if r.url.path == "/inside":
+            return httpx.Response(302, headers={"Location": "http://router.lan/"})
+        return httpx.Response(404)
+
+    async def addresses(host: str) -> list[str]:
+        return ["192.168.1.1"] if host.endswith(".lan") else ["93.184.216.34"]
+
+    monkeypatch.setattr(shop_page, "transport", httpx.MockTransport(answer))
+    monkeypatch.setattr(shop_page, "_addresses", addresses)
+
+
+def _list(client, title="Birthday", **kw):
+    return client.post("/api/wishlists", json={"title": title, **kw}).json()
+
+
+def _wish(client, list_id, title="Lamp", **kw):
+    r = client.post(f"/api/wishlists/{list_id}/wishes", json={"title": title, **kw})
+    assert r.status_code == 201, r.text
+    return next(w for w in r.json()["wishes"] if w["title"] == title)
+
+
+def _pictures():
+    folder = settings.data_dir / "wish-images"
+    return list(folder.iterdir()) if folder.exists() else []
+
+
+def test_lists_and_wishes(client):
+    w = _list(client, day="2027-02-06", note="Size M")
+    _wish(client, w["id"], "Socks", quantity=3)
+    lamp = _wish(client, w["id"], "Lamp", url="shop.example/lamp", price=199.5, currency="kr", favourite=True)
+    assert lamp["url"] == "https://shop.example/lamp"
+    got = client.get(f"/api/wishlists/{w['id']}").json()
+    assert [x["title"] for x in got["wishes"]] == ["Lamp", "Socks"]  # the most wanted first
+
+    url = f"/api/wishes/{lamp['id']}"
+    got = client.patch(url, json={"price": None, "received": True, "note": "Green"}).json()["wishes"][0]
+    assert got["price"] is None and got["received"] and got["note"] == "Green"
+    assert client.patch(url, json={"url": "javascript:alert(1)"}).status_code == 422
+    assert client.patch(url, json={"quantity": 0}).status_code == 422
+    assert [x["title"] for x in client.delete(url).json()["wishes"]] == ["Socks"]
+    assert client.patch(url, json={"note": "x"}).status_code == 404
+
+    changed = client.patch(f"/api/wishlists/{w['id']}", json={"title": "40!", "day": None}).json()
+    assert (changed["title"], changed["day"], changed["note"]) == ("40!", None, "Size M")
+    assert client.delete(f"/api/wishlists/{w['id']}").status_code == 204
+    assert client.get("/api/wishlists").json() == []
+
+
+def test_details_from_a_shop(client, shop):
+    r = client.post("/api/wish-preview", json={"url": "shop.example/lamp"}).json()
+    assert r == {
+        "url": "https://shop.example/lamp", "title": "Desk & lamp", "price": 1299, "currency": "DKK",
+        "image_url": "https://shop.example/lamp.png",
+    }
+    w = _list(client)
+    lamp = _wish(client, w["id"], image_url=r["image_url"])
+    got = client.get(f"/api/wishes/{lamp['id']}/picture")
+    assert got.content == PNG and got.headers["content-type"] == "image/png"
+    # Something that only claims to be a picture isn't kept, but the wish is.
+    assert _wish(client, w["id"], "Trap", image_url="https://shop.example/script.png")["image"] == ""
+
+
+@pytest.mark.parametrize("url", ["http://router.lan/", "https://shop.example/inside", "https://shop.example/gone", "file:///etc/passwd"])
+def test_no_looking_around_the_home_network(client, shop, url):
+    assert client.post("/api/wish-preview", json={"url": url}).status_code == 422
+
+
+@pytest.mark.parametrize(("text", "price"), [
+    ("1299", 1299), ("1.299,00 kr", 1299), ("1,299.95", 1299.95), ("49,5", 49.5), ("1.299", 1299), (12.5, 12.5), ("free", None), (None, None),
+])
+def test_prices(text, price):
+    assert shop_page._price(text) == price
+
+
+def test_real_addresses_are_checked():
+    with pytest.raises(shop_page.ShopError):
+        asyncio.run(shop_page._check_public("http://127.0.0.1:8636/"))
+
+
+def test_pictures(client):
+    w = _list(client)
+    lamp = _wish(client, w["id"])
+    url = f"/api/wishes/{lamp['id']}/picture"
+    assert client.put(url, content=b"<svg/>").status_code == 415
+    first = client.put(url, content=PNG).json()["wishes"][0]["image"]
+    second = client.put(url, content=PNG).json()["wishes"][0]["image"]
+    assert first and second and first != second and len(_pictures()) == 1
+    assert client.delete(url).json()["wishes"][0]["image"] == ""
+    assert client.get(url).status_code == 404
+    client.put(url, content=PNG)
+    client.delete(f"/api/wishlists/{w['id']}")
+    assert _pictures() == []
+
+
+def test_private_and_gone_with_the_account(client):
+    w = _list(client)
+    lamp = _wish(client, w["id"])
+    bob_id = client.post("/api/users", json={"username": "bob", "password": "bobs-pass"}).json()["id"]
+    bob = _login(client, "bob", "bobs-pass")
+    assert client.get("/api/wishlists", headers=bob).json() == []
+    assert client.get(f"/api/wishlists/{w['id']}", headers=bob).status_code == 404
+    assert client.patch(f"/api/wishes/{lamp['id']}", json={"title": "x"}, headers=bob).status_code == 404
+    assert client.post(f"/api/wishlists/{w['id']}/start-over", headers=bob).status_code == 404
+    his = client.post("/api/wishlists", json={"title": "Bob's"}, headers=bob).json()
+    wish = client.post(f"/api/wishlists/{his['id']}/wishes", json={"title": "Boat"}, headers=bob).json()["wishes"][0]
+    client.put(f"/api/wishes/{wish['id']}/picture", content=PNG, headers=bob)
+    assert client.delete(f"/api/users/{bob_id}").status_code == 204
+    assert _pictures() == []
+    assert len(client.get("/api/wishlists").json()) == 1
