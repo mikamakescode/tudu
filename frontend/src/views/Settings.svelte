@@ -80,7 +80,13 @@
   </div>
   {#if theme.pictures.length}
     <h3>Picture</h3>
-    <p class="sub">Each one has an upright version for phones and a wide one for computers.</p>
+    <p class="sub">
+      {#if theme.pictures.every((p) => p.wide)}
+        Each one has an upright version for phones and a wide one for computers.
+      {:else}
+        Shown on phones. Wide screens have plain paper in the same colours for now.
+      {/if}
+    </p>
     <div class="pictures" role="radiogroup" aria-label="Picture">
       {#each theme.pictures as p (p.id)}
         <button
@@ -93,7 +99,7 @@
         >
           <picture>
             <source media="(max-width: 720px)" srcset={p.url} />
-            <img src={p.wide} alt="" />
+            <img src={p.wide ?? p.url} alt="" />
           </picture>
           <strong>{p.name}</strong>
         </button>
@@ -376,6 +382,8 @@
   .preview.botanical span:last-child { background: url('../assets/botanic/frame-wide.webp') center / cover, #efe2c2; }
   .preview.goose span:first-child { background: #dceaf5; }
   .preview.goose span:last-child { background: url('../assets/pictures/goose/flock-wide.webp') center bottom / cover; }
+  .preview.cat span:first-child { background: #e3dcf6; }
+  .preview.cat span:last-child { background: url('../assets/pictures/cat/party.webp') center bottom / cover; }
   .pictures {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -393,6 +401,7 @@
     aspect-ratio: 1792 / 1024;
     border-radius: 3px;
     object-fit: cover;
+    object-position: bottom;
   }
   @media (max-width: 720px) {
     .look.picture img {

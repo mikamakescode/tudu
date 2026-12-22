@@ -213,6 +213,10 @@ class ScreenshotTest {
     @Test fun todayGooseBows() = picture(Picture.GooseBows)
     @Test fun todayGoosePicnic() = picture(Picture.GoosePicnic)
     @Test fun todayGooseFlock() = picture(Picture.GooseFlock)
+    @Test fun todayCatCupcakes() = picture(Picture.CatCupcakes)
+    @Test fun todayCatGems() = picture(Picture.CatGems)
+    @Test fun todayCatMacarons() = picture(Picture.CatMacarons)
+    @Test fun todayCatParty() = picture(Picture.CatParty)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
         Tudu.prefs.setPicture(Picture.GoosePicnic)

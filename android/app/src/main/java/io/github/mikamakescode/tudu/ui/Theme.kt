@@ -1,5 +1,8 @@
 package io.github.mikamakescode.tudu.ui
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.platform.LocalConfiguration
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -178,6 +181,19 @@ fun goosePaper(hl: Color) = Paper(
     hl = hl, picture = true, titleInk = Color(0xFFA8475C),
 )
 
+/** Pale blue paper with lavender and hummingbird teal (frontend/src/pictures.css). */
+fun catPaper(hl: Color) = Paper(
+    dark = false,
+    bg = Color(0xFFECF6FD), surface = Color(0xFFFAFDFF), surface2 = Color(0xFFE6EEF8),
+    border = Color(0xFFD3DFEE), borderStrong = Color(0xFFAFBFDC), rule = Color(0xFFD6E3F0),
+    dots = Color.Transparent, text = Color(0xFF333C5C), muted = Color(0xFF5B6482),
+    accent = Color(0xFF6250A6), onAccent = Color.White,
+    side = Color(0xFFE3DCF6), sideText = Color(0xFF40356E), sideMuted = Color(0xFF5D5388),
+    pen = Color(0xFFA83A72), danger = Color(0xFFB4352A),
+    prio = listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
+    hl = hl, picture = true, titleInk = Color(0xFF6A3FA0),
+)
+
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }
 
 object Fonts {
@@ -233,7 +249,7 @@ object Type {
 fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.Auto, ThemeMode.Botanical -> isSystemInDarkTheme()
-        ThemeMode.Light, ThemeMode.Analogue, ThemeMode.Goose -> false
+        ThemeMode.Light, ThemeMode.Analogue, ThemeMode.Goose, ThemeMode.Cat -> false
         ThemeMode.Dark, ThemeMode.Black -> true
     }
     val hl = Color(highlighter)
@@ -248,11 +264,12 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             frameImage = ImageBitmap.imageResource(if (dark) R.drawable.botanic_foliage else R.drawable.botanic_frame),
         )
         mode == ThemeMode.Black -> blackPaper()
-        mode == ThemeMode.Goose -> {
+        mode == ThemeMode.Goose || mode == ThemeMode.Cat -> {
             val pictures by Tudu.prefs.pictures.collectAsState()
             val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
             val picture = pictures.getValue(mode)
-            goosePaper(hl).copy(frameImage = ImageBitmap.imageResource(if (upright) picture.image else picture.wide))
+            val image = if (upright) picture.image else picture.wide
+            (if (mode == ThemeMode.Cat) catPaper(hl) else goosePaper(hl)).copy(frameImage = image?.let { ImageBitmap.imageResource(it) })
         }
         dark -> darkPaper(hl).copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> lightPaper(hl)
@@ -354,15 +371,27 @@ private fun cover(img: ImageBitmap, size: Size): Triple<ImageBitmap, IntOffset, 
 
 /**
  * Looks with a picture, such as Goose: it stands on the bottom of the page, under a thin wash of paper so a list that
- * scrolls over it stays easy to read.
+ * scrolls over it stays easy to read. Phones differ a lot in height, so rather than cropping the sides, an upright
+ * picture keeps the width of the screen and is laid down twice: standing on the bottom, and hanging from the top,
+ * fading out halfway. The two meet in its plain middle.
  */
 private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {
-    val picture = paper.frameImage?.let { cover(it, size) }
+    val img = paper.frameImage ?: return@drawWithCache onDrawBehind {}
+    val upright = img.height > img.width
+    val (_, offset, dst) =
+        if (upright) Triple(img, IntOffset.Zero, IntSize(size.width.toInt(), (size.width * img.height / img.width).toInt()))
+        else cover(img, size)
+    val fade = Brush.verticalGradient(0.42f to Color.Black, 0.56f to Color.Transparent, endY = size.height)
+    val layer = Paint()
     onDrawBehind {
-        picture?.let { (img, offset, dst) ->
-            drawImage(img, dstOffset = offset.copy(y = offset.y * 2), dstSize = dst)
-            drawRect(paper.bg, alpha = 0.4f)
+        drawImage(img, dstOffset = offset.copy(y = size.height.toInt() - dst.height), dstSize = dst)
+        if (upright) {
+            drawContext.canvas.saveLayer(Rect(Offset.Zero, size), layer)
+            drawImage(img, dstSize = dst)
+            drawRect(fade, blendMode = BlendMode.DstIn)
+            drawContext.canvas.restore()
         }
+        drawRect(paper.bg, alpha = 0.4f)
     }
 }
 

@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------
  * Looks with a picture behind the page, such as Goose (watercolours of
- * geese, gingham and fruit). Set as data-look on top of data-theme.
+ * geese, gingham and fruit) and Cat. Set as data-look on top of data-theme.
  *
  * To add a look: a block of colours here, its name in MODES in
  * lib/theme.svelte.ts and in index.html, and its pictures in
@@ -25,6 +25,26 @@
   --pen: #a8475c;
   --leaf: #4b6e3d;
   --plum: #a8475c;
+}
+/* Cat: kittens, hummingbirds, gems and cakes on pale blue. */
+:root[data-look='cat'] {
+  --bg: #ecf6fd;
+  --surface: #fafdff;
+  --surface-2: #e6eef8;
+  --border: #d3dfee;
+  --border-strong: #afbfdc;
+  --rule: #d6e3f0;
+  --dots: transparent;
+  --text: #333c5c;
+  --muted: #5b6482;
+  --accent: #6250a6;
+  --accent-strong: #4a3a8a;
+  --side: #e3dcf6;
+  --side-text: #40356e;
+  --side-muted: #5d5388;
+  --pen: #a83a72;
+  --leaf: #1c6b72;
+  --plum: #6a3fa0;
 }
 
 /* ---------- every look with a picture ---------- */
@@ -71,8 +91,24 @@
   margin-bottom: 200px;
 }
 @media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+  /* Phones differ a lot in height, so rather than cropping the sides, the picture keeps the width of
+     the screen and is laid down twice: standing on the bottom, and hanging from the top, fading out
+     halfway. The two meet in its plain middle. */
   :root[style*='--picture'] body::before {
-    background-image: var(--picture);
+    background: var(--picture) center bottom / 100% auto no-repeat;
+  }
+  :root[style*='--picture'] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background: var(--picture) center top / 100% auto no-repeat;
+    -webkit-mask-image: linear-gradient(#000 42%, transparent 56%);
+    mask-image: linear-gradient(#000 42%, transparent 56%);
+  }
+  :root[style*='--picture']:has(.side) body::after {
+    left: 240px;
   }
 }
 @media (min-width: 721px) {
@@ -86,7 +122,8 @@
 }
 @media (max-width: 720px) {
   /* The tab bar covers the bottom of the window; stand the picture on top of it. */
-  :root[style*='--picture']:has(.side) body::before {
+  :root[style*='--picture']:has(.side) body::before,
+  :root[style*='--picture']:has(.side) body::after {
     left: 0;
     bottom: 60px;
   }

@@ -20,16 +20,17 @@ export const MODES = [
   { id: 'analogue', name: 'Analogue', hint: 'An old leather-bound diary' },
   { id: 'botanical', name: 'Botanical', hint: 'Ferns and wildflowers on parchment; dark leaves when your device is dark' },
   { id: 'goose', name: 'Goose', hint: 'Geese, gingham and fruit in watercolour. Always light' },
+  { id: 'cat', name: 'Cat', hint: 'Kittens, hummingbirds, gems and cakes on pale blue. Always light' },
 ] as const
 export type Mode = (typeof MODES)[number]['id']
 
 /**
  * Pictures that can stand behind the page, by look: every assets/pictures/<look>/<name>.webp (upright,
- * for phones) with its <name>-wide.webp (for wide screens).
+ * for phones) with its <name>-wide.webp (for wide screens, which get plain paper without one).
  * To add one, drop the files in; it shows up in Settings under its file name.
  * The colours of each look are in pictures.css.
  */
-export type Picture = { id: string; name: string; url: string; wide: string }
+export type Picture = { id: string; name: string; url: string; wide?: string }
 const PICTURES: Partial<Record<Mode, Picture[]>> = {}
 const files = import.meta.glob<string>('../assets/pictures/*/*.webp', { eager: true, query: '?url', import: 'default' })
 for (const [path, url] of Object.entries(files)) {
@@ -77,11 +78,11 @@ class Theme {
   mode = $state<Mode>(loadMode())
   private chosen = $state(loadPictures())
 
-  /** The look in use right now: light, dark or analogue. Botanical is light or dark underneath, like the device; Black is dark underneath, Goose light. */
+  /** The look in use right now: light, dark or analogue. Botanical is light or dark underneath, like the device; Black is dark underneath, Goose and Cat light. */
   get resolved(): 'light' | 'dark' | 'analogue' {
     if (this.mode === 'auto' || this.mode === 'botanical') return darkQuery?.matches ? 'dark' : 'light'
     if (this.mode === 'black') return 'dark'
-    if (this.mode === 'goose') return 'light'
+    if (this.mode === 'goose' || this.mode === 'cat') return 'light'
     return this.mode
   }
 
@@ -119,7 +120,7 @@ class Theme {
     else delete root.dataset.look
     if (this.picture) {
       root.style.setProperty('--picture', `url("${this.picture.url}")`)
-      root.style.setProperty('--picture-wide', `url("${this.picture.wide}")`)
+      root.style.setProperty('--picture-wide', this.picture.wide ? `url("${this.picture.wide}")` : 'none')
     } else {
       root.style.removeProperty('--picture')
       root.style.removeProperty('--picture-wide')
