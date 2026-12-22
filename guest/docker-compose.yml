@@ -1,0 +1,31 @@
+# TUDU's guest site, for a server that the internet can reach. See docs/guest-site.md.
+services:
+  guests:
+    build:
+      context: ..
+      dockerfile: guest/Dockerfile
+    container_name: tudu-guests
+    restart: unless-stopped
+    environment:
+      # The same long secret as TUDU_GUEST_KEY in TUDU's own .env.
+      TUDU_GUEST_KEY: ${TUDU_GUEST_KEY:?Set TUDU_GUEST_KEY in .env}
+    ports:
+      # Only this server itself can reach the port; the web server in front (Caddy below, or
+      # your own Traefik or nginx) adds https.
+      - "127.0.0.1:${TUDU_GUEST_PORT:-8640}:8000"
+    volumes:
+      - ./data:/data
+
+  # Takes care of https by itself. Leave it out if ports 80 and 443 are already in use:
+  # it only starts with "docker compose --profile caddy up -d".
+  caddy:
+    image: docker.io/library/caddy:2
+    container_name: tudu-guests-caddy
+    profiles: [caddy]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${TUDU_GUEST_DOMAIN:-localhost} --to guests:8000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy:/data
