@@ -2,9 +2,10 @@
 
 from fastapi import FastAPI
 
+from .invitations import invitation_api
 from .public_links import open_api
 
-OPEN_ROUTERS = [open_api]
+OPEN_ROUTERS = [open_api, invitation_api]
 
 
 def open_app() -> FastAPI:
