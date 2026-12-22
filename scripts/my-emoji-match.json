@@ -38,7 +38,7 @@
   "herbs": "🌿",
   "oak_tree": "🌳",
   "lotus_flower": "🪷",
-  "milly_way": "🌌",
+  "milky_way": "🌌",
   "green_olive": "🫒",
   "black_olive": "",
   "green_bell_pepper": "🫑",
@@ -48,5 +48,10 @@
   "salt_pepper": "🧂",
   "bowl_of_food_mapo_tofu": "🍲",
   "pan_of_food_shakshuka": "🥘",
-  "wilted_rose": "🥀"
+  "wilted_rose": "🥀",
+  "boxing": "🥊",
+  "frisbee": "🥏",
+  "rugby": "🏉",
+  "star_medal": "🎖️",
+  "silver_star_medal": "🏅"
 }
