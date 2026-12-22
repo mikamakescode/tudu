@@ -1,0 +1,311 @@
+<script lang="ts">
+  import EmojiText from '../lib/EmojiText.svelte'
+  import Emoji from '../lib/Emoji.svelte'
+  import EmojiPicker from '../lib/EmojiPicker.svelte'
+  import { countdown, gather, GATHER, guestLine, iconOf, isPast, KINDS, tasksOf, whenText } from '../lib/gather.svelte'
+  import { go } from '../lib/router.svelte'
+  import { parse } from '../lib/dates'
+  import type { Gathering, GatheringKind } from '../lib/types'
+
+  let adding = $state(false)
+  let picking = $state(false)
+  let saving = $state(false)
+  let showPast = $state(false)
+  let title = $state('')
+  let icon = $state('')
+  let kind = $state<GatheringKind>('party')
+  let start = $state('')
+  let end = $state('')
+  let time = $state('')
+  let place = $state('')
+  let tasks = $state(KINDS[0].tasks.join('\n'))
+
+  gather.refresh()
+
+  const past = $derived(
+    gather.list.filter((g) => g.status === 'cancelled' || isPast(g)).sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? '')),
+  )
+  const kindIcon = $derived(KINDS.find((k) => k.key === kind)!.icon)
+
+  /** Another kind brings its own list to start from, unless the list has been changed by hand. */
+  function choose(k: GatheringKind) {
+    const untouched = tasks === KINDS.find((x) => x.key === kind)!.tasks.join('\n')
+    kind = k
+    if (untouched) tasks = KINDS.find((x) => x.key === k)!.tasks.join('\n')
+  }
+
+  function reset() {
+    adding = false
+    title = icon = start = end = time = place = ''
+    kind = 'party'
+    tasks = KINDS[0].tasks.join('\n')
+  }
+
+  async function create(e: SubmitEvent) {
+    e.preventDefault()
+    if (!title.trim() || saving) return
+    saving = true
+    const g = await gather.add({
+      title: title.trim(),
+      icon,
+      kind,
+      start_date: start || null,
+      end_date: start && end && end !== start ? end : null,
+      start_time: time || null,
+      place: place.trim(),
+      currency: gather.list.filter((x) => x.currency).at(-1)?.currency ?? '',
+      tasks: tasks.split('\n').filter((t) => t.trim()),
+    })
+    saving = false
+    if (g) {
+      reset()
+      go(`/gather/${g.id}`)
+    }
+  }
+</script>
+
+<header class="view-head">
+  <h1>{GATHER}</h1>
+  <p class="sub">Parties, dinners and trips: who's coming, what to get, and how the day goes.</p>
+</header>
+
+{#if !adding}
+  <button class="primary" onclick={() => (adding = true)}>+ Plan something</button>
+{:else}
+  <form class="new card" onsubmit={create}>
+    <div class="title-row">
+      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon" title="Choose an icon"><Emoji icon={icon || kindIcon} /></button>
+      <!-- svelte-ignore a11y_autofocus -->
+      <input bind:value={title} placeholder="What are you planning?" aria-label="What are you planning?" maxlength="200" required autofocus />
+    </div>
+    <div class="kinds" role="group" aria-label="Kind">
+      {#each KINDS as k (k.key)}
+        <button type="button" aria-pressed={kind === k.key} onclick={() => choose(k.key)}><Emoji icon={k.icon} /> {k.label}</button>
+      {/each}
+    </div>
+    <div class="row">
+      <label class="field"><span class="label">Day</span><input type="date" bind:value={start} /></label>
+      <label class="field"><span class="label">Last day, if more than one</span><input type="date" bind:value={end} min={start} disabled={!start} /></label>
+      <label class="field"><span class="label">Starts at</span><input type="time" bind:value={time} /></label>
+      <label class="field grow"><span class="label">Where</span><input bind:value={place} maxlength="300" placeholder="At home, a restaurant…" /></label>
+    </div>
+    <label class="field">
+      <span class="label">Things to do, one per line. Change them as you like; they become tasks.</span>
+      <textarea bind:value={tasks} rows={Math.max(3, tasks.split('\n').length)}></textarea>
+    </label>
+    <div class="row end">
+      <button type="button" class="ghost" onclick={reset}>Cancel</button>
+      <button class="primary" disabled={saving || !title.trim()}>{saving ? 'Saving…' : 'Start planning'}</button>
+    </div>
+  </form>
+  <EmojiPicker bind:open={picking} value={icon} title="Icon" onpick={(e) => (icon = e)} />
+{/if}
+
+{#snippet card(g: Gathering)}
+  {@const todo = tasksOf(g)}
+  {@const guests = guestLine(g)}
+  <li>
+    <a class="gathering card" class:off={g.status === 'cancelled' || isPast(g)} href="#/gather/{g.id}">
+      <span class="leaf" class:blank={!g.start_date} aria-hidden="true">
+        {#if g.start_date}
+          <span class="month">{parse(g.start_date).toLocaleDateString(undefined, { month: 'short' })}</span>
+          <span class="day">{parse(g.start_date).getDate()}</span>
+        {:else}
+          <span class="month">&nbsp;</span>
+          <span class="day">?</span>
+        {/if}
+      </span>
+      <span class="body">
+        <span class="name"><Emoji icon={iconOf(g)} /> <EmojiText text={g.title} /></span>
+        <span class="count">{countdown(g)}</span>
+        <span class="stats">{g.start_date ? whenText(g) : ''}{g.start_date && g.place ? ' · ' : ''}{g.place}</span>
+        {#if guests}<span class="stats">{guests}</span>{/if}
+        {#if todo.length}<span class="stats">{todo.filter((t) => t.done).length} of {todo.length} things done</span>{/if}
+      </span>
+    </a>
+  </li>
+{/snippet}
+
+{#if !gather.loaded}
+  <p class="sub">Loading…</p>
+{:else}
+  {#if gather.upcoming.length}
+    <ul class="list">
+      {#each gather.upcoming as g (g.id)}{@render card(g)}{/each}
+    </ul>
+  {:else if !adding}
+    <p class="empty">Nothing planned yet. Start with a birthday, a dinner with friends or a weekend away. The things to do show up in Today and Week once they have a day.</p>
+  {/if}
+  {#if past.length}
+    <button class="ghost small toggle" onclick={() => (showPast = !showPast)}>{showPast ? 'Hide' : 'Show'} {past.length} past or cancelled</button>
+    {#if showPast}
+      <ul class="list">
+        {#each past as g (g.id)}{@render card(g)}{/each}
+      </ul>
+    {/if}
+  {/if}
+{/if}
+
+<style>
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .new {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    margin-bottom: 20px;
+    max-width: 860px;
+  }
+  .title-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .title-row input {
+    flex: 1;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .icon-btn {
+    font-size: 26px;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-radius: 12px;
+    border: 1px dashed var(--border-strong);
+    background: var(--surface-2);
+    flex: none;
+  }
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .kinds button {
+    padding: 6px 12px;
+    font-size: 14px;
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+  }
+  .kinds button[aria-pressed='true'] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  .row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .row.end {
+    justify-content: flex-end;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .grow {
+    flex: 1 1 200px;
+  }
+  .label {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .list {
+    list-style: none;
+    margin: 18px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    gap: 14px;
+  }
+  .gathering {
+    display: flex;
+    gap: 16px;
+    padding: 14px;
+    height: 100%;
+    color: inherit;
+    text-decoration: none;
+    transition:
+      transform 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .gathering:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+  }
+  .off {
+    opacity: 0.7;
+  }
+  /* A leaf from a tear-off calendar. */
+  .leaf {
+    flex: none;
+    align-self: flex-start;
+    width: 62px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    overflow: hidden;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  .month {
+    background: var(--pen);
+    color: var(--on-pen);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 0;
+  }
+  .day {
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 44px;
+  }
+  .blank .month {
+    background: var(--border-strong);
+  }
+  .blank .day {
+    color: var(--muted);
+  }
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+  }
+  .name {
+    font-weight: 600;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+  }
+  .count {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 21px;
+    line-height: 1.1;
+    color: var(--pen);
+  }
+  .stats {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .toggle {
+    margin-top: 20px;
+  }
+  .empty {
+    color: var(--muted);
+    margin-top: 16px;
+    max-width: 56ch;
+  }
+</style>

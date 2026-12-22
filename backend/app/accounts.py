@@ -25,6 +25,10 @@ from .models import (
     AuthToken,
     CalendarFeed,
     CalendarShare,
+    Gathering,
+    GatheringGuest,
+    GatheringMoment,
+    GatheringSupply,
     Goal,
     GoalEntry,
     JournalEntry,
@@ -37,6 +41,7 @@ from .models import (
     PrepItem,
     Project,
     PushSubscription,
+    TabSettings,
     Task,
     TaskLabel,
     User,
@@ -72,6 +77,21 @@ def change_password(
     )
     session.commit()
     return Response(status_code=204)
+
+
+@accounts.get("/me/tabs", response_model=TabSettings)
+def get_tabs(user: User = Depends(require_auth)):
+    return TabSettings(hidden=[t for t in user.hidden_tabs.split(",") if t])
+
+
+@accounts.put("/me/tabs", response_model=TabSettings)
+def put_tabs(body: TabSettings, user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    """Which tabs are switched off, on all of this person's devices. Today always stays."""
+    hidden = [t for t in dict.fromkeys(body.hidden) if t != "today"]
+    user.hidden_tabs = ",".join(hidden)
+    session.add(user)
+    session.commit()
+    return TabSettings(hidden=hidden)
 
 
 # ---------- Your API keys (for scripts and AI assistants) ----------
@@ -189,7 +209,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     # Subtasks first, as they point at their parent.
     session.exec(delete(Task).where(Task.user_id == user.id, Task.parent_id != None))  # noqa: E711
     session.exec(delete(Task).where(Task.user_id == user.id))
-    for model in (JournalEntry, GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
+    for model in (JournalEntry, GatheringGuest, GatheringSupply, GatheringMoment, Gathering, GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
         session.exec(delete(model).where(model.user_id == user.id))
     session.exec(delete(CalendarShare).where(
         (CalendarShare.owner_id == user.id) | (CalendarShare.with_user_id == user.id)

@@ -36,6 +36,9 @@ import type {
   Goal,
   GoalEntry,
   GoalInput,
+  Gathering,
+  GatheringInput,
+  GatheringParts,
   JournalPage,
   Note,
   NoteFile,
@@ -272,6 +275,16 @@ export const api = {
   goalEntries: (id: number) => request<GoalEntry[]>('GET', `/goals/${id}/entries`),
   addGoalEntry: (id: number, e: { amount: number; day?: string; note?: string }) => request<Goal>('POST', `/goals/${id}/entries`, e),
   deleteGoalEntry: (id: number, entryId: number) => request<Goal>('DELETE', `/goals/${id}/entries/${entryId}`),
+  gatherings: () => request<Gathering[]>('GET', '/gatherings'),
+  createGathering: (g: GatheringInput & { title: string }) => request<Gathering>('POST', '/gatherings', g),
+  updateGathering: (id: number, g: GatheringInput) => request<Gathering>('PATCH', `/gatherings/${id}`, g),
+  deleteGathering: (id: number, keepTasks = false) => request<void>('DELETE', `/gatherings/${id}${keepTasks ? '?keep_tasks=true' : ''}`),
+  addGatheringPart: <K extends keyof GatheringParts>(id: number, part: K, v: Partial<GatheringParts[K]>) =>
+    request<Gathering>('POST', `/gatherings/${id}/${part}`, v),
+  updateGatheringPart: <K extends keyof GatheringParts>(id: number, part: K, partId: number, v: Partial<GatheringParts[K]>) =>
+    request<Gathering>('PATCH', `/gatherings/${id}/${part}/${partId}`, v),
+  deleteGatheringPart: (id: number, part: keyof GatheringParts, partId: number) =>
+    request<Gathering>('DELETE', `/gatherings/${id}/${part}/${partId}`),
   journal: () => request<JournalPage[]>('GET', '/journal'),
   notes: (trash = false) => request<Note[]>('GET', `/notes${trash ? '?trash=true' : ''}`),
   note: (id: number) => request<Note>('GET', `/notes/${id}`),
@@ -303,6 +316,9 @@ export const api = {
   pushUnsubscribe: (endpoint: string) => request<void>('POST', '/push/unsubscribe', { endpoint }),
   pushTest: (endpoint: string) => request<void>('POST', '/push/test', { endpoint }),
   me: () => request<Account>('GET', '/me'),
+  /** The tabs this person switched off. */
+  tabs: () => request<{ hidden: string[] }>('GET', '/me/tabs'),
+  saveTabs: (hidden: string[]) => request<{ hidden: string[] }>('PUT', '/me/tabs', { hidden }),
   changePassword: (current_password: string, new_password: string) =>
     request<void>('POST', '/me/password', { current_password, new_password }),
   apiKeys: () => request<ApiKey[]>('GET', '/me/api-keys'),

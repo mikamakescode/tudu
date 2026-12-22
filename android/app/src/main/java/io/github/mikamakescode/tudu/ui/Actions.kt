@@ -28,7 +28,7 @@ class Actions(private val context: Context) {
     private val store get() = Tudu.store
 
     /** Add from the quick-add line, understanding "Dentist 14:30 45m #health". */
-    fun quickAdd(text: String, date: LocalDate? = null, projectId: Long? = null, parentId: Long? = null, goalId: Long? = null) {
+    fun quickAdd(text: String, date: LocalDate? = null, projectId: Long? = null, parentId: Long? = null, goalId: Long? = null, gatheringId: Long? = null) {
         val p = parseQuick(text)
         val labels = store.data.value.labels
         val labelIds = p.labels.mapNotNull { name -> labels.find { it.name.equals(name, true) }?.id }
@@ -41,6 +41,7 @@ class Actions(private val context: Context) {
             projectId?.let { put("project_id", jsonOf(it)) }
             parentId?.let { put("parent_id", jsonOf(it)) }
             goalId?.let { put("goal_id", jsonOf(it)) }
+            gatheringId?.let { put("gathering_id", jsonOf(it)) }
             p.dueTime?.let { put("due_time", jsonOf(it)) }
             p.durationMin?.let { put("duration_min", jsonOf(it)) }
             if (labelIds.isNotEmpty()) put("label_ids", jsonOf(labelIds))

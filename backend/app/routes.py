@@ -82,13 +82,14 @@ def outside_project(user_id: int):
 
 
 def in_inbox(user_id: int):
-    """Where clause for the Inbox: top-level tasks with no date and no goal, and no
+    """Where clause for the Inbox: top-level tasks with no date, goal or gathering, and no
     project unless that project asks for its undated tasks to show in the Inbox."""
     everywhere = select(Project.id).where(Project.user_id == user_id, Project.show_tasks == "everywhere")
     return (
         (Task.due_date == None)  # noqa: E711
         & (Task.parent_id == None)  # noqa: E711
         & (Task.goal_id == None)  # noqa: E711
+        & (Task.gathering_id == None)  # noqa: E711
         & ((Task.project_id == None) | col(Task.project_id).in_(everywhere))  # noqa: E711
     )
 
@@ -290,6 +291,16 @@ def _check_goal(session: Session, user: User, goal_id: int | None) -> None:
         raise HTTPException(404, "Goal not found")
 
 
+def _check_gathering(session: Session, user: User, gathering_id: int | None) -> None:
+    if gathering_id is None:
+        return
+    from .models import Gathering
+
+    gathering = session.get(Gathering, gathering_id)
+    if gathering is None or gathering.user_id != user.id:
+        raise HTTPException(404, "Gathering not found")
+
+
 def _check_parent(session: Session, user: User, parent_id: int | None, task_id: int | None = None) -> None:
     if parent_id is None:
         return
@@ -306,6 +317,7 @@ def create_task(body: TaskCreate, session: Session = Depends(get_session), user:
         _get_project(session, user, body.project_id)
     _check_parent(session, user, body.parent_id)
     _check_goal(session, user, body.goal_id)
+    _check_gathering(session, user, body.gathering_id)
     data = body.model_dump(exclude={"label_ids"})
     data["user_id"] = user.id
     data["remind_at"] = as_utc(data.get("remind_at"))
@@ -383,7 +395,7 @@ def _repeat(session: Session, user: User, task: Task, today: date) -> Task:
             include={
                 "title", "notes", "due_time", "duration_min", "priority", "project_id",
                 "sort_order", "recurrence", "recur_every", "user_id", "plant_id", "plant_care", "prep_item_id",
-                "goal_id",
+                "goal_id", "gathering_id",
             }
         )
     )
@@ -417,6 +429,7 @@ def update_task(
     if changes.get("project_id") is not None:
         _get_project(session, user, changes["project_id"])
     _check_goal(session, user, changes.get("goal_id"))
+    _check_gathering(session, user, changes.get("gathering_id"))
     if "remind_at" in changes:
         changes["remind_at"] = as_utc(changes["remind_at"])
         if changes["remind_at"] != as_utc(task.remind_at):

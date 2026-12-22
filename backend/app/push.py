@@ -18,7 +18,7 @@ from sqlmodel import Session, select
 
 from . import db
 from .config import settings
-from .models import PushSubscription, Task, as_utc, utcnow
+from .models import PushSubscription, Task, User, as_utc, utcnow
 
 log = logging.getLogger("tudu")
 
@@ -85,6 +85,10 @@ def plain(text: str) -> str:
 
 def send_to(session: Session, user_id: int | None, payload: dict) -> None:
     """Send to every device of one person."""
+    if str(payload.get("url", "")).startswith(("#/chat", "#/boards")):
+        user = session.get(User, user_id)
+        if user is not None and user.hides("chat"):  # they switched the Forum tab off
+            return
     payload = {k: plain(v) if k in ("title", "body") else v for k, v in payload.items()}
     subs = session.exec(select(PushSubscription).where(PushSubscription.user_id == user_id))
     for sub in list(subs):

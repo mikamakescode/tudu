@@ -17,6 +17,7 @@
   } from '../lib/dates'
   import { go } from '../lib/router.svelte'
   import { store } from '../lib/store.svelte'
+  import { gather } from '../lib/gather.svelte'
   import TaskList from '../lib/TaskList.svelte'
   import { dayOf } from '../lib/calendar.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
@@ -355,7 +356,7 @@
       <TaskList tasks={store.planned.filter((x) => x.due_date === anchor && !x.due_time)} showDate={false} empty="" />
     </section>
   {:else if view === 'agenda'}
-    {@const busy = period.days.filter((d) => calendar.eventsOn(d).length || store.planned.some((x) => x.due_date === d) || store.deadlinesOn(d).length)}
+    {@const busy = period.days.filter((d) => calendar.eventsOn(d).length || store.planned.some((x) => x.due_date === d) || store.deadlinesOn(d).length || gather.on(d).length)}
     <TimeStats days={period.days} />
     <div class="agenda">
       {#each busy as d (d)}

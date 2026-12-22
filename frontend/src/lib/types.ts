@@ -11,7 +11,7 @@ export interface Project {
   deadline_time?: string | null
   /** An emoji shown instead of the coloured dot, or "". */
   icon?: string
-  /** Where its tasks show besides the project: dated ones in Today/Week/Calendar ("dated"), also undated ones in the Inbox ("everywhere"), or only in the project ("project"). */
+  /** Where its tasks show besides the project: dated ones in Today/Week/Calendar ("dated"), also undated ones under Someday ("everywhere"), or only in the project ("project"). */
   show_tasks?: 'dated' | 'everywhere' | 'project'
   created_at: string
   updated_at: string
@@ -86,6 +86,8 @@ export interface Task {
   milestone?: boolean
   /** A step towards this goal. */
   goal_id?: number | null
+  /** Something to do for this gathering (see Gather). */
+  gathering_id?: number | null
 }
 
 export type TaskInput = Partial<
@@ -109,6 +111,7 @@ export type TaskInput = Partial<
     | 'event_uid'
     | 'milestone'
     | 'goal_id'
+    | 'gathering_id'
   >
 >
 
@@ -577,6 +580,73 @@ export interface GoalEntry {
   day: string
   amount: number
   note: string
+}
+
+// ---------- Gather (event planning) ----------
+
+export type GatheringKind = 'party' | 'dinner' | 'trip' | 'celebration' | 'meetup' | 'other'
+/** '' = not invited yet */
+export type GuestReply = '' | 'invited' | 'yes' | 'maybe' | 'no'
+
+export interface GatheringGuest {
+  id: number
+  name: string
+  /** How many people this is: more than 1 for a couple or a family. */
+  people: number
+  reply: GuestReply
+  note: string
+}
+
+/** Something to buy or bring. */
+export interface GatheringSupply {
+  id: number
+  title: string
+  /** Who brings it; empty = you. */
+  who: string
+  cost: number | null
+  done: boolean
+}
+
+/** A line in the programme. */
+export interface GatheringMoment {
+  id: number
+  title: string
+  /** Empty = the first day. */
+  day: string | null
+  time: string | null
+  note: string
+}
+
+export interface Gathering {
+  id: number
+  title: string
+  icon: string
+  kind: GatheringKind
+  start_date: string | null
+  end_date: string | null
+  start_time: string | null
+  end_time: string | null
+  place: string
+  notes: string
+  budget: number | null
+  currency: string
+  status: 'planning' | 'cancelled'
+  created_at: string
+  updated_at: string
+  guests: GatheringGuest[]
+  supplies: GatheringSupply[]
+  moments: GatheringMoment[]
+}
+
+export type GatheringInput = Partial<
+  Pick<Gathering, 'title' | 'icon' | 'kind' | 'start_date' | 'end_date' | 'start_time' | 'end_time' | 'place' | 'notes' | 'budget' | 'currency' | 'status'>
+> & { tasks?: string[] }
+
+/** The lists inside a gathering, by their name in the API. */
+export interface GatheringParts {
+  guests: GatheringGuest
+  supplies: GatheringSupply
+  moments: GatheringMoment
 }
 
 // ---------- Chat ----------

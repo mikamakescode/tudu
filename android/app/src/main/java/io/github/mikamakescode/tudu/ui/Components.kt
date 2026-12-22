@@ -190,6 +190,16 @@ fun TaskRow(
                         EmojiText(project.name, style = Type.small, color = paper.muted)
                     }
                 }
+                if (showProject && task.gathering_id != null) {
+                    io.github.mikamakescode.tudu.data.Gather.list.value.find { it.id == task.gathering_id }?.let { g ->
+                        add {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                EmojiIcon(g.iconOrKind, Type.small.fontSize, style = Type.small)
+                                EmojiText(" ${g.title}", style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
                 if (showProject && task.goal_id != null) {
                     io.github.mikamakescode.tudu.data.Goals.list.value.find { it.id == task.goal_id }?.let { g ->
                         add {

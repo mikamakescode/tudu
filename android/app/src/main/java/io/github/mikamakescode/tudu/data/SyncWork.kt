@@ -20,10 +20,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (!Tudu.loggedIn) return Result.success()
         // New appointments made elsewhere get their reminders set too.
         Tudu.calendar.refresh()
+        runCatching { Tudu.prefs.syncTabs(Tudu.api) }
+        // With the Forum tab switched off, nothing about it either.
+        val forum = Tudu.prefs.showsTab("chat")
         // New chat messages: a note for each room someone wrote in.
-        if (Chat.refresh(Tudu.api) == null) io.github.mikamakescode.tudu.reminders.ChatNotice.show(applicationContext, Chat.rooms.value)
+        if (forum && Chat.refresh(Tudu.api) == null) io.github.mikamakescode.tudu.reminders.ChatNotice.show(applicationContext, Chat.rooms.value)
         // New replies in board topics you started or wrote in.
-        if (Forum.refresh(Tudu.api) == null) io.github.mikamakescode.tudu.reminders.ChatNotice.showTopics(applicationContext, Forum.news.value)
+        if (forum && Forum.refresh(Tudu.api) == null) io.github.mikamakescode.tudu.reminders.ChatNotice.showTopics(applicationContext, Forum.news.value)
         return when (val r = Tudu.store.sync()) {
             Store.Result.Done -> {
                 runCatching { Journal.flush(Tudu.api) }

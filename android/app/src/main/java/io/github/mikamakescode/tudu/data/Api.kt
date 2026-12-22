@@ -27,6 +27,9 @@ val json = Json {
     encodeDefaults = true
 }
 
+@kotlinx.serialization.Serializable
+data class HiddenTabs(val hidden: List<String> = emptyList())
+
 /** Talks to the TUDU server's JSON API, the same one the web app uses. */
 class Api(private val server: () -> String, private val token: () -> String) {
 
@@ -99,6 +102,12 @@ class Api(private val server: () -> String, private val token: () -> String) {
 
     suspend fun logout() {
         call("POST", "/logout")
+    }
+
+    /** The tabs this person switched off, by key. */
+    suspend fun tabs(): Set<String> = json.decodeFromString<HiddenTabs>(call("GET", "/me/tabs")).hidden.toSet()
+    suspend fun saveTabs(hidden: Set<String>) {
+        call("PUT", "/me/tabs", json.encodeToJsonElement(HiddenTabs.serializer(), HiddenTabs(hidden.toList())) as JsonObject)
     }
 
     suspend fun tasks(): List<Task> = json.decodeFromString(call("GET", "/tasks"))
@@ -226,6 +235,22 @@ class Api(private val server: () -> String, private val token: () -> String) {
         json.decodeFromString(call("PATCH", "/forum/topics/$id/posts/$pid", buildJsonObject { put("body", body) }))
     suspend fun deletePost(id: Long, pid: Long): ForumPost =
         json.decodeFromString(call("DELETE", "/forum/topics/$id/posts/$pid"))
+
+    // ---------- Gather ----------
+
+    suspend fun gatherings(): List<Gathering> = json.decodeFromString(call("GET", "/gatherings"))
+    suspend fun createGathering(fields: JsonObject): Gathering = json.decodeFromString(call("POST", "/gatherings", fields))
+    suspend fun updateGathering(id: Long, fields: JsonObject): Gathering = json.decodeFromString(call("PATCH", "/gatherings/$id", fields))
+    suspend fun deleteGathering(id: Long, keepTasks: Boolean) {
+        call("DELETE", "/gatherings/$id" + if (keepTasks) "?keep_tasks=true" else "")
+    }
+    /** [part] is "guests", "supplies" or "moments"; every answer is the whole gathering. */
+    suspend fun addGatheringPart(id: Long, part: String, fields: JsonObject): Gathering =
+        json.decodeFromString(call("POST", "/gatherings/$id/$part", fields))
+    suspend fun updateGatheringPart(id: Long, part: String, partId: Long, fields: JsonObject): Gathering =
+        json.decodeFromString(call("PATCH", "/gatherings/$id/$part/$partId", fields))
+    suspend fun deleteGatheringPart(id: Long, part: String, partId: Long): Gathering =
+        json.decodeFromString(call("DELETE", "/gatherings/$id/$part/$partId"))
 
     // ---------- A project's ideas, materials and pictures ----------
 

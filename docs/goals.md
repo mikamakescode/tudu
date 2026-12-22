@@ -4,7 +4,7 @@ The **Goals** tab (web and Android, the trophy) holds the bigger things you're w
 
 - **Steps to tick off**: a goal's steps are ordinary tasks. Give a step a day and it shows up in
   Today, Week and the Calendar like any task; tick it there and the goal moves on. Any task can
-  become a step from the task editor ("A step towards"). Steps stay out of the Inbox.
+  become a step from the task editor ("A step towards"). Steps stay out of Someday.
 - **Count a project's tasks**: link a project and its tasks count as steps too.
 - **A number to reach**: for goals such as "Read 24 books" or "Save 10 000 kr". Add amounts as
   you go (on the day they happened); the list keeps what was added and when.

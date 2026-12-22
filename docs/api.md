@@ -63,7 +63,7 @@ claude mcp add --transport http tudu https://tudu.tdgs.org/mcp --header "Authori
 
 | Tool | What it does |
 | --- | --- |
-| `list_tasks` | Today (with overdue), Inbox, upcoming days, a date range, one project, recently done, or everything; can search. Like the app, it leaves out projects set to show their tasks only in the project |
+| `list_tasks` | Today (with overdue), Someday (no date or project; its view is still named `inbox`), upcoming days, a date range, one project, recently done, or everything; can search. Like the app, it leaves out projects set to show their tasks only in the project |
 | `get_task` | One task with its subtasks |
 | `create_task` | Add a task (date, time, project by name, labels, priority, repeat, reminder, subtask) |
 | `update_task` | Change any of those, or tick off / reopen |
