@@ -123,7 +123,7 @@ fun GatherScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onS
             Gather.markSeen(context)
             null
         } catch (e: Exception) {
-            e.message ?: "Couldn't reach the server"
+            said(e)
         }
     }
     val (over, ahead) = all.partition { it.status == "cancelled" || it.isPast() }
@@ -204,7 +204,7 @@ private fun GatheringCard(g: Gathering, data: Snapshot, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun Field(
+internal fun EventField(
     value: String, label: String, modifier: Modifier = Modifier, number: Boolean = false, lines: Int = 1, onChange: (String) -> Unit,
 ) = EmojiOutlinedField(
     value, onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
@@ -276,7 +276,7 @@ private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit)
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        runCatching { Gather.loadTemplates(Tudu.api) }.onFailure { error = it.message ?: "Couldn't reach the server" }
+        runCatching { Gather.loadTemplates(Tudu.api) }.onFailure { error = said(it) }
     }
 
     if (picking) EmojiPicker(icon, "Icon", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
@@ -290,7 +290,7 @@ private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit)
                         Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable { picking = true },
                         contentAlignment = Alignment.Center,
                     ) { EmojiIcon(icon.ifEmpty { chosen?.icon?.ifEmpty { null } ?: "🎉" }, 26.sp) }
-                    Field(title, "What are you planning?") { title = it.take(200) }
+                    EventField(title, "What are you planning?") { title = it.take(200) }
                 }
                 FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     templates.filter { it.what == "plan" }.forEach { t ->
@@ -307,12 +307,12 @@ private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit)
                         else scope.launch {
                             runCatching { Tudu.api.deleteGatheringTemplate(t.key); Gather.loadTemplates(Tudu.api) }
                                 .onSuccess { chosen = null; plan = emptyList() }
-                                .onFailure { error = it.message ?: "Couldn't reach the server" }
+                                .onFailure { error = said(it) }
                         }
                     }) { Text(if (forgetting) "Tap again to forget this template" else "Your own template. Forget it…", color = if (forgetting) paper.danger else paper.muted) }
                 }
                 WhenFields(w)
-                Field(place, "Where", Modifier.padding(top = 6.dp)) { place = it.take(300) }
+                EventField(place, "Where", Modifier.padding(top = 6.dp)) { place = it.take(300) }
                 if (plan.isNotEmpty()) {
                     Row(Modifier.padding(top = 12.dp)) {
                         PaperButton("${plan.size} things to do ${if (showPlan) "▴" else "▾"}") { showPlan = !showPlan }
@@ -325,7 +325,7 @@ private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit)
                 if (showPlan) {
                     plan.forEachIndexed { i, t ->
                         Column(Modifier.padding(top = 8.dp)) {
-                            Field(t.title, "Task") { v -> plan = plan.mapIndexed { n, x -> if (n == i) x.copy(title = v.take(500)) else x } }
+                            EventField(t.title, "Task") { v -> plan = plan.mapIndexed { n, x -> if (n == i) x.copy(title = v.take(500)) else x } }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Choice(daysText(t.days), (PLAN_DAYS + t.days).distinct().sortedBy { it ?: Int.MIN_VALUE }.map { it to daysText(it) }) { d ->
                                     plan = plan.mapIndexed { n, x -> if (n == i) x.copy(days = d) else x }
@@ -358,7 +358,7 @@ private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit)
                         Tudu.syncNow(context)
                         onCreated(g.id)
                     } catch (e: Exception) {
-                        error = e.message ?: "Couldn't reach the server"
+                        error = said(e)
                     } finally {
                         busy = false
                     }
@@ -470,7 +470,7 @@ fun GatheringScreen(id: Long, data: Snapshot, status: SyncStatus, actions: Actio
                     if (tasks) Tudu.syncNow(context)
                     null
                 } catch (e: Exception) {
-                    e.message ?: "Couldn't reach the server"
+                    said(e)
                 }
             }
         },
@@ -547,10 +547,10 @@ private fun EditGatheringDialog(p: GatherEditor, close: () -> Unit) {
             "start_time" to w.start?.hhmm(), "end_time" to w.end?.hhmm(), tasks = true,
         )
     }) {
-        Field(title, "Name") { title = it.take(200) }
+        EventField(title, "Name") { title = it.take(200) }
         Choice("${kind.icon} ${kind.label}", GatheringKind.entries.map { it to "${it.icon} ${it.label}" }) { kind = it }
         WhenFields(w)
-        Field(place, "Where") { place = it.take(300) }
+        EventField(place, "Where") { place = it.take(300) }
     }
 }
 
@@ -569,7 +569,7 @@ private fun DeleteGatheringDialog(p: GatherEditor, close: () -> Unit, onGone: ()
                 Tudu.syncSoon(context, 0)
                 onGone()
             } catch (e: Exception) {
-                p.fail(e.message ?: "Couldn't reach the server")
+                p.fail(said(e))
                 close()
             }
         }

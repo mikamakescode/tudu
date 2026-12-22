@@ -218,6 +218,8 @@ def _front_matter(note: Note) -> str:
         extra.append(f"icon: {json.dumps(note.icon, ensure_ascii=False)}")
     if note.pinned:
         extra.append("pinned: true")
+    if note.hidden:
+        extra.append("hidden: true")
     if not extra:
         return note.body
     body = note.body
@@ -299,10 +301,10 @@ async def import_vault(request: Request, session: Session = Depends(get_session)
             while (folder, title.lower()) in taken:
                 title, i = f"{stem} ({i})", i + 1
             taken.add((folder, title.lower()))
-            icon, pinned, text = _own_props(text) if ext == ".md" else ("", False, text)
+            icon, pinned, hidden, text = _own_props(text) if ext == ".md" else ("", False, False, text)
             note = Note(
                 user_id=user.id, uid=secrets.token_hex(8), title=title[:300], body=text[:500_000], notebook=folder,
-                kind="canvas" if ext == ".canvas" else "", icon=icon, pinned=pinned, updated_by=user.id,
+                kind="canvas" if ext == ".canvas" else "", icon=icon, pinned=pinned, hidden=hidden, updated_by=user.id,
             )
             session.add(note)
             session.commit()
@@ -321,19 +323,20 @@ async def import_vault(request: Request, session: Session = Depends(get_session)
     return counts
 
 
-def _own_props(text: str) -> tuple[str, bool, str]:
-    """Take Tudu's own icon/pinned properties back out of a note's front matter."""
+def _own_props(text: str) -> tuple[str, bool, bool, str]:
+    """Take Tudu's own icon/pinned/hidden properties back out of a note's front matter."""
     if not text.startswith("---\n"):
-        return "", False, text
+        return "", False, False, text
     end = text.find("\n---", 4)
     if end < 0:
-        return "", False, text
+        return "", False, False, text
     head = text[4:end]
     icon = ""
     pinned = False
+    hidden = False
     keep = []
     for line in head.split("\n"):
-        m = re.match(r"^(icon|pinned):\s*(.*)$", line)
+        m = re.match(r"^(icon|pinned|hidden):\s*(.*)$", line)
         if m and m.group(1) == "icon":
             try:
                 icon = str(json.loads(m.group(2)))[:32]
@@ -341,12 +344,14 @@ def _own_props(text: str) -> tuple[str, bool, str]:
                 icon = m.group(2).strip().strip("'\"")[:32]
         elif m and m.group(1) == "pinned":
             pinned = m.group(2).strip().lower() == "true"
+        elif m:
+            hidden = m.group(2).strip().lower() == "true"
         else:
             keep.append(line)
     rest = text[end + 4:]
     if rest.startswith("\n"):
         rest = rest[1:]
     if not any(line.strip() for line in keep):
-        return icon, pinned, rest
-    return icon, pinned, "---\n" + "\n".join(keep) + "\n---\n" + rest
+        return icon, pinned, hidden, rest
+    return icon, pinned, hidden, "---\n" + "\n".join(keep) + "\n---\n" + rest
 

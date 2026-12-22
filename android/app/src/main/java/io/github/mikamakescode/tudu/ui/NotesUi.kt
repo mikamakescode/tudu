@@ -71,6 +71,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -84,6 +85,7 @@ import io.github.mikamakescode.tudu.data.NUMBER_LINE
 import io.github.mikamakescode.tudu.data.Note
 import io.github.mikamakescode.tudu.data.NoteChange
 import io.github.mikamakescode.tudu.data.NoteShare
+import io.github.mikamakescode.tudu.data.HIDDEN_TEXT
 import io.github.mikamakescode.tudu.data.Notes
 import io.github.mikamakescode.tudu.data.QUOTE_LINE
 import io.github.mikamakescode.tudu.data.Snapshot
@@ -421,7 +423,7 @@ private fun NoteCard(n: Note, waiting: Boolean, onClick: () -> Unit) {
             Text(n.title.ifBlank { "Untitled" }, style = Type.label.copy(fontSize = Type.body.fontSize), color = paper.text, maxLines = 1, modifier = Modifier.weight(1f))
             if (n.pinned) Text("📌", fontSize = 12.sp)
         }
-        val snip = noteSnippet(n.body)
+        val snip = if (n.hidden) HIDDEN_TEXT else noteSnippet(n.body)
         Text(snip.ifEmpty { "Empty note" }, style = Type.small, color = paper.muted, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
         val meta = buildList {
             add(ago(n.updated_at))
@@ -469,6 +471,10 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
     }
     val canEdit = note.can_edit && !note.trashed
     val isCanvas = note.kind == "canvas"
+    // Hidden contents stay covered until asked for, and are covered again on leaving the note.
+    var uncovered by remember(uid) { mutableStateOf(false) }
+    val covered = note.hidden && !uncovered
+    val canWrite = canEdit && !isCanvas && !covered
     val owner = if (note.mine) 0L else note.owner_id
     var editing by rememberSaveable(uid) { mutableStateOf(canEdit && !isCanvas && note.body.isBlank()) }
     var picking by remember { mutableStateOf(false) }
@@ -515,7 +521,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
     }
     LaunchedEffect(note.title) { if (note.title != title && uid !in unsent) title = note.title }
     // Send a moment after the last key; check for others' writing every few seconds.
-    LaunchedEffect(note.body, note.title, note.icon, note.pinned, note.notebook) {
+    LaunchedEffect(note.body, note.title, note.icon, note.pinned, note.hidden, note.notebook) {
         if (uid in Notes.unsent.value) {
             delay(1200)
             runCatching { Notes.flush(Tudu.api) }
@@ -588,17 +594,22 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                     PaperButton("‹") { onOpen(Notes.daily(dailyDay.minusDays(1)).uid) }
                     PaperButton("›") { onOpen(Notes.daily(dailyDay.plusDays(1)).uid) }
                 }
-                if (canEdit && !isCanvas) PaperButton(if (editing) "Done" else "Write", icon = if (editing) Icons.Outlined.Check else Icons.Outlined.Edit, selected = editing) { editing = !editing }
+                if (canWrite) PaperButton(if (editing) "Done" else "Write", icon = if (editing) Icons.Outlined.Check else Icons.Outlined.Edit, selected = editing) { editing = !editing }
                 if (note.mine) PaperButton(icon = Icons.Outlined.People, contentDescription = if (note.shares.isEmpty()) "Share" else "Shared with ${note.shares.size}") { sharing = true }
                 Box {
                     PaperButton(icon = Icons.Outlined.MoreVert, contentDescription = "More") { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (note.mine) {
                             DropdownMenuItem(text = { Text(if (note.pinned) "Unpin" else "📌 Pin to the top") }, onClick = { menu = false; Notes.edit(uid, NoteChange(uid, pinned = !note.pinned)) })
+                            DropdownMenuItem(text = { Text(if (note.hidden) "👁 Stop hiding the contents" else "🙈 Hide the contents") }, onClick = {
+                                menu = false
+                                uncovered = false
+                                Notes.edit(uid, NoteChange(uid, hidden = !note.hidden))
+                            })
                             DropdownMenuItem(text = { Text("📂 Folder and project") }, onClick = { menu = false; filing = true })
                             DropdownMenuItem(text = { Text("Emoji") }, onClick = { menu = false; pickingIcon = true })
                         }
-                        if (canEdit && !isCanvas) {
+                        if (canWrite) {
                             DropdownMenuItem(text = { Text("📄 Insert a template") }, onClick = { menu = false; picking = true })
                             DropdownMenuItem(text = { Text("📎 Attach a picture") }, onClick = { menu = false; attach.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                         }
@@ -666,6 +677,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                     ) else EmojiText(note.title.ifBlank { "Untitled" }, style = Type.heading.copy(fontSize = 26.sp, lineHeight = 30.sp), color = paper.titleInk, modifier = Modifier.weight(1f))
                 }
                 FlowRow(Modifier.padding(top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (note.hidden && !covered) MetaChip("🙈 Hide") { uncovered = false }
                     if (!note.mine) MetaChip("Shared by ${note.owner} · ${if (note.can_edit) "you can write" else "read only"}")
                     if (note.mine && note.notebook.isNotBlank()) MetaChip("📂 ${note.notebook}") { filing = true }
                     data.projects.find { it.id == note.project_id }?.let { p -> MetaChip((p.icon.ifEmpty { "●" }) + " " + p.name) }
@@ -682,7 +694,17 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                             .clickable { Notes.merged.value = null }.padding(10.dp),
                     )
                 }
-                if (isCanvas) {
+                if (covered) {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 240.dp).padding(vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+                    ) {
+                        Text("🙈", fontSize = 36.sp)
+                        Text("The contents are hidden.", style = Type.hand, color = paper.pen)
+                        PaperButton("Show the contents") { uncovered = true }
+                        Text("They are covered again when you leave the note.", style = Type.small, color = paper.muted, textAlign = TextAlign.Center)
+                    }
+                } else if (isCanvas) {
                     CanvasBoard(note.body, canEdit, owner, onChange = { Notes.edit(uid, NoteChange(uid, body = it)) }, onOpen = ::openLink)
                 } else if (editing && canEdit) {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -755,7 +777,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                         )
                     }
                 }
-                if (canEdit && !isCanvas && note.body.isBlank()) {
+                if (canWrite && note.body.isBlank()) {
                     FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TEMPLATES.forEach { (label, body) ->
                             Chip(label, false) {
@@ -767,12 +789,12 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                         }
                     }
                 }
-                val words = if (isCanvas) 0 else note.body.split("\n").drop(frontMatter(note.body).lines).joinToString(" ").split(Regex("\\s+")).count { it.isNotEmpty() }
+                val words = if (isCanvas || covered) 0 else note.body.split("\n").drop(frontMatter(note.body).lines).joinToString(" ").split(Regex("\\s+")).count { it.isNotEmpty() }
                 Text(if (words > 0) "$words word${if (words == 1) "" else "s"}" else "", style = Type.small.copy(fontSize = 12.sp), color = paper.muted,
                     modifier = Modifier.align(Alignment.End).padding(top = 8.dp))
             }
         }
-        val outline = if (isCanvas) emptyList() else headingsOf(note.body)
+        val outline = if (isCanvas || covered) emptyList() else headingsOf(note.body)
         if (outline.size > 1) {
             item("outline-head") { SectionHead("Outline") }
             item("outline") {
@@ -791,13 +813,13 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
             back.forEach { b ->
                 item("b" + b.uid) {
                     val line = b.body.split("\n").firstOrNull { l -> Regex("\\[\\[([^\\]\\n]+)\\]\\]").findAll(l).any { parseLink(it.groupValues[1]).target.lowercase() in names } }
-                    LinkCard(b.title.ifBlank { "Untitled" }, line?.let(::plainLine)) { onOpen(b.uid) }
+                    LinkCard(b.title.ifBlank { "Untitled" }, line?.takeIf { !b.hidden }?.let(::plainLine)) { onOpen(b.uid) }
                 }
             }
         }
         if (!isCanvas && note.title.isNotBlank()) {
             val plain = Notes.namesOf(note).filter { '/' !in it }
-            val unlinked = list.filter { !it.trashed && it.uid != uid && it.kind != "canvas" }.mapNotNull { n -> mentions(n.body, plain).takeIf { it.isNotEmpty() }?.let { n to it } }.take(20)
+            val unlinked = list.filter { !it.trashed && it.uid != uid && it.kind != "canvas" && !it.hidden }.mapNotNull { n -> mentions(n.body, plain).takeIf { it.isNotEmpty() }?.let { n to it } }.take(20)
             if (unlinked.isNotEmpty()) {
                 item("ment-head") { SectionHead("Mentioned in") }
                 unlinked.forEach { (n, hits) ->
@@ -1176,7 +1198,8 @@ private fun Reading(
                                 .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                         ) {
                             Text(listOfNotNull(target.title, l.heading).joinToString(" › "), style = Type.small, color = paper.muted, modifier = Modifier.clickable { onWiki(target.title) })
-                            if (target.kind == "canvas") Text("A canvas", style = Type.small, color = paper.muted)
+                            if (target.hidden) Text(HIDDEN_TEXT, style = Type.small, color = paper.muted)
+                            else if (target.kind == "canvas") Text("A canvas", style = Type.small, color = paper.muted)
                             else Reading(sectionOf(target.body, l), false, owner, onTick, onTask, onLine, onWiki, depth = depth + 1, small = small)
                         }
                         else -> Text(inline("[[${b.target}]]", paper, onWiki), style = body, modifier = Modifier.padding(vertical = 4.dp))

@@ -249,6 +249,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         io.github.mikamakescode.tudu.data.Journal.clear()
                         io.github.mikamakescode.tudu.data.Notes.clear()
                         io.github.mikamakescode.tudu.data.Gather.clear()
+                        io.github.mikamakescode.tudu.data.Wishes.clear()
                         Tudu.store.clear()
                         io.github.mikamakescode.tudu.data.ProjectPictures.clear(context)
                         Tudu.prepare.clear()

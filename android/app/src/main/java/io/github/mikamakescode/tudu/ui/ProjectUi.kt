@@ -66,6 +66,7 @@ import io.github.mikamakescode.tudu.data.ProjectImage
 import io.github.mikamakescode.tudu.data.ProjectItem
 import io.github.mikamakescode.tudu.data.ProjectPictures
 import io.github.mikamakescode.tudu.data.Snapshot
+import io.github.mikamakescode.tudu.data.HIDDEN_TEXT
 import io.github.mikamakescode.tudu.data.noteSnippet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -253,7 +254,7 @@ fun LazyListScope.projectExtras(x: ProjectExtrasUi) {
                 .clickable { open(n.uid) }.padding(12.dp),
         ) {
             EmojiText(n.title.ifBlank { "Untitled" }, style = Type.label, color = paper.text)
-            Text(noteSnippet(n.body, 90).ifBlank { "Empty note" }, style = Type.small, color = paper.muted)
+            Text(if (n.hidden) HIDDEN_TEXT else noteSnippet(n.body, 90).ifBlank { "Empty note" }, style = Type.small, color = paper.muted)
         }
     }
 

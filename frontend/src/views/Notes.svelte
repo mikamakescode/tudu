@@ -12,6 +12,7 @@
     lineStart,
     plainLine,
     snippet,
+    HIDDEN,
     tagsOf,
     highlightSource,
     headingsOf,
@@ -205,6 +206,14 @@
 
   const note = $derived(uid && !uid.startsWith('daily') ? notes.byUid(uid) : undefined)
   const canEdit = $derived(!!note?.can_edit && !note?.trashed)
+  /** The note whose hidden contents are showing right now; leaving it covers them again. */
+  let uncovered = $state('')
+  $effect(() => {
+    void uid
+    uncovered = ''
+  })
+  const covered = $derived(!!note?.hidden && uncovered !== note.uid)
+  const canWrite = $derived(canEdit && !covered && note?.kind !== 'canvas')
   const owner = $derived(note && !note.mine ? note.owner_id : 0)
   const dailyDay = $derived(note && note.notebook === DAILY_FOLDER && /^\d{4}-\d{2}-\d{2}$/.test(note.title) ? note.title : '')
 
@@ -258,7 +267,7 @@
     if (note) notes.edit(note.uid, { body: text })
   }
 
-  const readingHtml = $derived(note && note.kind !== 'canvas' && note.body.trim() ? render(note.body, { editable: canEdit, resolve }) : '')
+  const readingHtml = $derived(note && !covered && note.kind !== 'canvas' && note.body.trim() ? render(note.body, { editable: canEdit, resolve }) : '')
   $effect(() => {
     const el = readEl
     void readingHtml
@@ -369,12 +378,12 @@
       const target = notes.findByTitle(a.dataset.note ?? '')
       if (!target) return
       const r = a.getBoundingClientRect()
-      const part = target.kind === 'canvas' ? '' : sectionOf(target.body, parseLink(`${a.dataset.note}${a.dataset.heading ? '#' + a.dataset.heading : ''}`))
+      const part = target.kind === 'canvas' || target.hidden ? '' : sectionOf(target.body, parseLink(`${a.dataset.note}${a.dataset.heading ? '#' + a.dataset.heading : ''}`))
       preview = {
         x: Math.min(r.left, window.innerWidth - 420),
         y: r.bottom + 6 + 320 > window.innerHeight ? Math.max(8, r.top - 326) : r.bottom + 6,
         title: target.title || 'Untitled',
-        html: part ? render(part, { resolve, depth: 1 }) : '<p class="placeholder">Empty</p>',
+        html: part ? render(part, { resolve, depth: 1 }) : `<p class="placeholder">${target.hidden ? HIDDEN : 'Empty'}</p>`,
       }
       tick().then(() => {
         const el = document.querySelector<HTMLElement>('.hover-preview')
@@ -437,7 +446,7 @@
 
   /** Put text in at the cursor, on a line of its own when it's a block. */
   async function insertBlock(text: string) {
-    if (!note || !canEdit) return
+    if (!note || !canWrite) return
     if (!editing) {
       editing = true
       await tick()
@@ -482,7 +491,7 @@
     const hash = q.indexOf('#')
     if (hash >= 0) {
       const target = q.slice(0, hash) ? notes.findByTitle(q.slice(0, hash)) : note
-      if (!target) return []
+      if (!target || (target.hidden && target.uid !== note?.uid)) return []
       const hq = q.slice(hash + 1)
       return headingsOf(target.body)
         .filter((h) => fuzzy(hq, h.text) >= 0)
@@ -601,7 +610,7 @@
   let fileInput: HTMLInputElement | undefined = $state()
   let uploading = $state(0)
   async function attach(files: FileList | File[]) {
-    if (!note || !canEdit) return
+    if (!note || !canWrite) return
     const list = [...files]
     if (!list.length) return
     uploading += list.length
@@ -689,19 +698,20 @@
 
   // ---------- The side panel ----------
 
-  const outline = $derived(note && note.kind !== 'canvas' ? headingsOf(note.body) : [])
+  const outline = $derived(note && !covered && note.kind !== 'canvas' ? headingsOf(note.body) : [])
   const backlinks = $derived(note ? notes.backlinks(note) : [])
   const unlinked = $derived.by(() => {
     if (!note || !note.title.trim()) return []
     const names = notes.namesOf(note).filter((x) => !x.includes('/'))
     return live
-      .filter((n) => n.uid !== note!.uid && n.kind !== 'canvas')
+      .filter((n) => n.uid !== note!.uid && n.kind !== 'canvas' && !n.hidden)
       .map((n) => ({ n, hits: mentions(n.body, names) }))
       .filter((x) => x.hits.length)
       .slice(0, 30)
   })
   /** The line in a note that links here, to show what was said. */
   function linkingLine(from: Note): string {
+    if (from.hidden) return ''
     const names = notes.namesOf(note!).map((x) => x.toLowerCase())
     const line = from.body.split('\n').find((l) => [...l.matchAll(/\[\[([^\]\n]+)\]\]/g)].some((m) => names.includes(parseLink(m[1]).target.toLowerCase())))
     return line ? plainLine(line).slice(0, 160) : ''
@@ -763,13 +773,14 @@
     { id: 'graph', label: 'Open the graph of all notes', icon: '🕸️', keys: 'Ctrl G', run: () => (graphOpen = true) },
     { id: 'search', label: 'Search in all notes', icon: '🔍', keys: 'Ctrl Shift F', run: () => focusSearch() },
     { id: 'side', label: 'Show or hide the side panel (outline, links)', icon: '🧭', run: () => (side = !side) },
-    { id: 'edit', label: 'Switch between reading and writing', icon: '✎', keys: 'Ctrl E', when: () => canEdit && note?.kind !== 'canvas', run: () => (editing = !editing) },
-    { id: 'tpl', label: 'Insert a template', icon: '📄', when: () => canEdit && note?.kind !== 'canvas', run: () => (templateOpen = true) },
-    { id: 'attach', label: 'Attach a picture or file', icon: '📎', when: () => canEdit && note?.kind !== 'canvas', run: () => fileInput?.click() },
+    { id: 'edit', label: 'Switch between reading and writing', icon: '✎', keys: 'Ctrl E', when: () => canWrite, run: () => (editing = !editing) },
+    { id: 'tpl', label: 'Insert a template', icon: '📄', when: () => canWrite, run: () => (templateOpen = true) },
+    { id: 'attach', label: 'Attach a picture or file', icon: '📎', when: () => canWrite, run: () => fileInput?.click() },
     { id: 'pin', label: 'Pin or unpin this note', icon: '📌', when: () => !!note?.mine, run: () => togglePin() },
+    { id: 'hide', label: 'Hide or stop hiding this note’s contents', icon: '🙈', when: () => !!note?.mine, run: () => toggleHidden() },
     { id: 'move', label: 'Move this note to a folder…', icon: '📂', when: () => !!note?.mine, run: () => startFiling() },
     { id: 'share', label: 'Share this note…', icon: '👥', when: () => !!note?.mine, run: () => startSharing() },
-    { id: 'hist', label: 'Earlier versions of this note…', icon: '🕘', when: () => !!note && note.id > 0, run: () => showHistory() },
+    { id: 'hist', label: 'Earlier versions of this note…', icon: '🕘', when: () => !!note && note.id > 0 && !covered, run: () => showHistory() },
     { id: 'trash', label: 'Move this note to the trash', icon: '🗑', when: () => !!note, run: () => trashNote() },
     { id: 'tags', label: 'Show tags', icon: '#', run: () => (pane = 'tags') },
     { id: 'files', label: 'Show attached files', icon: '📎', run: () => (pane = 'files') },
@@ -795,7 +806,7 @@
     if (k === 'p' && !e.shiftKey) return e.preventDefault(), (paletteOpen = true)
     if (k === 'g' && !e.shiftKey) return e.preventDefault(), (graphOpen = !graphOpen)
     if (k === 'f' && e.shiftKey) return e.preventDefault(), focusSearch()
-    if (k === 'e' && canEdit && note?.kind !== 'canvas') return e.preventDefault(), (editing = !editing)
+    if (k === 'e' && canWrite) return e.preventDefault(), (editing = !editing)
   }
 
   // ---------- Graph ----------
@@ -886,6 +897,15 @@
 
   function togglePin() {
     if (note) notes.edit(note.uid, { pinned: !note.pinned })
+  }
+
+  /** Hide the note's contents from now on, or stop hiding them. */
+  function toggleHidden() {
+    if (!note) return
+    const hidden = !note.hidden
+    notes.edit(note.uid, { hidden })
+    uncovered = ''
+    store.say(hidden ? 'Contents hidden, in lists and previews too' : 'Contents no longer hidden')
   }
 
   let filing = $state(false)
@@ -983,7 +1003,7 @@
   }
 
   const project = $derived(note?.project_id ? store.projectById(note.project_id) : undefined)
-  const words = $derived(note && note.kind !== 'canvas' ? note.body.split('\n').slice(frontMatter(note.body).lines).join(' ').split(/\s+/).filter(Boolean).length : 0)
+  const words = $derived(note && !covered && note.kind !== 'canvas' ? note.body.split('\n').slice(frontMatter(note.body).lines).join(' ').split(/\s+/).filter(Boolean).length : 0)
   const crumbs = $derived(note?.mine && note.notebook ? note.notebook.split('/') : [])
 </script>
 
@@ -1041,7 +1061,7 @@
     {:else if pane === 'files'}
       <div class="folder-head">
         <span class="sub">Pictures and files in your notes</span>
-        {#if note && canEdit && note.kind !== 'canvas'}<button class="ghost small" onclick={() => fileInput?.click()}>＋ Attach</button>{/if}
+        {#if canWrite}<button class="ghost small" onclick={() => fileInput?.click()}>＋ Attach</button>{/if}
       </div>
       {#if !(notes.files[0] ?? []).length}
         <p class="sub empty">No files yet. Paste or drop a picture into a note while writing.</p>
@@ -1051,7 +1071,7 @@
             <li>
               <span class="fname">{f.mime.startsWith('image/') ? '🖼️' : f.mime.startsWith('audio/') ? '🎵' : f.mime.startsWith('video/') ? '🎬' : '📎'} {f.name}</span>
               <span class="count">{kb(f.size)}</span>
-              {#if note && canEdit && note.kind !== 'canvas'}<button class="ghost small" onclick={() => insertBlock(`![[${f.name}]]\n`)} title="Put it in the open note">Insert</button>{/if}
+              {#if canWrite}<button class="ghost small" onclick={() => insertBlock(`![[${f.name}]]\n`)} title="Put it in the open note">Insert</button>{/if}
               <button class="ghost small" onclick={() => download(f.id, f.name, noteFileUrl)} aria-label="Download {f.name}">⤓</button>
               <button class="ghost small danger" onclick={() => confirm(`Delete ${f.name}? Notes that show it will show a missing file.`) && notes.deleteFile(f.id)} aria-label="Delete {f.name}">✕</button>
             </li>
@@ -1090,7 +1110,7 @@
               {#if filter === 'trash'}
                 <div class="card trash-card">
                   <span class="t">{n.title || 'Untitled'}</span>
-                  <span class="snip">{n.kind === 'canvas' ? 'Canvas' : snippet(n.body, 80) || 'Empty'}</span>
+                  <span class="snip">{n.hidden ? HIDDEN : n.kind === 'canvas' ? 'Canvas' : snippet(n.body, 80) || 'Empty'}</span>
                   <span class="row-actions">
                     <button class="ghost small" onclick={() => restoreFromTrash(n)}>Put back</button>
                     <button class="ghost small danger" onclick={() => deleteForever(n)}>Delete for good</button>
@@ -1103,7 +1123,7 @@
                     <span class="name">{n.title || 'Untitled'}</span>
                     {#if n.pinned}<span class="pin" title="Pinned">📌</span>{/if}
                   </span>
-                  <span class="snip">{(searching && foundLine(n)) || (n.kind === 'canvas' ? 'Canvas' : snippet(n.body)) || 'Empty note'}</span>
+                  <span class="snip">{n.hidden ? HIDDEN : (searching && foundLine(n)) || (n.kind === 'canvas' ? 'Canvas' : snippet(n.body)) || 'Empty note'}</span>
                   <span class="meta">
                     {ago(n.updated_at)}
                     {#if !n.mine} · from {n.owner}{#if !n.can_edit} · read only{/if}{:else if n.shares.length} · 👥 {n.shares.length}{/if}
@@ -1142,7 +1162,10 @@
             <button class="ghost small" onclick={() => openDaily(shiftDay(dailyDay, -1))} aria-label="The day before">‹</button>
             <button class="ghost small" onclick={() => openDaily(shiftDay(dailyDay, 1))} aria-label="The day after">›</button>
           {/if}
-          {#if canEdit && note.kind !== 'canvas'}
+          {#if note.hidden && !covered}
+            <button class="ghost small" onclick={() => (uncovered = '')} title="Cover the contents again">🙈 Hide</button>
+          {/if}
+          {#if canWrite}
             <button class="ghost small" aria-pressed={editing} onclick={() => (editing = !editing)} title="Ctrl+E">{editing ? '✓ Done' : '✎ Write'}</button>
           {/if}
           {#if note.mine}
@@ -1157,13 +1180,14 @@
               <div class="menu" role="menu">
                 {#if note.mine}
                   <button role="menuitem" onclick={() => (togglePin(), (menu = false))}>{note.pinned ? 'Unpin' : '📌 Pin to the top'}</button>
+                  <button role="menuitem" onclick={() => (toggleHidden(), (menu = false))}>{note.hidden ? '👁 Stop hiding the contents' : '🙈 Hide the contents'}</button>
                   <button role="menuitem" onclick={startFiling}>📂 Folder and project…</button>
                 {/if}
-                {#if canEdit && note.kind !== 'canvas'}
+                {#if canWrite}
                   <button role="menuitem" onclick={() => ((menu = false), (templateOpen = true))}>📄 Insert a template…</button>
                   <button role="menuitem" onclick={() => ((menu = false), fileInput?.click())}>📎 Attach a picture or file…</button>
                 {/if}
-                <button role="menuitem" onclick={showHistory} disabled={note.id <= 0}>🕘 Earlier versions…</button>
+                <button role="menuitem" onclick={showHistory} disabled={note.id <= 0 || covered}>🕘 Earlier versions…</button>
                 <button role="menuitem" onclick={() => ((menu = false), (paletteOpen = true))}>⌘ All commands…</button>
                 <button role="menuitem" class="danger-text" onclick={trashNote}>{note.mine ? '🗑 Move to the trash' : 'Take off my list'}</button>
               </div>
@@ -1207,7 +1231,14 @@
             <p class="merged" role="status">{notes.mergedNote} <button class="ghost small" onclick={() => (notes.mergedNote = '')}>OK</button></p>
           {/if}
 
-          {#if note.kind === 'canvas'}
+          {#if covered}
+            <div class="cover">
+              <span class="cover-mark" aria-hidden="true">🙈</span>
+              <p class="hand">The contents are hidden.</p>
+              <button class="primary" onclick={() => (uncovered = note!.uid)}>Show the contents</button>
+              <p class="sub">They are covered again when you leave the note.</p>
+            </div>
+          {:else if note.kind === 'canvas'}
             <div class="canvas-holder">
               {#key note.uid}
                 <CanvasBoard
@@ -1277,7 +1308,7 @@
               {/if}
             </div>
           {/if}
-          {#if canEdit && note.kind !== 'canvas' && !note.body.trim()}
+          {#if canWrite && !note.body.trim()}
             <div class="templates">
               <span class="sub">Start from</span>
               {#each STARTERS as t (t.label)}
@@ -1316,6 +1347,7 @@
             </section>
           {/if}
 
+          {#if !covered}
           <section>
             <h3 class="side-title">Properties</h3>
             {#if !Object.keys(noteProps).length && !canEdit}
@@ -1349,6 +1381,7 @@
               </form>
             {/if}
           </section>
+          {/if}
 
           <section>
             <h3 class="side-title">Linked from {backlinks.length ? `· ${backlinks.length}` : ''}</h3>
@@ -2117,6 +2150,22 @@
     background: var(--surface-2);
     padding: 0 6px;
     border-radius: 999px;
+  }
+  .cover {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 300px;
+    text-align: center;
+  }
+  .cover p {
+    margin: 0;
+  }
+  .cover-mark {
+    font-size: 40px;
+    line-height: 1;
   }
   .placeholder {
     color: var(--muted);

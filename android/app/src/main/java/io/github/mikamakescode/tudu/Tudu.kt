@@ -53,6 +53,7 @@ object Tudu {
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
         io.github.mikamakescode.tudu.data.Goals.init(context)
         io.github.mikamakescode.tudu.data.Gather.init(context)
+        io.github.mikamakescode.tudu.data.Wishes.init(context)
         io.github.mikamakescode.tudu.data.Journal.init(context)
         io.github.mikamakescode.tudu.data.Notes.init(context)
         io.github.mikamakescode.tudu.ui.MyEmoji.app = context.applicationContext

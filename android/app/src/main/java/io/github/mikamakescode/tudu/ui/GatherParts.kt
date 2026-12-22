@@ -168,7 +168,7 @@ private fun SwitchLine(label: String, on: Boolean, hint: String? = null, onChang
 @Composable
 private fun FieldWithChoices(value: String, label: String, choices: List<String>, onChange: (String) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Field(value, label, Modifier.weight(1f), onChange = onChange)
+        EventField(value, label, Modifier.weight(1f), onChange = onChange)
         if (choices.isNotEmpty()) Choice("", choices.map { it to it }, onChange)
     }
 }
@@ -196,7 +196,7 @@ private fun NameDialog(title: String, start: String, hint: String, close: () -> 
     var name by remember { mutableStateOf(start) }
     EditDialog(title, name.isNotBlank(), onSave = { onSave(name.trim()) }, onDismiss = close) {
         Hint(hint)
-        Field(name, "Name") { name = it.take(100) }
+        EventField(name, "Name") { name = it.take(100) }
     }
 }
 
@@ -257,7 +257,7 @@ internal fun TogetherDialog(p: GatherEditor, close: () -> Unit, onLeft: () -> Un
         try {
             people = Tudu.api.chatPeople()
         } catch (e: Exception) {
-            error = e.message ?: "Couldn't reach the server"
+            error = said(e)
         }
     }
     AlertDialog(
@@ -286,7 +286,7 @@ internal fun TogetherDialog(p: GatherEditor, close: () -> Unit, onLeft: () -> Un
                         Tudu.syncSoon(context, 0)
                         onLeft()
                     } catch (e: Exception) {
-                        error = e.message ?: "Couldn't reach the server"
+                        error = said(e)
                     }
                 }
             }) { Text("Leave", color = paper.danger) }
@@ -380,10 +380,10 @@ private fun GuestDialog(p: GatherEditor, x: GatheringGuest, close: () -> Unit) {
         onSave = { p.put("guests", x.id, "name" to name.trim(), "people" to n, "note" to note.trim(), "diet" to diet) },
         onRemove = { p.remove("guests", x.id) },
     ) {
-        Field(name, "Name") { name = it.take(200) }
-        Field(people, "How many people", number = true) { people = it }
+        EventField(name, "Name") { name = it.take(200) }
+        EventField(people, "How many people", number = true) { people = it }
         Chips(DIETS.toList(), diet) { diet = it }
-        Field(note, "Note") { note = it.take(500) }
+        EventField(note, "Note") { note = it.take(500) }
         if (g.link != null && g.has(GatheringPart.Invite) && x.key.isNotEmpty()) PaperButton("Send their own link") {
             shareLink(context, g.title, g.inviteUrl(Tudu.prefs.server, x))
         }
@@ -508,14 +508,14 @@ private fun InviteDialog(p: GatherEditor, close: () -> Unit) {
             "ask_people" to people, "ask_diet" to diet, "show_guests" to guests, "show_programme" to programme,
         )
     }) {
-        Field(host, "Who is inviting") { host = it.take(100) }
-        Field(text, "What it says", lines = 3) { text = it.take(5000) }
+        EventField(host, "Who is inviting") { host = it.take(100) }
+        EventField(text, "What it says", lines = 3) { text = it.take(5000) }
         DateField(by, "Answer by…", "Answer by", g.first) { by = it }
         SwitchLine("Ask how many are coming", people) { people = it }
         SwitchLine("Ask about allergies", diet) { diet = it }
         SwitchLine("Show who's coming", guests) { guests = it }
         if (g.has(GatheringPart.Programme)) SwitchLine("Show the programme", programme) { programme = it }
-        Field(question, "A question of your own") { question = it.take(300) }
+        EventField(question, "A question of your own") { question = it.take(300) }
         if (g.link != null) TextButton(onClick = { if (stopping) { close(); p.act("DELETE", "link") } else stopping = true }) {
             Text(if (stopping) "Tap again: the link stops for everyone" else "Stop the link…", color = LocalPaper.current.danger)
         }
@@ -606,17 +606,17 @@ private fun MomentDialog(p: GatherEditor, m: GatheringMoment, close: () -> Unit)
         if (trip) Choice(
             MomentKind.of(kind)?.let { "${it.icon} ${it.label}" } ?: "What is it", MomentKind.entries.map { it.key to "${it.icon} ${it.label}" } + ("" to "Something else"),
         ) { kind = it }
-        Field(title, "What happens") { title = it.take(300) }
+        EventField(title, "What happens") { title = it.take(300) }
         if (!m.idea) {
             if (days.isNotEmpty()) Choice(on?.let { shortDay(it) } ?: "Which day", days.map { it to shortDay(it) }) { on = it }
             TimeField(at, "Pick a time", "At", LocalTime.of(18, 0)) { at = it }
             if (trip) DateField(endDay, if (stay) "Check out on…" else "Ends another day…", if (stay) "Check out" else "Ends", on) { endDay = it }
             TimeField(endAt, if (stay) "Check out at…" else "Ends at…", if (stay) "Check out at" else "Ends at", at ?: LocalTime.of(12, 0)) { endAt = it }
         }
-        Field(place, "Where") { place = it.take(300) }
-        if (trip) Field(ref, "Booking number") { ref = it.take(100) }
-        Field(url, "Link") { url = it.take(1000) }
-        Field(note, "Note") { note = it.take(500) }
+        EventField(place, "Where") { place = it.take(300) }
+        if (trip) EventField(ref, "Booking number") { ref = it.take(100) }
+        EventField(url, "Link") { url = it.take(1000) }
+        EventField(note, "Note") { note = it.take(500) }
         if (trip && !m.idea && m.id != 0L) TextButton(onClick = { close(); p.put("moments", m.id, "idea" to true, "day" to null, "time" to null) }) { Text("Back to ideas") }
     }
 }
@@ -691,16 +691,16 @@ private fun DishDialog(p: GatherEditor, d: GatheringDish, close: () -> Unit) {
         },
         onRemove = if (d.id == 0L) null else ({ p.remove("dishes", d.id) }),
     ) {
-        Field(title, "Dish") { title = it.take(200) }
+        EventField(title, "Dish") { title = it.take(200) }
         Choice(COURSES.toMap()[course] ?: "Other", COURSES) { course = it }
         Text("Contains", style = Type.label, color = LocalPaper.current.text)
         Chips(CONTAINS.map { it to it }, contains) { contains = it }
-        Field(prep, "Work, minutes", number = true) { prep = it }
-        Field(cook, "On the heat, minutes", number = true) { cook = it }
-        Field(rest, "Rest or cool, minutes", number = true) { rest = it }
-        Field(ingredients, "Ingredients, one per line", lines = 3) { ingredients = it.take(5000) }
-        Field(url, "Recipe link") { url = it.take(1000) }
-        Field(note, "Note") { note = it.take(1000) }
+        EventField(prep, "Work, minutes", number = true) { prep = it }
+        EventField(cook, "On the heat, minutes", number = true) { cook = it }
+        EventField(rest, "Rest or cool, minutes", number = true) { rest = it }
+        EventField(ingredients, "Ingredients, one per line", lines = 3) { ingredients = it.take(5000) }
+        EventField(url, "Recipe link") { url = it.take(1000) }
+        EventField(note, "Note") { note = it.take(1000) }
     }
 }
 
@@ -745,9 +745,9 @@ private fun SupplyDialog(p: GatherEditor, s: GatheringSupply, close: () -> Unit)
         onSave = { p.put("supplies", s.id, "title" to title.trim(), "who" to who.trim(), "cost" to amount(cost), "wanted" to wanted, "paid_by" to paidBy) },
         onRemove = { p.remove("supplies", s.id) },
     ) {
-        Field(title, "What") { title = it.take(300) }
+        EventField(title, "What") { title = it.take(300) }
         FieldWithChoices(who, "Who brings it", g.guests.map { it.name }) { who = it.take(200) }
-        Field(cost, g.priced("Cost"), number = true) { cost = it }
+        EventField(cost, g.priced("Cost"), number = true) { cost = it }
         PaidBy(g, paidBy) { paidBy = it }
         if (g.has(GatheringPart.Invite)) SwitchLine("Guests can pick this", wanted, "On the invitation") { wanted = it }
     }
@@ -807,8 +807,8 @@ private fun PackDialog(p: GatherEditor, x: GatheringPack, close: () -> Unit) {
         "To pack", title.isNotBlank(), onDismiss = close,
         onSave = { p.put("packing", x.id, "title" to title.trim(), "who" to who.trim()) }, onRemove = { p.remove("packing", x.id) },
     ) {
-        Field(title, "What") { title = it.take(200) }
-        Field(who, "Whose") { who = it.take(100) }
+        EventField(title, "What") { title = it.take(200) }
+        EventField(who, "Whose") { who = it.take(100) }
     }
 }
 
@@ -883,8 +883,8 @@ private fun BudgetDialog(p: GatherEditor, close: () -> Unit) {
     var budget by remember { mutableStateOf(p.g.budget?.let { num(it) } ?: "") }
     var currency by remember { mutableStateOf(p.g.currency) }
     EditDialog("Budget", okAmount(budget), onDismiss = close, onSave = { p.change("budget" to amount(budget), "currency" to currency.trim()) }) {
-        Field(budget, "Budget", number = true) { budget = it }
-        Field(currency, "Currency, such as kr") { currency = it.take(10) }
+        EventField(budget, "Budget", number = true) { budget = it }
+        EventField(currency, "Currency, such as kr") { currency = it.take(10) }
     }
 }
 
@@ -925,25 +925,25 @@ private fun CostDialog(p: GatherEditor, c: GatheringCost, close: () -> Unit) {
         },
         onRemove = if (c.id == 0L) null else ({ p.remove("costs", c.id, tasks = true) }),
     ) {
-        Field(title, "What") { title = it.take(200) }
+        EventField(title, "What") { title = it.take(200) }
         FieldWithChoices(category, "Category", (listOf("Venue", "Food and drinks", "Decorations", "Entertainment", "Travel", "Stay") + g.costs.map { it.category }).filter { it.isNotBlank() }.distinct()) { category = it.take(60) }
-        Field(estimate, g.priced("Estimate"), number = true) { estimate = it }
-        Field(actual, g.priced("Actual price"), number = true) { actual = it }
-        Field(deposit, g.priced("Deposit"), number = true) { deposit = it }
+        EventField(estimate, g.priced("Estimate"), number = true) { estimate = it }
+        EventField(actual, g.priced("Actual price"), number = true) { actual = it }
+        EventField(deposit, g.priced("Deposit"), number = true) { deposit = it }
         DateField(due, "Pay by… (you get a task)", "Pay by", null) { due = it }
         SwitchLine("Booked", booked) { booked = it }
         SwitchLine("Deposit paid", depositPaid) { depositPaid = it }
         SwitchLine("Paid in full", paid) { paid = it }
         PaidBy(g, paidBy) { paidBy = it }
-        Field(contact, "Contact") { contact = it.take(200) }
-        Field(phone, "Phone") { phone = it.take(50) }
-        Field(email, "Email") { email = it.take(200) }
-        Field(url, "Website") { url = it.take(1000) }
+        EventField(contact, "Contact") { contact = it.take(200) }
+        EventField(phone, "Phone") { phone = it.take(50) }
+        EventField(email, "Email") { email = it.take(200) }
+        EventField(url, "Website") { url = it.take(1000) }
         if (c.email.isNotBlank() || c.url.isNotBlank()) Flow {
             if (c.email.isNotBlank()) LinkText("Write an email", "Write an email", Type.body) { p.open(context, "mailto:${Uri.encode(c.email, "@")}", "No mail app on this phone") }
             if (c.url.isNotBlank()) LinkText("Open the website", "Open the website", Type.body) { p.openWeb(context, c.url) }
         }
-        Field(note, "Note") { note = it.take(1000) }
+        EventField(note, "Note") { note = it.take(1000) }
     }
 }
 
@@ -995,7 +995,7 @@ internal fun LazyListScope.notesPart(p: GatherEditor) {
                 p.show { e, close ->
                     var notes by remember { mutableStateOf(e.g.notes) }
                     EditDialog("Notes", true, onDismiss = close, onSave = { e.change("notes" to notes) }) {
-                        Field(notes, "Notes", lines = 6) { notes = it.take(20000) }
+                        EventField(notes, "Notes", lines = 6) { notes = it.take(20000) }
                     }
                 }
             }.padding(6.dp),

@@ -100,6 +100,7 @@ class TopSpaceTest {
     @Test fun journal() = check("journal", Tab.Journal)
     @Test fun notes() = check("notes", Tab.Notes)
     @Test fun gather() = check("gather", Tab.Gather)
+    @Test fun wishes() = check("wishes", Tab.Wishes)
     @Test fun prepared() = check("prepared", Tab.Prepared)
     @Test fun chatRooms() = check("chat", chat = 0, first = "Back")
 }

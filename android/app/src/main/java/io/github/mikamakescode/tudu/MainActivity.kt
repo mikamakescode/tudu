@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
  */
 enum class Tab(val key: String) {
     Today("today"), Week("week"), Calendar("calendar"), Projects("projects"), Plants("plants"),
-    Goals("goals"), Journal("journal"), Notes("notes"), Gather("gather"), Prepared("prepare");
+    Goals("goals"), Journal("journal"), Notes("notes"), Gather("gather"), Wishes("wishes"), Prepared("prepare");
 
     val title: String get() = if (this == Prepared) "SHTF" else name
 }
@@ -148,6 +148,7 @@ fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
     Tab.Journal -> if (dark) R.drawable.nav_journal_dark else R.drawable.nav_journal_light
     Tab.Notes -> if (dark) R.drawable.nav_notes_dark else R.drawable.nav_notes_light
     Tab.Gather -> if (dark) R.drawable.nav_gather_dark else R.drawable.nav_gather_light
+    Tab.Wishes -> if (dark) R.drawable.nav_wishes_dark else R.drawable.nav_wishes_light
     Tab.Prepared -> if (dark) R.drawable.nav_prepare_dark else R.drawable.nav_prepare_light
 }
 
@@ -160,11 +161,11 @@ fun TuduApp(openTask: Long, onOpened: () -> Unit) {
 
 /** For screenshots: start on [tab], optionally with a task open. */
 @Composable
-fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null, project: Long? = null, gathering: Long? = null) =
-    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note, project, gathering)
+fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null, project: Long? = null, gathering: Long? = null, wishList: Long? = null) =
+    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note, project, gathering, wishList)
 
 @Composable
-fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null, startProject: Long? = null, startGathering: Long? = null) {
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null, startProject: Long? = null, startGathering: Long? = null, startWishList: Long? = null) {
     val context = LocalContext.current
     val paper = LocalPaper.current
     val data by Tudu.store.data.collectAsState()
@@ -211,6 +212,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     var plantId by rememberSaveable { mutableStateOf(startPlant) }
     var goalId by rememberSaveable { mutableStateOf(startGoal) }
     var gatheringId by rememberSaveable { mutableStateOf(startGathering) }
+    var wishListId by rememberSaveable { mutableStateOf(startWishList) }
     var noteUid by rememberSaveable { mutableStateOf(startNote) }
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var dating by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -229,7 +231,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     val askedGathering by io.github.mikamakescode.tudu.data.requestedGathering.collectAsState()
     LaunchedEffect(askedGathering) {
         askedGathering?.let {
-            tab = Tab.Gather; gatheringId = it; projectId = null; plantId = null; goalId = null; settings = false; chatOpen = false
+            tab = Tab.Gather; gatheringId = it; projectId = null; plantId = null; goalId = null; wishListId = null; settings = false; chatOpen = false
             io.github.mikamakescode.tudu.data.requestedGathering.value = null
         }
     }
@@ -250,7 +252,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         delete = ::delete,
     )
 
-    BackHandler(enabled = settings || chatOpen || projectId != null || plantId != null || goalId != null || gatheringId != null || (tab == Tab.Notes && noteUid != null)) {
+    BackHandler(enabled = settings || chatOpen || projectId != null || plantId != null || goalId != null || gatheringId != null || (tab == Tab.Wishes && wishListId != null) || (tab == Tab.Notes && noteUid != null)) {
         when {
             settings -> settings = false
             chatRoom != null -> chatRoom = null
@@ -259,6 +261,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
             plantId != null -> plantId = null
             goalId != null -> goalId = null
             gatheringId != null -> gatheringId = null
+            tab == Tab.Wishes && wishListId != null && projectId == null -> wishListId = null
             else -> projectId = null
         }
     }
@@ -283,7 +286,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     current = tab.takeIf { projectId == null && (plantId == null || it == Tab.Plants) && (goalId == null || it == Tab.Goals) && (gatheringId == null || it == Tab.Gather) },
                     hidden = hiddenTabs,
                     badge = todayCount,
-                    onPick = { t -> if (tab == t && t == Tab.Notes) noteUid = null; tab = t; projectId = null; plantId = null; goalId = null; gatheringId = null },
+                    onPick = { t -> if (tab == t && t == Tab.Notes) noteUid = null; wishListId = null; tab = t; projectId = null; plantId = null; goalId = null; gatheringId = null },
                     onChoose = { settings = true },
                 )
             }
@@ -309,6 +312,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Journal -> io.github.mikamakescode.tudu.ui.JournalScreen(data, status, onSettings = { settings = true })
                     tab == Tab.Notes -> io.github.mikamakescode.tudu.ui.NotesScreen(data, status, actions, noteUid, onOpen = { noteUid = it }, onSettings = { settings = true })
                     tab == Tab.Gather -> io.github.mikamakescode.tudu.ui.GatherScreen(data, status, onOpen = { gatheringId = it }) { settings = true }
+                    tab == Tab.Wishes && wishListId != null -> io.github.mikamakescode.tudu.ui.WishListScreen(wishListId!!, status, data.outbox.size, onBack = { wishListId = null })
+                    tab == Tab.Wishes -> io.github.mikamakescode.tudu.ui.WishesScreen(status, data.outbox.size, onOpen = { wishListId = it }) { settings = true }
                     tab == Tab.Prepared -> PrepareScreen(status, data.outbox.size) { settings = true }
                 }
             }

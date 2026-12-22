@@ -2019,6 +2019,9 @@ class Note(SQLModel, table=True):
     # "" = a Markdown note, "canvas" = a canvas board (the body is Obsidian's JSON Canvas).
     kind: str = Field(default="", max_length=12)
     pinned: bool = False
+    # Keep the text out of sight (in lists, previews and when opened) until someone
+    # asks to see it. Only the apps' display: the text itself is stored as usual.
+    hidden: bool = False
     # A project the note belongs to (shown on the project's page too). No foreign
     # key: deleting the project just leaves the note on its own.
     project_id: int | None = None
@@ -2058,6 +2061,7 @@ class NoteCreate(SQLModel):
     notebook: str = Field(default="", max_length=300)
     kind: str = Field(default="", max_length=12)
     pinned: bool = False
+    hidden: bool = False
     project_id: int | None = None
 
 
@@ -2070,6 +2074,7 @@ class NoteUpdate(SQLModel):
     icon: str | None = Field(default=None, max_length=32)
     notebook: str | None = Field(default=None, max_length=300)
     pinned: bool | None = None
+    hidden: bool | None = None
     project_id: int | None = None
     # project_id can't say "no project" with null (null = unchanged), so 0 means none.
 
@@ -2089,6 +2094,7 @@ class NoteRead(SQLModel):
     notebook: str
     kind: str = ""
     pinned: bool
+    hidden: bool = False
     project_id: int | None
     version: int
     trashed: bool

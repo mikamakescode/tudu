@@ -50,6 +50,11 @@ import type {
   ProjectImage,
   ProjectItem,
   Task,
+  Wish,
+  WishInput,
+  WishList,
+  WishListInput,
+  WishPreview,
   TaskInput,
 } from './types'
 import { today } from './dates'
@@ -169,6 +174,9 @@ export const noteFileUrl = (id: number) => fileUrl(`/note-files/${id}`)
 
 /** A picture on a project's page. */
 export const projectImageUrl = (id: number) => fileUrl(`/project-images/${id}`)
+
+/** A wish's picture. Its name is in the address, so a new picture is fetched afresh. */
+export const wishPictureUrl = (w: Wish) => fileUrl(`/wishes/${w.id}/picture?v=${w.image}`)
 
 /** All notes, folders and files as an Obsidian vault zip. */
 export const exportVault = () => authedBlob('/notes-vault/export')
@@ -294,6 +302,19 @@ export const api = {
     request<Gathering>('PATCH', `/gatherings/${id}/${part}/${partId}`, v),
   deleteGatheringPart: (id: number, part: keyof GatheringParts, partId: number) =>
     request<Gathering>('DELETE', `/gatherings/${id}/${part}/${partId}`),
+  wishLists: () => request<WishList[]>('GET', '/wishlists'),
+  createWishList: (w: WishListInput & { title: string }) => request<WishList>('POST', '/wishlists', w),
+  updateWishList: (id: number, w: WishListInput) => request<WishList>('PATCH', `/wishlists/${id}`, w),
+  deleteWishList: (id: number) => request<void>('DELETE', `/wishlists/${id}`),
+  shareWishList: (id: number) => request<WishList>('POST', `/wishlists/${id}/link`),
+  unshareWishList: (id: number) => request<WishList>('DELETE', `/wishlists/${id}/link`),
+  startWishListOver: (id: number) => request<void>('POST', `/wishlists/${id}/start-over`),
+  previewWish: (url: string) => request<WishPreview>('POST', '/wish-preview', { url }),
+  addWish: (listId: number, w: WishInput & { title: string }) => request<WishList>('POST', `/wishlists/${listId}/wishes`, w),
+  updateWish: (id: number, w: WishInput) => request<WishList>('PATCH', `/wishes/${id}`, w),
+  deleteWish: (id: number) => request<WishList>('DELETE', `/wishes/${id}`),
+  setWishPicture: (id: number, picture: Blob) => request<WishList>('PUT', `/wishes/${id}/picture`, picture),
+  deleteWishPicture: (id: number) => request<WishList>('DELETE', `/wishes/${id}/picture`),
   journal: () => request<JournalPage[]>('GET', '/journal'),
   notes: (trash = false) => request<Note[]>('GET', `/notes${trash ? '?trash=true' : ''}`),
   note: (id: number) => request<Note>('GET', `/notes/${id}`),

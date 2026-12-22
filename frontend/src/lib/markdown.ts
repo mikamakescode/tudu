@@ -208,9 +208,12 @@ export function renameLinks(text: string, from: string, to: string): string {
 
 // ---------- Reading ----------
 
+/** Shown in place of the text of a note whose contents are hidden. */
+export const HIDDEN = '🙈 Contents hidden'
+
 /** What a link or embed points at: a note (its body), or an attached file. */
 export type Resolved =
-  | { kind: 'note'; title: string; uid: string; body: string }
+  | { kind: 'note'; title: string; uid: string; body: string; hidden?: boolean }
   | { kind: 'file'; id: number; name: string; mime: string }
   | null
 
@@ -245,6 +248,7 @@ function embed(inner: string, o: RenderOptions): string {
   const label = l.heading ? `${hit.title} › ${l.heading}` : l.block ? `${hit.title} › ^${l.block}` : hit.title
   const head = `<a class="embed-title wiki" href="#" data-note="${esc(hit.title)}"${l.heading ? ` data-heading="${esc(l.heading)}"` : ''}>${esc(label)}</a>`
   if (depth > 2) return `<div class="embed">${head}</div>`
+  if (hit.hidden) return `<div class="embed">${head}<p class="placeholder">${HIDDEN}</p></div>`
   const part = sectionOf(hit.body, l)
   return `<div class="embed">${head}${render(part, { ...o, editable: false, depth })}</div>`
 }

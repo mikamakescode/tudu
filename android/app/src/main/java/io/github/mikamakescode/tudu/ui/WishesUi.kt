@@ -1,0 +1,516 @@
+package io.github.mikamakescode.tudu.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.mikamakescode.tudu.Tab
+import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.Api
+import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.PlantsRepo
+import io.github.mikamakescode.tudu.data.SyncStatus
+import io.github.mikamakescode.tudu.data.Wish
+import io.github.mikamakescode.tudu.data.WishList
+import io.github.mikamakescode.tudu.data.Wishes
+import io.github.mikamakescode.tudu.data.num
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/** Changes go one at a time: each answer holds the whole list, so a late one could undo a newer change. */
+private val oneAtATime = Mutex()
+
+internal fun said(e: Throwable) = if (e is java.io.IOException) "Couldn't reach the server" else e.message ?: "Something went wrong"
+
+@Composable
+fun WishesScreen(status: SyncStatus, pending: Int, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
+    val paper = LocalPaper.current
+    val lists by Wishes.lists.collectAsState()
+    var error by remember { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        error = try {
+            oneAtATime.withLock { Wishes.refresh(Tudu.api) }
+            null
+        } catch (e: Exception) {
+            said(e)
+        }
+    }
+    Page(status, pending) {
+        item("top") { TopButtons(left = { Highlighted(Tab.Wishes.title) }, onSettings = onSettings) }
+        item("head") {
+            Text(
+                "Write down what you'd like, and send the link to whoever asks. They can reserve a gift without you finding out.",
+                style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp, end = 8.dp),
+            )
+        }
+        item("new") { Row(Modifier.padding(vertical = 6.dp)) { PaperButton("New wish list", icon = Icons.Outlined.Add) { adding = true } } }
+        error?.let { e -> if (lists.isEmpty()) item("err") { Text(e, style = Type.small, color = paper.danger) } }
+        if (lists.isEmpty() && error == null) item("empty") {
+            Text(
+                "No wish lists yet. Make one for your birthday or Christmas, or just to remember what you'd like.",
+                style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 12.dp),
+            )
+        }
+        items(lists, key = { it.id }) { w ->
+            Card(onClick = { onOpen(w.id) }) {
+                EmojiIcon(w.icon.ifEmpty { "🎁" }, 28.sp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    EmojiText(w.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+                    val n = w.open.size
+                    Text(listOfNotNull(if (n == 1) "1 wish" else "$n wishes", w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.small, color = paper.muted)
+                    Text(if (w.link != null) "Shared with a link" else "Only you can see it", style = Type.small, color = paper.muted)
+                }
+            }
+        }
+    }
+    if (adding) ListDialog(null, onDismiss = { adding = false }, onSaved = { adding = false; onOpen(it.id) })
+}
+
+@Composable
+private fun Card(onClick: () -> Unit, faded: Boolean = false, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val paper = LocalPaper.current
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(end = 8.dp, top = 5.dp, bottom = 5.dp).alpha(if (faded) 0.7f else 1f).clip(shape)
+            .background(paper.surface).border(BorderStroke(1.dp, paper.border), shape).clickable(onClick = onClick).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically, content = content,
+    )
+}
+
+@Composable
+private fun Field(value: String, label: String, modifier: Modifier = Modifier, type: KeyboardType = KeyboardType.Text, lines: Int = 1, onChange: (String) -> Unit) =
+    EmojiOutlinedField(
+        value, onChange, label = { Text(label) }, singleLine = lines == 1, minLines = lines,
+        keyboardOptions = if (type == KeyboardType.Text) KeyboardOptions(capitalization = KeyboardCapitalization.Sentences) else KeyboardOptions(keyboardType = type),
+        modifier = modifier.fillMaxWidth(),
+    )
+
+/** A new list, or the name, day and note of one. */
+@Composable
+private fun ListDialog(list: WishList?, onDismiss: () -> Unit, onSaved: (WishList) -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var title by remember { mutableStateOf(list?.title ?: "") }
+    var icon by remember { mutableStateOf(list?.icon ?: "") }
+    var note by remember { mutableStateOf(list?.note ?: "") }
+    var day by remember { mutableStateOf(list?.date) }
+    var picking by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    if (picking) EmojiPicker(icon, "Icon", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (list == null) "New wish list" else "Edit") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable { picking = true },
+                        contentAlignment = Alignment.Center,
+                    ) { EmojiIcon(icon.ifEmpty { "🎁" }, 26.sp) }
+                    Field(title, "Name, such as My birthday") { title = it.take(200) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PaperButton(day?.let { Dates.monthDay(it) } ?: "Pick a day") { pickDate(context, day) { day = it } }
+                    if (day != null) TextButton(onClick = { day = null }) { Text("Clear") }
+                }
+                Field(note, "A note to your guests: sizes, colours…", lines = 3) { note = it.take(4000) }
+                error?.let { Text(it, style = Type.small, color = paper.danger) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = title.isNotBlank() && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val fields = body("title" to title.trim(), "icon" to icon, "note" to note.trim(), "day" to day)
+                        onSaved(oneAtATime.withLock { (if (list == null) Tudu.api.createWishList(fields) else Tudu.api.updateWishList(list.id, fields)).also { Wishes.put(it) } })
+                    } catch (e: Exception) {
+                        error = said(e)
+                    }
+                    busy = false
+                }
+            }) { Text(if (busy) "Saving…" else if (list == null) "Make the list" else "Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** Bytes as a picture, read no larger than about 360 pixels. */
+private suspend fun decode(bytes: ByteArray?): ImageBitmap? = withContext(Dispatchers.Default) {
+    bytes?.let {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(it, 0, it.size, o)
+        var sample = 1
+        while (minOf(o.outWidth, o.outHeight) / (sample * 2) >= 360) sample *= 2
+        BitmapFactory.decodeByteArray(it, 0, it.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
+    }
+}
+
+@Composable
+private fun Picture(bitmap: ImageBitmap?, side: Int) {
+    val paper = LocalPaper.current
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier.size(side.dp).clip(shape).background(if (bitmap != null) Color.White else paper.surface2).border(1.dp, paper.border, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bitmap != null) Image(bitmap, null, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize())
+        else Box(Modifier.alpha(0.5f)) { EmojiIcon("🎁", 24.sp) }
+    }
+}
+
+@Composable
+private fun rememberWishPicture(wish: Wish?): ImageBitmap? {
+    var bitmap by remember(wish?.image) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(wish?.image) { if (wish != null && wish.image.isNotEmpty()) bitmap = decode(Wishes.picture(Tudu.api, wish)) }
+    return bitmap
+}
+
+@Composable
+fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lists by Wishes.lists.collectAsState()
+    val w = lists.find { it.id == id }
+    var error by remember { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var adding by remember { mutableStateOf(false) }
+    var wish by remember { mutableStateOf<Wish?>(null) }
+    var showGot by rememberSaveable { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<Ask?>(null) }
+
+    fun run(work: suspend Api.() -> Unit) {
+        scope.launch {
+            error = try {
+                oneAtATime.withLock { Tudu.api.work() }
+                null
+            } catch (e: Exception) {
+                said(e)
+            }
+        }
+    }
+    LaunchedEffect(id) { runCatching { oneAtATime.withLock { Wishes.refresh(Tudu.api) } } }
+
+    if (w == null) {
+        Page(status, pending) {
+            item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack) }
+            item("gone") { Text("This list no longer exists.", style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
+        }
+        return
+    }
+    val address = w.address(Tudu.prefs.server)
+
+    Page(status, pending) {
+        item("top") {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                Spacer(Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; editing = true })
+                        if (w.link != null) DropdownMenuItem(text = { Text("Stop sharing") }, onClick = {
+                            menu = false
+                            asking = Ask("Stop sharing?", "The link stops working for everyone who has it.", "Stop sharing") { run { Wishes.put(shareWishList(id, false)) } }
+                        })
+                        DropdownMenuItem(text = { Text("Clear all reservations") }, onClick = {
+                            menu = false
+                            asking = Ask("Clear all reservations?", "This frees every gift anyone may have reserved, so the list can be used again. It can't be undone.", "Clear") { run { startWishListOver(id) } }
+                        })
+                        DropdownMenuItem(text = { Text("Delete the list", color = paper.danger) }, onClick = {
+                            menu = false
+                            asking = Ask("Delete the list?", "Its wishes and its link go too.", "Delete") { run { deleteWishList(id); Wishes.remove(id); onBack() } }
+                        })
+                    }
+                }
+            }
+        }
+        item("head") {
+            Column(Modifier.padding(top = 8.dp, bottom = 4.dp, end = 8.dp).clickable(onClickLabel = "Edit") { editing = true }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EmojiIcon(w.icon.ifEmpty { "🎁" }, 32.sp, Modifier.padding(end = 10.dp))
+                    Highlighted(w.title, Type.title.copy(fontSize = Type.title.fontSize * 0.75f, lineHeight = Type.title.lineHeight * 0.8f))
+                }
+                w.date?.let { Text(Dates.monthDay(it), style = Type.hand, color = paper.pen, modifier = Modifier.padding(top = 8.dp)) }
+                if (w.note.isNotBlank()) EmojiText(w.note, style = Type.body, color = paper.text, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        error?.let { e -> item("err") { Text(e, style = Type.small, color = paper.danger) } }
+        item("share") {
+            Column(Modifier.padding(top = 10.dp, end = 8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (address == null) PaperButton("Make a link to share") { run { Wishes.put(shareWishList(id, true)) } }
+                    else {
+                        PaperButton("Send the link") {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address)
+                            context.startActivity(Intent.createChooser(send, null))
+                        }
+                        PaperButton("Copy") {
+                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Wish list", address))
+                        }
+                    }
+                }
+                Text(
+                    if (address == null) "People can open the list without an account and reserve a gift. Tudu never tells you which."
+                    else "Anyone with the link can reserve a gift. Tudu never tells you what is reserved. To keep the surprise, don't open the link yourself.",
+                    style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+        item("wishhead") { SectionHead(if (w.open.size == 1) "1 wish" else "${w.open.size} wishes") }
+        item("add") { Row(Modifier.padding(bottom = 6.dp)) { PaperButton("Add a wish", icon = Icons.Outlined.Add) { adding = true } } }
+        items(w.open, key = { "w" + it.id }) { x -> WishCard(x) { wish = x } }
+        if (w.got.isNotEmpty()) {
+            item("got") {
+                Text(
+                    "${if (showGot) "Hide" else "Show"} ${w.got.size} you've got", style = Type.handSmall, color = paper.muted,
+                    modifier = Modifier.clickable { showGot = !showGot }.padding(12.dp),
+                )
+            }
+            if (showGot) items(w.got, key = { "g" + it.id }) { x -> WishCard(x) { wish = x } }
+        }
+    }
+
+    if (editing) ListDialog(w, onDismiss = { editing = false }, onSaved = { editing = false })
+    if (adding) WishDialog(w, null) { adding = false }
+    wish?.let { x ->
+        WishDialog(w, x, onDelete = {
+            wish = null
+            asking = Ask("Delete this wish?", x.title, "Delete") { run { Wishes.put(deleteWish(x.id)) } }
+        }) { wish = null }
+    }
+    asking?.let { a ->
+        AlertDialog(
+            onDismissRequest = { asking = null },
+            title = { Text(a.title) },
+            text = { EmojiText(a.text) },
+            confirmButton = { TextButton(onClick = { asking = null; a.go() }) { Text(a.yes, color = paper.danger) } },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Something to confirm first. */
+private class Ask(val title: String, val text: String, val yes: String, val go: () -> Unit)
+
+@Composable
+private fun WishCard(x: Wish, onClick: () -> Unit) {
+    val paper = LocalPaper.current
+    Card(onClick, faded = x.received) {
+        Picture(rememberWishPicture(x), 76)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            EmojiText(if (x.quantity > 1) "${x.title}  × ${x.quantity}" else x.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+            if (x.favourite) Text("Wished for the most", style = Type.handSmall, color = paper.pen)
+            if (x.note.isNotBlank()) EmojiText(x.note, style = Type.small, color = paper.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (x.facts.isNotEmpty()) Text(x.facts, style = Type.small, color = paper.muted)
+        }
+    }
+}
+
+/** Add a wish, or change one. A link to a shop fills in the rest. */
+@Composable
+private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = null, onDone: () -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var url by remember { mutableStateOf(wish?.url ?: "") }
+    var title by remember { mutableStateOf(wish?.title ?: "") }
+    var note by remember { mutableStateOf(wish?.note ?: "") }
+    var price by remember { mutableStateOf(wish?.price?.let { num(it) } ?: "") }
+    var currency by remember { mutableStateOf(wish?.currency ?: list.wishes.lastOrNull { it.currency.isNotEmpty() }?.currency ?: "") }
+    var quantity by remember { mutableStateOf((wish?.quantity ?: 1).toString()) }
+    var favourite by remember { mutableStateOf(wish?.favourite ?: false) }
+    /** The picture on the shop's page, or a photo from the phone. */
+    var found by remember { mutableStateOf("") }
+    var photo by remember { mutableStateOf<ByteArray?>(null) }
+    var photoShown by remember { mutableStateOf<ImageBitmap?>(null) }
+    var noPicture by remember { mutableStateOf(false) }
+    var looking by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val kept = rememberWishPicture(wish)
+
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+        if (uri != null) scope.launch {
+            val jpeg = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { PlantsRepo.shrink(it, 1280) } }.getOrNull()
+            }
+            if (jpeg == null) error = "Couldn't read the picture"
+            else { photo = jpeg; photoShown = decode(jpeg); found = ""; noPicture = false }
+        }
+    }
+
+    fun look() {
+        looking = true
+        error = null
+        scope.launch {
+            try {
+                val p = Tudu.api.previewWish(url.trim())
+                // What was written by hand stays.
+                if (title.isBlank()) title = p.title
+                if (price.isBlank() && p.price != null) { price = num(p.price); currency = p.currency.ifEmpty { currency } }
+                if (p.image_url.isNotEmpty() && photo == null && wish?.image.isNullOrEmpty()) found = p.image_url
+                if (p.title.isEmpty() && p.image_url.isEmpty()) error = "That page doesn't say what it sells, so fill in the rest yourself."
+            } catch (e: Exception) {
+                error = said(e)
+            }
+            looking = false
+        }
+    }
+
+    fun save() {
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                oneAtATime.withLock {
+                    val pairs = arrayOf<Pair<String, Any?>>(
+                        "title" to title.trim(), "note" to note.trim(), "url" to url.trim(),
+                        "price" to price.replace(',', '.').trim().toDoubleOrNull()?.takeIf { it >= 0 }, "currency" to currency.trim(),
+                        "quantity" to (quantity.trim().toIntOrNull() ?: 1).coerceIn(1, 99), "favourite" to favourite, "image_url" to found,
+                    )
+                    val before = Wishes.lists.value.find { it.id == list.id }?.wishes.orEmpty().map { it.id }.toSet()
+                    var saved = if (wish == null) Tudu.api.addWish(list.id, body(*pairs)) else Tudu.api.updateWish(wish.id, body(*pairs))
+                    Wishes.put(saved)
+                    val id = wish?.id ?: saved.wishes.find { it.id !in before }?.id
+                    if (id != null) {
+                        photo?.let { saved = Tudu.api.setWishPicture(id, it) }
+                        if (noPicture && !wish?.image.isNullOrEmpty()) saved = Tudu.api.deleteWishPicture(id)
+                    }
+                    Wishes.put(saved)
+                }
+                onDone()
+            } catch (e: Exception) {
+                error = said(e)
+            }
+            busy = false
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text(if (wish == null) "Add a wish" else "Wish") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field(url, "Link to a shop, if you have one", type = KeyboardType.Uri) { url = it.take(2000) }
+                if (url.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (url.trim() != wish?.url) PaperButton(if (looking) "Looking…" else "Fill in from the shop") { if (!looking) look() }
+                    else PaperButton("Open the shop") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(wish.url))) } }
+                }
+                Field(title, "What do you wish for?") { title = it.take(300) }
+                Field(note, "Size, colour, anything they should know", lines = 2) { note = it.take(2000) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Field(price, "Price", Modifier.weight(1.2f), KeyboardType.Decimal) { price = it.take(15) }
+                    Field(currency, "Currency", Modifier.weight(1f)) { currency = it.take(10) }
+                    Field(quantity, "How many", Modifier.weight(1f), KeyboardType.Number) { quantity = it.take(2) }
+                }
+                Row(Modifier.fillMaxWidth().clickable { favourite = !favourite }, verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(favourite, { favourite = it })
+                    Text("Wished for the most", style = Type.body, color = paper.text)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val shown = photoShown ?: kept.takeIf { !noPicture }
+                    if (shown != null) Picture(shown, 64)
+                    PaperButton(if (shown != null) "Change" else "Add a picture") { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    if (shown != null) TextButton(onClick = { photo = null; photoShown = null; noPicture = true }) { Text("Remove") }
+                }
+                if (found.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("The shop's picture comes along.", style = Type.small, color = paper.muted, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { found = "" }) { Text("Don't") }
+                }
+                if (wish != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PaperButton(if (wish.received) "Wish for it again" else "I've got it") {
+                        if (!busy) {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    oneAtATime.withLock { Wishes.put(Tudu.api.updateWish(wish.id, body("received" to !wish.received))) }
+                                    onDone()
+                                } catch (e: Exception) {
+                                    error = said(e)
+                                }
+                                busy = false
+                            }
+                        }
+                    }
+                    if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = paper.danger) }
+                }
+                error?.let { Text(it, style = Type.small, color = paper.danger) }
+            }
+        },
+        confirmButton = { TextButton(enabled = title.isNotBlank() && !busy && !looking, onClick = ::save) { Text(if (busy) "Saving…" else "Save") } },
+        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+    )
+}

@@ -790,6 +790,54 @@ export interface GatheringParts {
   dates: GatheringDate
 }
 
+// ---------- Wish lists ----------
+
+export interface Wish {
+  id: number
+  title: string
+  note: string
+  url: string
+  price: number | null
+  currency: string
+  quantity: number
+  favourite: boolean
+  /** The picture's name, new for each picture; empty = none. */
+  image: string
+  received: boolean
+  created_at: string
+}
+
+/** Reservations are never in here: the person who made the list mustn't find out. */
+export interface WishList {
+  id: number
+  title: string
+  icon: string
+  note: string
+  day: string | null
+  /** The link guests open it with; null = not shared. Starts with /open/ when there is no guest site. */
+  link: { token: string; url: string } | null
+  created_at: string
+  updated_at: string
+  wishes: Wish[]
+}
+
+export type WishListInput = Partial<Pick<WishList, 'title' | 'icon' | 'note' | 'day'>>
+export type WishInput = Partial<
+  Pick<Wish, 'title' | 'note' | 'url' | 'price' | 'currency' | 'quantity' | 'favourite' | 'received'>
+> & {
+  /** A picture on the web, for the server to copy. */
+  image_url?: string
+}
+
+/** What a shop's page says about its product. */
+export interface WishPreview {
+  url: string
+  title: string
+  price: number | null
+  currency: string
+  image_url: string
+}
+
 // ---------- Chat ----------
 
 export interface ChatPerson {
@@ -938,6 +986,8 @@ export interface Note {
   icon: string
   notebook: string
   pinned: boolean
+  /** The text stays covered, here and in lists and previews, until someone asks to see it. */
+  hidden?: boolean
   /** "" for a page, "canvas" for a board of cards (JSON Canvas in the body). */
   kind: '' | 'canvas'
   project_id: number | null
@@ -972,6 +1022,6 @@ export interface NoteFile {
   owner_id: number
 }
 
-export type NoteInput = Partial<Pick<Note, 'title' | 'body' | 'icon' | 'notebook' | 'pinned' | 'project_id' | 'uid' | 'kind'>> & {
+export type NoteInput = Partial<Pick<Note, 'title' | 'body' | 'icon' | 'notebook' | 'pinned' | 'hidden' | 'project_id' | 'uid' | 'kind'>> & {
   base_version?: number
 }
