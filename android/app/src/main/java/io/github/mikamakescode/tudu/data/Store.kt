@@ -18,6 +18,7 @@ import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
 /** How the last sync went, for the little status line in the app. */
@@ -221,14 +222,74 @@ class Store(private val file: File, private val api: Api) {
         }
     }
 
+    /** The project's own date and time; no date also means no time. */
+    fun setProjectDate(id: Long, date: LocalDate?, time: LocalTime?) {
+        val day = date?.toString()
+        val at = if (date == null) null else time?.toString()?.take(5)
+        edit { s ->
+            s.copy(
+                projects = s.projects.map { if (it.id == id) it.copy(deadline = day, deadline_time = at) else it },
+                outbox = s.outbox + Change.UpdateProject(id, mapOf("deadline" to JsonPrimitive(day), "deadline_time" to JsonPrimitive(at))),
+            )
+        }
+    }
+
+    // ---------- Ideas, materials and pictures ----------
+
+    fun addItem(projectId: Long, kind: String, text: String, amount: String = "") {
+        edit { s ->
+            val item = ProjectItem(s.nextTempId, projectId, kind, text, amount)
+            s.copy(items = s.items + item, outbox = s.outbox + Change.CreateItem(item), nextTempId = s.nextTempId - 1)
+        }
+    }
+
+    fun updateItem(item: ProjectItem) {
+        edit { s ->
+            if (s.items.none { it.id == item.id }) return@edit s
+            val waiting = s.outbox.any { it.touchesItem(item.id) }
+            s.copy(
+                items = s.items.map { if (it.id == item.id) item else it },
+                // One made offline just goes out as it is now; a waiting edit is replaced.
+                outbox = if (waiting) s.outbox.map {
+                    when {
+                        !it.touchesItem(item.id) -> it
+                        it is Change.CreateItem -> Change.CreateItem(item)
+                        else -> Change.UpdateItem(item)
+                    }
+                } else s.outbox + Change.UpdateItem(item),
+            )
+        }
+    }
+
+    fun deleteItem(id: Long) {
+        edit { s ->
+            s.copy(
+                items = s.items.filterNot { it.id == id },
+                outbox = s.outbox.filterNot { it.touchesItem(id) } + if (id > 0) listOf(Change.DeleteItem(id)) else emptyList(),
+            )
+        }
+    }
+
+    /** A picture that was just added or captioned on the server. */
+    fun putImage(image: ProjectImage) = edit { s ->
+        s.copy(images = if (s.images.any { it.id == image.id }) s.images.map { if (it.id == image.id) image else it } else s.images + image)
+    }
+
+    fun forgetImage(id: Long) = edit { s -> s.copy(images = s.images.filterNot { it.id == id }) }
+
     /** Delete a project. Its tasks stay, without a project, like on the server. */
     fun deleteProject(id: Long) {
         edit { s ->
+            // Its ideas and materials go with it, and so do changes to them still waiting here.
+            val gone = s.items.filter { it.project_id == id }.map { it.id }
+            val outbox = s.outbox.filterNot { c -> gone.any { c.touchesItem(it) } }
             s.copy(
                 projects = s.projects.filterNot { it.id == id },
                 tasks = s.tasks.map { if (it.project_id == id) it.copy(project_id = null) else it },
-                outbox = if (id < 0) s.outbox.filterNot { it is Change.CreateProject && it.tempId == id || it is Change.UpdateProject && it.id == id }
-                else s.outbox + Change.DeleteProject(id),
+                items = s.items.filterNot { it.project_id == id },
+                images = s.images.filterNot { it.project_id == id },
+                outbox = if (id < 0) outbox.filterNot { it is Change.CreateProject && it.tempId == id || it is Change.UpdateProject && it.id == id }
+                else outbox + Change.DeleteProject(id),
             )
         }
     }
@@ -339,6 +400,23 @@ class Store(private val file: File, private val api: Api) {
                 }
                 edit { s -> s.copy(outbox = s.outbox.drop(1)) }
             }
+            is Change.CreateItem -> {
+                val saved = api.addProjectItem(change.item)
+                edit { s -> itemSaved(s, change, saved) }
+            }
+            is Change.UpdateItem -> {
+                api.updateProjectItem(change.item)
+                // Edited again meanwhile: that newer edit is still to go.
+                edit { s -> if (s.outbox.firstOrNull() == change) s.copy(outbox = s.outbox.drop(1)) else s }
+            }
+            is Change.DeleteItem -> {
+                try {
+                    api.deleteProjectItem(change.id)
+                } catch (e: ServerException) {
+                    if (e.code != 404) throw e
+                }
+                edit { s -> s.copy(outbox = s.outbox.drop(1)) }
+            }
         }
     }
 
@@ -347,6 +425,13 @@ class Store(private val file: File, private val api: Api) {
         val tasks = api.tasks()
         val projects = api.projects()
         val labels = api.labels()
+        // A server from before ideas, materials and pictures doesn't know this address.
+        val extras = try {
+            api.projectExtras()
+        } catch (e: ServerException) {
+            if (e.code != 404) throw e
+            null
+        }
         edit { s ->
             val busyTasks = s.tasks.filter { t -> t.id < 0 || s.outbox.any { it.touchesTask(t.id) } }
             val deleted = s.outbox.filterIsInstance<Change.DeleteTask>().map { it.id }.toSet()
@@ -357,6 +442,12 @@ class Store(private val file: File, private val api: Api) {
             s.copy(
                 tasks = tasks.filter { it.id !in busyIds && it.id !in deleted && it.parent_id !in deleted } + busyTasks,
                 projects = projects.filter { it.id !in busyProjectIds && it.id !in deletedProjects } + busyProjects,
+                items = extras?.let { x ->
+                    val busy = s.items.filter { i -> i.id < 0 || s.outbox.any { it.touchesItem(i.id) } }
+                    val skip = busy.map { it.id }.toSet() + s.outbox.filterIsInstance<Change.DeleteItem>().map { it.id }
+                    x.items.filter { it.id !in skip && it.project_id !in deletedProjects } + busy
+                } ?: s.items,
+                images = extras?.images?.filter { it.project_id !in deletedProjects } ?: s.images,
                 labels = labels,
                 lastSync = System.currentTimeMillis(),
             )
@@ -432,14 +523,32 @@ class Store(private val file: File, private val api: Api) {
             )
         }
 
+        /** A new idea or material reached the server: use its real id from now on. */
+        fun itemSaved(s: Snapshot, sent: Change.CreateItem, saved: ProjectItem): Snapshot {
+            val temp = sent.item.id
+            val local = s.items.find { it.id == temp }
+            // Deleted here while it was on its way.
+            if (local == null) return s.copy(outbox = s.outbox.filterNot { it.touchesItem(temp) } + Change.DeleteItem(saved.id))
+            val now = local.copy(id = saved.id, project_id = saved.project_id)
+            return s.copy(
+                items = s.items.map { if (it.id == temp) now else it },
+                // Edited while it was on its way: send that next.
+                outbox = s.outbox.mapNotNull { c ->
+                    if (!c.touchesItem(temp)) c else if (now != saved) Change.UpdateItem(now) else null
+                },
+            )
+        }
+
         fun remapProject(s: Snapshot, tempId: Long, real: Long): Snapshot {
             fun fix(fields: Fields): Fields =
                 if (fields["project_id"]?.jsonPrimitive?.longOrNull == tempId) fields + ("project_id" to JsonPrimitive(real)) else fields
             return s.copy(
                 projects = s.projects.map { if (it.id == tempId) it.copy(id = real) else it },
                 tasks = s.tasks.map { if (it.project_id == tempId) it.copy(project_id = real) else it },
+                items = s.items.map { if (it.project_id == tempId) it.copy(project_id = real) else it },
                 outbox = s.outbox.map {
                     when (it) {
+                        is Change.CreateItem -> if (it.item.project_id == tempId) Change.CreateItem(it.item.copy(project_id = real)) else it
                         is Change.CreateTask -> it.copy(fields = fix(it.fields))
                         is Change.UpdateTask -> it.copy(fields = fix(it.fields))
                         is Change.UpdateProject -> if (it.id == tempId) it.copy(id = real) else it
@@ -459,6 +568,13 @@ fun Change.touchesTask(id: Long): Boolean = when (this) {
     is Change.UpdateTask -> this.id == id
     is Change.DeleteTask -> this.id == id
     is Change.Timer -> this.id == id
+    else -> false
+}
+
+fun Change.touchesItem(id: Long): Boolean = when (this) {
+    is Change.CreateItem -> item.id == id
+    is Change.UpdateItem -> item.id == id
+    is Change.DeleteItem -> this.id == id
     else -> false
 }
 

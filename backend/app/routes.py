@@ -126,6 +126,8 @@ def get_project(project_id: int, session: Session = Depends(get_session), user: 
 def update_project(project_id: int, body: ProjectUpdate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     project = _get_project(session, user, project_id)
     project.sqlmodel_update(body.model_dump(exclude_unset=True))
+    if project.deadline is None:
+        project.deadline_time = None
     project.updated_at = utcnow()
     session.add(project)
     session.commit()
@@ -136,13 +138,18 @@ def update_project(project_id: int, body: ProjectUpdate, session: Session = Depe
 @api.delete("/projects/{project_id}", status_code=204)
 def delete_project(project_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Deletes the project. Its tasks are kept and move back to the inbox."""
+    from .project_extras import forget_extras
+
     project = _get_project(session, user, project_id)
+    files = forget_extras(session, project_id=project_id)
     for task in session.exec(select(Task).where(Task.project_id == project_id)):
         task.project_id = None
         task.updated_at = utcnow()
         session.add(task)
     session.delete(project)
     session.commit()
+    for path in files:
+        path.unlink(missing_ok=True)
     return Response(status_code=204)
 
 

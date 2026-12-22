@@ -148,7 +148,7 @@ fun DateSheet(
 }
 
 @Composable
-private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+internal fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     val paper = LocalPaper.current
     FilterChip(
         selected = selected,
