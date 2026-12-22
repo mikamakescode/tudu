@@ -28,10 +28,10 @@ enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes va
     GooseBunting(ThemeMode.Goose, "Bunting", R.drawable.goose_bunting, R.drawable.goose_bunting_wide),
     GooseFlock(ThemeMode.Goose, "Flock", R.drawable.goose_flock, R.drawable.goose_flock_wide),
     GoosePicnic(ThemeMode.Goose, "Picnic", R.drawable.goose_picnic, R.drawable.goose_picnic_wide),
-    CatCupcakes(ThemeMode.Cat, "Cupcakes", R.drawable.cat_cupcakes),
-    CatGems(ThemeMode.Cat, "Gems", R.drawable.cat_gems),
-    CatMacarons(ThemeMode.Cat, "Macarons", R.drawable.cat_macarons),
-    CatParty(ThemeMode.Cat, "Party", R.drawable.cat_party);
+    CatCupcakes(ThemeMode.Cat, "Cupcakes", R.drawable.cat_cupcakes, R.drawable.cat_cupcakes_wide),
+    CatGems(ThemeMode.Cat, "Gems", R.drawable.cat_gems, R.drawable.cat_gems_wide),
+    CatMacarons(ThemeMode.Cat, "Macarons", R.drawable.cat_macarons, R.drawable.cat_macarons_wide),
+    CatParty(ThemeMode.Cat, "Party", R.drawable.cat_party, R.drawable.cat_party_wide);
 
     companion object {
         fun of(look: ThemeMode) = entries.filter { it.look == look }

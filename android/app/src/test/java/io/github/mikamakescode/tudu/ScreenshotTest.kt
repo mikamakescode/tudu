@@ -222,6 +222,11 @@ class ScreenshotTest {
         Tudu.prefs.setPicture(Picture.GoosePicnic)
         shoot("tablet-goose", ThemeMode.Goose)
     }
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletCat() {
+        Tudu.prefs.setPicture(Picture.CatParty)
+        shoot("tablet-cat", ThemeMode.Cat)
+    }
     @Test fun projectsGoose() = shoot("projects-goose", ThemeMode.Goose, tab = Tab.Projects)
 
     /** Holding "Buy wood screws" and dragging it up to today. */

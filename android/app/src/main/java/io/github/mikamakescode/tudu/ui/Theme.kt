@@ -87,6 +87,8 @@ data class Paper(
     val frameImage: ImageBitmap? = null,
     /** A picture the person chose stands behind the page, such as the geese. It is [frameImage]. */
     val picture: Boolean = false,
+    /** How strong the wash of paper over the picture is: stronger for dark or tall pictures. */
+    val pictureWash: Float = 0.4f,
     /** Colour of the big page titles (plum in the botanical look, rose in Goose). */
     val titleInk: Color = text,
 ) {
@@ -191,7 +193,7 @@ fun catPaper(hl: Color) = Paper(
     side = Color(0xFFE3DCF6), sideText = Color(0xFF40356E), sideMuted = Color(0xFF5D5388),
     pen = Color(0xFFA83A72), danger = Color(0xFFB4352A),
     prio = listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
-    hl = hl, picture = true, titleInk = Color(0xFF6A3FA0),
+    hl = hl, picture = true, pictureWash = 0.66f, titleInk = Color(0xFF6A3FA0),
 )
 
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }
@@ -373,7 +375,7 @@ private fun cover(img: ImageBitmap, size: Size): Triple<ImageBitmap, IntOffset, 
  * Looks with a picture, such as Goose: it stands on the bottom of the page, under a thin wash of paper so a list that
  * scrolls over it stays easy to read. Phones differ a lot in height, so rather than cropping the sides, an upright
  * picture keeps the width of the screen and is laid down twice: standing on the bottom, and hanging from the top,
- * fading out halfway. The two meet in its plain middle.
+ * fading out before halfway. The two meet in its plain middle, above the animals.
  */
 private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {
     val img = paper.frameImage ?: return@drawWithCache onDrawBehind {}
@@ -381,7 +383,10 @@ private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper
     val (_, offset, dst) =
         if (upright) Triple(img, IntOffset.Zero, IntSize(size.width.toInt(), (size.width * img.height / img.width).toInt()))
         else cover(img, size)
-    val fade = Brush.verticalGradient(0.42f to Color.Black, 0.56f to Color.Transparent, endY = size.height)
+    val fade = Brush.verticalGradient(
+        listOf(Color.Black, Color.Transparent),
+        startY = minOf(size.height * 0.30f, size.width * 0.60f), endY = minOf(size.height * 0.43f, size.width * 0.85f),
+    )
     val layer = Paint()
     onDrawBehind {
         drawImage(img, dstOffset = offset.copy(y = size.height.toInt() - dst.height), dstSize = dst)
@@ -391,7 +396,7 @@ private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper
             drawRect(fade, blendMode = BlendMode.DstIn)
             drawContext.canvas.restore()
         }
-        drawRect(paper.bg, alpha = 0.4f)
+        drawRect(paper.bg, alpha = paper.pictureWash)
     }
 }
 

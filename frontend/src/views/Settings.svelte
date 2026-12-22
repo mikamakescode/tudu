@@ -383,7 +383,7 @@
   .preview.goose span:first-child { background: #dceaf5; }
   .preview.goose span:last-child { background: url('../assets/pictures/goose/flock-wide.webp') center bottom / cover; }
   .preview.cat span:first-child { background: #e3dcf6; }
-  .preview.cat span:last-child { background: url('../assets/pictures/cat/party.webp') center bottom / cover; }
+  .preview.cat span:last-child { background: url('../assets/pictures/cat/party-wide.webp') center bottom / cover; }
   .pictures {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
