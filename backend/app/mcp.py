@@ -34,7 +34,7 @@ PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 
 INSTRUCTIONS = """TUDU is the person's to-do list and planner.
 Tasks can have a due date (and time), a project, labels, a priority (0 none, 1 low, 2 medium, 3 high),
-subtasks and a repeat rule. Tasks with no date and no project are in the Inbox.
+subtasks and a repeat rule. Tasks with no date and no project are under "Someday" (view "inbox").
 "Today" in TUDU means tasks due today plus anything overdue that isn't done.
 Dates are YYYY-MM-DD and times HH:MM in the person's own time zone.
 Ticking off a repeating task makes its next copy automatically.
@@ -268,7 +268,7 @@ def get_task(session: Session, user: User, args: dict[str, Any]):
 
 @tool(
     "create_task",
-    "Add a task. With no due_date and no project it goes to the Inbox. Give parent_id to add a subtask.",
+    "Add a task. With no due_date and no project it goes under Someday, at the bottom of Today. Give parent_id to add a subtask.",
     {**TASK_PROPS, "parent_id": {"type": "integer", "description": "Make this a subtask of that task"}},
     ["title"],
 )

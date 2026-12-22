@@ -546,7 +546,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
             "project_id" to note.project_id,
             "notes" to "From the note “${note.title.ifBlank { "Untitled" }}”",
         ))
-        android.widget.Toast.makeText(context, if (note.project_id != null) "Added to the project" else "Added to the Inbox", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, if (note.project_id != null) "Added to the project" else "Added to Someday, under Today", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     fun openLink(t: String) {

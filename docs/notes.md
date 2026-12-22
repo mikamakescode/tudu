@@ -10,7 +10,7 @@ you** until you share one.
   same if you'd rather not type the marks.
 - **Reading**: a note opens as a tidy page. Tick checklist boxes straight on the page.
   **+ task** next to a checklist item (or the **+ task** button while writing) adds that line
-  to your tasks: the Inbox, or the note's project if it has one.
+  to your tasks: Someday (at the bottom of Today), or the note's project if it has one.
 - **Links and tags**: `[[Another note]]` links to that note (or makes it, if it doesn't exist
   yet), and a note shows which notes link to it under **Linked from**. `#word` is a tag: click
   one to see every note with it.

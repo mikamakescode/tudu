@@ -80,6 +80,7 @@ object Tudu {
             runCatching { io.github.mikamakescode.tudu.data.Notes.sync(api) }
             // Gatherings, for the flags on their days in Today.
             runCatching { io.github.mikamakescode.tudu.data.Gather.refresh(api) }
+            runCatching { prefs.syncTabs(api) }
         }
         when (result) {
             is Store.Result.Later -> syncSoon(context, result.ms + 200)

@@ -1,12 +1,11 @@
 export type Route =
-  | { name: 'inbox' }
   | { name: 'today'; date?: string }
   | { name: 'week'; start?: string }
   | { name: 'calendar'; view?: 'day' | 'week' | 'month' | 'year' | 'agenda'; date?: string }
   | { name: 'projects' }
   | { name: 'project'; id: number }
   | { name: 'label'; id: number }
-  | { name: 'settings' }
+  | { name: 'settings'; section?: string }
   | { name: 'plants' }
   | { name: 'plant'; id: number }
   | { name: 'prepare' }
@@ -22,8 +21,6 @@ export type Route =
 function parseHash(): Route {
   const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/')
   switch (parts[0]) {
-    case 'inbox':
-      return { name: 'inbox' }
     case 'week':
       return { name: 'week', start: parts[1] || undefined }
     case 'calendar':
@@ -51,7 +48,7 @@ function parseHash(): Route {
     case 'notes':
       return { name: 'notes', uid: parts[1] ? decodeURIComponent(parts[1]) : undefined }
     case 'settings':
-      return { name: 'settings' }
+      return { name: 'settings', section: parts[1] || undefined }
     case 'today':
       return { name: 'today', date: /^\d{4}-\d{2}-\d{2}$/.test(parts[1] ?? '') ? parts[1] : undefined }
     default:

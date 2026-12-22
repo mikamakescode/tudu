@@ -48,7 +48,7 @@ them as notifications with **Snooze 10 min** and **Dismiss**. You can also get a
 - An appointment's **checklist** is made of ordinary tasks (with a day, e.g. "2 days before"), so they show in
   Today and Week too, and the appointment shows how many are done.
 - A task's menu has **Turn into → Appointment** or **Project**. **Save for later** turns an appointment back
-  into an undated Inbox task.
+  into an undated task under Someday, at the bottom of Today.
 - Projects can have a **deadline**, and tasks can be **milestones**; both show in Today, Week and the Calendar.
 - Tasks can repeat **N times a week** on any days; the next one is spread over what's left of the week.
 

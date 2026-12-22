@@ -1,13 +1,6 @@
 package io.github.mikamakescode.tudu
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -27,11 +20,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -67,9 +55,7 @@ import io.github.mikamakescode.tudu.ui.DateSheet
 import io.github.mikamakescode.tudu.ui.CalendarScreen
 import io.github.mikamakescode.tudu.ui.EventEdit
 import io.github.mikamakescode.tudu.ui.EventEditor
-import io.github.mikamakescode.tudu.ui.InboxScreen
 import io.github.mikamakescode.tudu.ui.LocalPaper
-import io.github.mikamakescode.tudu.ui.Paper
 import io.github.mikamakescode.tudu.ui.LoginScreen
 import io.github.mikamakescode.tudu.ui.PROJECT_COLORS
 import io.github.mikamakescode.tudu.ui.ProjectScreen
@@ -79,13 +65,12 @@ import io.github.mikamakescode.tudu.ui.PlantsScreen
 import io.github.mikamakescode.tudu.ui.PrepareScreen
 import io.github.mikamakescode.tudu.ui.RowHandlers
 import io.github.mikamakescode.tudu.ui.SettingsScreen
+import io.github.mikamakescode.tudu.ui.TabBar
 import io.github.mikamakescode.tudu.ui.TaskEditor
 import io.github.mikamakescode.tudu.ui.TodayScreen
 import io.github.mikamakescode.tudu.ui.TuduTheme
-import io.github.mikamakescode.tudu.ui.Type
 import io.github.mikamakescode.tudu.ui.WeekScreen
 import io.github.mikamakescode.tudu.ui.parseColor
-import io.github.mikamakescode.tudu.ui.leather
 import io.github.mikamakescode.tudu.ui.jsonOf
 import kotlinx.coroutines.launch
 
@@ -132,7 +117,7 @@ class MainActivity : ComponentActivity() {
             io.github.mikamakescode.tudu.data.Forum.requested.value = intent.getLongExtra(EXTRA_BOARD, 0L) to it
         }
         intent.getStringExtra(EXTRA_TAB)?.let { name -> Tab.entries.find { it.name == name } }?.let { requestedTab.value = it }
-        // Text shared from another app: each line becomes a task in the Inbox.
+        // Text shared from another app: each line becomes a task under Someday.
         if (intent.action == Intent.ACTION_SEND && Tudu.loggedIn) {
             val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
             val actions = Actions(this)
@@ -141,15 +126,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Tab {
-    Inbox, Today, Week, Calendar, Projects, Plants, Goals, Journal, Notes, Gather, Prepared;
+/**
+ * Every tab, in the order they are shown. [key] is its name on the server and in the web app (see
+ * frontend/src/lib/tabs.svelte.ts), used to remember which ones are switched off in Settings.
+ */
+enum class Tab(val key: String) {
+    Today("today"), Week("week"), Calendar("calendar"), Projects("projects"), Plants("plants"),
+    Goals("goals"), Journal("journal"), Notes("notes"), Gather("gather"), Prepared("prepare");
 
     val title: String get() = if (this == Prepared) "SHTF" else name
 }
 
 /** The hand-painted tab pictures, in their day (parchment) or night (forest) version. */
 fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
-    Tab.Inbox -> if (dark) R.drawable.nav_inbox_dark else R.drawable.nav_inbox_light
     Tab.Today -> if (dark) R.drawable.nav_today_dark else R.drawable.nav_today_light
     Tab.Week -> if (dark) R.drawable.nav_week_dark else R.drawable.nav_week_light
     Tab.Calendar -> if (dark) R.drawable.nav_calendar_dark else R.drawable.nav_calendar_light
@@ -160,27 +149,6 @@ fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
     Tab.Notes -> if (dark) R.drawable.nav_notes_dark else R.drawable.nav_notes_light
     Tab.Gather -> if (dark) R.drawable.nav_gather_dark else R.drawable.nav_gather_light
     Tab.Prepared -> if (dark) R.drawable.nav_prepare_dark else R.drawable.nav_prepare_light
-}
-
-/**
- * One tab picture. The open tab sits a little larger in a highlighter ring; the others are
- * shown unchanged but a touch quieter, so the pictures keep their own colours.
- */
-@Composable
-fun NavTile(res: Int, selected: Boolean, paper: Paper) {
-    val scale by animateFloatAsState(if (selected) 1.08f else 1f, label = "tab")
-    val ring = if (paper.analogue) Color(0xFFC99D4E) else paper.hl
-    // Ten pictures share the bar: on narrow phones they shrink a little so they all fit.
-    val screen = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
-    val n = Tab.entries.size
-    val w = ((screen - 16 - 8 * (n - 1)) / n - 2).coerceIn(26, 36)
-    Image(
-        painterResource(res), null,
-        modifier = Modifier
-            .size(width = w.dp, height = (w * 13 / 12).dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (selected) 1f else 0.82f }
-            .then(if (selected) Modifier.border(2.dp, ring, RoundedCornerShape(9.dp)) else Modifier),
-    )
 }
 
 @Composable
@@ -206,6 +174,9 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     val scope = rememberCoroutineScope()
 
     var tab by rememberSaveable { mutableStateOf(startTab) }
+    val hiddenTabs by Tudu.prefs.hiddenTabs.collectAsState()
+    // Switching off the tab you were on leads back to Today.
+    LaunchedEffect(hiddenTabs) { if (tab.key in hiddenTabs) tab = Tab.Today }
     val asked by MainActivity.requestedTab.collectAsState()
     LaunchedEffect(asked) {
         asked?.let { tab = it; MainActivity.requestedTab.value = null }
@@ -226,7 +197,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     // Keep the unread count fresh while the app is open.
     LaunchedEffect(Unit) {
         while (true) {
-            if (androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            if (Tudu.prefs.showsTab("chat") && androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                 val chat = io.github.mikamakescode.tudu.data.Chat
                 // Seen here already: no note about these later.
                 if (chat.refresh(Tudu.api) == null) chat.news(context, chat.rooms.value).forEach { chat.markNotified(context, it) }
@@ -299,29 +270,14 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             if (!settings && !chatOpen) {
-                NavigationBar(containerColor = if (paper.analogue) Color.Transparent else paper.side, tonalElevation = 0.dp, modifier = Modifier.leather(paper)) {
-                    Tab.entries.forEach { t ->
-                        val icon = navIcon(t, paper.dark)
-                        val selected = tab == t && projectId == null && (plantId == null || t == Tab.Plants) && (goalId == null || t == Tab.Goals) && (gatheringId == null || t == Tab.Gather)
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { if (tab == t && t == Tab.Notes) noteUid = null; tab = t; projectId = null; plantId = null; goalId = null; gatheringId = null },
-                            icon = {
-                                BadgedBox(badge = {
-                                    if (t == Tab.Today && todayCount > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$todayCount") }
-                                }) { NavTile(icon, selected, paper) }
-                            },
-                            // The pictures say enough; only the open tab spells out its name.
-                            label = { Text(t.title, style = Type.label.copy(fontSize = 10.sp, letterSpacing = 0.sp), maxLines = 1, softWrap = false) },
-                            alwaysShowLabel = false,
-                            modifier = Modifier.semantics { contentDescription = t.title },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedTextColor = paper.sideText, indicatorColor = Color.Transparent,
-                                unselectedTextColor = paper.sideMuted,
-                            ),
-                        )
-                    }
-                }
+                TabBar(
+                    // Inside a project (or a plant or goal opened from elsewhere) no tab is lit.
+                    current = tab.takeIf { projectId == null && (plantId == null || it == Tab.Plants) && (goalId == null || it == Tab.Goals) && (gatheringId == null || it == Tab.Gather) },
+                    hidden = hiddenTabs,
+                    badge = todayCount,
+                    onPick = { t -> if (tab == t && t == Tab.Notes) noteUid = null; tab = t; projectId = null; plantId = null; goalId = null; gatheringId = null },
+                    onChoose = { settings = true },
+                )
             }
         },
     ) { pad ->
@@ -336,7 +292,6 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     gatheringId != null -> io.github.mikamakescode.tudu.ui.GatheringScreen(gatheringId!!, data, status, actions, h, onBack = { gatheringId = null })
                     project != null -> ProjectScreen(project, data, status, actions, h, onBack = { projectId = null }, onEdit = { editProject = project.id })
                     tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent) { settings = true }
-                    tab == Tab.Inbox -> InboxScreen(data, status, actions, h) { settings = true }
                     tab == Tab.Week -> WeekScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) })
                     tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }

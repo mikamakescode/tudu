@@ -31,5 +31,5 @@ with the whole gathering. Tasks take `gathering_id`.
 
 ## Renaming the tab
 
-The name is in two places: `GATHER` in `frontend/src/lib/gather.svelte.ts`, and the `Gather` entry
+The name is in two places: the `gather` line in `frontend/src/lib/tabs.svelte.ts`, and the `Gather` entry
 of `Tab` in `android/.../MainActivity.kt` (give it a title there, as SHTF has).

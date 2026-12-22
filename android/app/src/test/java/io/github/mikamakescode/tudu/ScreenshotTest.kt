@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.geometry.Offset
@@ -61,6 +63,7 @@ class ScreenshotTest {
         Tudu.init(ApplicationProvider.getApplicationContext(), fresh = true)
         Tudu.prefs.server = "https://tudu.example.com"
         Tudu.prefs.token = "screenshot"
+        Tudu.prefs.setHiddenTabs(emptySet(), changed = false)
         val today = Dates.today()
         val remind = LocalDateTime.of(today, java.time.LocalTime.of(10, 50)).atZone(ZoneId.systemDefault()).toInstant().toString()
         Tudu.store.seed(
@@ -131,7 +134,58 @@ class ScreenshotTest {
     @Test fun today() = shoot("today")
     @Test fun todayDark() = shoot("today-dark", ThemeMode.Dark)
     @Test fun week() = shoot("week", tab = Tab.Week)
-    @Test fun inbox() = shoot("inbox", tab = Tab.Inbox)
+    @Test fun plantsTab() = shoot("more-tab-open", tab = Tab.Plants)
+
+    /** Today's page scrolled down to Someday, where undated tasks wait. */
+    @Test fun someday() {
+        Tudu.prefs.setTheme(ThemeMode.Light)
+        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
+            .performScrollToNode(hasText("Ideas for the birthday"))
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$dir/today-someday.png")
+    }
+
+    @Test fun moreSheet() {
+        Tudu.prefs.setTheme(ThemeMode.Light)
+        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("More").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("$dir/more-sheet.png")
+        // Picking one closes the sheet and opens the tab.
+        compose.onNodeWithText("Goals").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Choose which tabs to show").assertDoesNotExist()
+    }
+
+    @Test fun tabSettings() {
+        Tudu.prefs.setHiddenTabs(setOf("plants", "prepare"), changed = false)
+        Tudu.prefs.setTheme(ThemeMode.Light)
+        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Tabs"))
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("$dir/settings-tabs.png")
+    }
+
+    @Test fun fewTabs() {
+        Tudu.prefs.setHiddenTabs(setOf("week", "projects", "plants", "prepare", "chat"), changed = false)
+        shoot("few-tabs")
+    }
+
+    @Test fun tabsSplit() {
+        val (bar, more) = io.github.mikamakescode.tudu.ui.splitTabs(emptySet())
+        org.junit.Assert.assertEquals(listOf(Tab.Today, Tab.Week, Tab.Calendar, Tab.Projects), bar)
+        org.junit.Assert.assertEquals(Tab.entries.drop(4), more)
+        // Five or fewer need no More, and Today can't go.
+        val few = io.github.mikamakescode.tudu.ui.splitTabs(setOf("today", "week", "projects", "plants", "prepare"))
+        org.junit.Assert.assertEquals(listOf(Tab.Today, Tab.Calendar, Tab.Goals, Tab.Journal, Tab.Notes) to emptyList<Tab>(), few)
+    }
+
     @Test fun projects() = shoot("projects", tab = Tab.Projects)
     @Test fun editor() = shoot("editor", editTask = 2)
     @Test fun calendar() = shoot("calendar", tab = Tab.Calendar)

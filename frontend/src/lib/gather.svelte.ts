@@ -2,10 +2,11 @@ import { api } from './api'
 import { daysBetween, parse, shortDate, timeLabel, today } from './dates'
 import { fmt } from './goals.svelte'
 import { store } from './store.svelte'
+import { TABS } from './tabs.svelte'
 import type { Gathering, GatheringInput, GatheringKind, GatheringParts, GuestReply } from './types'
 
-/** What the tab is called. Rename it here (and Tab.title in the Android app). */
-export const GATHER = 'Gather'
+/** What the tab is called. Rename it in tabs.svelte.ts (and Tab.title in the Android app). */
+export const GATHER = TABS.find((t) => t.key === 'gather')!.label
 
 /** The kinds of gathering, each with an icon and things to do that make a good start. */
 export const KINDS: { key: GatheringKind; label: string; icon: string; tasks: string[] }[] = [

@@ -90,6 +90,8 @@ val LocalOpenChat = staticCompositionLocalOf<(() -> Unit)?> { null }
 @Composable
 fun ChatButton() {
     val open = LocalOpenChat.current ?: return
+    val hidden by io.github.mikamakescode.tudu.Tudu.prefs.hiddenTabs.collectAsState()
+    if ("chat" in hidden) return
     val paper = LocalPaper.current
     val rooms by Chat.rooms.collectAsState()
     val news by Forum.news.collectAsState()
