@@ -81,7 +81,7 @@ abstract class TaskDrag(protected val list: LazyListState) {
 }
 
 /**
- * Hold a task in a plain list (Today, Inbox, a project) and drag it up or down.
+ * Hold a task in a plain list (Today, Someday, a project) and drag it up or down.
  * Rows are keyed [prefix] + task id; [ids] is the list's open tasks, top first.
  */
 @Stable

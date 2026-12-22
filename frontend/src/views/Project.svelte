@@ -175,7 +175,7 @@
         onchange={(e) => store.updateProject(project.id, { show_tasks: e.currentTarget.value as 'dated' | 'everywhere' | 'project' })}
       >
         <option value="dated">Today, Week & Calendar (when dated)</option>
-        <option value="everywhere">Inbox too (undated ones)</option>
+        <option value="everywhere">Someday too (undated ones)</option>
         <option value="project">Only this project</option>
       </select>
     </label>
@@ -184,7 +184,7 @@
     <button class="ghost small" onclick={startRename}>Rename</button>
     <button class="ghost small" onclick={archive}>Archive</button>
     {#if confirmDelete}
-      <button class="danger small" onclick={remove}>Delete project (tasks go to Inbox)</button>
+      <button class="danger small" onclick={remove}>Delete project (its tasks are kept)</button>
       <button class="ghost small" onclick={() => (confirmDelete = false)}>Keep</button>
     {:else}
       <button class="ghost small danger-text" onclick={() => (confirmDelete = true)}>Delete</button>

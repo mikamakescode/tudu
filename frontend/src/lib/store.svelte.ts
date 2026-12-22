@@ -24,7 +24,7 @@ class Store {
   top = $derived(this.tasks.filter((t) => t.parent_id == null))
   /** Top-level tasks for Today, Week and the Calendar: leaves out projects set to show their tasks only in the project. */
   planned = $derived(this.top.filter((t) => this.projectById(t.project_id)?.show_tasks !== 'project'))
-  /** The Inbox: no date, no goal, and no project unless the project shows its tasks everywhere. */
+  /** Someday, at the bottom of Today: no date, no goal, and no project unless the project shows its tasks everywhere. */
   inbox = $derived(
     this.top.filter(
       (t) => !t.due_date && t.goal_id == null && (t.project_id == null || this.projectById(t.project_id)?.show_tasks === 'everywhere'),

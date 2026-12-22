@@ -1,6 +1,8 @@
 from datetime import date, datetime, timezone
 
-from pydantic import field_serializer, field_validator
+from typing import Annotated
+
+from pydantic import StringConstraints, field_serializer, field_validator
 from sqlmodel import Field, SQLModel
 
 # "perweek": recur_every times a week, on whichever days (spread over what is left of the week).
@@ -554,6 +556,11 @@ class User(SQLModel, table=True):
     caldav_user: str = ""
     caldav_password: str = ""
     caldav_calendars: str = ""
+    # Tabs this person switched off, by key, separated by commas ("plants,prepare").
+    hidden_tabs: str = ""
+
+    def hides(self, tab: str) -> bool:
+        return tab in self.hidden_tabs.split(",")
 
 
 USERNAME_PATTERN = r"^[A-Za-z0-9._@-]{1,60}$"
@@ -581,6 +588,12 @@ class UserUpdate(SQLModel):
 class PasswordChange(SQLModel):
     current_password: str
     new_password: str = Field(min_length=6, max_length=200)
+
+
+class TabSettings(SQLModel):
+    """The tabs a person switched off. The apps know which tabs there are; the server just remembers."""
+
+    hidden: list[Annotated[str, StringConstraints(pattern=r"^[a-z]{1,30}$")]] = Field(default_factory=list, max_length=50)
 
 
 class CalendarSettings(SQLModel):

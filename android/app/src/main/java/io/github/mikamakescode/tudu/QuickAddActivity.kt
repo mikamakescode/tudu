@@ -97,7 +97,7 @@ class QuickAddActivity : ComponentActivity() {
     }
 }
 
-enum class AddTo(val label: String) { Today("Today"), Tomorrow("Tomorrow"), Inbox("Inbox") }
+enum class AddTo(val label: String) { Today("Today"), Tomorrow("Tomorrow"), Someday("Someday") }
 
 @Composable
 fun QuickAddSheet(
@@ -109,7 +109,7 @@ fun QuickAddSheet(
 ) {
     val paper = LocalPaper.current
     var text by rememberSaveable { mutableStateOf("") }
-    var to by rememberSaveable { mutableStateOf(if (project != null) AddTo.Inbox else AddTo.Today) }
+    var to by rememberSaveable { mutableStateOf(if (project != null) AddTo.Someday else AddTo.Today) }
     val focus = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     fun submit() {
@@ -117,7 +117,7 @@ fun QuickAddSheet(
         val day = when (to) {
             AddTo.Today -> Dates.today()
             AddTo.Tomorrow -> Dates.today().plusDays(1)
-            AddTo.Inbox -> null
+            AddTo.Someday -> null
         }
         onAdd(text, day)
     }
@@ -166,7 +166,7 @@ fun QuickAddSheet(
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AddTo.entries.forEach {
-                    val label = if (it == AddTo.Inbox && project != null) "No date" else it.label
+                    val label = if (it == AddTo.Someday && project != null) "No date" else it.label
                     PaperButton(label, selected = to == it) { to = it }
                 }
             }

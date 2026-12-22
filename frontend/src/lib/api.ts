@@ -282,6 +282,9 @@ export const api = {
   pushUnsubscribe: (endpoint: string) => request<void>('POST', '/push/unsubscribe', { endpoint }),
   pushTest: (endpoint: string) => request<void>('POST', '/push/test', { endpoint }),
   me: () => request<Account>('GET', '/me'),
+  /** The tabs this person switched off. */
+  tabs: () => request<{ hidden: string[] }>('GET', '/me/tabs'),
+  saveTabs: (hidden: string[]) => request<{ hidden: string[] }>('PUT', '/me/tabs', { hidden }),
   changePassword: (current_password: string, new_password: string) =>
     request<void>('POST', '/me/password', { current_password, new_password }),
   apiKeys: () => request<ApiKey[]>('GET', '/me/api-keys'),

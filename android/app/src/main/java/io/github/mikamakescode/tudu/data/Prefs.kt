@@ -78,6 +78,41 @@ class Prefs(context: Context) {
         _hidden.value = next
     }
 
+    private val _hiddenTabs = MutableStateFlow(sp.getStringSet("hiddenTabs", emptySet())?.toSet() ?: emptySet())
+    /**
+     * Tabs switched off in Settings, by key. The server keeps them too, so all devices agree; keys
+     * this version doesn't know are kept, so an older app doesn't switch a newer tab back on.
+     */
+    val hiddenTabs: StateFlow<Set<String>> = _hiddenTabs.asStateFlow()
+    fun showsTab(key: String) = key !in _hiddenTabs.value
+
+    /** [changed] means changed on this phone, and still to be sent to the server. */
+    fun setHiddenTabs(keys: Set<String>, changed: Boolean) {
+        sp.edit().putStringSet("hiddenTabs", keys).putBoolean("hiddenTabsChanged", changed).apply()
+        _hiddenTabs.value = keys
+    }
+
+    /** Send the tab choice when it was changed here, else fetch it. */
+    suspend fun syncTabs(api: Api) {
+        val mine = _hiddenTabs.value
+        if (sp.getBoolean("hiddenTabsChanged", false)) {
+            api.saveTabs(mine)
+            if (_hiddenTabs.value == mine) sp.edit().putBoolean("hiddenTabsChanged", false).apply()
+        } else {
+            val theirs = api.tabs()
+            // Not over a switch flipped while waiting for the answer.
+            if (!sp.getBoolean("hiddenTabsChanged", false)) setHiddenTabs(theirs, changed = false)
+        }
+    }
+
+    private val _somedayOpen = MutableStateFlow(sp.getBoolean("somedayOpen", true))
+    /** Whether Someday, at the bottom of Today, is unfolded. */
+    val somedayOpen: StateFlow<Boolean> = _somedayOpen.asStateFlow()
+    fun setSomedayOpen(v: Boolean) {
+        sp.edit().putBoolean("somedayOpen", v).apply()
+        _somedayOpen.value = v
+    }
+
     private val _eventRemind = MutableStateFlow(sp.getInt("eventRemind", 15))
     /** Minutes before an appointment to remind; -1 means no reminders. */
     val eventRemind: StateFlow<Int> = _eventRemind.asStateFlow()

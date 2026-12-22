@@ -11,7 +11,7 @@ talks to the same JSON API as the web app.
 - **Reminders** are ordinary Android notifications, set from each task's
   reminder time, so they ring even when the app is closed or the phone is
   offline. "Done" and "In 10 min" work right from the notification.
-- **Today** (step through days), **Inbox**, **Week**, **Projects**, a task
+- **Today** (step through days) with Someday (tasks without a date) at the bottom, **Week**, **Projects**, a task
   editor (date, time, how long, reminder, priority, project, repeat, notes,
   steps) and **Settings** (light, dark or follow the phone; highlighter colour).
 - **Home-screen widget** with today's appointments and tasks. Tick tasks off
@@ -25,7 +25,7 @@ talks to the same JSON API as the web app.
   at a time you pick in Settings (or off).
 - **Analogue** look: an old leather diary on yellowed paper, besides Light,
   Dark and Auto.
-- Share text from another app to TUDU: each line becomes a task in the Inbox.
+- Share text from another app to TUDU: each line becomes a task under Someday, at the bottom of Today.
 - Typing shortcuts work like on the web: `Dentist 14:30 45m #health`.
 
 Not in the app yet: the calendar (Nextcloud appointments), the timer and
