@@ -104,7 +104,7 @@ private fun amount(text: String): Double? = text.replace(',', '.').trim().toDoub
 fun GatheringFlags(list: List<Gathering>) {
     val paper = LocalPaper.current
     val open = LocalOpenGathering.current
-    FlowRow(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(Modifier.padding(top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         list.forEach { g ->
             val shape = RoundedCornerShape(50)
             Row(
@@ -508,7 +508,7 @@ fun GatheringScreen(id: Long, data: Snapshot, status: SyncStatus, actions: Actio
                 TickBox(s.done, 0) { save { updateGatheringPart(id, "supplies", s.id, body("done" to !s.done)) } }
                 Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
                     EmojiText(s.title, style = Type.body, color = if (s.done) paper.muted else paper.text)
-                    if (s.who.isNotBlank()) Text("${s.who} brings it", style = Type.small, color = paper.muted)
+                    if (s.who.isNotBlank()) Text("Brought by ${s.who}", style = Type.small, color = paper.muted)
                 }
                 s.cost?.let { Text(g.money(it), style = Type.small, color = paper.muted) }
                 Spacer(Modifier.width(8.dp))
