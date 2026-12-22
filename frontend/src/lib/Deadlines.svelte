@@ -5,6 +5,7 @@
   import { store } from './store.svelte'
   import { timeLabel, today } from './dates'
   import { goals } from './goals.svelte'
+  import { gather, iconOf } from './gather.svelte'
 
   let { day, compact = false }: { day: string; compact?: boolean } = $props()
 
@@ -12,14 +13,22 @@
   const milestones = $derived(store.tasks.filter((t) => t.milestone && t.due_date === day && !t.parent_id))
   const late = $derived(day < today())
   const goalsDue = $derived(goals.active.filter((g) => g.target_date === day))
+  const gatherings = $derived(gather.on(day))
 </script>
 
-{#if projects.length || goalsDue.length || (compact && milestones.length)}
+{#if projects.length || goalsDue.length || gatherings.length || (compact && milestones.length)}
   <ul class="flags" class:compact>
     {#each projects as p (p.id)}
       <li>
         <a class="flag" class:late style:--p={p.color} href="#/projects/{p.id}" title="Deadline: {p.name}">
           <span aria-hidden="true">⚑</span>{#if !compact} Deadline:{/if} {p.name}{#if p.deadline_time} {timeLabel(p.deadline_time)}{/if}
+        </a>
+      </li>
+    {/each}
+    {#each gatherings as g (g.id)}
+      <li>
+        <a class="flag" href="#/gather/{g.id}" title={g.title}>
+          <span aria-hidden="true"><Emoji icon={iconOf(g)} /></span> <EmojiText text={g.title} />
         </a>
       </li>
     {/each}

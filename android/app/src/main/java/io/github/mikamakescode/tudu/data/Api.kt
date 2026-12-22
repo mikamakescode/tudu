@@ -236,6 +236,22 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun deletePost(id: Long, pid: Long): ForumPost =
         json.decodeFromString(call("DELETE", "/forum/topics/$id/posts/$pid"))
 
+    // ---------- Gather ----------
+
+    suspend fun gatherings(): List<Gathering> = json.decodeFromString(call("GET", "/gatherings"))
+    suspend fun createGathering(fields: JsonObject): Gathering = json.decodeFromString(call("POST", "/gatherings", fields))
+    suspend fun updateGathering(id: Long, fields: JsonObject): Gathering = json.decodeFromString(call("PATCH", "/gatherings/$id", fields))
+    suspend fun deleteGathering(id: Long, keepTasks: Boolean) {
+        call("DELETE", "/gatherings/$id" + if (keepTasks) "?keep_tasks=true" else "")
+    }
+    /** [part] is "guests", "supplies" or "moments"; every answer is the whole gathering. */
+    suspend fun addGatheringPart(id: Long, part: String, fields: JsonObject): Gathering =
+        json.decodeFromString(call("POST", "/gatherings/$id/$part", fields))
+    suspend fun updateGatheringPart(id: Long, part: String, partId: Long, fields: JsonObject): Gathering =
+        json.decodeFromString(call("PATCH", "/gatherings/$id/$part/$partId", fields))
+    suspend fun deleteGatheringPart(id: Long, part: String, partId: Long): Gathering =
+        json.decodeFromString(call("DELETE", "/gatherings/$id/$part/$partId"))
+
     // ---------- A project's ideas, materials and pictures ----------
 
     suspend fun projectExtras(): ProjectExtras = json.decodeFromString(call("GET", "/project-extras"))

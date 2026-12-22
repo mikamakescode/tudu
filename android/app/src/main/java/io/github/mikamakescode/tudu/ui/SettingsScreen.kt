@@ -247,6 +247,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         Tudu.prefs.setHiddenTabs(emptySet(), changed = false)
                         io.github.mikamakescode.tudu.data.Journal.clear()
                         io.github.mikamakescode.tudu.data.Notes.clear()
+                        io.github.mikamakescode.tudu.data.Gather.clear()
                         Tudu.store.clear()
                         io.github.mikamakescode.tudu.data.ProjectPictures.clear(context)
                         Tudu.prepare.clear()

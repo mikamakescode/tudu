@@ -173,7 +173,7 @@ class ScreenshotTest {
     }
 
     @Test fun fewTabs() {
-        Tudu.prefs.setHiddenTabs(setOf("week", "projects", "plants", "prepare", "chat"), changed = false)
+        Tudu.prefs.setHiddenTabs(setOf("week", "projects", "plants", "prepare", "chat", "gather"), changed = false)
         shoot("few-tabs")
     }
 
@@ -182,7 +182,7 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals(listOf(Tab.Today, Tab.Week, Tab.Calendar, Tab.Projects), bar)
         org.junit.Assert.assertEquals(Tab.entries.drop(4), more)
         // Five or fewer need no More, and Today can't go.
-        val few = io.github.mikamakescode.tudu.ui.splitTabs(setOf("today", "week", "projects", "plants", "prepare"))
+        val few = io.github.mikamakescode.tudu.ui.splitTabs(setOf("today", "week", "projects", "plants", "prepare", "gather"))
         org.junit.Assert.assertEquals(listOf(Tab.Today, Tab.Calendar, Tab.Goals, Tab.Journal, Tab.Notes) to emptyList<Tab>(), few)
     }
 

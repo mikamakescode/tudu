@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.isOn
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
@@ -212,6 +213,7 @@ private fun DayPage(
     val cal by Tudu.calendar.state.collectAsState()
     val showEvents by Tudu.prefs.showAppointments.collectAsState()
     val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
+    val gathered by io.github.mikamakescode.tudu.data.Gather.list.collectAsState()
     LaunchedEffect(day) { Tudu.calendar.ensure(day) }
     val events = if (showEvents) cal.events.filter { it.calendar_url !in hidden && it.on(day) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal })) else emptyList()
     val top = data.planned
@@ -259,6 +261,8 @@ private fun DayPage(
                 )
             }
         }
+        val gatherings = gathered.filter { it.isOn(day) }
+        if (gatherings.isNotEmpty()) item("gatherings") { GatheringFlags(gatherings) }
         projectFlags(data, day, "pf")
         val timing = if (isToday) data.tasks.firstOrNull { it.timer_started_at != null && !it.done } else null
         if (timing != null) item("timer") { TimerBar(timing, actions) { h.open(timing) } }

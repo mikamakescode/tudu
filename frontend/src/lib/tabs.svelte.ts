@@ -15,6 +15,7 @@ export const TABS = [
   { key: 'goals', href: '#/goals', label: 'Goals' },
   { key: 'journal', href: '#/journal', label: 'Journal' },
   { key: 'notes', href: '#/notes', label: 'Notes' },
+  { key: 'gather', href: '#/gather', label: 'Gather' },
   { key: 'prepare', href: '#/prepare', label: 'SHTF' },
   { key: 'chat', href: '#/chat', label: 'Forum' },
 ] as const
