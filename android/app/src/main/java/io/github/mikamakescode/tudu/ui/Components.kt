@@ -78,6 +78,15 @@ fun Highlighted(text: String, style: TextStyle = Type.title) {
     )
 }
 
+/** A page's name with its date or year beside it; on a narrow screen the date moves to the next line. */
+@Composable
+fun TitleLine(title: String, beside: String) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Highlighted(title)
+        Text(beside, style = Type.hand, color = LocalPaper.current.pen, modifier = Modifier.align(Alignment.Bottom).padding(bottom = 3.dp))
+    }
+}
+
 @Composable
 fun SectionHead(text: String, modifier: Modifier = Modifier) {
     Text(text, style = Type.hand, color = LocalPaper.current.muted, modifier = modifier.padding(top = 18.dp, bottom = 4.dp))

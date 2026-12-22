@@ -166,7 +166,7 @@ fun Page(
 
 @Composable
 fun TopButtons(left: @Composable () -> Unit = {}, onSettings: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) { left() }
         ChatButton()
         IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings", tint = LocalPaper.current.text) }
@@ -233,24 +233,22 @@ private fun DayPage(
             }, onSettings = onSettings)
         }
         item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Highlighted(Dates.dayName(day))
-                Spacer(Modifier.height(6.dp))
-                Row {
-                    Text(Dates.monthDay(day), style = Type.hand, color = paper.pen)
+            Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                TitleLine(Dates.dayName(day), Dates.monthDay(day))
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (left == 0 && done.isNotEmpty()) "All done!" else "$left to go", style = Type.handSmall, color = paper.pen)
                     Dates.duration(planned.takeIf { it > 0 })?.let {
-                        Text(" · $it planned", style = Type.hand, color = paper.muted)
+                        Text(" · $it planned", style = Type.handSmall, color = paper.muted)
                     }
+                    Spacer(Modifier.width(12.dp))
+                    val total = left + done.size
+                    LinearProgressIndicator(
+                        progress = { if (total == 0) 0f else done.size.toFloat() / total },
+                        modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        color = paper.hl, trackColor = paper.border, drawStopIndicator = {},
+                    )
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(if (left == 0 && done.isNotEmpty()) "All done!" else "$left to go", style = Type.handSmall, color = paper.pen)
-                Spacer(Modifier.height(6.dp))
-                val total = left + done.size
-                LinearProgressIndicator(
-                    progress = { if (total == 0) 0f else done.size.toFloat() / total },
-                    modifier = Modifier.width(150.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                    color = paper.hl, trackColor = paper.border, drawStopIndicator = {},
-                )
             }
         }
         projectFlags(data, day, "pf")
@@ -374,10 +372,8 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
             }, onSettings = onSettings)
         }
         item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 4.dp)) {
-                Highlighted("Week")
-                Spacer(Modifier.height(6.dp))
-                Text("${Dates.shortMonthDay(start)} – ${Dates.shortMonthDay(end)}", style = Type.hand, color = paper.pen)
+            Box(Modifier.padding(top = 8.dp)) {
+                TitleLine("Week", "${Dates.shortMonthDay(start)} – ${Dates.shortMonthDay(end)}")
             }
         }
         for (i in 0..6) {
@@ -427,12 +423,7 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
     // Plant care has its own tab.
     val list = data.projects.filter { (showArchived || !it.archived) && it.kind.isEmpty() }.sortedBy { it.name.lowercase() }
     Page(status, data.outbox.size) {
-        item("top") { TopButtons(onSettings = onSettings) }
-        item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
-                Highlighted("Projects")
-            }
-        }
+        item("top") { TopButtons(left = { Highlighted("Projects") }, onSettings = onSettings) }
         item("add") { QuickAdd("New project") { actions.addProject(it.trim(), PROJECT_COLORS[data.projects.size % PROJECT_COLORS.size]) } }
         items(list, key = { "p" + it.id }) { p ->
             val tasks = data.tasks.filter { it.project_id == p.id && it.parent_id == null }
@@ -480,7 +471,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
     val drag = rememberListDrag(listState, "o", open, actions)
     Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
         item("top") {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
                 Spacer(Modifier.weight(1f))
                 Box {
@@ -504,7 +495,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
             }
         }
         item("head") {
-            Column(Modifier.padding(top = 18.dp, bottom = 8.dp)) {
+            Column(Modifier.padding(top = 8.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (project.icon.isNotEmpty()) {
                         EmojiIcon(project.icon, Type.title.fontSize * 0.75f, Modifier.clickable(onClick = onEdit).padding(end = 10.dp), Type.title)
