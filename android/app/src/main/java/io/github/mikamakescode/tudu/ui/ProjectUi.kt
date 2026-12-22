@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -21,15 +22,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -165,7 +172,7 @@ fun rememberProjectExtras(project: Project, data: Snapshot, actions: Actions): P
     }
 
     editing?.let { item ->
-        ItemDialog(
+        ItemSheet(
             item,
             onSave = { actions.updateItem(it); editing = null },
             onDelete = { actions.deleteItem(item.id); editing = null },
@@ -177,7 +184,7 @@ fun rememberProjectExtras(project: Project, data: Snapshot, actions: Actions): P
             onDismiss = { editing = null },
         )
     }
-    picture?.let { PictureDialog(it) { picture = null } }
+    picture?.let { PictureSheet(it) { picture = null } }
 
     val mine = data.items.filter { it.project_id == project.id }
     return ProjectExtrasUi(
@@ -290,29 +297,40 @@ private fun ItemRow(i: ProjectItem, x: ProjectExtrasUi) {
 }
 
 @Composable
-private fun ItemDialog(item: ProjectItem, onSave: (ProjectItem) -> Unit, onDelete: () -> Unit, onTask: () -> Unit, onDismiss: () -> Unit) {
+private fun ItemSheet(item: ProjectItem, onSave: (ProjectItem) -> Unit, onDelete: () -> Unit, onTask: () -> Unit, onDismiss: () -> Unit) {
     val paper = LocalPaper.current
     val material = item.kind == "material"
     var text by remember(item.id) { mutableStateOf(item.text) }
     var amount by remember(item.id) { mutableStateOf(item.amount) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (material) "Material" else "Idea") },
-        text = {
-            Column {
-                OutlinedTextField(text, { text = it.take(1000) }, label = { Text(if (material) "What" else "Idea") }, modifier = Modifier.fillMaxWidth())
-                if (material) OutlinedTextField(amount, { amount = it.take(60) }, singleLine = true, label = { Text("Amount") }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
-                Row(Modifier.padding(top = 8.dp)) {
-                    if (!material) TextButton(onClick = onTask) { Text("Make it a task") }
-                    TextButton(onClick = onDelete) { Text("Delete", color = paper.danger) }
-                }
+    ProjectSheet(onDismiss) {
+        Text(if (material) "Material" else "Idea", style = Type.heading, color = paper.text)
+        OutlinedTextField(text, { text = it.take(1000) }, label = { Text(if (material) "What" else "Idea") }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
+        if (material) OutlinedTextField(amount, { amount = it.take(60) }, singleLine = true, label = { Text("Amount") }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
+        Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PaperButton("Save", selected = true) {
+                if (text.isNotBlank()) onSave(item.copy(text = text.trim(), amount = amount.trim()))
             }
-        },
-        confirmButton = {
-            TextButton(enabled = text.isNotBlank(), onClick = { onSave(item.copy(text = text.trim(), amount = amount.trim())) }) { Text("Save") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+            if (!material) PaperButton("Make it a task", onClick = onTask)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onDelete) { Text("Delete", color = paper.danger) }
+        }
+    }
+}
+
+/** A sheet from the bottom of the screen, like the task editor's. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProjectSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = LocalPaper.current.surface,
+    ) {
+        Column(
+            Modifier.navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
+            content = content,
+        )
+    }
 }
 
 // ---------- Pictures ----------
@@ -365,7 +383,7 @@ private fun Thumb(img: ProjectImage, modifier: Modifier, onOpen: () -> Unit) {
 
 /** A picture up close, with its caption and a way to delete it. */
 @Composable
-private fun PictureDialog(img: ProjectImage, onDismiss: () -> Unit) {
+private fun PictureSheet(img: ProjectImage, onDismiss: () -> Unit) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -392,27 +410,22 @@ private fun PictureDialog(img: ProjectImage, onDismiss: () -> Unit) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxWidth(0.95f),
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        text = {
-            Column {
-                when (val p = rememberPicture(img.id, 1200)) {
-                    is Loaded.Ready -> Image(p.bitmap, img.caption.ifEmpty { "Picture" }, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp))
-                    Loaded.Failed -> Text("This picture needs a connection the first time it's shown.", style = Type.body, color = paper.muted)
-                    Loaded.Waiting -> Text("Loading…", style = Type.body, color = paper.muted)
-                }
-                OutlinedTextField(caption, { caption = it.take(300) }, label = { Text("Caption") }, modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = {
+    ProjectSheet(onDismiss) {
+        when (val p = rememberPicture(img.id, 1200)) {
+            is Loaded.Ready -> Image(
+                p.bitmap, img.caption.ifEmpty { "Picture" }, contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(8.dp)),
+            )
+            Loaded.Failed -> Text("This picture needs a connection the first time it's shown.", style = Type.body, color = paper.muted)
+            Loaded.Waiting -> Text("Loading…", style = Type.body, color = paper.muted)
+        }
+        OutlinedTextField(caption, { caption = it.take(300) }, label = { Text("Caption") }, modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
+        Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            PaperButton("Done", selected = true) {
                 if (caption.trim() == img.caption) onDismiss()
                 else send { Tudu.store.putImage(Tudu.api.captionProjectImage(img.id, caption.trim())) }
-            }) { Text("Done") }
-        },
-        dismissButton = {
+            }
+            Spacer(Modifier.weight(1f))
             TextButton(enabled = !busy, onClick = {
                 if (!confirm) confirm = true
                 else send {
@@ -421,6 +434,6 @@ private fun PictureDialog(img: ProjectImage, onDismiss: () -> Unit) {
                     Tudu.store.forgetImage(img.id)
                 }
             }) { Text(if (confirm) "Tap again to delete" else "Delete", color = paper.danger) }
-        },
-    )
+        }
+    }
 }

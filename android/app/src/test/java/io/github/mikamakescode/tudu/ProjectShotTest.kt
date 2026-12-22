@@ -129,6 +129,16 @@ class ProjectShotTest {
         captureScreenRoboImage("$dir/project-material.png")
     }
 
+    @Test fun openPicture() {
+        show(ThemeMode.Light)
+        scrollTo("Pictures")
+        scrollTo("Cladding")
+        settle()
+        compose.onNodeWithText("Cladding").performClick()
+        settle()
+        captureScreenRoboImage("$dir/project-picture.png")
+    }
+
     /** The project's own date shows on that day. */
     @Test fun flagInToday() {
         show(ThemeMode.Light, Tab.Today, project = null)
