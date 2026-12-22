@@ -20,11 +20,11 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlmodel import Session, col, select
 
-from . import calendar_routes, journal_routes, note_routes, plant_routes, routes
+from . import calendar_routes, journal_routes, note_routes, plant_routes, project_extras, routes
 from .auth import find_token
 from .calendar import CalendarError, EventInput
 from .db import get_session
-from .models import JournalWrite, Label, PlantLogCreate, Project, ProjectCreate, Task, TaskCreate, TaskUpdate, User, utcnow
+from .models import JournalWrite, Label, Note, PlantLogCreate, Project, ProjectCreate, ProjectItemCreate, Task, TaskCreate, TaskUpdate, User, utcnow
 
 log = logging.getLogger("tudu")
 
@@ -322,7 +322,7 @@ def delete_task(session: Session, user: User, args: dict[str, Any]):
 )
 def list_projects(session: Session, user: User, args: dict[str, Any]):
     projects = routes.list_projects(bool(args.get("include_archived", False)), session=session, user=user)
-    return [p.model_dump(mode="json", include={"id", "name", "archived", "task_count", "done_count", "show_tasks"}) for p in projects]
+    return [p.model_dump(mode="json", include={"id", "name", "archived", "task_count", "done_count", "show_tasks", "deadline", "deadline_time"}) for p in projects]
 
 
 @tool(
@@ -335,6 +335,49 @@ def create_project(session: Session, user: User, args: dict[str, Any]):
     body = ProjectCreate(name=args["name"], **({"color": args["color"]} if args.get("color") else {}))
     p = routes.create_project(body, session=session, user=user)
     return p.model_dump(mode="json", include={"id", "name"})
+
+
+@tool(
+    "get_project",
+    "One project with its date and time, open tasks, ideas, materials (done = you have it), note titles and picture captions.",
+    {"project": {"type": ["string", "integer"], "description": "Project name or id"}},
+    ["project"],
+    read_only=True,
+)
+def get_project(session: Session, user: User, args: dict[str, Any]):
+    pid = _project_id(session, user, args["project"])
+    if pid is None:
+        raise ToolError("Say which project.")
+    p = routes.get_project(pid, session=session, user=user)
+    extras = project_extras.list_extras(pid, session=session, user=user)
+    out = p.model_dump(mode="json", include={"id", "name", "deadline", "deadline_time", "task_count", "done_count"})
+    tasks = session.exec(select(Task).where(Task.project_id == pid, Task.done == False, Task.parent_id == None))  # noqa: E711, E712
+    out["open_tasks"] = [{"id": t.id, "title": t.title, "due_date": t.due_date and t.due_date.isoformat()} for t in tasks]
+    out["ideas"] = [{"id": i.id, "text": i.text} for i in extras.items if i.kind == "idea"]
+    out["materials"] = [{"id": i.id, "text": i.text, "amount": i.amount, "done": i.done} for i in extras.items if i.kind == "material"]
+    notes = session.exec(select(Note).where(Note.user_id == user.id, Note.project_id == pid, Note.trashed_at == None))  # noqa: E711
+    out["notes"] = [{"id": n.id, "title": n.title} for n in notes]
+    out["pictures"] = [i.caption for i in extras.images]
+    return out
+
+
+@tool(
+    "add_project_item",
+    "Add an idea or a material to a project.",
+    {
+        "project": {"type": ["string", "integer"], "description": "Project name or id"},
+        "kind": {"type": "string", "enum": ["idea", "material"]},
+        "text": {"type": "string"},
+        "amount": {"type": "string", "description": "For a material: how much, such as '3 bags'"},
+    },
+    ["project", "kind", "text"],
+)
+def add_project_item(session: Session, user: User, args: dict[str, Any]):
+    pid = _project_id(session, user, args["project"])
+    if pid is None:
+        raise ToolError("Say which project.")
+    body = ProjectItemCreate(kind=args["kind"], text=args["text"], amount=args.get("amount") or "")
+    return project_extras.add_item(pid, body, session=session, user=user).model_dump(mode="json")
 
 
 @tool("list_labels", "List labels (tags) for tasks.", read_only=True)

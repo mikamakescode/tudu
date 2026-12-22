@@ -159,11 +159,11 @@ fun TuduApp(openTask: Long, onOpened: () -> Unit) {
 
 /** For screenshots: start on [tab], optionally with a task open. */
 @Composable
-fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null) =
-    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note)
+fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null, project: Long? = null) =
+    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note, project)
 
 @Composable
-fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null) {
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null, startProject: Long? = null) {
     val context = LocalContext.current
     val paper = LocalPaper.current
     val data by Tudu.store.data.collectAsState()
@@ -206,7 +206,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
             kotlinx.coroutines.delay(30_000)
         }
     }
-    var projectId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var projectId by rememberSaveable { mutableStateOf(startProject) }
     var plantId by rememberSaveable { mutableStateOf(startPlant) }
     var goalId by rememberSaveable { mutableStateOf(startGoal) }
     var noteUid by rememberSaveable { mutableStateOf(startNote) }
@@ -257,6 +257,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
+        io.github.mikamakescode.tudu.ui.LocalOpenProject provides { id -> projectId = id },
+        io.github.mikamakescode.tudu.ui.LocalOpenNote provides { uid -> tab = Tab.Notes; noteUid = uid; projectId = null },
         io.github.mikamakescode.tudu.ui.LocalOpenChat provides { chatOpen = true; chatRoom = null },
     ) {
     Scaffold(

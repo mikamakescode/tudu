@@ -214,11 +214,14 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun deleteTopic(id: Long) {
         call("DELETE", "/forum/topics/$id")
     }
-    suspend fun topicRead(id: Long, lastReadId: Long? = null, muted: Boolean? = null): ForumTopic =
+    suspend fun topicRead(id: Long, lastReadId: Long? = null, muted: Boolean? = null, following: Boolean? = null): ForumTopic =
         json.decodeFromString(call("POST", "/forum/topics/$id/read", buildJsonObject {
             lastReadId?.let { put("last_read_id", it) }
             muted?.let { put("muted", it) }
+            following?.let { put("following", it) }
         }))
+    suspend fun setBoardNotify(id: Long, level: String): ForumBoard =
+        json.decodeFromString(call("PUT", "/forum/boards/$id/notify", buildJsonObject { put("level", level) }))
     suspend fun forumPosts(id: Long, after: Long? = null): List<ForumPost> =
         json.decodeFromString(call("GET", "/forum/topics/$id/posts" + if (after != null) "?after=$after" else ""))
     suspend fun forumChanges(id: Long, since: String): List<ForumPost> =
@@ -232,6 +235,34 @@ class Api(private val server: () -> String, private val token: () -> String) {
         json.decodeFromString(call("PATCH", "/forum/topics/$id/posts/$pid", buildJsonObject { put("body", body) }))
     suspend fun deletePost(id: Long, pid: Long): ForumPost =
         json.decodeFromString(call("DELETE", "/forum/topics/$id/posts/$pid"))
+
+    // ---------- A project's ideas, materials and pictures ----------
+
+    suspend fun projectExtras(): ProjectExtras = json.decodeFromString(call("GET", "/project-extras"))
+    suspend fun addProjectItem(i: ProjectItem): ProjectItem =
+        json.decodeFromString(call("POST", "/projects/${i.project_id}/items", buildJsonObject {
+            put("kind", i.kind); put("text", i.text); put("amount", i.amount); put("done", i.done)
+        }))
+    suspend fun updateProjectItem(i: ProjectItem) {
+        call("PATCH", "/project-items/${i.id}", buildJsonObject { put("text", i.text); put("amount", i.amount); put("done", i.done) })
+    }
+    suspend fun deleteProjectItem(id: Long) {
+        call("DELETE", "/project-items/$id")
+    }
+    suspend fun addProjectImage(projectId: Long, jpeg: ByteArray): ProjectImage =
+        json.decodeFromString(call("POST", "/projects/$projectId/images", raw = jpeg to "image/jpeg"))
+    suspend fun captionProjectImage(id: Long, caption: String): ProjectImage =
+        json.decodeFromString(call("PATCH", "/project-images/$id", buildJsonObject { put("caption", caption) }))
+    suspend fun deleteProjectImage(id: Long) {
+        call("DELETE", "/project-images/$id")
+    }
+
+    /** A project's picture, or null. */
+    suspend fun projectImage(id: Long): ByteArray? = withContext(Dispatchers.IO) {
+        val base = normalizeServer(server())
+        val req = Request.Builder().url("$base/api/project-images/$id").header("Authorization", "Bearer ${token()}").build()
+        http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
+    }
 
     // ---------- Goals ----------
 

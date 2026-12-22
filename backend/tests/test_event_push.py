@@ -52,10 +52,11 @@ def test_settings_and_snooze(client, monkeypatch):
     sent = []
     monkeypatch.setattr(push, "send_to", lambda s, uid, payload: sent.append(payload))
 
+    # One fixed start time: worked out on every call, a new second gave a "new" appointment.
+    start_at = (datetime.now(timezone.utc) + timedelta(minutes=30)).astimezone(CPH).replace(microsecond=0)
+
     class FakeCal:
         async def events(self, start, end):
-            now = datetime.now(timezone.utc)
-            start_at = (now + timedelta(minutes=30)).astimezone(CPH).replace(microsecond=0)
             return [ev(start_at.isoformat(), [{"kind": "remind", "minutes": 30, "before": 30}])]
 
     import app.calendar_routes as cr

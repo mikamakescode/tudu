@@ -70,6 +70,8 @@ claude mcp add --transport http tudu https://tudu.tdgs.org/mcp --header "Authori
 | `complete_task` | Tick off a task (repeating tasks get their next copy) |
 | `delete_task` | Delete a task for good |
 | `list_projects`, `create_project` | Projects |
+| `get_project` | One project with its date and time, open tasks, ideas, materials, notes and picture captions |
+| `add_project_item` | Add an idea or a material to a project |
 | `list_labels` | Labels |
 | `list_calendar_events`, `create_calendar_event` | Your connected Nextcloud calendar |
 | `read_notes`, `write_note` | Your notes (and those shared with you): search or read them, make a note, or add to one |

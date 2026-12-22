@@ -92,7 +92,7 @@ fun TabBar(current: Tab?, hidden: Set<String>, badge: Int, onPick: (Tab) -> Unit
                 onClick = { onPick(t) },
                 icon = {
                     BadgedBox(badge = {
-                        if (t == Tab.Today && badge > 0) Badge(containerColor = paper.pen, contentColor = Color.White) { Text("$badge") }
+                        if (t == Tab.Today && badge > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$badge") }
                     }) { Tile(current == t) { TabPicture(t, 36.dp) } }
                 },
                 label = { name(t.title) },

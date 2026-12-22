@@ -5,6 +5,10 @@ Run it again whenever you add, change or remove pictures in the folder:
 
     python3 scripts/my_emoji.py ~/Pictures/My_Emojis
 
+Or, to add only some new pictures and keep all the ones already in the app:
+
+    python3 scripts/my_emoji.py --add path/to/new-pictures
+
 The folder is the source of truth. Each picture (PNG, JPG or WebP, with or
 without a file ending) becomes a small 128x128 WebP with the background
 cut away (transparent), so it sits nicely on every theme, light or dark.
@@ -121,9 +125,12 @@ def pictures(folder: Path) -> list[Path]:
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    add_only = "--add" in args
+    args = [a for a in args if a != "--add"]
+    if len(args) != 1:
         sys.exit(__doc__)
-    folder = Path(sys.argv[1]).expanduser()
+    folder = Path(args[0]).expanduser()
     if not folder.is_dir():
         sys.exit(f"No such folder: {folder}")
 
@@ -150,6 +157,15 @@ def main() -> None:
                 icon.save(o, "WEBP", quality=88, method=6)
         item = {"id": id_, "name": label(stem)}
         items.append(item)
+
+    if add_only:
+        # --add: the folder holds only new or changed pictures. Keep every
+        # emoji already in the app, so nothing is removed.
+        for old in json.loads(WEB_LIST.read_text())["emoji"] if WEB_LIST.exists() else []:
+            if old["id"] not in used and all((d / f"{old['id']}.webp").exists() for d in (WEB_DIR, ANDROID_DIR)):
+                used.add(old["id"])
+                items.append({"id": old["id"], "name": old["name"]})
+        items.sort(key=lambda i: i["id"])
 
     # Which ordinary emoji each picture is shown instead of: exact names first
     # (cat -> 🐈, black_cat -> 🐈‍⬛), then the last word for the rest (eagle_owl

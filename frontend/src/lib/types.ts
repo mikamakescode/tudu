@@ -7,6 +7,8 @@ export interface Project {
   kind?: string
   /** "YYYY-MM-DD" the project must be finished by. */
   deadline?: string | null
+  /** "HH:MM" on that date. */
+  deadline_time?: string | null
   /** An emoji shown instead of the coloured dot, or "". */
   icon?: string
   /** Where its tasks show besides the project: dated ones in Today/Week/Calendar ("dated"), also undated ones under Someday ("everywhere"), or only in the project ("project"). */
@@ -15,6 +17,30 @@ export interface Project {
   updated_at: string
   task_count: number
   done_count: number
+}
+
+/** A line in a list of ideas or materials. */
+export interface ListItem {
+  id: number
+  text: string
+  /** How much of a material, like "3 bags". */
+  amount: string
+  /** A material you have. */
+  done: boolean
+}
+
+export interface ProjectItem extends ListItem {
+  project_id: number
+  kind: 'idea' | 'material'
+}
+
+export interface Picture {
+  id: number
+  caption: string
+}
+
+export interface ProjectImage extends Picture {
+  project_id: number
 }
 
 export interface Label {
@@ -586,6 +612,8 @@ export interface ChatRoom {
   last_read_id: number
   last_message: ChatMessage | null
   muted: boolean
+  /** Some unread messages @mention you. */
+  mentioned?: boolean
   can_manage: boolean
 }
 
@@ -607,6 +635,9 @@ export interface ForumLast {
   created_at: string
 }
 
+/** How much you hear from a board. */
+export type ForumNotify = 'all' | 'topics' | 'mine' | 'off'
+
 export interface ForumBoard {
   id: number
   name: string
@@ -623,6 +654,7 @@ export interface ForumBoard {
   unread_topics: number
   last: ForumLast | null
   can_manage: boolean
+  notify: ForumNotify
 }
 
 export interface ForumBoardInput {
@@ -649,6 +681,9 @@ export interface ForumTopic {
   last: ForumLast | null
   excerpt: string
   muted: boolean
+  following: boolean
+  /** In the news list: why it is there. */
+  reason?: 'mention' | 'new_topic' | 'reply' | ''
   mine: boolean
   can_edit: boolean
   can_moderate: boolean

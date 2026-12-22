@@ -7,12 +7,17 @@
   import QuickAdd from '../lib/QuickAdd.svelte'
   import EventList from '../lib/EventList.svelte'
   import { calendar, dayOf } from '../lib/calendar.svelte'
-  import { addDays, today, shortDate, daysBetween } from '../lib/dates'
+  import { addDays, timeLabel, today, shortDate, daysBetween } from '../lib/dates'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import ProjectMark from '../lib/ProjectMark.svelte'
   import { notes } from '../lib/notes.svelte'
+  import type { ProjectItem } from '../lib/types'
   import { snippet } from '../lib/markdown'
   import { onMount } from 'svelte'
+  import { projectExtras as extras } from '../lib/projectExtras.svelte'
+  import { projectImageUrl } from '../lib/api'
+  import ItemList from '../lib/ItemList.svelte'
+  import ImageGrid from '../lib/ImageGrid.svelte'
 
   let { id }: { id: number } = $props()
 
@@ -24,6 +29,12 @@
     const n = notes.create({ project_id: id })
     go(`/notes/${n.uid}`)
   }
+
+  $effect(() => {
+    extras.load(id)
+  })
+  const ideas = $derived(extras.items.filter((i) => i.kind === 'idea'))
+  const materials = $derived(extras.items.filter((i) => i.kind === 'material'))
 
   const project = $derived(store.projectById(id))
   const tasks = $derived(store.top.filter((x) => x.project_id === id))
@@ -77,6 +88,8 @@
   }
 </script>
 
+<svelte:document onvisibilitychange={() => document.visibilityState === 'visible' && extras.load(id)} />
+
 {#if !project}
   <p class="sub">{store.loaded ? 'This project no longer exists.' : 'Loading…'}</p>
 {:else}
@@ -98,12 +111,26 @@
     <p class="sub">
       {project.done_count} of {project.task_count} done
       {#if project.deadline}
-        · <span class:danger-text={left !== null && left < 0}>due {shortDate(project.deadline)}{left === 0 ? ' (today)' : left !== null && left > 0 ? ` (in ${left} day${left === 1 ? '' : 's'})` : left !== null ? ` (${-left} day${left === -1 ? '' : 's'} late)` : ''}</span>
+        · <span class:danger-text={left !== null && left < 0}>due {shortDate(project.deadline)}{project.deadline_time ? ` at ${timeLabel(project.deadline_time)}` : ''}{left === 0 ? ' (today)' : left !== null && left > 0 ? ` (in ${left} day${left === 1 ? '' : 's'})` : left !== null ? ` (${-left} day${left === -1 ? '' : 's'} late)` : ''}</span>
       {/if}
     </p>
     {#if project.task_count}
       <div class="bar" aria-hidden="true"><span style:width="{(project.done_count / project.task_count) * 100}%" style:background={project.color}></span></div>
     {/if}
+    <div class="when-row">
+      <label>Date
+        <input type="date" value={project.deadline ?? ''} onchange={(e) => store.updateProject(project.id, { deadline: e.currentTarget.value || null })} />
+      </label>
+      <label>Time
+        <input
+          type="time"
+          value={project.deadline_time ?? ''}
+          disabled={!project.deadline}
+          title={project.deadline ? '' : 'Pick a date first'}
+          onchange={(e) => store.updateProject(project.id, { deadline_time: e.currentTarget.value || null })}
+        />
+      </label>
+    </div>
   </header>
 
   {#if milestones.length}
@@ -135,6 +162,28 @@
     {#if showDone}<TaskList tasks={done} showProject={false} />{/if}
   {/if}
 
+  <div class="lists">
+    <ItemList
+      title="Materials"
+      kind="material"
+      items={materials}
+      placeholder="Something you need"
+      onadd={(text, amount) => extras.addItem(id, { kind: 'material', text, amount })}
+      onchange={(i, c) => extras.updateItem(i, c)}
+      onremove={(i) => extras.removeItem(i as ProjectItem)}
+    />
+    <ItemList
+      title="Ideas"
+      kind="idea"
+      items={ideas}
+      placeholder="Jot down an idea"
+      onadd={(text) => extras.addItem(id, { kind: 'idea', text, amount: '' })}
+      onchange={(i, c) => extras.updateItem(i, c)}
+      onremove={(i) => extras.removeItem(i as ProjectItem)}
+      ontask={(i) => extras.toTask(i as ProjectItem)}
+    />
+  </div>
+
   <section class="pnotes" aria-label="Notes">
     <div class="section-head">
       <h2>Notes</h2>
@@ -154,10 +203,17 @@
     {/if}
   </section>
 
+  <div class="pics">
+    <ImageGrid
+      images={extras.images}
+      url={projectImageUrl}
+      onadd={(b) => extras.addImage(id, b)}
+      oncaption={(i, c) => extras.caption(i, c)}
+      onremove={(i) => extras.removeImage(i)}
+    />
+  </div>
+
   <footer class="settings">
-    <label class="deadline">Deadline
-      <input type="date" value={project.deadline ?? ''} onchange={(e) => store.updateProject(project.id, { deadline: e.currentTarget.value || null })} />
-    </label>
     <div class="swatches" aria-label="Color">
       {#each COLORS as c (c)}
         <button
@@ -322,14 +378,29 @@
     font-size: 15px;
     margin: 0 0 6px;
   }
-  .deadline,
+  .lists {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: 26px 32px;
+    margin-top: 30px;
+  }
+  .pics {
+    margin-top: 26px;
+  }
+  .when-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 12px;
+  }
+  .when-row label,
   .shows {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     font-size: 14px;
   }
-  .deadline input,
+  .when-row input,
   .shows select {
     width: auto;
   }

@@ -23,6 +23,7 @@ import java.io.File
 class FakeServer : Dispatcher() {
     val tasks = mutableMapOf<Long, String>()
     val log = mutableListOf<String>()
+    val bodies = mutableListOf<String>()
     private var next = 100L
 
     override fun dispatch(request: RecordedRequest): MockResponse {
@@ -41,6 +42,15 @@ class FakeServer : Dispatcher() {
                 val id = path.substringAfterLast('/').toLong()
                 if (id !in tasks) MockResponse().setResponseCode(404).setBody("""{"detail":"Task not found"}""")
                 else json("""{"id":$id,"title":"${tasks[id]}","done":${body.contains("\"done\":true")}}""")
+            }
+            request.method == "POST" && path == "/api/projects" -> json("""{"id":7,"name":"Shed"}""")
+            request.method == "POST" && path == "/api/projects/7/items" -> {
+                bodies += body
+                json("""{"id":70,"project_id":7,"kind":"material","text":"Gravel"}""")
+            }
+            request.method == "PATCH" && (path.startsWith("/api/projects/") || path.startsWith("/api/project-items/")) -> {
+                bodies += body
+                json("""{"id":7,"name":"Shed"}""")
             }
             request.method == "DELETE" -> {
                 tasks.remove(path.substringAfterLast('/').toLong())
@@ -83,7 +93,7 @@ class StoreTest {
         // Back online: the create goes first, then the step under its new id, then "done".
         address = server.url("/").toString()
         assertEquals(Store.Result.Done, store.sync())
-        assertEquals(listOf("POST /api/tasks", "POST /api/tasks", "PATCH /api/tasks/100", "GET /api/tasks", "GET /api/projects", "GET /api/labels"), fake.log)
+        assertEquals(listOf("POST /api/tasks", "POST /api/tasks", "PATCH /api/tasks/100", "GET /api/tasks", "GET /api/projects", "GET /api/labels", "GET /api/project-extras"), fake.log)
         assertTrue(store.data.value.outbox.isEmpty())
         assertEquals(setOf(100L, 101L), store.data.value.tasks.map { it.id }.toSet())
     }
@@ -116,6 +126,35 @@ class StoreTest {
         store.setDone(55, true)
         assertEquals(Store.Result.Done, store.sync())
         assertTrue(store.data.value.outbox.isEmpty())
+    }
+
+    @Test fun ideasAndMaterialsWorkOffline() = runBlocking {
+        address = "http://127.0.0.1:1"
+        val p = store.addProject("Shed", "#2e9e6a")
+        store.setProjectDate(p, java.time.LocalDate.of(2027, 1, 10), java.time.LocalTime.of(14, 30))
+        store.addItem(p, "material", "Gravel")
+        store.addItem(p, "idea", "Never mind")
+        val (gravel, idea) = store.data.value.items
+        store.updateItem(gravel.copy(amount = "3 bags"))
+        store.deleteItem(idea.id)
+        assertEquals(Store.Result.Offline, store.sync())
+        assertEquals(1, store.data.value.items.size)
+
+        // Back online: the project goes first, then its date, then the one material as it is now.
+        address = server.url("/").toString()
+        assertEquals(Store.Result.Done, store.sync())
+        assertEquals(listOf("POST /api/projects", "PATCH /api/projects/7", "POST /api/projects/7/items"), fake.log.filterNot { it.startsWith("GET") }.take(3))
+        assertTrue(fake.bodies[0].contains("2027-01-10") && fake.bodies[0].contains("14:30"))
+        assertTrue(fake.bodies[1].contains("3 bags"))
+        assertTrue(store.data.value.outbox.isEmpty())
+        // This stand-in server has no list of extras (404), so what's on the phone stays.
+        assertEquals(70L to 7L, store.data.value.items.single().let { it.id to it.project_id })
+    }
+
+    @Test fun materialAmounts() {
+        assertEquals("Gravel" to "3 bags", io.github.mikamakescode.tudu.ui.splitAmount("Gravel, 3 bags"))
+        assertEquals("Screws, brass" to "", io.github.mikamakescode.tudu.ui.splitAmount("Screws, brass"))
+        assertEquals("Planks 2,5 m" to "", io.github.mikamakescode.tudu.ui.splitAmount("Planks 2,5 m"))
     }
 
     @Test fun quickParse() {

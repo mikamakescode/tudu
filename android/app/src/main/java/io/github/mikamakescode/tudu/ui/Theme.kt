@@ -64,6 +64,8 @@ data class Paper(
     val prio: List<Color>,
     val hl: Color,
     val onHl: Color = Color(0xFF1F2B40),
+    /** Text on a pen-coloured badge. */
+    val onPen: Color = Color.White,
     /** The old diary look: textured paper, leather, no highlighter marks. */
     val analogue: Boolean = false,
     val paperTexture: ImageBitmap? = null,
@@ -71,6 +73,8 @@ data class Paper(
     val leatherTexture: ImageBitmap? = null,
     /** The Plants look for the whole app: a hand-drawn botanical frame behind a frosted sheet. */
     val botanic: Boolean = false,
+    /** Plain black with greys: no dots, no drawings, no highlighter colour. */
+    val black: Boolean = false,
     /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
     /** Colour of the big page titles (plum in the botanical look). */
@@ -141,6 +145,19 @@ fun darkPaper(hl: Color) = Paper(
     hl = hl,
 )
 
+/** All black with greys (frontend/src/app.css, data-look="black"). Priorities and danger keep their colour. */
+fun blackPaper() = Paper(
+    dark = true,
+    bg = Color.Black, surface = Color(0xFF0F0F0F), surface2 = Color(0xFF1B1B1B),
+    border = Color(0xFF2A2A2A), borderStrong = Color(0xFF444444), rule = Color(0xFF242424),
+    dots = Color.Transparent, text = Color(0xFFE4E4E4), muted = Color(0xFF979797),
+    accent = Color(0xFFD6D6D6), onAccent = Color(0xFF0A0A0A),
+    side = Color.Black, sideText = Color(0xFFDCDCDC), sideMuted = Color(0xFF8C8C8C),
+    pen = Color(0xFFB3B3B3), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = Color(0xFFA6A6A6), onHl = Color(0xFF0A0A0A), onPen = Color(0xFF0A0A0A), black = true,
+)
+
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }
 
 object Fonts {
@@ -197,7 +214,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
     val dark = when (mode) {
         ThemeMode.Auto, ThemeMode.Botanical -> isSystemInDarkTheme()
         ThemeMode.Light, ThemeMode.Analogue -> false
-        ThemeMode.Dark -> true
+        ThemeMode.Dark, ThemeMode.Black -> true
     }
     val hl = Color(highlighter)
     val paper = when {
@@ -210,6 +227,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
         mode == ThemeMode.Botanical -> botanicalPaper(dark, hl).copy(
             frameImage = ImageBitmap.imageResource(if (dark) R.drawable.botanic_foliage else R.drawable.botanic_frame),
         )
+        mode == ThemeMode.Black -> blackPaper()
         dark -> darkPaper(hl).copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> lightPaper(hl)
     }
@@ -295,6 +313,7 @@ fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.p
         }
     }
 } else if (paper.botanic && paper.frameImage != null) botanicPaper(paper)
+else if (paper.black) this.background(paper.bg)
 else if (paper.dark && paper.frameImage != null) nightFoliage(paper)
 else paperDots(paper)
 

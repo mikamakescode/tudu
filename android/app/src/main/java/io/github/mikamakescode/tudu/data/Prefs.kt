@@ -9,8 +9,13 @@ enum class ThemeMode(val label: String, val hint: String) {
     Auto("Auto", "Light or dark, like your phone"),
     Light("Light", "Dotted planner paper"),
     Dark("Dark", "The planner at night"),
+    Black("Black", "All black with grey, no pictures behind the page"),
     Analogue("Analogue", "An old leather diary on yellowed paper"),
     Botanical("Botanical", "Ferns and wildflowers on parchment; dark leaves when your phone is dark"),
+    ;
+
+    /** Analogue and Black have their own marks, so the highlighter colour isn't used there. */
+    val hasHighlighter get() = this != Analogue && this != Black
 }
 
 /** Highlighter pens, the same ones the web app offers. */

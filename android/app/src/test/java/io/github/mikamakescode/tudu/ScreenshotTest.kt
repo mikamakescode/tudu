@@ -191,6 +191,10 @@ class ScreenshotTest {
     @Test fun calendar() = shoot("calendar", tab = Tab.Calendar)
     @Test fun calendarDark() = shoot("calendar-dark", ThemeMode.Dark, tab = Tab.Calendar)
 
+    @Test fun todayBlack() = shoot("today-black", ThemeMode.Black)
+    @Test fun weekBlack() = shoot("week-black", ThemeMode.Black, tab = Tab.Week)
+    @Test fun calendarBlack() = shoot("calendar-black", ThemeMode.Black, tab = Tab.Calendar)
+
     @Test fun todayAnalogue() = shoot("today-analogue", ThemeMode.Analogue)
     @Test fun weekAnalogue() = shoot("week-analogue", ThemeMode.Analogue, tab = Tab.Week)
     @Test fun calendarAnalogue() = shoot("calendar-analogue", ThemeMode.Analogue, tab = Tab.Calendar)

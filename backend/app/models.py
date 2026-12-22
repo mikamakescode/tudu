@@ -41,6 +41,8 @@ class ProjectBase(SQLModel):
     kind: str = Field(default="", max_length=20)
     # When the project must be finished; shown in Today, Week and the Calendar.
     deadline: date | None = None
+    # The time of day on that date, "HH:MM" (only means something with a deadline).
+    deadline_time: str | None = Field(default=None, max_length=5)
     # An emoji shown next to the project's name, or "" for the coloured dot.
     icon: str = Field(default="", max_length=32)
     # Where the project's tasks show up besides the project itself:
@@ -53,6 +55,11 @@ class ProjectBase(SQLModel):
     @classmethod
     def _check_show_tasks(cls, v: str) -> str:
         return _show_tasks(v)
+
+    @field_validator("deadline_time")
+    @classmethod
+    def _check_deadline_time(cls, v: str | None) -> str | None:
+        return _check_time(v)
 
 
 class Project(ProjectBase, table=True):
@@ -71,6 +78,7 @@ class ProjectUpdate(SQLModel):
     color: str | None = Field(default=None, max_length=20)
     archived: bool | None = None
     deadline: date | None = None
+    deadline_time: str | None = Field(default=None, max_length=5)
     icon: str | None = Field(default=None, max_length=32)
     show_tasks: str | None = Field(default=None, max_length=12)
 
@@ -79,6 +87,11 @@ class ProjectUpdate(SQLModel):
     def _check_show_tasks(cls, v: str | None) -> str | None:
         return v if v is None else _show_tasks(v)
 
+    @field_validator("deadline_time")
+    @classmethod
+    def _check_deadline_time(cls, v: str | None) -> str | None:
+        return _check_time(v)
+
 
 class ProjectRead(ProjectBase):
     id: int
@@ -86,6 +99,79 @@ class ProjectRead(ProjectBase):
     updated_at: datetime
     task_count: int = 0
     done_count: int = 0
+
+
+ITEM_KINDS = ("idea", "material")
+
+
+class ProjectItem(SQLModel, table=True):
+    """A line in a project's Ideas or Materials list."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    project_id: int = Field(foreign_key="project.id", index=True, ondelete="CASCADE")
+    kind: str = Field(max_length=12)
+    text: str = Field(max_length=1000)
+    # How much of a material: free text, like "3 bags" or "2 m".
+    amount: str = Field(default="", max_length=60)
+    # A material you have.
+    done: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ProjectItemCreate(SQLModel):
+    kind: str
+    text: str = Field(min_length=1, max_length=1000)
+    amount: str = Field(default="", max_length=60)
+    done: bool = False
+
+    @field_validator("kind")
+    @classmethod
+    def _check_kind(cls, v: str) -> str:
+        if v not in ITEM_KINDS:
+            raise ValueError(f"kind must be one of {', '.join(ITEM_KINDS)}")
+        return v
+
+
+class ProjectItemUpdate(SQLModel):
+    text: str | None = Field(default=None, min_length=1, max_length=1000)
+    amount: str | None = Field(default=None, max_length=60)
+    done: bool | None = None
+
+
+class ProjectItemRead(SQLModel):
+    id: int
+    project_id: int
+    kind: str
+    text: str
+    amount: str
+    done: bool
+
+
+class ProjectImage(SQLModel, table=True):
+    """A picture on a project's page; the file itself is in the data folder."""
+    # Never give a deleted picture's number to a new one: apps keep pictures by number.
+    __table_args__ = {"sqlite_autoincrement": True}
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    project_id: int = Field(foreign_key="project.id", index=True, ondelete="CASCADE")
+    mime: str = Field(max_length=40)
+    caption: str = Field(default="", max_length=300)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ProjectImageUpdate(SQLModel):
+    caption: str = Field(max_length=300)
+
+
+class ProjectImageRead(SQLModel):
+    id: int
+    project_id: int
+    caption: str
+
+
+class ProjectExtras(SQLModel):
+    items: list[ProjectItemRead]
+    images: list[ProjectImageRead]
 
 
 # ---------- Labels ----------
@@ -979,6 +1065,8 @@ class ChatRoomRead(SQLModel):
     last_read_id: int = 0
     last_message: ChatMessageRead | None = None
     muted: bool = False
+    # Some of the unread messages @mention you.
+    mentioned: bool = False
     # You made it (or are an admin): you can rename it, change who's in it and delete it.
     can_manage: bool = False
 
@@ -1053,8 +1141,35 @@ class ForumRead(SQLModel, table=True):
     topic_id: int = Field(foreign_key="forumtopic.id", index=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     last_read_id: int = 0
-    # No notifications about replies here.
+    # No notifications about replies here (an @mention still comes through).
     muted: bool = False
+    # Hear about every reply, also without having written here.
+    following: bool = False
+
+
+# How much a person hears from a board:
+#   all     every new topic and every reply
+#   topics  new topics, and replies in topics you follow (started, wrote in or followed) -- the default
+#   mine    only replies in topics you follow
+#   off     nothing (an @mention still comes through)
+FORUM_NOTIFY_LEVELS = ("all", "topics", "mine", "off")
+FORUM_NOTIFY_DEFAULT = "topics"
+
+
+class ForumBoardNotify(SQLModel, table=True):
+    """A person's notification setting for a board (no row: the default)."""
+    id: int | None = Field(default=None, primary_key=True)
+    board_id: int = Field(foreign_key="forumboard.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    level: str = Field(default=FORUM_NOTIFY_DEFAULT, max_length=10)
+
+
+class ForumMention(SQLModel, table=True):
+    """Someone was @mentioned in a post."""
+    id: int | None = Field(default=None, primary_key=True)
+    post_id: int = Field(foreign_key="forumpost.id", index=True)
+    topic_id: int = Field(foreign_key="forumtopic.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
 
 
 class ForumQuote(SQLModel):
@@ -1117,6 +1232,9 @@ class ForumTopicRead(SQLModel):
     can_edit: bool = False
     # You manage the board (or are an admin): pin, lock, delete, remove posts.
     can_moderate: bool = False
+    following: bool = False
+    # In the news list: why it's there ("mention", "new_topic" or "reply").
+    reason: str = ""
 
     @field_serializer("created_at", "last_at")
     def _utc(self, dt: datetime | None) -> str | None:
@@ -1141,6 +1259,8 @@ class ForumBoardRead(SQLModel):
     unread_topics: int = 0
     last: ForumLast | None = None
     can_manage: bool = False
+    # Your notification setting here: all, topics, mine or off.
+    notify: str = "topics"
 
     @field_serializer("created_at", "last_at")
     def _utc(self, dt: datetime | None) -> str | None:
@@ -1189,6 +1309,18 @@ class ForumPostUpdate(SQLModel):
 class ForumReadMark(SQLModel):
     last_read_id: int | None = Field(default=None, ge=0)
     muted: bool | None = None
+    following: bool | None = None
+
+
+class ForumNotifySet(SQLModel):
+    level: str
+
+    @field_validator("level")
+    @classmethod
+    def _level(cls, v: str) -> str:
+        if v not in FORUM_NOTIFY_LEVELS:
+            raise ValueError(f"level must be one of {', '.join(FORUM_NOTIFY_LEVELS)}")
+        return v
 
 
 # ---------- Journal ----------
