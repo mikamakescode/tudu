@@ -28,6 +28,7 @@
   --side-text: #e9e4d8;
   --side-muted: #a9b0bd;
   --pen: #b0553a;
+  --on-pen: #ffffff;
   --danger: #b4352a;
   --danger-soft: #f8e2dc;
   --prio-1: #3b7fc4;
@@ -575,9 +576,26 @@ button.small {
   --side-text: #dcdcdc;
   --side-muted: #8c8c8c;
   --pen: #b3b3b3;
+  --on-pen: #0a0a0a;
+  accent-color: #a6a6a6;
 }
 
 :root[data-look='black'],
 :root[data-look='black'] body {
   background-image: none;
+}
+
+/* Plain links are the browser's purple otherwise; links with a style of their own keep it. */
+:where(:root[data-look='black'] a) {
+  color: var(--text);
+}
+/* The open page in the sidebar: a dark grey bar rather than a bright one. (On phones it's a ring.) */
+@media (min-width: 721px) {
+  :root[data-look='black'] #app .side a.active {
+    background: #2b2b2b;
+    color: #ffffff;
+  }
+  :root[data-look='black'] #app .side a.active :is(.badge:not(.unread), .hash) {
+    color: var(--side-text) !important;
+  }
 }

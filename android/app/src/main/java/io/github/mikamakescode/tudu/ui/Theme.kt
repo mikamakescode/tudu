@@ -64,6 +64,8 @@ data class Paper(
     val prio: List<Color>,
     val hl: Color,
     val onHl: Color = Color(0xFF1F2B40),
+    /** Text on a pen-coloured badge. */
+    val onPen: Color = Color.White,
     /** The old diary look: textured paper, leather, no highlighter marks. */
     val analogue: Boolean = false,
     val paperTexture: ImageBitmap? = null,
@@ -153,7 +155,7 @@ fun blackPaper() = Paper(
     side = Color.Black, sideText = Color(0xFFDCDCDC), sideMuted = Color(0xFF8C8C8C),
     pen = Color(0xFFB3B3B3), danger = Color(0xFFF08A7A),
     prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
-    hl = Color(0xFFA6A6A6), onHl = Color(0xFF0A0A0A), black = true,
+    hl = Color(0xFFA6A6A6), onHl = Color(0xFF0A0A0A), onPen = Color(0xFF0A0A0A), black = true,
 )
 
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }

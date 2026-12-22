@@ -584,7 +584,7 @@
   }
   .count {
     background: var(--pen);
-    color: #fff;
+    color: var(--on-pen);
     font-size: 12px;
     font-weight: 600;
     border-radius: 10px;

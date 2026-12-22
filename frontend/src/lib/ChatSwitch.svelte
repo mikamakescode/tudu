@@ -45,7 +45,7 @@
   }
   .n {
     background: var(--pen);
-    color: #fff;
+    color: var(--on-pen);
     font-size: 11px;
     font-weight: 600;
     border-radius: 9px;

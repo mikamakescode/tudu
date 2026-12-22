@@ -97,7 +97,7 @@ fun ChatSides(boards: Boolean, onPick: (Boolean) -> Unit) {
                 Text(label.first, style = Type.label, color = if (on) paper.onAccent else paper.muted)
                 if (label.second > 0) {
                     Box(Modifier.padding(start = 6.dp).clip(CircleShape).background(paper.pen).padding(horizontal = 6.dp)) {
-                        Text("${label.second}", color = Color.White, style = Type.label.copy(fontSize = 11.sp, lineHeight = 15.sp))
+                        Text("${label.second}", color = paper.onPen, style = Type.label.copy(fontSize = 11.sp, lineHeight = 15.sp))
                     }
                 }
             }
@@ -187,7 +187,7 @@ private fun BoardRow(b: ForumBoard, onClick: () -> Unit) {
 private fun Count(text: String) {
     val paper = LocalPaper.current
     Box(Modifier.padding(start = 8.dp).clip(CircleShape).background(paper.pen).padding(horizontal = 7.dp, vertical = 1.dp)) {
-        Text(text, color = Color.White, style = Type.label.copy(fontSize = 12.sp))
+        Text(text, color = paper.onPen, style = Type.label.copy(fontSize = 12.sp))
     }
 }
 

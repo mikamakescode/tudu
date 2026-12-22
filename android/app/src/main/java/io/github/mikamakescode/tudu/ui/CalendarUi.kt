@@ -334,7 +334,7 @@ private fun MonthGrid(
                                 "${d.dayOfMonth}",
                                 style = Type.label.copy(fontSize = 15.sp),
                                 color = when {
-                                    d == today -> Color.White
+                                    d == today -> paper.onPen
                                     inMonth -> paper.text
                                     else -> paper.muted.copy(alpha = 0.5f)
                                 },
