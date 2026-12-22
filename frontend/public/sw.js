@@ -16,7 +16,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
-  if (event.request.method !== 'GET' || url.pathname.includes('/api/')) return
+  if (event.request.method !== 'GET' || url.pathname.includes('/api/') || url.pathname.includes('/open/')) return
   // Network first, falling back to cache.
   event.respondWith(
     fetch(event.request)

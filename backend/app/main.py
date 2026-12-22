@@ -1,10 +1,11 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlmodel import Session
 
 from . import db, push
 from .config import settings
@@ -23,6 +24,9 @@ from .note_vault import files_api, folders_api, vault_api
 from .plant_routes import plants_api
 from .prepare_routes import prepare_api
 from .project_extras import extras_api
+from .guest_bridge import run_bridge
+from .open_routes import OPEN_ROUTERS
+from .public_links import render
 from .routes import api, public
 from .wish_routes import wish_api
 
@@ -32,12 +36,14 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     async def lifespan(_app: FastAPI):
         if db.engine is None or database_url is not None:
             db.init_engine(database_url)
-        checker = asyncio.create_task(push.run_forever()) if reminders else None
+        jobs = [asyncio.create_task(push.run_forever())] if reminders else []
+        if reminders and settings.guest_url and settings.guest_key:
+            jobs.append(asyncio.create_task(run_bridge()))
         yield
-        if checker:
-            checker.cancel()
+        for job in jobs:
+            job.cancel()
             with suppress(asyncio.CancelledError):
-                await checker
+                await job
 
     app = FastAPI(title="TUDU", version="1.7.0", lifespan=lifespan)
 
@@ -71,11 +77,17 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(accounts)
     app.include_router(admin)
     app.include_router(mcp)
+    for router in OPEN_ROUTERS:
+        app.include_router(router)
 
     # Serve the built frontend (a single-page app) if it exists.
     static = settings.static_dir
     if static.is_dir():
         app.mount("/assets", StaticFiles(directory=static / "assets"), name="assets")
+
+        @app.get("/open/{token}", include_in_schema=False)
+        def open_page(token: str, session: Session = Depends(db.get_session)):
+            return render((static / "open.html").read_text(encoding="utf-8"), session, token)
 
         @app.get("/{path:path}", include_in_schema=False)
         def spa(path: str):

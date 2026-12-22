@@ -19,6 +19,13 @@ class Settings:
             o.strip() for o in os.environ.get("TUDU_CORS_ORIGINS", "").split(",") if o.strip()
         ]
 
+        # Where people without an account open invitations and wish lists, such as
+        # https://guests.example.org: the guest site (see docs/guest-site.md). Empty uses
+        # the address the app itself is opened with. The key is the one the guest site was
+        # given; without it, the address is taken to lead straight to this server.
+        self.guest_url = os.environ.get("TUDU_GUEST_URL", "").strip().rstrip("/")
+        self.guest_key = os.environ.get("TUDU_GUEST_KEY", "").strip()
+
         # Nextcloud (or any CalDAV) calendar. Leave the address empty to hide the Calendar.
         self.caldav_url = os.environ.get("TUDU_CALDAV_URL", "").strip()
         self.caldav_user = os.environ.get("TUDU_CALDAV_USER", "").strip()

@@ -1,0 +1,4 @@
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+# 1.46.0 changed get_logger() and breaks fastapi 0.165 telemetry
+opentelemetry-api==1.45.0

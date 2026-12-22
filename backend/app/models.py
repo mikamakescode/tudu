@@ -1159,6 +1159,23 @@ class GatheringRead(GatheringFields):
     moments: list[MomentRead] = []
 
 
+# ---------- Pages without an account (see public_links.py) ----------
+
+class PublicLink(SQLModel, table=True):
+    """Whoever has the token can open one page: an invitation, a wish list."""
+    token: str = Field(primary_key=True, max_length=64)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    kind: str = Field(max_length=20)
+    # The gathering, wish list... that the page shows.
+    target_id: int = Field(index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class PublicLinkRead(SQLModel):
+    token: str
+    url: str
+
+
 # ---------- Chat ----------
 
 class ChatRoom(SQLModel, table=True):
