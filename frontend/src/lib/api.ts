@@ -39,6 +39,7 @@ import type {
   Gathering,
   GatheringInput,
   GatheringParts,
+  GatheringTemplate,
   JournalPage,
   Note,
   NoteFile,
@@ -282,6 +283,11 @@ export const api = {
   createGathering: (g: GatheringInput & { title: string }) => request<Gathering>('POST', '/gatherings', g),
   updateGathering: (id: number, g: GatheringInput) => request<Gathering>('PATCH', `/gatherings/${id}`, g),
   deleteGathering: (id: number, keepTasks = false) => request<void>('DELETE', `/gatherings/${id}${keepTasks ? '?keep_tasks=true' : ''}`),
+  gatheringTemplates: () => request<GatheringTemplate[]>('GET', '/gatherings/templates'),
+  deleteGatheringTemplate: (key: string) => request<void>('DELETE', `/gatherings/templates/${key}`),
+  /** Anything else you can do to a gathering; answers with the whole of it. */
+  gatheringAction: (id: number, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
+    request<Gathering>(method, `/gatherings/${id}/${path}`, body),
   addGatheringPart: <K extends keyof GatheringParts>(id: number, part: K, v: Partial<GatheringParts[K]>) =>
     request<Gathering>('POST', `/gatherings/${id}/${part}`, v),
   updateGatheringPart: <K extends keyof GatheringParts>(id: number, part: K, partId: number, v: Partial<GatheringParts[K]>) =>

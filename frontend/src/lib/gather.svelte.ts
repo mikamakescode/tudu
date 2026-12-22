@@ -2,41 +2,76 @@ import { api } from './api'
 import { daysBetween, parse, shortDate, timeLabel, today } from './dates'
 import { fmt } from './goals.svelte'
 import { store } from './store.svelte'
+import { openUrl } from './openLink'
 import { TABS } from './tabs.svelte'
-import type { Gathering, GatheringInput, GatheringKind, GatheringParts, GuestReply } from './types'
+import type { Course, Gathering, GatheringInput, GatheringKind, GatheringPart, GatheringParts, GatheringTemplate, GuestReply, MomentKind } from './types'
 
 /** What the tab is called. Rename it in tabs.svelte.ts (and Tab.title in the Android app). */
 export const GATHER = TABS.find((t) => t.key === 'gather')!.label
 
-/** The kinds of gathering, each with an icon and things to do that make a good start. */
-export const KINDS: { key: GatheringKind; label: string; icon: string; tasks: string[] }[] = [
-  {
-    key: 'party',
-    label: 'Party',
-    icon: '🎉',
-    tasks: ['Write the guest list', 'Send invitations', 'Plan food and drinks', 'Make a playlist', 'Get decorations', 'Shop for the party', 'Tidy up and decorate'],
-  },
-  {
-    key: 'dinner',
-    label: 'Dinner',
-    icon: '🍽️',
-    tasks: ['Invite the guests', 'Ask about allergies', 'Plan the menu', 'Shop for food', 'Set the table'],
-  },
-  {
-    key: 'trip',
-    label: 'Trip',
-    icon: '🧳',
-    tasks: ['Book travel', 'Book somewhere to stay', 'Check passports and insurance', 'Plan what to see', 'Find someone to look after the home', 'Pack'],
-  },
-  {
-    key: 'celebration',
-    label: 'Celebration',
-    icon: '🎂',
-    tasks: ['Find a place', 'Write the guest list', 'Send invitations', 'Order the cake', 'Plan food and drinks', 'Prepare a speech or a song', 'Get a present'],
-  },
-  { key: 'meetup', label: 'Get-together', icon: '☕', tasks: ['Agree on a day', 'Choose a place', 'Tell everyone'] },
-  { key: 'other', label: 'Something else', icon: '✨', tasks: [] },
+export const KINDS: { key: GatheringKind; label: string; icon: string }[] = [
+  { key: 'party', label: 'Party', icon: '🎉' },
+  { key: 'dinner', label: 'Dinner', icon: '🍽️' },
+  { key: 'trip', label: 'Trip', icon: '🧳' },
+  { key: 'celebration', label: 'Celebration', icon: '🎂' },
+  { key: 'meetup', label: 'Get-together', icon: '☕' },
+  { key: 'other', label: 'Something else', icon: '✨' },
 ]
+
+/** What can be switched on and off for each event, in the order it is shown. */
+export const PARTS: { key: GatheringPart; label: string; hint: string }[] = [
+  { key: 'todo', label: 'To do', hint: 'Tasks that move along if the day does' },
+  { key: 'guests', label: 'Guests', hint: "Who's coming, and what they don't eat" },
+  { key: 'invite', label: 'Invitation', hint: 'A page guests answer on, without an account' },
+  { key: 'trip', label: 'Travel and places', hint: 'Bookings, hotels and places to see' },
+  { key: 'programme', label: 'Programme', hint: 'What happens when' },
+  { key: 'menu', label: 'Menu', hint: 'Dishes, diets and a cooking plan' },
+  { key: 'supplies', label: 'To get and bring', hint: 'A shopping list, and who brings what' },
+  { key: 'packing', label: 'Packing list', hint: 'With lists to use again' },
+  { key: 'budget', label: 'Budget and bookings', hint: 'What it costs, and when to pay' },
+  { key: 'split', label: 'Split the costs', hint: 'Who paid, and who owes whom' },
+  { key: 'notes', label: 'Notes', hint: 'Anything else' },
+]
+
+export const DIETS: Record<string, string> = {
+  vegetarian: 'Vegetarian',
+  vegan: 'Vegan',
+  gluten: 'No gluten',
+  milk: 'No milk',
+  egg: 'No egg',
+  nuts: 'No nuts',
+  fish: 'No fish',
+  shellfish: 'No shellfish',
+  soy: 'No soy',
+  sesame: 'No sesame',
+  pork: 'No pork',
+  alcohol: 'No alcohol',
+}
+
+export const CONTAINS = ['gluten', 'milk', 'egg', 'nuts', 'fish', 'shellfish', 'soy', 'sesame', 'meat', 'pork', 'alcohol']
+
+export const COURSES: { key: Course; label: string }[] = [
+  { key: 'snack', label: 'Snacks' },
+  { key: 'starter', label: 'Starters' },
+  { key: 'main', label: 'Mains' },
+  { key: 'side', label: 'Sides' },
+  { key: 'dessert', label: 'Dessert' },
+  { key: 'drink', label: 'Drinks' },
+  { key: '', label: 'Other' },
+]
+
+export const MOMENT_KINDS: { key: MomentKind; label: string; icon: string }[] = [
+  { key: 'flight', label: 'Flight', icon: '✈️' },
+  { key: 'train', label: 'Train', icon: '🚆' },
+  { key: 'bus', label: 'Bus', icon: '🚌' },
+  { key: 'ferry', label: 'Ferry', icon: '⛴️' },
+  { key: 'car', label: 'Car', icon: '🚗' },
+  { key: 'stay', label: 'Place to stay', icon: '🛏️' },
+  { key: 'place', label: 'Place to see', icon: '📍' },
+  { key: 'food', label: 'Somewhere to eat', icon: '🍴' },
+]
+
+export const momentIcon = (k: MomentKind) => MOMENT_KINDS.find((x) => x.key === k)?.icon ?? ''
 
 export const REPLIES: { key: GuestReply; label: string }[] = [
   { key: '', label: 'Not invited yet' },
@@ -90,12 +125,15 @@ class Gather {
 
   async add(input: GatheringInput & { title: string }) {
     const g = await this.run(async () => this.put(await api.createGathering(input)))
-    if (g && input.tasks?.length) await store.refresh()
+    if (g) await store.refresh()
     return g
   }
 
-  update(id: number, changes: GatheringInput) {
-    return this.run(async () => this.put(await api.updateGathering(id, changes)))
+  async update(id: number, changes: GatheringInput) {
+    const g = await this.run(async () => this.put(await api.updateGathering(id, changes)))
+    // Another day moves the tasks of the plan.
+    if (g && 'start_date' in changes) await store.refresh()
+    return g
   }
 
   async remove(id: number, keepTasks: boolean) {
@@ -114,6 +152,36 @@ class Gather {
 
   updatePart<K extends keyof GatheringParts>(id: number, part: K, partId: number, v: Partial<GatheringParts[K]>) {
     return this.run(async () => this.put(await api.updateGatheringPart(id, part, partId, v)))
+  }
+
+  /** Anything that isn't a change to one line. `tasks`: it also changes tasks, so fetch those again. */
+  async act(id: number, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, tasks = false) {
+    const g = await this.run(async () => this.put(await api.gatheringAction(id, method, path, body)))
+    if (g && tasks) await store.refresh()
+    return g
+  }
+
+  /** The same, for what answers with nothing. */
+  async send(id: number, method: 'POST' | 'DELETE', path: string, body?: unknown) {
+    return !!(await this.run(async () => {
+      await api.gatheringAction(id, method, path, body)
+      return true
+    }))
+  }
+
+  templates = $state<GatheringTemplate[]>([])
+
+  loadTemplates() {
+    return this.run(async () => {
+      this.templates = await api.gatheringTemplates()
+    })
+  }
+
+  removeTemplate(key: string) {
+    return this.run(async () => {
+      await api.deleteGatheringTemplate(key)
+      this.templates = this.templates.filter((t) => t.key !== key)
+    })
   }
 
   deletePart(id: number, part: keyof GatheringParts, partId: number) {
@@ -180,8 +248,33 @@ export function guestLine(g: Gathering): string {
     .join(' · ')
 }
 
-export const spent = (g: Gathering) => g.supplies.reduce((sum, s) => sum + (s.cost ?? 0), 0)
-
 export const money = (g: Gathering, n: number) => `${fmt(n)}${g.currency ? ` ${g.currency}` : ''}`
 
 export const tasksOf = (g: Gathering) => store.top.filter((t) => t.gathering_id === g.id)
+
+/** The invitation's address, for everyone or for one guest. */
+export const inviteUrl = (g: Gathering, guest?: { key: string }) =>
+  g.link ? openUrl(g.link.url) + (guest?.key ? `#${encodeURIComponent(guest.key)}` : '') : ''
+
+/** "3 weeks before", "On the day". */
+export function daysText(days: number | null): string {
+  if (days == null) return 'No day'
+  if (days === 0) return 'On the day'
+  const n = Math.abs(days)
+  const amount = n >= 60 && n % 30 === 0 ? [n / 30, 'month'] : n >= 7 && n % 7 === 0 ? [n / 7, 'week'] : [n, 'day']
+  return `${amount[0]} ${amount[1]}${amount[0] === 1 ? '' : 's'} ${days < 0 ? 'before' : 'after'}`
+}
+
+// ---------- For the fields that are written straight on the page ----------
+
+export const enter = (e: KeyboardEvent) => e.key === 'Enter' && (e.currentTarget as HTMLElement).blur()
+
+/** Save a field that must not be empty; clearing it puts the old text back. */
+export function rename(e: Event, old: string, save: (v: string) => void) {
+  const input = e.currentTarget as HTMLInputElement
+  const v = input.value.trim()
+  if (v) save(v)
+  else input.value = old
+}
+
+export const amount = (v: string) => (v.trim() === '' || !(Number(v) >= 0) ? null : Number(v))

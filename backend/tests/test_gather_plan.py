@@ -275,7 +275,9 @@ def test_invitation(client, guest, sent):
     # Nothing private is shown.
     text = guest.get(page).text
     assert "Secret" not in text and "difficult" not in text and "Anna" not in text and "Dinner" not in text and "5000" not in text
-    client.patch(url, json={"show_programme": True, "show_guests": True})
+    assert seen["data"]["host"] == ""  # not "admin"
+    client.patch(url, json={"show_programme": True, "show_guests": True, "invite_host": "Freja"})
+    assert _ok(guest.get(page))["data"]["host"] == "Freja"
     text = guest.get(page).text
     assert "Dinner" in text and "SECRET-REF" not in text
 

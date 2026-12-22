@@ -1046,6 +1046,8 @@ class GatheringFields(SQLModel):
     # When the food should be on the table; empty = when it starts.
     serve_time: str | None = Field(default=None, max_length=5)
     # The invitation: a few words from the host, when to answer by, and what guests see and are asked.
+    # Who is inviting, as guests see it: "Freja and Lars". Empty = the user name.
+    invite_host: str = Field(default="", max_length=100)
     invite_text: str = Field(default="", max_length=5000)
     invite_question: str = Field(default="", max_length=300)
     answer_by: date | None = None
@@ -1108,6 +1110,7 @@ class GatheringUpdate(SQLModel):
     currency: str | None = Field(default=None, max_length=10)
     status: str | None = None
     serve_time: str | None = None
+    invite_host: str | None = Field(default=None, max_length=100)
     invite_text: str | None = Field(default=None, max_length=5000)
     invite_question: str | None = Field(default=None, max_length=300)
     answer_by: date | None = None
@@ -1476,6 +1479,7 @@ class MemberRead(SQLModel):
     user_id: int
     username: str
     owner: bool = False
+    me: bool = False
 
 
 class MembersBody(SQLModel):

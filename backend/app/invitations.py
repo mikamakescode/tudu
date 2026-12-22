@@ -68,7 +68,8 @@ def invitation(session: Session, link: PublicLink, key: str | None) -> OpenPage 
     data = {
         "icon": g.icon or {"party": "🎉", "dinner": "🍽️", "trip": "🧳", "celebration": "🎂", "meetup": "☕"}.get(g.kind, "✨"),
         "title": g.title,
-        "host": host.username if host else "",
+        # "admin" is a role, not somebody's name.
+        "host": g.invite_host or (host.username if host and host.username != "admin" else ""),
         "cancelled": g.status == "cancelled",
         "start_date": _iso(g.start_date),
         "end_date": _iso(g.end_date),

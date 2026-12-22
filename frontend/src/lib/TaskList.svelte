@@ -12,6 +12,7 @@
     zone = true,
     empty = '',
     compact = false,
+    byDay = false,
   }: {
     tasks: Task[]
     showDate?: boolean
@@ -23,9 +24,11 @@
     empty?: string
     /** Narrow columns (the Week view): smaller text, buttons that stay out of the way. */
     compact?: boolean
+    /** Soonest first, instead of the person's own order. */
+    byDay?: boolean
   } = $props()
 
-  const sorted = $derived(sortTasks(tasks))
+  const sorted = $derived(byDay ? sortTasks(tasks).sort((a, b) => (a.due_date ?? '9').localeCompare(b.due_date ?? '9')) : sortTasks(tasks))
 
   function onDrop(id: number, beforeId: number | null) {
     const open = sorted.filter((t) => !t.done).map((t) => t.id)

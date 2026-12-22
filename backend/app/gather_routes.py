@@ -128,8 +128,8 @@ def _read_all(session: Session, gatherings: list[Gathering], user: User) -> list
             if v.guest_id in guest_names:
                 votes.setdefault((v.date_id, v.vote), []).append(guest_names[v.guest_id])
         dates = sorted(rows[GatheringDate][g.id], key=lambda d: (d.day, d.time or ""))
-        people = [] if not members[g.id] else [
-            MemberRead(user_id=i, username=names.get(i, ""), owner=i == g.user_id) for i in (g.user_id, *members[g.id])
+        people = [
+            MemberRead(user_id=i, username=names.get(i, ""), owner=i == g.user_id, me=i == user.id) for i in (g.user_id, *members[g.id])
         ]
         sharers = json.loads(g.sharers)
         out.append(GatheringRead(

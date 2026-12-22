@@ -1,0 +1,122 @@
+<script lang="ts">
+  import { amount, enter, gather, money, rename } from '../gather.svelte'
+  import { splitLines } from '../quickparse'
+  import type { Gathering, GatheringSupply } from '../types'
+
+  let { g }: { g: Gathering } = $props()
+
+  let title = $state('')
+  const left = $derived(g.supplies.filter((s) => !s.done).length)
+  const total = $derived(g.supplies.reduce((sum, s) => sum + (s.cost ?? 0), 0))
+  const invite = $derived(g.parts.includes('invite'))
+  const split = $derived(g.parts.includes('split') && g.sharers.length > 1)
+
+  const set = (s: GatheringSupply, v: Partial<GatheringSupply>) => gather.updatePart(g.id, 'supplies', s.id, v)
+
+  async function addAll(text: string) {
+    let ok = true
+    for (const line of splitLines(text)) ok = !!(await gather.addPart(g.id, 'supplies', { title: line.slice(0, 300) })) && ok
+    return ok
+  }
+
+  async function add(e: SubmitEvent) {
+    e.preventDefault()
+    const text = title.trim()
+    title = ''
+    if (text && !(await addAll(text))) title = text
+  }
+
+  function paste(e: ClipboardEvent) {
+    const text = e.clipboardData?.getData('text/plain') ?? ''
+    if (splitLines(text).length < 2) return
+    e.preventDefault()
+    addAll(text)
+  }
+</script>
+
+<section class="gather-part">
+  <div class="section-head">
+    <h2>To get and bring</h2>
+    <span class="tally">{g.supplies.length ? `${left} left` : ''}{total ? ` · ${money(g, total)}` : ''}</span>
+  </div>
+  <form class="add" onsubmit={add}>
+    <span class="plus" aria-hidden="true">+</span>
+    <input bind:value={title} placeholder="Food, drinks, decorations…" aria-label="Add something to get or bring" maxlength="300" onpaste={paste} />
+  </form>
+  {#if invite && g.supplies.length}<p class="hint">Tick 🙋 for what guests can pick to bring on the invitation.</p>{/if}
+  <ul class="lines">
+    {#each g.supplies as s (s.id)}
+      <li class="supply" class:faded={s.done} class:crossed={s.done}>
+        <input type="checkbox" checked={s.done} aria-label="Got {s.title}" onchange={(e) => set(s, { done: e.currentTarget.checked })} />
+        <input class="plain what" value={s.title} aria-label="What" maxlength="300" onkeydown={enter} onchange={(e) => rename(e, s.title, (title) => set(s, { title }))} />
+        <span class="rest">
+          {#if invite}
+            <button class="wanted" aria-pressed={s.wanted} onclick={() => set(s, { wanted: !s.wanted })} title={s.wanted ? 'Guests can pick this' : 'Let guests pick this'} aria-label="Let guests pick {s.title}">🙋</button>
+          {/if}
+          <input class="plain who" value={s.who} list="gather-guests" placeholder="Who brings it" aria-label="Who brings {s.title}" maxlength="200" onkeydown={enter} onchange={(e) => set(s, { who: e.currentTarget.value.trim() })} />
+          <input class="plain cost" type="number" min="0" step="any" value={s.cost ?? ''} placeholder="Cost" aria-label="Cost of {s.title}" onkeydown={enter} onchange={(e) => set(s, { cost: amount(e.currentTarget.value) })} />
+          {#if split && s.cost}
+            <select class="payer" value={s.paid_by} aria-label="Who paid for {s.title}" onchange={(e) => set(s, { paid_by: e.currentTarget.value })}>
+              <option value="">Paid by…</option>
+              {#each g.sharers as n (n)}<option value={n}>{n}</option>{/each}
+            </select>
+          {/if}
+          <button class="ghost small x" onclick={() => gather.deletePart(g.id, 'supplies', s.id)} aria-label="Remove {s.title}">✕</button>
+        </span>
+      </li>
+    {/each}
+  </ul>
+  <datalist id="gather-guests">{#each g.guests as x (x.id)}<option value={x.name}></option>{/each}</datalist>
+</section>
+
+<style>
+  .rest {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .supply .what {
+    flex: 1 1 140px;
+  }
+  .who {
+    width: 125px;
+    font-size: 14px;
+  }
+  .cost {
+    width: 74px;
+    font-size: 14px;
+    text-align: right;
+  }
+  .payer {
+    width: 96px;
+    padding: 4px;
+    font-size: 13px;
+  }
+  .wanted {
+    flex: none;
+    padding: 2px 6px;
+    background: transparent;
+    border: 1px solid transparent;
+    opacity: 0.35;
+    filter: grayscale(1);
+  }
+  .wanted[aria-pressed='true'] {
+    opacity: 1;
+    filter: none;
+    border-color: var(--border-strong);
+  }
+  @media (max-width: 720px) {
+    .supply .what {
+      flex: 1 1 calc(100% - 40px);
+    }
+    .rest {
+      flex: 1 1 100%;
+      padding-left: 26px;
+    }
+    .who {
+      flex: 1;
+      width: 0;
+    }
+  }
+</style>

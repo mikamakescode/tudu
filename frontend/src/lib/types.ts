@@ -88,6 +88,8 @@ export interface Task {
   goal_id?: number | null
   /** Something to do for this gathering (see Gather). */
   gathering_id?: number | null
+  /** For a gathering's plan: days from its first day. */
+  gathering_days?: number | null
 }
 
 export type TaskInput = Partial<
@@ -585,8 +587,11 @@ export interface GoalEntry {
 // ---------- Gather (event planning) ----------
 
 export type GatheringKind = 'party' | 'dinner' | 'trip' | 'celebration' | 'meetup' | 'other'
+/** What a gathering can have, each switched on or off for itself. */
+export type GatheringPart = 'todo' | 'guests' | 'invite' | 'supplies' | 'budget' | 'menu' | 'programme' | 'trip' | 'packing' | 'split' | 'notes'
 /** '' = not invited yet */
 export type GuestReply = '' | 'invited' | 'yes' | 'maybe' | 'no'
+export type Vote = 'yes' | 'maybe' | 'no'
 
 export interface GatheringGuest {
   id: number
@@ -595,6 +600,14 @@ export interface GatheringGuest {
   people: number
   reply: GuestReply
   note: string
+  /** What they don't eat: "vegetarian", "nuts"... (see DIETS). */
+  diet: string[]
+  /** From the invitation: a message, and the answer to the host's question. */
+  message: string
+  answer: string
+  answered_at: string | null
+  /** Goes after the # in this guest's own link to the invitation. */
+  key: string
 }
 
 /** Something to buy or bring. */
@@ -605,9 +618,17 @@ export interface GatheringSupply {
   who: string
   cost: number | null
   done: boolean
+  /** Guests can pick it on the invitation. */
+  wanted: boolean
+  paid_by: string
+  /** The guest who picked it, and the dish it is an ingredient of. */
+  guest_id: number | null
+  dish_id: number | null
 }
 
-/** A line in the programme. */
+export type MomentKind = '' | 'flight' | 'train' | 'bus' | 'ferry' | 'car' | 'stay' | 'place' | 'food'
+
+/** A line in the programme; on a trip also a flight, a hotel or a place to see. */
 export interface GatheringMoment {
   id: number
   title: string
@@ -615,6 +636,74 @@ export interface GatheringMoment {
   day: string | null
   time: string | null
   note: string
+  kind: MomentKind
+  /** When you land, or check out. */
+  end_day: string | null
+  end_time: string | null
+  place: string
+  /** Booking number. */
+  ref: string
+  url: string
+  /** Something you might do; not in the programme yet. */
+  idea: boolean
+}
+
+/** A bigger cost, often something you book: the venue, the caterer. */
+export interface GatheringCost {
+  id: number
+  title: string
+  category: string
+  estimate: number | null
+  actual: number | null
+  deposit: number | null
+  deposit_paid: boolean
+  paid: boolean
+  booked: boolean
+  /** A task to pay it is made for this day. */
+  due_date: string | null
+  contact: string
+  phone: string
+  email: string
+  url: string
+  note: string
+  paid_by: string
+  /** Only sent, never received: when to be reminded to pay. */
+  remind_at?: string | null
+}
+
+export type Course = '' | 'snack' | 'starter' | 'main' | 'side' | 'dessert' | 'drink'
+
+export interface GatheringDish {
+  id: number
+  title: string
+  course: Course
+  contains: string[]
+  /** One per line. */
+  ingredients: string
+  url: string
+  note: string
+  prep_min: number | null
+  cook_min: number | null
+  rest_min: number | null
+  /** Guests who can't eat it, and why. */
+  clashes: { name: string; avoids: string[] }[]
+}
+
+export interface GatheringPack {
+  id: number
+  title: string
+  who: string
+  done: boolean
+}
+
+/** A day guests can vote for, with the names of who said what. */
+export interface GatheringDate {
+  id: number
+  day: string
+  time: string | null
+  yes: string[]
+  maybe: string[]
+  no: string[]
 }
 
 export interface Gathering {
@@ -631,22 +720,74 @@ export interface Gathering {
   budget: number | null
   currency: string
   status: 'planning' | 'cancelled'
+  serve_time: string | null
+  /** Who is inviting, as guests see it. Empty = the user name. */
+  invite_host: string
+  invite_text: string
+  invite_question: string
+  answer_by: string | null
+  ask_people: boolean
+  ask_diet: boolean
+  show_guests: boolean
+  show_programme: boolean
+  parts: GatheringPart[]
+  /** Names of the people who share the costs. */
+  sharers: string[]
   created_at: string
   updated_at: string
+  /** False when someone else made it and you plan along. */
+  mine: boolean
+  members: { user_id: number; username: string; owner: boolean; me: boolean }[]
+  /** The invitation's link; its url starts with / when it leads to this server. */
+  link: { token: string; url: string } | null
   guests: GatheringGuest[]
   supplies: GatheringSupply[]
   moments: GatheringMoment[]
+  costs: GatheringCost[]
+  dishes: GatheringDish[]
+  packing: GatheringPack[]
+  dates: GatheringDate[]
+  cooking: { before_min: number; time: string | null; days_before: number; text: string; dish_id: number }[]
+  totals: { expected: number; paid: number; categories: { category: string; expected: number; estimate: number; actual: number }[] }
+  settle: { from_name: string; to_name: string; amount: number }[]
+  /** Tasks of the others who plan along. */
+  others_tasks: { id: number; title: string; done: boolean; due_date: string | null; user_id: number; username: string }[]
+}
+
+export interface PlanTask {
+  title: string
+  /** Days from the first day; -14 is two weeks before. */
+  days: number | null
+}
+
+export interface GatheringTemplate {
+  key: string
+  mine: boolean
+  what: 'plan' | 'packing'
+  name: string
+  icon: string
+  kind: GatheringKind
+  parts: GatheringPart[]
+  plan: PlanTask[]
+  packing: string[]
 }
 
 export type GatheringInput = Partial<
-  Pick<Gathering, 'title' | 'icon' | 'kind' | 'start_date' | 'end_date' | 'start_time' | 'end_time' | 'place' | 'notes' | 'budget' | 'currency' | 'status'>
-> & { tasks?: string[] }
+  Omit<
+    Gathering,
+    'id' | 'created_at' | 'updated_at' | 'mine' | 'members' | 'link' | keyof GatheringParts | 'cooking' | 'totals' | 'settle' | 'others_tasks'
+  >
+> & { plan?: PlanTask[]; template?: string }
 
 /** The lists inside a gathering, by their name in the API. */
 export interface GatheringParts {
   guests: GatheringGuest
   supplies: GatheringSupply
   moments: GatheringMoment
+  costs: GatheringCost
+  dishes: GatheringDish
+  packing: GatheringPack
+  dates: GatheringDate
 }
 
 // ---------- Chat ----------
