@@ -107,15 +107,15 @@ fun ProjectDate(project: Project, actions: Actions) {
     val date = Dates.parse(project.deadline)
     val time = project.deadline_time?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
     FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Chip(date?.let { Dates.relative(it) } ?: "Set a date", date != null) {
+        PaperChip(date?.let { Dates.relative(it) } ?: "Set a date", date != null) {
             pickDate(context, date) { actions.setProjectDate(project.id, it, time) }
         }
         if (date != null) {
-            Chip(Dates.time(project.deadline_time) ?: "Set a time", time != null) {
+            PaperChip(Dates.time(project.deadline_time) ?: "Set a time", time != null) {
                 pickTime(context, time) { actions.setProjectDate(project.id, date, it) }
             }
             // Takes the time off first, then the date.
-            Chip(if (time != null) "No time" else "No date", false) {
+            PaperChip(if (time != null) "No time" else "No date", false) {
                 actions.setProjectDate(project.id, if (time != null) date else null, null)
             }
         }
