@@ -52,6 +52,11 @@ What the script does:
   works on new ones.
 - Removes any that are no longer in the folder.
 
+Only adding a few? Put just the new pictures in a folder of their own and run
+`python3 scripts/my_emoji.py --add that-folder`. Every emoji already in the
+app is kept, and nothing is removed. This is what Claude uses, so it only has
+to copy the new pictures from your computer.
+
 The file name is the name: `black_cat2.png` shows as "black cat" and is
 found by searching "cat". Don't rename a picture once it's in use: projects
 and goals that used the old name lose their icon (Android shows 🏷️ instead).
