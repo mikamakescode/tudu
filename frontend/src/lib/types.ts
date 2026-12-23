@@ -152,6 +152,88 @@ export interface Guest {
   optional?: boolean
 }
 
+/** Someone in the family. They need no account. */
+export interface Person {
+  id: number
+  name: string
+  icon: string
+  is_me: boolean
+  stars: number
+}
+
+/** "24 of 30 days": days shown up, out of the days it was planned. */
+export interface HabitRate {
+  shown: number
+  due: number
+}
+
+export type HabitLevel = 'target' | 'floor'
+
+export interface HabitInput {
+  title?: string
+  icon?: string
+  /** What counts on a good day, and the least that still counts on a bad one. */
+  target?: string
+  floor?: string
+  /** Weekdays, 0 = Monday, as in "024". With per_week, any day, that many times a week. */
+  days?: string
+  per_week?: number
+}
+
+export interface Habit extends Required<HabitInput> {
+  id: number
+  person_id: number
+  started_on: string
+  paused: boolean
+  rate: HabitRate
+  /** The last 100 days: day -> level. */
+  recent: Record<string, HabitLevel>
+}
+
+export interface HabitStats {
+  total: number
+  target: number
+  months: (HabitRate & { month: string })[]
+  weekdays: HabitRate[]
+}
+
+export interface RewardInput {
+  title?: string
+  icon?: string
+  price?: number
+  trophy?: string
+}
+
+export interface Reward extends Required<RewardInput> {
+  id: number
+  person_id: number
+}
+
+export interface Trophy {
+  id: number
+  person_id: number
+  title: string
+  icon: string
+  reward: string
+  day: string
+}
+
+export interface StarLine {
+  id: number
+  amount: number
+  day: string
+  text: string
+  /** Set on a reward that can still be handed back. */
+  trophy_id: number | null
+}
+
+export interface Family {
+  people: Person[]
+  habits: Habit[]
+  rewards: Reward[]
+  trophies: Trophy[]
+}
+
 /** The nightly backups, newest first, and why the last try failed (empty when it went well). */
 export interface BackupStatus {
   backups: { name: string; made_at: string; size: number }[]

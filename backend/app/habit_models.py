@@ -1,0 +1,239 @@
+"""Tables and bodies for habits, stars, rewards and trophies (see habit_routes.py)."""
+
+from datetime import date, datetime
+
+from pydantic import field_validator
+from sqlmodel import Field, SQLModel, UniqueConstraint
+
+from .models import utcnow
+
+LEVELS = ("target", "floor")
+
+
+class PersonFields(SQLModel):
+    """Someone in the family. They need no account of their own."""
+    name: str = Field(min_length=1, max_length=60)
+    icon: str = Field(default="", max_length=32)
+
+
+class Person(PersonFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    # The person whose account this is. Made by itself; can't be removed.
+    is_me: bool = False
+    sort_order: int = 0
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class PersonUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    icon: str | None = Field(default=None, max_length=32)
+
+
+def _check_days(v: str | None) -> str | None:
+    if v is None:
+        return v
+    if not v or any(c not in "0123456" for c in v):
+        raise ValueError("days must be some of 0 (Monday) to 6 (Sunday)")
+    return "".join(sorted(set(v)))
+
+
+class HabitFields(SQLModel):
+    title: str = Field(min_length=1, max_length=120)
+    icon: str = Field(default="", max_length=32)
+    # What counts on a good day ("15 minutes"), and the least that still counts ("one page").
+    # Without a floor there is just one way to tick it.
+    target: str = Field(default="", max_length=120)
+    floor: str = Field(default="", max_length=120)
+    # Which weekdays, 0 = Monday. With per_week, any day will do, that many times a week.
+    days: str = Field(default="0123456", max_length=7)
+    per_week: int = Field(default=0, ge=0, le=7)
+
+    @field_validator("days")
+    @classmethod
+    def _v_days(cls, v):
+        return _check_days(v)
+
+
+class Habit(HabitFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    person_id: int = Field(index=True)
+    started_on: date
+    # Set while the habit is taking a break. Breaks don't count in the statistics.
+    paused_on: date | None = None
+    sort_order: int = 0
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class HabitCreate(HabitFields):
+    person_id: int
+
+
+class HabitUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    icon: str | None = Field(default=None, max_length=32)
+    target: str | None = Field(default=None, max_length=120)
+    floor: str | None = Field(default=None, max_length=120)
+    days: str | None = Field(default=None, max_length=7)
+    per_week: int | None = Field(default=None, ge=0, le=7)
+    paused: bool | None = None
+
+    @field_validator("days")
+    @classmethod
+    def _v_days(cls, v):
+        return _check_days(v)
+
+
+class HabitBreak(SQLModel, table=True):
+    """A break that is over: first and last day without the habit."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    habit_id: int = Field(index=True)
+    first: date
+    last: date
+
+
+class HabitDay(SQLModel, table=True):
+    """A day somebody showed up: reached the target, or at least the bad-day floor."""
+    __table_args__ = (UniqueConstraint("habit_id", "day"),)
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    habit_id: int = Field(index=True)
+    day: date
+    level: str = Field(max_length=10)
+
+
+class HabitDaySet(SQLModel):
+    # None: not done after all.
+    level: str | None = None
+
+    @field_validator("level")
+    @classmethod
+    def _v_level(cls, v):
+        if v is not None and v not in LEVELS:
+            raise ValueError("level must be target or floor")
+        return v
+
+
+class Star(SQLModel, table=True):
+    """Stars coming in (+1 for a habit day) or spent (-20 for a reward). The jar is their sum."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    person_id: int = Field(index=True)
+    amount: int
+    day: date
+    text: str = Field(max_length=200)
+    # The habit it was earned with, while that exists. Deleting a habit keeps its stars.
+    habit_id: int | None = Field(default=None, index=True)
+    trophy_id: int | None = Field(default=None, index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class RewardFields(SQLModel):
+    title: str = Field(min_length=1, max_length=120)
+    icon: str = Field(default="", max_length=32)
+    price: int = Field(default=20, ge=1, le=10_000)
+    # What the trophy says, such as "Cat Keeper". Empty uses the reward's title.
+    trophy: str = Field(default="", max_length=120)
+
+
+class Reward(RewardFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    person_id: int = Field(index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class RewardCreate(RewardFields):
+    person_id: int
+
+
+class RewardUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    icon: str | None = Field(default=None, max_length=32)
+    price: int | None = Field(default=None, ge=1, le=10_000)
+    trophy: str | None = Field(default=None, max_length=120)
+
+
+class Trophy(SQLModel, table=True):
+    """Won with stars, and kept when the stars are spent."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    person_id: int = Field(index=True)
+    title: str = Field(max_length=120)
+    icon: str = Field(default="", max_length=32)
+    # The reward it came with, and the day.
+    reward: str = Field(default="", max_length=120)
+    day: date
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+# ---------- Answers ----------
+
+class Rate(SQLModel):
+    """"24 of 30 days": days shown up, out of the days it was planned."""
+    shown: int
+    due: int
+
+
+class HabitRead(HabitFields):
+    id: int
+    person_id: int
+    started_on: date
+    paused: bool
+    # The last 30 days.
+    rate: Rate
+    # The last 100 days: day -> "target" or "floor".
+    recent: dict[str, str]
+
+
+class PersonRead(PersonFields):
+    id: int
+    is_me: bool
+    stars: int
+
+
+class RewardRead(RewardFields):
+    id: int
+    person_id: int
+
+
+class TrophyRead(SQLModel):
+    id: int
+    person_id: int
+    title: str
+    icon: str
+    reward: str
+    day: date
+
+
+class Family(SQLModel):
+    """Everything the apps show; each change answers with all of it again."""
+    people: list[PersonRead]
+    habits: list[HabitRead]
+    rewards: list[RewardRead]
+    trophies: list[TrophyRead]
+
+
+class MonthRate(Rate):
+    month: str
+
+
+class HabitStats(SQLModel):
+    total: int
+    # How many of those reached the target, not just the floor.
+    target: int
+    # The last 12 months, oldest first, from when it started.
+    months: list[MonthRate]
+    # Monday to Sunday, the last year. For "N times a week" there's no planned day, so due is 0.
+    weekdays: list[Rate]
+
+
+class StarRead(SQLModel):
+    id: int
+    amount: int
+    day: date
+    text: str
+    # Set on a reward that can still be handed back.
+    trophy_id: int | None = None

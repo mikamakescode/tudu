@@ -24,6 +24,8 @@
   import PlantView from './views/Plant.svelte'
   import Prepare from './views/Prepare.svelte'
   import Goals from './views/Goals.svelte'
+  import Habits from './views/Habits.svelte'
+  import { habits } from './lib/habits.svelte'
   import GoalView from './views/Goal.svelte'
   import Journal from './views/Journal.svelte'
   import Notes from './views/Notes.svelte'
@@ -54,6 +56,7 @@
       store.refresh()
       calendar.refresh()
       tabs.refresh()
+      if (tabs.on('goals')) habits.refresh()
       if (tabs.on('chat')) {
         chat.refresh()
         forum.refresh()
@@ -95,6 +98,9 @@
     if (store.loggedIn && !goals.loaded) goals.refresh()
   })
   $effect(() => {
+    if (store.loggedIn && tabs.on('goals') && !habits.loaded) habits.refresh()
+  })
+  $effect(() => {
     if (store.loggedIn && !gather.loaded) gather.refresh()
   })
   $effect(() => {
@@ -114,7 +120,7 @@
       ? 'projects'
       : router.route.name === 'plant'
         ? 'plants'
-        : router.route.name === 'goal'
+        : router.route.name === 'goal' || router.route.name === 'habits'
           ? 'goals'
           : router.route.name === 'gathering'
             ? 'gather'
@@ -224,6 +230,8 @@
         <Goals />
       {:else if router.route.name === 'goal'}
         {#key router.route.id}<GoalView id={router.route.id} />{/key}
+      {:else if router.route.name === 'habits'}
+        <Habits open={router.route.id} />
       {:else if router.route.name === 'gather'}
         <Gather />
       {:else if router.route.name === 'gathering'}

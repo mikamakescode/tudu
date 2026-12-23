@@ -318,6 +318,20 @@ class Api(private val server: () -> String, private val token: () -> String) {
         http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
     }
 
+    // ---------- Habits ----------
+
+    suspend fun family(): Family = json.decodeFromString(call("GET", "/habits"))
+    suspend fun setHabitDay(id: Long, day: String, level: String?): Family =
+        json.decodeFromString(call("PUT", "/habits/$id/days/$day", buildJsonObject { put("level", level) }))
+    suspend fun habitStats(id: Long): HabitStats = json.decodeFromString(call("GET", "/habits/$id/stats"))
+    suspend fun stars(personId: Long): List<StarLine> = json.decodeFromString(call("GET", "/family/$personId/stars"))
+    suspend fun undoTrophy(id: Long): Family = json.decodeFromString(call("POST", "/trophies/$id/undo"))
+    suspend fun claimReward(id: Long): Family = json.decodeFromString(call("POST", "/rewards/$id/claim"))
+    /** Add ([id] null) or change something under "family" (people), "habits" or "rewards". */
+    suspend fun saveInFamily(kind: String, id: Long?, fields: JsonObject): Family =
+        json.decodeFromString(if (id == null) call("POST", "/$kind", fields) else call("PATCH", "/$kind/$id", fields))
+    suspend fun deleteInFamily(kind: String, id: Long): Family = json.decodeFromString(call("DELETE", "/$kind/$id"))
+
     // ---------- Goals ----------
 
     suspend fun goals(): List<Goal> = json.decodeFromString(call("GET", "/goals"))

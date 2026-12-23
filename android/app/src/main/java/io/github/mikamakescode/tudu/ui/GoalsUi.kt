@@ -60,6 +60,7 @@ import io.github.mikamakescode.tudu.data.Goal
 import io.github.mikamakescode.tudu.data.GoalEntry
 import io.github.mikamakescode.tudu.data.GoalEvent
 import io.github.mikamakescode.tudu.data.Goals
+import io.github.mikamakescode.tudu.data.Habits
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.num
@@ -75,8 +76,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
 
-private val GOLD = Color(0xFFE0A526)
-private val GOLD_LIGHT = Color(0xFFF3C74F)
+internal val GOLD = Color(0xFFE0A526)
+internal val GOLD_LIGHT = Color(0xFFF3C74F)
 
 /** Fetch the goals again (and the tasks, which hold their steps). */
 private suspend fun reloadGoals(): String? = try {
@@ -87,7 +88,7 @@ private suspend fun reloadGoals(): String? = try {
 }
 
 @Composable
-private fun GoalBar(value: Float, modifier: Modifier = Modifier) {
+internal fun GoalBar(value: Float, modifier: Modifier = Modifier) {
     val paper = LocalPaper.current
     Box(modifier.height(7.dp).clip(RoundedCornerShape(4.dp)).background(paper.border)) {
         Box(
@@ -109,7 +110,7 @@ private fun whenLabel(g: Goal): String {
 }
 
 @Composable
-fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
+fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onHabits: () -> Unit, onSettings: () -> Unit) {
     val paper = LocalPaper.current
     val goals by Goals.list.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
@@ -118,13 +119,16 @@ fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSe
     var adding by rememberSaveable { mutableStateOf(false) }
     var showDropped by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { error = reloadGoals() }
+    val family by Habits.family.collectAsState()
+    val winners = family.people.filter { p -> family.trophies.any { it.person_id == p.id } }
+    LaunchedEffect(Unit) { Habits.sync(Tudu.api) }
 
     val active = goals.filter { it.status == "active" }
     val achieved = goals.filter { it.status == "achieved" }.sortedByDescending { it.achieved_on ?: "" }
     val dropped = goals.filter { it.status == "dropped" }
 
     Page(status, data.outbox.size) {
-        item("top") { TopButtons(left = { Highlighted("Goals") }, onSettings = onSettings) }
+        item("top") { TopButtons(left = { GoalSwitch(habits = false) { onHabits() } }, onSettings = onSettings) }
         item("head") {
             Text("The bigger things you're working towards, one step at a time.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }
@@ -142,9 +146,16 @@ fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSe
             }
         }
         items(active, key = { "g" + it.id }) { g -> GoalCard(g, data, { failed = it }) { onOpen(g.id) } }
-        if (achieved.isNotEmpty()) {
+        if (achieved.isNotEmpty() || winners.isNotEmpty()) {
             item("shelf") { SectionHead("🏆 Trophy shelf") }
             items(achieved, key = { "a" + it.id }) { g -> GoalCard(g, data, { failed = it }) { onOpen(g.id) } }
+            // What was won with stars from habits.
+            items(winners, key = { "w" + it.id }) { p ->
+                Column(Modifier.padding(end = 8.dp, top = 12.dp)) {
+                    EmojiText(p.name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+                    TrophyShelf(family.trophies.filter { it.person_id == p.id })
+                }
+            }
         }
         if (dropped.isNotEmpty()) {
             item("drop") {
@@ -194,7 +205,7 @@ private fun GoalCard(g: Goal, data: Snapshot, onError: (String?) -> Unit, onClic
     }
 }
 
-private fun Color.compositeOver(bg: Color): Color = Color(
+internal fun Color.compositeOver(bg: Color): Color = Color(
     red = red * alpha + bg.red * (1 - alpha),
     green = green * alpha + bg.green * (1 - alpha),
     blue = blue * alpha + bg.blue * (1 - alpha),

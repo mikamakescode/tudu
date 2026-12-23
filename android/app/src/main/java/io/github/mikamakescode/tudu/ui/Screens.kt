@@ -215,6 +215,8 @@ private fun DayPage(
     val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
     val gathered by io.github.mikamakescode.tudu.data.Gather.list.collectAsState()
     LaunchedEffect(day) { Tudu.calendar.ensure(day) }
+    val family by io.github.mikamakescode.tudu.data.Habits.family.collectAsState()
+    val hiddenTabs by Tudu.prefs.hiddenTabs.collectAsState()
     val events = if (showEvents) cal.events.filter { it.calendar_url !in hidden && it.on(day) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal })) else emptyList()
     val top = data.planned
     val overdue = if (isToday) sortTasks(top.filter { !it.done && Dates.parse(it.due_date)?.let { d -> d < today } == true }) else emptyList()
@@ -275,6 +277,7 @@ private fun DayPage(
         }
         if (overdue.isNotEmpty() && todo.isNotEmpty()) item("today-head") { SectionHead(if (isToday) "Today" else Dates.dayName(day)) }
         taskItems(todo, data, h, keyPrefix = "t", rowModifier = { Modifier.draggableTask(drag, it, "t${it.id}") })
+        if ("goals" !in hiddenTabs) habitItems(family, day)
         if (done.isNotEmpty()) {
             item("done-head") { SectionHead("Done") }
             taskItems(done, data, h, keyPrefix = "d")
