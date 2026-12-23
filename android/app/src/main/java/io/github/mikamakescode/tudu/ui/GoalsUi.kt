@@ -1,5 +1,6 @@
 package io.github.mikamakescode.tudu.ui
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,18 +51,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.Goal
 import io.github.mikamakescode.tudu.data.GoalEntry
+import io.github.mikamakescode.tudu.data.GoalEvent
 import io.github.mikamakescode.tudu.data.Goals
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.num
 import io.github.mikamakescode.tudu.data.progressOf
 import io.github.mikamakescode.tudu.data.steps
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -108,6 +113,8 @@ fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSe
     val paper = LocalPaper.current
     val goals by Goals.list.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
+    // From a card's menu, such as a delete that didn't go through.
+    var failed by remember { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var showDropped by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { error = reloadGoals() }
@@ -125,6 +132,7 @@ fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSe
             Row(Modifier.padding(vertical = 6.dp)) { PaperButton("New goal", icon = Icons.Outlined.Add) { adding = true } }
         }
         error?.let { e -> if (goals.isEmpty()) item("err") { Text(e, style = Type.small, color = paper.danger) } }
+        failed?.let { e -> item("failed") { Text(e, style = Type.small, color = paper.danger) } }
         if (goals.isEmpty() && error == null) {
             item("empty") {
                 Text(
@@ -133,10 +141,10 @@ fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSe
                 )
             }
         }
-        items(active, key = { "g" + it.id }) { g -> GoalCard(g, data) { onOpen(g.id) } }
+        items(active, key = { "g" + it.id }) { g -> GoalCard(g, data, { failed = it }) { onOpen(g.id) } }
         if (achieved.isNotEmpty()) {
             item("shelf") { SectionHead("🏆 Trophy shelf") }
-            items(achieved, key = { "a" + it.id }) { g -> GoalCard(g, data) { onOpen(g.id) } }
+            items(achieved, key = { "a" + it.id }) { g -> GoalCard(g, data, { failed = it }) { onOpen(g.id) } }
         }
         if (dropped.isNotEmpty()) {
             item("drop") {
@@ -146,23 +154,26 @@ fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onSe
                     modifier = Modifier.clickable { showDropped = !showDropped }.padding(12.dp),
                 )
             }
-            if (showDropped) items(dropped, key = { "d" + it.id }) { g -> GoalCard(g, data) { onOpen(g.id) } }
+            if (showDropped) items(dropped, key = { "d" + it.id }) { g -> GoalCard(g, data, { failed = it }) { onOpen(g.id) } }
         }
     }
     if (adding) NewGoalDialog(data, onDismiss = { adding = false }, onCreated = { adding = false; onOpen(it) })
 }
 
 @Composable
-private fun GoalCard(g: Goal, data: Snapshot, onClick: () -> Unit) {
+private fun GoalCard(g: Goal, data: Snapshot, onError: (String?) -> Unit, onClick: () -> Unit) {
     val paper = LocalPaper.current
     val (value, label) = g.progressOf(data.tasks)
     val won = g.status == "achieved"
     val shape = RoundedCornerShape(12.dp)
+    var menu by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting) DeleteGoalDialog(g, data, onDismiss = { deleting = false }, onDeleted = {}, onError = onError)
     Row(
         Modifier.fillMaxWidth().padding(end = 8.dp, top = 6.dp, bottom = 6.dp).clip(shape)
             .background(if (won) GOLD_LIGHT.copy(alpha = 0.16f).compositeOver(paper.surface) else paper.surface)
             .border(BorderStroke(1.dp, if (won) GOLD.copy(alpha = 0.6f) else paper.border), shape)
-            .clickable(onClick = onClick).padding(14.dp),
+            .clickable(onClick = onClick).padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EmojiIcon(g.icon.ifEmpty { "🏆" }, 32.sp)
@@ -172,6 +183,13 @@ private fun GoalCard(g: Goal, data: Snapshot, onClick: () -> Unit) {
             GoalBar(value, Modifier.fillMaxWidth().padding(vertical = 6.dp))
             val extra = if (won && g.achieved_on != null) " · achieved ${Dates.monthDay(Dates.parse(g.achieved_on)!!)}" else whenLabel(g).let { if (it.isEmpty()) "" else " · $it" }
             Text(label + extra, style = Type.small, color = paper.muted)
+        }
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Options for ${g.title}", tint = paper.muted) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (won) UndoAchievedItems(g, { menu = false }, onError)
+                DropdownMenuItem(text = { Text("Delete goal", color = paper.danger) }, onClick = { menu = false; deleting = true })
+            }
         }
     }
 }
@@ -294,9 +312,20 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
         }
     }
 
-    LaunchedEffect(goalId, g?.kind) {
+    // Undoing something or a reset changes the amounts too.
+    LaunchedEffect(goalId, g?.kind, g?.amount) {
         if (g?.kind == "number") runCatching { entries = Tudu.api.goalEntries(goalId) }
     }
+    val history = Goals.history.collectAsState().value[goalId].orEmpty()
+    var allHistory by rememberSaveable { mutableStateOf(false) }
+    // Look again once a tick has reached the server, and after every change to the goal.
+    LaunchedEffect(goalId, g, status.syncing, data.outbox.size) {
+        if (!status.syncing && data.outbox.isEmpty()) runCatching {
+            val events = Tudu.api.goalHistory(goalId)
+            Goals.history.update { it + (goalId to events) }
+        }
+    }
+    LaunchedEffect(g?.status) { if (g?.status == "active" && g.kind == "steps") cheer = false }
 
     if (g == null) {
         Page(status, data.outbox.size) {
@@ -328,6 +357,8 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
                         if (g.status == "active") {
                             DropdownMenuItem(text = { Text("🏆 Achieved") }, onClick = { menu = false; change(buildJsonObject { put("status", "achieved") }) { cheer = true } })
                             DropdownMenuItem(text = { Text("Set aside") }, onClick = { menu = false; change(buildJsonObject { put("status", "dropped") }) })
+                        } else if (g.status == "achieved") {
+                            UndoAchievedItems(g, { menu = false }) { error = it }
                         } else {
                             DropdownMenuItem(text = { Text("Work on it again") }, onClick = { menu = false; change(buildJsonObject { put("status", "active") }) })
                         }
@@ -346,6 +377,7 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
                 GoalBar(value, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp, end = 8.dp))
                 val extra = if (g.status == "achieved" && g.achieved_on != null) " · achieved ${Dates.monthDay(Dates.parse(g.achieved_on)!!)} 🏆" else whenLabel(g).let { if (it.isEmpty()) "" else " · $it" }
                 Text(label + extra, style = Type.hand, color = paper.pen)
+                if (g.status == "achieved") UndoAchieved(g, Modifier.padding(top = 8.dp)) { error = it }
             }
         }
         error?.let { e -> item("err") { Text(e, style = Type.small, color = paper.danger) } }
@@ -425,6 +457,13 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
                 taskItems(done, data, h, keyPrefix = "d")
             }
         }
+        if (history.isNotEmpty()) {
+            item("history") { SectionHead("History") }
+            items(if (allHistory) history else history.take(8), key = { "h" + it.id }) { e -> HistoryRow(g, e) { error = it } }
+            if (history.size > 8) item("morehistory") {
+                TextButton(onClick = { allHistory = !allHistory }) { Text(if (allHistory) "Show less" else "Show all ${history.size}", color = paper.muted) }
+            }
+        }
         item("lines") { RuledLines(2) }
     }
 
@@ -450,33 +489,114 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
             dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
         )
     }
-    if (confirmDelete) {
-        val own = steps.any { it.goal_id == goalId }
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete “${g.title}”?") },
-            text = { Text(if (own) "Its steps can be deleted with it, or kept as ordinary tasks." else "This can't be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    scope.launch {
-                        runCatching { Tudu.api.deleteGoal(goalId, false); Goals.remove(goalId); Tudu.syncNow(context); onBack() }
-                            .onFailure { error = it.message }
-                    }
-                }) { Text(if (own) "Delete with steps" else "Delete", color = paper.danger) }
-            },
-            dismissButton = {
-                Row {
-                    if (own) TextButton(onClick = {
-                        confirmDelete = false
-                        scope.launch {
-                            runCatching { Tudu.api.deleteGoal(goalId, true); Goals.remove(goalId); Tudu.syncNow(context); onBack() }
-                                .onFailure { error = it.message }
-                        }
-                    }) { Text("Keep steps") }
-                    TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
-                }
-            },
-        )
+    if (confirmDelete) DeleteGoalDialog(g, data, onDismiss = { confirmDelete = false }, onDeleted = onBack, onError = { error = it })
+}
+
+/**
+ * Do something to a goal on the server that also changes its steps. Ticks still waiting
+ * on the phone go first, so they can't arrive afterwards and undo it.
+ */
+private suspend fun changeSteps(context: Context, call: suspend () -> Goal): String? = try {
+    if (Tudu.store.hasPending()) Tudu.syncNow(context)
+    Goals.put(call())
+    Tudu.syncNow(context)
+    null
+} catch (e: Exception) {
+    e.message ?: "Couldn't reach the server"
+}
+
+/** The two ways to take a goal off the trophy shelf. */
+@Composable
+private fun UndoAchievedItems(g: Goal, onPicked: () -> Unit, onError: (String?) -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val number = g.kind == "number"
+
+    @Composable
+    fun item(title: String, about: String, action: suspend () -> Goal) = DropdownMenuItem(
+        text = {
+            Column(Modifier.padding(vertical = 6.dp)) {
+                Text(title)
+                Text(about, style = Type.small, color = paper.muted)
+            }
+        },
+        // Not the screen's own scope: the card this menu sits on moves out of the shelf.
+        onClick = { onPicked(); Tudu.scope.launch { onError(changeSteps(context, action)) } },
+    )
+    item("Only undo Achieved", if (number) "Keeps the amounts you added" else "Keeps your ticked boxes") {
+        Tudu.api.updateGoal(g.id, buildJsonObject { put("status", "active") })
     }
+    item("Reset the whole goal", if (number) "Removes every amount and starts over" else "Unticks every box and starts over") {
+        Tudu.api.resetGoal(g.id)
+    }
+}
+
+@Composable
+private fun UndoAchieved(g: Goal, modifier: Modifier = Modifier, onError: (String?) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Box(modifier) {
+        PaperButton("↶ Undo Achieved ▾") { menu = true }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) { UndoAchievedItems(g, { menu = false }, onError) }
+    }
+}
+
+@Composable
+private fun HistoryRow(g: Goal, e: GoalEvent, onError: (String?) -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    var busy by remember { mutableStateOf(false) }
+    val at = Dates.localDateTime(e.at)
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
+            EmojiText(
+                e.text, style = if (e.undone) Type.body.copy(textDecoration = TextDecoration.LineThrough) else Type.body,
+                color = if (e.undone) paper.muted else paper.text,
+            )
+            val time = at?.let { "${Dates.relative(it.toLocalDate())} ${Dates.time(it.toLocalTime().withSecond(0).withNano(0).toString()) ?: ""}" } ?: ""
+            Text(if (e.undone) "$time · undone" else time, style = Type.small, color = paper.muted)
+        }
+        if (e.can_undo && e.kind == "achieved") UndoAchieved(g, onError = onError)
+        else if (e.can_undo) TextButton(enabled = !busy, onClick = {
+            busy = true
+            Tudu.scope.launch { onError(changeSteps(context) { Tudu.api.undoGoalEvent(g.id, e.id) }); busy = false }
+        }) { Text("↶ Undo", color = paper.text) }
+    }
+}
+
+@Composable
+private fun DeleteGoalDialog(g: Goal, data: Snapshot, onDismiss: () -> Unit, onDeleted: () -> Unit, onError: (String?) -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    val own = g.steps(data.tasks).any { it.goal_id == g.id }
+
+    fun delete(keepSteps: Boolean) {
+        busy = true
+        scope.launch {
+            try {
+                if (Tudu.store.hasPending()) Tudu.syncNow(context)
+                Tudu.api.deleteGoal(g.id, keepSteps)
+                Tudu.scope.launch { Tudu.syncNow(context) }
+                onDismiss()
+                onDeleted()
+                Goals.remove(g.id)
+            } catch (e: Exception) {
+                onDismiss()
+                onError(e.message ?: "Couldn't reach the server")
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete “${g.title}”?") },
+        text = { Text((if (own) "Its steps can be deleted with it, or kept as ordinary tasks. " else "") + "This can't be undone.") },
+        confirmButton = { TextButton(enabled = !busy, onClick = { delete(false) }) { Text(if (own) "Delete with steps" else "Delete", color = paper.danger) } },
+        dismissButton = {
+            Row {
+                if (own) TextButton(enabled = !busy, onClick = { delete(true) }) { Text("Keep steps") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
 }

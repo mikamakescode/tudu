@@ -12,7 +12,14 @@ The **Goals** tab (web and Android, the trophy) holds the bigger things you're w
 - **Achieved**: puts the goal on the trophy shelf. When every step is ticked off, or the number
   is reached, TUDU asks if you want to call it achieved. **Set aside** hides a goal without
   deleting it.
-- **Delete** removes the goal and its steps, or keeps the steps as ordinary tasks.
+- **Undo Achieved** has two choices: *Only undo Achieved* puts the goal back with its ticked boxes
+  as they were, and *Reset the whole goal* unticks every box (or removes every amount) as well.
+  A reset can itself be undone.
+- **Ticked off** steps stay in sight on the goal's page, also on the trophy shelf, so they can be
+  unticked. For a repeating step, a reset keeps only the round that is still open.
+- **History**, at the bottom of a goal, lists every tick, amount and change with the time, and an
+  Undo next to what can still be undone. Goals from before this list start with what was known.
+- **Delete** is in the ⋯ menu of every goal, on the trophy shelf too. It asks first, and removes the goal and its steps, or keeps the steps as ordinary tasks.
 
 Each goal has an emoji, chosen from the same picker as projects.
 
@@ -35,5 +42,7 @@ go in the plant's log.
 ## API
 
 `GET/POST /api/goals`, `GET/PATCH/DELETE /api/goals/{id}` (`?keep_steps=true` on delete),
+`POST /api/goals/{id}/reset`, `GET /api/goals/{id}/history`,
+`POST /api/goals/{id}/history/{event}/undo`,
 `GET/POST /api/goals/{id}/entries`, `DELETE /api/goals/{id}/entries/{entry}`. Tasks take
 `goal_id`; projects take `icon`; `POST /api/plants/{id}/log` takes `day`.

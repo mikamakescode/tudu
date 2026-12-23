@@ -7,6 +7,7 @@
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
   import { daysBetween, shortDate, today } from '../lib/dates'
+  import GoalMenu from '../lib/GoalMenu.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import type { Goal, GoalKind } from '../lib/types'
 
@@ -155,6 +156,7 @@
         </span>
       </span>
     </a>
+    <div class="options"><GoalMenu goal={g} /></div>
   </li>
 {/snippet}
 
@@ -287,6 +289,14 @@
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: 12px;
   }
+  .goals li {
+    position: relative;
+  }
+  .options {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+  }
   .goal {
     display: flex;
     gap: 12px;
@@ -317,6 +327,7 @@
     flex: 1;
   }
   .name {
+    padding-right: 32px;
     font-weight: 600;
     font-size: 16px;
   }

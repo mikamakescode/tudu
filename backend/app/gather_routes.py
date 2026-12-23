@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, func
 from sqlmodel import Session, SQLModel, col, select
 
-from . import push
+from . import goal_history, push
 from .auth import require_auth
 from .db import get_session
 from .gather_math import clashes, cooking_plan, settle, totals
@@ -534,6 +534,7 @@ def update_others_task(
         task.updated_at = utcnow()
         session.add(task)
         task_ticked(session, task)
+        goal_history.task_ticked(session, task)
     given = body.user_id is not None and body.user_id != task.user_id
     if given:
         if body.user_id != g.user_id and not _is_member(session, g.id, body.user_id):

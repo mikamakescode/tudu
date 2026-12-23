@@ -10,6 +10,8 @@
   import { daysBetween, shortDate, today } from '../lib/dates'
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
+  import GoalHistory from '../lib/GoalHistory.svelte'
+  import GoalMenu from '../lib/GoalMenu.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import type { GoalEntry } from '../lib/types'
 
@@ -28,8 +30,6 @@
   let editing = $state(false)
   let title = $state('')
   let why = $state('')
-  let showDone = $state(false)
-  let confirmDelete = $state(false)
   let cheer = $state(false)
 
   // "Number" goals: amounts added.
@@ -42,6 +42,8 @@
     if (!goals.loaded) goals.refresh()
   })
   $effect(() => {
+    // Again after an undo or reset, which change the amounts too.
+    void goals.saved
     if (goal?.kind === 'number') api.goalEntries(id).then((e) => (entries = e)).catch(() => {})
   })
 
@@ -85,10 +87,10 @@
     if (g) cheer = true
   }
 
-  async function remove(keepSteps: boolean) {
-    await goals.remove(id, keepSteps)
-    go('/goals')
-  }
+  // Nothing to cheer about once Achieved is undone.
+  $effect(() => {
+    if (cheer && goal?.status === 'active' && goal.kind === 'steps') cheer = false
+  })
 </script>
 
 {#if !goal}
@@ -122,6 +124,7 @@
           · <span class:danger-text={left !== null && left < 0}>target {shortDate(goal.target_date)}{left === 0 ? ' (today)' : left !== null && left > 0 ? ` (in ${left} day${left === 1 ? '' : 's'})` : ''}</span>
         {/if}
       </p>
+      {#if goal.status === 'achieved'}<div class="undo"><GoalMenu {goal} only="undo" align="left" /></div>{/if}
     </div>
   </header>
 
@@ -171,12 +174,12 @@
     <QuickAdd goal_id={goal.id} placeholder="Add a step" />
     <TaskList tasks={open} empty="No open steps. Add the next small thing you can do." />
     {#if done.length}
-      <button class="ghost small toggle" onclick={() => (showDone = !showDone)}>
-        {showDone ? 'Hide' : 'Show'} {done.length} done
-      </button>
-      {#if showDone}<TaskList tasks={done} />{/if}
+      <h2 class="section-title done-title">Ticked off</h2>
+      <TaskList tasks={done} />
     {/if}
   {/if}
+
+  <GoalHistory {goal} />
 
   <footer class="settings">
     <label class="field">Target date
@@ -199,18 +202,10 @@
     {#if goal.status === 'active'}
       <button class="ghost small" onclick={achieve}>🏆 Achieved</button>
       <button class="ghost small" onclick={() => goals.update(goal.id, { status: 'dropped' })} title="Put it aside without deleting it">Set aside</button>
-    {:else}
+    {:else if goal.status === 'dropped'}
       <button class="ghost small" onclick={() => goals.update(goal.id, { status: 'active' })}>Work on it again</button>
     {/if}
-    {#if confirmDelete}
-      <button class="danger small" onclick={() => remove(false)}>Delete goal and its steps</button>
-      {#if goal.kind === 'steps' && steps.some((s) => s.goal_id === goal.id)}
-        <button class="ghost small" onclick={() => remove(true)}>Delete, keep steps as tasks</button>
-      {/if}
-      <button class="ghost small" onclick={() => (confirmDelete = false)}>Keep</button>
-    {:else}
-      <button class="ghost small danger-text" onclick={() => (confirmDelete = true)}>Delete</button>
-    {/if}
+    <GoalMenu {goal} up ondeleted={() => go('/goals')} />
   </footer>
   <EmojiPicker bind:open={picking} value={goal.icon} title="Goal icon" onpick={(e) => goals.update(goal.id, { icon: e })} />
 {/if}
@@ -266,6 +261,9 @@
     height: 100%;
     background: linear-gradient(90deg, #e0a526, #f3c74f);
     transition: width 0.4s ease;
+  }
+  .undo {
+    margin-top: 8px;
   }
   .cheer {
     display: flex;
@@ -344,8 +342,8 @@
     flex: 1;
     color: var(--muted);
   }
-  .toggle {
-    margin: 16px 0 8px;
+  .done-title {
+    margin-top: 20px;
   }
   .empty {
     color: var(--muted);

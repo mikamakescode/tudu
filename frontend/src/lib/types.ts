@@ -584,6 +584,16 @@ export interface GoalEntry {
   note: string
 }
 
+/** A line in a goal's history. */
+export interface GoalEvent {
+  id: number
+  kind: 'created' | 'ticked' | 'unticked' | 'amount' | 'amount_removed' | 'achieved' | 'dropped' | 'resumed' | 'reset'
+  text: string
+  at: string
+  undone: boolean
+  can_undo: boolean
+}
+
 // ---------- Gather (event planning) ----------
 
 export type GatheringKind = 'party' | 'dinner' | 'trip' | 'celebration' | 'meetup' | 'other'

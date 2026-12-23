@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import case
 from sqlmodel import Session, col, func, select
 
+from . import goal_history
 from .auth import require_auth
 from .db import get_session
 from .models import (
@@ -17,6 +18,7 @@ from .models import (
     GoalEntry,
     GoalEntryCreate,
     GoalEntryRead,
+    GoalEventRead,
     GoalRead,
     GoalUpdate,
     Project,
@@ -30,11 +32,8 @@ goals_api = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
 
 
 def _steps_query(goal: Goal):
-    linked = Task.goal_id == goal.id
-    if goal.project_id is not None:
-        linked = linked | (Task.project_id == goal.project_id)
     return select(func.count(), func.sum(case((col(Task.done), 1), else_=0))).where(
-        Task.user_id == goal.user_id, Task.parent_id == None, linked  # noqa: E711
+        Task.user_id == goal.user_id, Task.parent_id == None, goal_history.linked(goal)  # noqa: E711
     )
 
 
@@ -62,6 +61,14 @@ def _get(session: Session, user: User, goal_id: int) -> Goal:
     return goal
 
 
+def _save(session: Session, goal: Goal) -> GoalRead:
+    goal.updated_at = utcnow()
+    session.add(goal)
+    session.commit()
+    session.refresh(goal)
+    return _read(session, goal)
+
+
 def _check_project(session: Session, user: User, project_id: int | None) -> None:
     if project_id is None:
         return
@@ -87,6 +94,7 @@ def create_goal(body: GoalCreate, session: Session = Depends(get_session), user:
     goal.sort_order = (lowest or 0) - 1
     session.add(goal)
     session.flush()
+    goal_history.log(session, goal, "created", "Goal started")
     for i, title in enumerate(t.strip() for t in body.steps):
         if title:
             session.add(Task(title=title[:500], goal_id=goal.id, user_id=user.id, sort_order=i + 1))
@@ -112,9 +120,12 @@ def update_goal(
     changes = body.model_dump(exclude_unset=True)
     if changes.get("project_id") is not None:
         _check_project(session, user, changes["project_id"])
+    before, achieved_on = goal.status, goal.achieved_on
     if "status" in changes and changes["status"] != goal.status:
         goal.achieved_on = _local_today(x_local_date) if changes["status"] == "achieved" else None
     goal.sqlmodel_update(changes)
+    if goal.status != before:
+        goal_history.status_changed(session, goal, before, achieved_on)
     goal.updated_at = utcnow()
     session.add(goal)
     session.commit()
@@ -140,9 +151,33 @@ def delete_goal(
             session.delete(task)
     for entry in session.exec(select(GoalEntry).where(GoalEntry.goal_id == goal.id)):
         session.delete(entry)
+    goal_history.forget(session, goal)
     session.delete(goal)
     session.commit()
     return Response(status_code=204)
+
+
+# ---------- History and undo ----------
+
+@goals_api.get("/goals/{goal_id}/history", response_model=list[GoalEventRead])
+def goal_history_list(goal_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """What happened to the goal, newest first, and which of it can be undone."""
+    return goal_history.history(session, _get(session, user, goal_id))
+
+
+@goals_api.post("/goals/{goal_id}/history/{event_id}/undo", response_model=GoalRead)
+def undo_event(goal_id: int, event_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    goal = _get(session, user, goal_id)
+    goal_history.undo(session, goal, event_id)
+    return _save(session, goal)
+
+
+@goals_api.post("/goals/{goal_id}/reset", response_model=GoalRead)
+def reset_goal(goal_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Back to the start: steps unticked, amounts removed, not achieved. Can be undone from the history."""
+    goal = _get(session, user, goal_id)
+    goal_history.reset(session, goal)
+    return _save(session, goal)
 
 
 # ---------- Amounts for "number" goals ----------
@@ -167,10 +202,13 @@ def add_entry(
     goal = _get(session, user, goal_id)
     if body.amount == 0:
         raise HTTPException(422, "Add an amount other than 0")
-    session.add(GoalEntry(
+    entry = GoalEntry(
         user_id=user.id, goal_id=goal.id, amount=body.amount,
         day=body.day or _local_today(x_local_date), note=body.note,
-    ))
+    )
+    session.add(entry)
+    session.flush()
+    goal_history.amount_added(session, goal, entry)
     goal.updated_at = utcnow()
     session.add(goal)
     session.commit()
@@ -184,7 +222,7 @@ def delete_entry(goal_id: int, entry_id: int, session: Session = Depends(get_ses
     entry = session.get(GoalEntry, entry_id)
     if entry is None or entry.goal_id != goal.id:
         raise HTTPException(404, "Entry not found")
-    session.delete(entry)
+    goal_history.remove_amount(session, goal, entry)
     session.commit()
     session.refresh(goal)
     return _read(session, goal)

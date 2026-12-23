@@ -34,6 +34,10 @@ data class Goal(
 @Serializable
 data class GoalEntry(val id: Long, val goal_id: Long, val day: String, val amount: Double, val note: String = "")
 
+/** A line in a goal's history. See backend/app/goal_history.py. */
+@Serializable
+data class GoalEvent(val id: Long, val kind: String, val text: String, val at: String, val undone: Boolean = false, val can_undo: Boolean = false)
+
 /** The goal's steps: its own tasks and those of a linked project, live from the task store. */
 fun Goal.steps(tasks: List<Task>): List<Task> =
     tasks.filter { it.parent_id == null && (it.goal_id == id || (project_id != null && it.project_id == project_id)) }
@@ -58,6 +62,9 @@ object Goals {
     private val _list = MutableStateFlow<List<Goal>>(emptyList())
     val list: StateFlow<List<Goal>> = _list
     private var file: File? = null
+
+    /** What happened to each goal opened so far, newest first. */
+    val history = MutableStateFlow<Map<Long, List<GoalEvent>>>(emptyMap())
 
     fun init(context: Context) {
         val f = File(context.filesDir, "goals.json")
