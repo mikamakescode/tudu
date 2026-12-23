@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte'
   import { api, wishPictureUrl } from './api'
+  import PictureSearch from './PictureSearch.svelte'
   import { shrinkPhoto } from './plants.svelte'
   import { wishes } from './wishes.svelte'
   import { fromServer } from './myEmoji'
@@ -25,6 +26,7 @@
   let saving = $state(false)
   let hint = $state('')
   let looked = untrack(() => url.trim())
+  let finding = $state(false)
   let picker: HTMLInputElement
   let form: HTMLFormElement
   /** Browsers only let a page read the clipboard at the press of a button over https. Ctrl+V works regardless. */
@@ -160,6 +162,7 @@
       {:else}
         <button type="button" class="pick" onclick={() => picker.click()}>+ Picture<small>or paste one here</small></button>
       {/if}
+      <button type="button" class="ghost small" aria-expanded={finding} onclick={() => (finding = !finding)}>Find a picture</button>
       {#if canPaste}<button type="button" class="ghost small" onclick={pasteButton}>Paste picture</button>{/if}
       <input bind:this={picker} type="file" accept="image/*" hidden onchange={pick} />
     </div>
@@ -174,6 +177,17 @@
       </div>
     </div>
   </div>
+  {#if finding}
+    <PictureSearch
+      query={title}
+      onpick={(picture, words) => {
+        finding = false
+        if (!title.trim()) title = words
+        return use(picture)
+      }}
+      onclose={() => (finding = false)}
+    />
+  {/if}
   <div class="row end">
     <button type="button" class="ghost" onclick={ondone}>Cancel</button>
     <button class="primary" disabled={saving || !title.trim()}>{saving ? 'Saving…' : was ? 'Save' : 'Add the wish'}</button>

@@ -148,3 +148,20 @@ class PreviewRead(SQLModel):
     price: float | None = None
     currency: str = ""
     image_url: str = ""
+
+
+class PictureSearch(SQLModel):
+    query: str = Field(min_length=1, max_length=300)
+
+
+class PictureFound(SQLModel):
+    """A picture on the web that may show the wish."""
+    image_url: str
+    # A small version, to choose by.
+    thumb_url: str
+    title: str = ""
+    site: str = ""
+
+
+class PictureFetch(SQLModel):
+    url: str = Field(min_length=1, max_length=4000)

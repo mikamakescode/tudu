@@ -63,6 +63,7 @@ import type {
   WishList,
   WishListInput,
   WishPreview,
+  PictureFound,
   TaskInput,
 } from './types'
 import { today } from './dates'
@@ -155,11 +156,12 @@ export async function logout(): Promise<void> {
   }
 }
 
-async function authedBlob(path: string, method = 'GET'): Promise<Blob> {
+async function authedBlob(path: string, method = 'GET', body?: unknown): Promise<Blob> {
   const headers: Record<string, string> = {}
   const token = getToken()
   if (token) headers['Authorization'] = `Bearer ${token}`
-  const res = await fetch(`${getServer().replace(/\/+$/, '')}/api${path}`, { method, headers })
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const res = await fetch(`${getServer().replace(/\/+$/, '')}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   if (res.status === 401) throw new AuthError('Please log in again')
   if (!res.ok) throw new Error(res.statusText || 'Could not load')
   return res.blob()
@@ -339,6 +341,8 @@ export const api = {
   unshareWishList: (id: number) => request<WishList>('DELETE', `/wishlists/${id}/link`),
   startWishListOver: (id: number) => request<void>('POST', `/wishlists/${id}/start-over`),
   previewWish: (url: string) => request<WishPreview>('POST', '/wish-preview', { url }),
+  findPictures: (query: string) => request<PictureFound[]>('POST', '/wish-pictures', { query }),
+  fetchPicture: (url: string) => authedBlob('/wish-pictures/fetch', 'POST', { url }),
   addWish: (listId: number, w: WishInput & { title: string }) => request<WishList>('POST', `/wishlists/${listId}/wishes`, w),
   updateWish: (id: number, w: WishInput) => request<WishList>('PATCH', `/wishes/${id}`, w),
   deleteWish: (id: number) => request<WishList>('DELETE', `/wishes/${id}`),

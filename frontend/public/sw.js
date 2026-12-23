@@ -16,6 +16,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
+  // Pictures on other sites (search results, shops) aren't part of the app, so they aren't kept.
+  if (url.origin !== self.location.origin) return
   if (event.request.method !== 'GET' || url.pathname.includes('/api/') || url.pathname.includes('/open/')) return
   // Network first, falling back to cache.
   event.respondWith(

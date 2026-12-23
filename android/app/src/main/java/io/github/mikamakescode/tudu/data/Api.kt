@@ -305,6 +305,14 @@ class Api(private val server: () -> String, private val token: () -> String) {
         call("POST", "/wishlists/$id/start-over")
     }
     suspend fun previewWish(url: String): WishPreview = json.decodeFromString(call("POST", "/wish-preview", buildJsonObject { put("url", url) }))
+    suspend fun findPictures(query: String): List<PictureFound> = json.decodeFromString(call("POST", "/wish-pictures", buildJsonObject { put("query", query) }))
+
+    /** One of the found pictures, fetched by the server; null when the site won't let it. */
+    suspend fun fetchPicture(url: String): ByteArray? = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url("${normalizeServer(server())}/api/wish-pictures/fetch").header("Authorization", "Bearer ${token()}")
+            .post(buildJsonObject { put("url", url) }.toString().toRequestBody(jsonType)).build()
+        http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
+    }
     suspend fun addWish(listId: Long, fields: JsonObject): WishList = json.decodeFromString(call("POST", "/wishlists/$listId/wishes", fields))
     suspend fun updateWish(id: Long, fields: JsonObject): WishList = json.decodeFromString(call("PATCH", "/wishes/$id", fields))
     suspend fun deleteWish(id: Long): WishList = json.decodeFromString(call("DELETE", "/wishes/$id"))

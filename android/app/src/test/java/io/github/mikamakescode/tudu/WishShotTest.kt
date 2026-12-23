@@ -9,11 +9,16 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.net.Uri
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.mikamakescode.tudu.data.PictureFound
 import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.ThemeMode
@@ -21,6 +26,7 @@ import io.github.mikamakescode.tudu.data.Wish
 import io.github.mikamakescode.tudu.data.WishLink
 import io.github.mikamakescode.tudu.data.WishList
 import io.github.mikamakescode.tudu.data.Wishes
+import io.github.mikamakescode.tudu.ui.PictureGrid
 import io.github.mikamakescode.tudu.ui.TuduTheme
 import io.github.mikamakescode.tudu.ui.copiedPicture
 import io.github.mikamakescode.tudu.ui.readPicture
@@ -110,6 +116,20 @@ class WishShotTest {
 
         val jpeg = runBlocking { readPicture(context, uri) }!!
         assertEquals(300, BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).width)
+    }
+
+    @Test fun foundPictures() {
+        val found = (1..7).map { PictureFound("https://shop.example.com/$it.png", "https://small.example.com/$it", "Lamp $it") }
+        var picked = ""
+        compose.setContent {
+            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+                Column { PictureGrid(found, "Tap the one that fits.", { if (it.endsWith("3")) null else lamp() }) { picked = it.image_url } }
+            }
+        }
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Lamp 7").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Lamp 2").performClick()
+        assertEquals("https://shop.example.com/2.png", picked)
+        compose.onRoot().captureRoboImage("build/screenshots/wishes/found-pictures.png")
     }
 
     /** Copied product pictures are often see-through around the edges; that must turn white, not black. */
