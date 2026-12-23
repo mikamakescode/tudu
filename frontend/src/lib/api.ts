@@ -116,7 +116,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     // Lets a delete still reach the server if the app is closed right after.
     keepalive: method === 'DELETE',
   })
-  if (res.status === 401) {
+  // At the login itself a 401 means a wrong name or password, and the server's own words say so.
+  if (res.status === 401 && path !== '/login') {
     write(TOKEN_KEY, '')
     throw new AuthError('Please log in again')
   }

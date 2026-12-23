@@ -8,6 +8,7 @@
   let showServer = $state(!!getServer())
   let error = $state('')
   let busy = $state(false)
+  let showPassword = $state(false)
 
   async function submit(e: SubmitEvent) {
     e.preventDefault()
@@ -49,7 +50,25 @@
     </label>
     <label>
       <span>Password</span>
-      <input type="password" bind:value={password} autocomplete="current-password" required />
+      <!-- Not bind:value, as Svelte only allows that with a fixed type. -->
+      <span class="password">
+        <input
+          type={showPassword ? 'text' : 'password'}
+          value={password}
+          oninput={(e) => (password = e.currentTarget.value)}
+          autocomplete="current-password"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          required
+        />
+        <button
+          type="button"
+          class="show"
+          aria-label={showPassword ? 'Hide password' : 'Show password'}
+          onclick={() => (showPassword = !showPassword)}>{showPassword ? 'Hide' : 'Show'}</button
+        >
+      </span>
     </label>
     {#if error}<p class="error">{error}</p>{/if}
     <button class="primary" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
@@ -92,6 +111,24 @@
     text-align: left;
     font-size: 14px;
     font-weight: 600;
+  }
+  .password {
+    position: relative;
+    display: block;
+  }
+  .password input {
+    width: 100%;
+    padding-right: 64px;
+  }
+  .show {
+    position: absolute;
+    inset: 0 0 0 auto;
+    padding: 0 14px;
+    background: none;
+    border: 0;
+    color: var(--muted);
+    font-size: 13px;
+    cursor: pointer;
   }
   .error {
     color: var(--danger);

@@ -89,10 +89,13 @@
         {#if resetting === p.id}
           <form class="inline" onsubmit={(e) => setPassword(e, p)}>
             <input
-              type="password"
+              type="text"
               bind:value={newPassword}
               placeholder="New password"
-              autocomplete="new-password"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
               minlength="6"
               required
             />
@@ -133,7 +136,16 @@
           required
         /></label>
       <label><span>Password</span>
-        <input type="text" bind:value={password} autocomplete="off" minlength="6" required /></label>
+        <input
+          type="text"
+          bind:value={password}
+          autocomplete="off"
+          autocapitalize="none"
+          autocorrect="off"
+          spellcheck="false"
+          minlength="6"
+          required
+        /></label>
       <label class="toggle"><input type="checkbox" bind:checked={isAdmin} /> Admin (can add and remove people)</label>
       <div class="row">
         <button class="primary small" disabled={busy}>Add person</button>
