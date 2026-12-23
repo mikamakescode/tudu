@@ -61,6 +61,10 @@ data class Wish(
 @Serializable
 data class WishPreview(val url: String, val title: String = "", val price: Double? = null, val currency: String = "", val image_url: String = "")
 
+/** A picture on the web that may show the wish. */
+@Serializable
+data class PictureFound(val image_url: String, val thumb_url: String, val title: String = "", val site: String = "")
+
 /** Wish lists are fetched from the server and kept in a small file, so the tab opens offline. */
 object Wishes {
     private val _lists = MutableStateFlow<List<WishList>>(emptyList())

@@ -9,6 +9,10 @@ home. You write the list, send its link, and people reserve what they want to gi
 - **Paste a picture** instead of saving it first: copy it on any web page or in another app, and
   press Ctrl+V (⌘V) while adding or changing a wish, or press **Paste picture**. Tudu keeps its own
   copy. The button needs https in a browser; Ctrl+V doesn't.
+- **Find a picture** searches the web with the name of the wish, and you pick the one that fits.
+  It uses the same private search as Plants (SearXNG, part of `docker-compose.yml`; see
+  `TUDU_SEARCH_URL` in [plants.md](plants.md)). The search engines see the words you search for
+  coming from your server. The small previews are loaded by your own browser or phone.
 - **Make a link** and send it. Whoever has it can open the list without an account. **Stop
   sharing** switches the link off; a new link gets another address. If your Tudu can't be reached
   from the internet, set up the [guest site](guest-site.md).
@@ -37,5 +41,7 @@ they can choose a secret word while reserving.
   `GET/PUT/DELETE .../picture`. Changes answer with the whole list.
 - `POST /api/wish-preview` with `{"url": ...}` reads a shop's page. It won't fetch addresses on a
   private network.
+- `POST /api/wish-pictures` with `{"query": ...}` finds pictures on the web;
+  `POST /api/wish-pictures/fetch` with `{"url": ...}` answers with one of them.
 - For guests, without a login: `GET /api/open/{token}`, `GET .../taken`, `POST .../reserve`,
   `POST .../undo`, `GET .../pictures/{name}`.

@@ -936,6 +936,14 @@ export interface WishPreview {
   image_url: string
 }
 
+/** A picture on the web that may show the wish. */
+export interface PictureFound {
+  image_url: string
+  thumb_url: string
+  title: string
+  site: string
+}
+
 // ---------- Chat ----------
 
 export interface ChatPerson {

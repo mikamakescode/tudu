@@ -3,7 +3,7 @@ import asyncio
 import httpx
 import pytest
 
-from app import shop_page
+from app import picture_search, shop_page
 from app.config import settings
 
 from .test_accounts import _login
@@ -103,6 +103,61 @@ def test_prices(text, price):
 def test_real_addresses_are_checked():
     with pytest.raises(shop_page.ShopError):
         asyncio.run(shop_page._check_public("http://127.0.0.1:8636/"))
+
+
+def _searxng(monkeypatch, answer, status=200):
+    asked = []
+
+    def handler(r: httpx.Request) -> httpx.Response:
+        asked.append(r.url)
+        return httpx.Response(status, json=answer)
+
+    monkeypatch.setattr(settings, "search_url", "http://searxng:8080")
+    monkeypatch.setattr(picture_search, "transport", httpx.MockTransport(handler))
+    return asked
+
+
+def test_picture_search(client, monkeypatch):
+    lamp = {"url": "https://www.shop.example/lamp", "title": "Lamp", "engine": "bing images"}
+    asked = _searxng(monkeypatch, {"results": [
+        {**lamp, "img_src": "https://shop.example/lamp.png", "thumbnail_src": "//small.example/1"},
+        {**lamp, "img_src": "https://shop.example/lamp.png", "thumbnail_src": "https://small.example/again"},
+        {**lamp, "img_src": "https://shop.example/two.png", "thumbnail_src": ""},
+        {**lamp, "img_src": "http://shop.example/three.png", "thumbnail_src": ""},
+        {**lamp, "img_src": "data:image/png;base64,x"},
+        {**lamp, "engine": "pinterest", "img_src": "https://pins.example/lamp.png"},
+    ]})
+    got = client.post("/api/wish-pictures", json={"query": "desk lamp"}).json()
+    assert got == [
+        {"image_url": "https://shop.example/lamp.png", "thumb_url": "https://small.example/1", "title": "Lamp", "site": "shop.example"},
+        {"image_url": "https://shop.example/two.png", "thumb_url": "https://shop.example/two.png", "title": "Lamp", "site": "shop.example"},
+    ]
+    assert asked[0].path == "/search"
+    assert dict(asked[0].params) == {"q": "desk lamp", "format": "json", "categories": "images", "safesearch": "2"}
+
+
+def test_picture_search_that_fails(client, monkeypatch):
+    def ask():
+        return client.post("/api/wish-pictures", json={"query": "lamp"})
+
+    _searxng(monkeypatch, {"results": []})
+    assert ask().json() == []
+    _searxng(monkeypatch, {"results": [], "unresponsive_engines": [["bing images", "timeout"]]})
+    assert ask().status_code == 503
+    _searxng(monkeypatch, {}, 403)
+    assert ask().status_code == 503
+    monkeypatch.setattr(settings, "search_url", "")
+    assert "set up" in ask().json()["detail"]
+
+
+def test_fetching_a_found_picture(client, shop):
+    def fetch(url):
+        return client.post("/api/wish-pictures/fetch", json={"url": url})
+
+    got = fetch("https://shop.example/lamp.png")
+    assert got.content == PNG and got.headers["content-type"] == "image/png"
+    for url in ("https://shop.example/script.png", "https://shop.example/inside", "http://router.lan/lamp.png", "file:///etc/passwd"):
+        assert fetch(url).status_code == 422
 
 
 def test_pictures(client):

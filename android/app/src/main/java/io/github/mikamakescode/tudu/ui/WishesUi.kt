@@ -20,10 +20,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,6 +74,7 @@ import io.github.mikamakescode.tudu.Tab
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Api
 import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.PictureFound
 import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.Wish
@@ -408,20 +414,22 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
     var photoShown by remember { mutableStateOf<ImageBitmap?>(null) }
     var noPicture by remember { mutableStateOf(false) }
     var looking by remember { mutableStateOf(false) }
+    var finding by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val kept = rememberWishPicture(wish)
 
-    fun use(uri: Uri) {
-        scope.launch {
-            val jpeg = readPicture(context, uri)
-            val shown = decode(jpeg)
-            if (jpeg == null || shown == null) error = "Couldn't read the picture"
-            else { photo = jpeg; photoShown = shown; found = ""; noPicture = false; error = null }
-        }
+    suspend fun use(jpeg: ByteArray?) {
+        val shown = decode(jpeg)
+        if (jpeg == null || shown == null) error = "Couldn't read the picture"
+        else { photo = jpeg; photoShown = shown; found = ""; noPicture = false; error = null }
     }
 
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let(::use) }
+    fun use(uri: Uri) {
+        scope.launch { use(readPicture(context, uri)) }
+    }
+
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> if (uri != null) use(uri) }
 
     fun paste() {
         val uri = copiedPicture(context)
@@ -475,6 +483,12 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
         }
     }
 
+    if (finding) PictureSearchDialog(title, onDismiss = { finding = false }) { jpeg, words ->
+        finding = false
+        if (title.isBlank()) title = words
+        scope.launch { use(jpeg) }
+    }
+
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(if (wish == null) "Add a wish" else "Wish") },
@@ -503,6 +517,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                     val shown = photoShown ?: kept.takeIf { !noPicture }
                     if (shown != null) Picture(shown, 64)
                     PaperButton(if (shown != null) "Change" else "Add a picture") { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    PaperButton("Find a picture") { finding = true }
                     PaperButton("Paste picture") { paste() }
                     if (shown != null) TextButton(onClick = { photo = null; photoShown = null; noPicture = true }) { Text("Remove") }
                 }
@@ -533,4 +548,81 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
         confirmButton = { TextButton(enabled = title.isNotBlank() && !busy && !looking, onClick = ::save) { Text(if (busy) "Saving…" else "Save") } },
         dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
     )
+}
+
+/** Search the web for a picture of a wish, and pick one. */
+@Composable
+private fun PictureSearchDialog(query: String, onDismiss: () -> Unit, onPick: (ByteArray, String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var words by remember { mutableStateOf(query.trim()) }
+    var found by remember { mutableStateOf<List<PictureFound>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var copying by remember { mutableStateOf(false) }
+    var say by remember { mutableStateOf("") }
+
+    fun search() {
+        if (words.isBlank() || busy || copying) return
+        busy = true
+        say = ""
+        found = emptyList()
+        scope.launch {
+            try {
+                found = Tudu.api.findPictures(words.trim().take(300))
+                say = if (found.isEmpty()) "No pictures found. Try other words." else "Tap the one that fits."
+            } catch (e: Exception) {
+                say = said(e)
+            }
+            busy = false
+        }
+    }
+
+    fun take(p: PictureFound) {
+        if (copying) return
+        copying = true
+        scope.launch {
+            // Some sites don't let anyone copy the full picture; the small one is better than none.
+            var jpeg: ByteArray? = null
+            for (url in listOf(p.image_url, p.thumb_url)) {
+                if (jpeg == null) jpeg = runCatching { Tudu.api.fetchPicture(url) }.getOrNull()
+            }
+            copying = false
+            val picture = jpeg?.let { withContext(Dispatchers.Default) { runCatching { PlantsRepo.shrink(it, 1280) }.getOrNull() } }
+            if (picture != null) onPick(picture, words.trim()) else say = "That site didn't let Tudu copy the picture. Pick another one."
+        }
+    }
+
+    LaunchedEffect(Unit) { search() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Find a picture") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field(words, "What should be in the picture?") { words = it.take(300) }
+                PaperButton(if (busy) "Searching…" else "Search") { search() }
+                PictureGrid(found, if (copying) "Copying the picture…" else say, onPick = ::take)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+internal fun PictureGrid(found: List<PictureFound>, say: String, load: suspend (String) -> ByteArray? = { Tudu.api.webImage(it) }, onPick: (PictureFound) -> Unit) {
+    val paper = LocalPaper.current
+    val shape = RoundedCornerShape(8.dp)
+    if (say.isNotEmpty()) Text(say, style = Type.small, color = paper.muted)
+    LazyVerticalGrid(
+        GridCells.Fixed(3), Modifier.heightIn(max = 360.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(found, key = { it.image_url }) { p ->
+            var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(p.thumb_url) { bitmap = decode(runCatching { load(p.thumb_url) }.getOrNull()) }
+            Box(
+                Modifier.aspectRatio(1f).clip(shape).background(if (bitmap != null) Color.White else paper.surface2).border(1.dp, paper.border, shape)
+                    .clickable(onClickLabel = "Use this picture") { onPick(p) },
+            ) { bitmap?.let { Image(it, p.title.ifEmpty { "Picture" }, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize()) } }
+        }
+    }
 }

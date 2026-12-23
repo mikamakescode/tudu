@@ -13,13 +13,16 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete
 from sqlmodel import Session, col, select
 
-from . import shop_page
+from . import picture_search, shop_page
 from .auth import require_auth
 from .config import settings
 from .db import get_session
 from .models import User, utcnow
 from .public_links import drop_link, find_link, make_link, read_link
 from .wish_models import (
+    PictureFetch,
+    PictureFound,
+    PictureSearch,
     PreviewRead,
     PreviewRequest,
     Wish,
@@ -196,6 +199,24 @@ async def preview_wish(body: PreviewRequest):
         return await shop_page.preview(body.url)
     except shop_page.ShopError as e:
         raise HTTPException(422, str(e)) from None
+
+
+@wish_api.post("/wish-pictures", response_model=list[PictureFound])
+async def find_pictures(body: PictureSearch):
+    """Pictures on the web to choose from, so nobody has to go and find one."""
+    try:
+        return await picture_search.search(body.query)
+    except picture_search.SearchError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@wish_api.post("/wish-pictures/fetch")
+async def fetch_picture(body: PictureFetch):
+    """The picture that was chosen. The browser can't read pictures on other sites itself."""
+    data = await shop_page.picture(body.url)
+    if data is None:
+        raise HTTPException(422, "That site didn't let Tudu copy the picture")
+    return Response(data, media_type=shop_page.picture_type(data), headers={"X-Content-Type-Options": "nosniff"})
 
 
 @wish_api.post("/wishlists/{list_id}/wishes", response_model=WishListRead, status_code=201)
