@@ -1,5 +1,7 @@
 package io.github.mikamakescode.tudu.data
 
+import androidx.annotation.DrawableRes
+import io.github.mikamakescode.tudu.R
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,10 +14,28 @@ enum class ThemeMode(val label: String, val hint: String) {
     Black("Black", "All black with grey, no pictures behind the page"),
     Analogue("Analogue", "An old leather diary on yellowed paper"),
     Botanical("Botanical", "Ferns and wildflowers on parchment; dark leaves when your phone is dark"),
+    Goose("Goose", "Geese, gingham and fruit in watercolour. Always light"),
+    Cat("Cat", "Kittens, hummingbirds, gems and cakes on pale blue. Always light"),
     ;
 
     /** Analogue and Black have their own marks, so the highlighter colour isn't used there. */
     val hasHighlighter get() = this != Analogue && this != Black
+}
+
+/** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */
+enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes val image: Int, @param:DrawableRes val wide: Int? = null) {
+    GooseBows(ThemeMode.Goose, "Bows", R.drawable.goose_bows, R.drawable.goose_bows_wide),
+    GooseBunting(ThemeMode.Goose, "Bunting", R.drawable.goose_bunting, R.drawable.goose_bunting_wide),
+    GooseFlock(ThemeMode.Goose, "Flock", R.drawable.goose_flock, R.drawable.goose_flock_wide),
+    GoosePicnic(ThemeMode.Goose, "Picnic", R.drawable.goose_picnic, R.drawable.goose_picnic_wide),
+    CatCupcakes(ThemeMode.Cat, "Cupcakes", R.drawable.cat_cupcakes, R.drawable.cat_cupcakes_wide),
+    CatGems(ThemeMode.Cat, "Gems", R.drawable.cat_gems, R.drawable.cat_gems_wide),
+    CatMacarons(ThemeMode.Cat, "Macarons", R.drawable.cat_macarons, R.drawable.cat_macarons_wide),
+    CatParty(ThemeMode.Cat, "Party", R.drawable.cat_party, R.drawable.cat_party_wide);
+
+    companion object {
+        fun of(look: ThemeMode) = entries.filter { it.look == look }
+    }
 }
 
 /** Highlighter pens, the same ones the web app offers. */
@@ -57,6 +77,18 @@ class Prefs(context: Context) {
     fun setTheme(mode: ThemeMode) {
         sp.edit().putString("theme", mode.name).apply()
         _theme.value = mode
+    }
+
+    /** The chosen picture of each look that has pictures; the first one until the person picks. */
+    private val _pictures = MutableStateFlow(
+        Picture.entries.groupBy { it.look }.mapValues { (look, all) ->
+            all.find { it.name == sp.getString("picture-${look.name}", null) } ?: all.first()
+        }
+    )
+    val pictures: StateFlow<Map<ThemeMode, Picture>> = _pictures.asStateFlow()
+    fun setPicture(picture: Picture) {
+        sp.edit().putString("picture-${picture.look.name}", picture.name).apply()
+        _pictures.value += picture.look to picture
     }
 
     private val _highlighter = MutableStateFlow(sp.getLong("highlighter", HIGHLIGHTERS[0].second))

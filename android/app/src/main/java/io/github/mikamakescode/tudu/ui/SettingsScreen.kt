@@ -60,6 +60,7 @@ import io.github.mikamakescode.tudu.data.HIGHLIGHTERS
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.SyncWork
+import io.github.mikamakescode.tudu.data.Picture
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.reminders.Reminders
 import kotlinx.coroutines.launch
@@ -104,6 +105,14 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                     ThemeMode.entries.forEach { m -> PaperButton(m.label, selected = mode == m) { Tudu.prefs.setTheme(m) } }
                 }
                 Text(mode.hint, style = Type.small, color = paper.muted)
+                val pictures = Picture.of(mode)
+                if (pictures.isNotEmpty()) {
+                    val chosen by Tudu.prefs.pictures.collectAsState()
+                    Text("Picture", style = Type.label, color = paper.text)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pictures.forEach { p -> PaperButton(p.label, selected = chosen[mode] == p) { Tudu.prefs.setPicture(p) } }
+                    }
+                }
                 if (mode.hasHighlighter) Text("Highlighter", style = Type.label, color = paper.text)
                 if (mode.hasHighlighter) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HIGHLIGHTERS.forEach { (name, color) ->

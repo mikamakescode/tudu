@@ -1,5 +1,10 @@
 package io.github.mikamakescode.tudu.ui
 
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +28,8 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
 import android.app.Activity
@@ -39,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.R
+import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.ThemeMode
 
 /** The paper planner colours from the web app (frontend/src/app.css). */
@@ -77,7 +85,11 @@ data class Paper(
     val black: Boolean = false,
     /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
-    /** Colour of the big page titles (plum in the botanical look). */
+    /** A picture the person chose stands behind the page, such as the geese. It is [frameImage]. */
+    val picture: Boolean = false,
+    /** How strong the wash of paper over the picture is: stronger for dark or tall pictures. */
+    val pictureWash: Float = 0.4f,
+    /** Colour of the big page titles (plum in the botanical look, rose in Goose). */
     val titleInk: Color = text,
 ) {
     /** Highlighter as a soft wash behind selected things. */
@@ -158,6 +170,32 @@ fun blackPaper() = Paper(
     hl = Color(0xFFA6A6A6), onHl = Color(0xFF0A0A0A), onPen = Color(0xFF0A0A0A), black = true,
 )
 
+/** Cream paper with gingham blue and rose (frontend/src/pictures.css). */
+fun goosePaper(hl: Color) = Paper(
+    dark = false,
+    bg = Color(0xFFFEFDEE), surface = Color(0xFFFFFEF7), surface2 = Color(0xFFEFF4F3),
+    border = Color(0xFFDDE4DF), borderStrong = Color(0xFFB3C6D4), rule = Color(0xFFE4E7D9),
+    dots = Color.Transparent, text = Color(0xFF34455A), muted = Color(0xFF5F6B73),
+    accent = Color(0xFF39688F), onAccent = Color.White,
+    side = Color(0xFFDCEAF5), sideText = Color(0xFF2F4B68), sideMuted = Color(0xFF4B667F),
+    pen = Color(0xFFA8475C), danger = Color(0xFFB4352A),
+    prio = listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
+    hl = hl, picture = true, titleInk = Color(0xFFA8475C),
+)
+
+/** Pale blue paper with lavender and hummingbird teal (frontend/src/pictures.css). */
+fun catPaper(hl: Color) = Paper(
+    dark = false,
+    bg = Color(0xFFECF6FD), surface = Color(0xFFFAFDFF), surface2 = Color(0xFFE6EEF8),
+    border = Color(0xFFD3DFEE), borderStrong = Color(0xFFAFBFDC), rule = Color(0xFFD6E3F0),
+    dots = Color.Transparent, text = Color(0xFF333C5C), muted = Color(0xFF5B6482),
+    accent = Color(0xFF6250A6), onAccent = Color.White,
+    side = Color(0xFFE3DCF6), sideText = Color(0xFF40356E), sideMuted = Color(0xFF5D5388),
+    pen = Color(0xFFA83A72), danger = Color(0xFFB4352A),
+    prio = listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
+    hl = hl, picture = true, pictureWash = 0.66f, titleInk = Color(0xFF6A3FA0),
+)
+
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }
 
 object Fonts {
@@ -213,7 +251,7 @@ object Type {
 fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.Auto, ThemeMode.Botanical -> isSystemInDarkTheme()
-        ThemeMode.Light, ThemeMode.Analogue -> false
+        ThemeMode.Light, ThemeMode.Analogue, ThemeMode.Goose, ThemeMode.Cat -> false
         ThemeMode.Dark, ThemeMode.Black -> true
     }
     val hl = Color(highlighter)
@@ -228,6 +266,13 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             frameImage = ImageBitmap.imageResource(if (dark) R.drawable.botanic_foliage else R.drawable.botanic_frame),
         )
         mode == ThemeMode.Black -> blackPaper()
+        mode == ThemeMode.Goose || mode == ThemeMode.Cat -> {
+            val pictures by Tudu.prefs.pictures.collectAsState()
+            val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
+            val picture = pictures.getValue(mode)
+            val image = if (upright) picture.image else picture.wide
+            (if (mode == ThemeMode.Cat) catPaper(hl) else goosePaper(hl)).copy(frameImage = image?.let { ImageBitmap.imageResource(it) })
+        }
         dark -> darkPaper(hl).copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> lightPaper(hl)
     }
@@ -314,6 +359,7 @@ fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.p
     }
 } else if (paper.botanic && paper.frameImage != null) botanicPaper(paper)
 else if (paper.black) this.background(paper.bg)
+else if (paper.picture) picturePage(paper)
 else if (paper.dark && paper.frameImage != null) nightFoliage(paper)
 else paperDots(paper)
 
@@ -323,6 +369,35 @@ private fun cover(img: ImageBitmap, size: Size): Triple<ImageBitmap, IntOffset, 
     val w = img.width * scale
     val h = img.height * scale
     return Triple(img, IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()), IntSize(w.toInt(), h.toInt()))
+}
+
+/**
+ * Looks with a picture, such as Goose: it stands on the bottom of the page, under a thin wash of paper so a list that
+ * scrolls over it stays easy to read. Phones differ a lot in height, so rather than cropping the sides, an upright
+ * picture keeps the width of the screen and is laid down twice: standing on the bottom, and hanging from the top,
+ * fading out before halfway. The two meet in its plain middle, above the animals.
+ */
+private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {
+    val img = paper.frameImage ?: return@drawWithCache onDrawBehind {}
+    val upright = img.height > img.width
+    val (_, offset, dst) =
+        if (upright) Triple(img, IntOffset.Zero, IntSize(size.width.toInt(), (size.width * img.height / img.width).toInt()))
+        else cover(img, size)
+    val fade = Brush.verticalGradient(
+        listOf(Color.Black, Color.Transparent),
+        startY = minOf(size.height * 0.30f, size.width * 0.60f), endY = minOf(size.height * 0.43f, size.width * 0.85f),
+    )
+    val layer = Paint()
+    onDrawBehind {
+        drawImage(img, dstOffset = offset.copy(y = size.height.toInt() - dst.height), dstSize = dst)
+        if (upright) {
+            drawContext.canvas.saveLayer(Rect(Offset.Zero, size), layer)
+            drawImage(img, dstSize = dst)
+            drawRect(fade, blendMode = BlendMode.DstIn)
+            drawContext.canvas.restore()
+        }
+        drawRect(paper.bg, alpha = paper.pictureWash)
+    }
 }
 
 /** Dark mode: the leaves from the plant pages, dimmed towards the middle so text stays easy to read. */

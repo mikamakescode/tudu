@@ -1,0 +1,157 @@
+/* ------------------------------------------------------------------
+ * Looks with a picture behind the page, such as Goose (watercolours of
+ * geese, gingham and fruit) and Cat. Set as data-look on top of data-theme.
+ *
+ * To add a look: a block of colours here, its name in MODES in
+ * lib/theme.svelte.ts and in index.html, and its pictures in
+ * assets/pictures/<look>/. theme.svelte.ts sets --picture and
+ * --picture-wide to the one the person chose.
+ * ------------------------------------------------------------------ */
+:root[data-look='goose'] {
+  --bg: #fefdee;
+  --surface: #fffef7;
+  --surface-2: #eff4f3;
+  --border: #dde4df;
+  --border-strong: #b3c6d4;
+  --rule: #e4e7d9;
+  --dots: transparent;
+  --text: #34455a;
+  --muted: #5f6b73;
+  --accent: #39688f;
+  --accent-strong: #2a5073;
+  --side: #dceaf5;
+  --side-text: #2f4b68;
+  --side-muted: #4b667f;
+  --pen: #a8475c;
+  --leaf: #4b6e3d;
+  --plum: #a8475c;
+}
+/* Cat: kittens, hummingbirds, gems and cakes on pale blue. */
+:root[data-look='cat'] {
+  --bg: #ecf6fd;
+  --surface: #fafdff;
+  --surface-2: #e6eef8;
+  --border: #d3dfee;
+  --border-strong: #afbfdc;
+  --rule: #d6e3f0;
+  --dots: transparent;
+  --text: #333c5c;
+  --muted: #5b6482;
+  --accent: #6250a6;
+  --accent-strong: #4a3a8a;
+  --side: #e3dcf6;
+  --side-text: #40356e;
+  --side-muted: #5d5388;
+  --pen: #a83a72;
+  --leaf: #1c6b72;
+  --plum: #6a3fa0;
+  /* The cats are darker and reach higher than the geese. */
+  --wash-strength: 72%;
+}
+
+/* ---------- every look with a picture ---------- */
+:root[style*='--picture'],
+:root[style*='--picture'] body {
+  background-image: none;
+}
+:root[style*='--picture'] h1 {
+  color: var(--plum);
+}
+:root[style*='--picture'] .hand,
+:root[style*='--picture'] .section-head h2 {
+  color: var(--leaf);
+}
+/* Plain links are the browser's blue otherwise; links with a style of their own keep it. */
+:where(:root[style*='--picture'] a) {
+  color: var(--accent);
+}
+
+/* Each picture is drawn twice: upright for phones and upright tablets, and wide for the rest. */
+:root[style*='--picture'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: var(--picture-wide) center bottom / cover no-repeat;
+}
+:root[style*='--picture']:has(.side) body::before {
+  left: 240px;
+}
+:root[style*='--picture'] #app {
+  position: relative;
+  z-index: 1;
+}
+/* A thin wash of paper behind the page, so a list that scrolls over the picture stays easy to read.
+   It fades out where the page ends, with room below for the picture to stand clear. */
+:root[style*='--picture'] .main {
+  --wash: color-mix(in srgb, var(--bg) var(--wash-strength, 62%), transparent);
+  /* A border image, because it can reach past the page's widest width to the edge of the window. */
+  border-image: linear-gradient(color-mix(in srgb, var(--bg) 40%, transparent), var(--wash) 90px calc(100% - 90px), transparent) fill 0 / 0 / 0 100vw 0 0;
+}
+:root[style*='--picture'] .main:not(:has(.page)) {
+  margin-bottom: 200px;
+}
+@media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+  /* Phones differ a lot in height, so rather than cropping the sides, the picture keeps the width of
+     the screen and is laid down twice: standing on the bottom, and hanging from the top, fading out
+     before halfway. The two meet in its plain middle, above the animals. */
+  :root[style*='--picture'] body::before {
+    background: var(--picture) center bottom / 100% auto no-repeat;
+  }
+  :root[style*='--picture'] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background: var(--picture) center top / 100% auto no-repeat;
+    -webkit-mask-image: linear-gradient(#000 min(30%, 60vw), transparent min(43%, 85vw));
+    mask-image: linear-gradient(#000 min(30%, 60vw), transparent min(43%, 85vw));
+  }
+  :root[style*='--picture']:has(.side) body::after {
+    left: 240px;
+  }
+}
+@media (min-width: 721px) {
+  /* Pages with a sheet of their own let the picture through it instead. */
+  :root[style*='--picture'] .main:has(.page) {
+    border-image-source: none;
+  }
+  :root[style*='--picture'] .page {
+    background-color: color-mix(in srgb, var(--surface) 78%, transparent);
+  }
+}
+/* Cat's wide pictures have everything at the sides and a plain middle, so they get the same treatment
+   sideways: one copy keeps to the left edge and one to the right, and no cat is cropped away. */
+@media (min-width: 641px) and (orientation: landscape), (min-width: 901px) {
+  :root[data-look='cat'] body::before {
+    background: var(--picture-wide) left bottom / auto 100% no-repeat;
+  }
+  :root[data-look='cat'] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background: var(--picture-wide) right bottom / auto 100% no-repeat;
+    -webkit-mask-image: linear-gradient(to left, #000 37%, transparent 43%);
+    mask-image: linear-gradient(to left, #000 37%, transparent 43%);
+  }
+  :root[data-look='cat']:has(.side) body::after {
+    left: 240px;
+  }
+}
+@media (max-width: 720px) {
+  /* The tab bar covers the bottom of the window; stand the picture on top of it. */
+  :root[style*='--picture']:has(.side) body::before,
+  :root[style*='--picture']:has(.side) body::after {
+    left: 0;
+    bottom: 60px;
+  }
+  :root[style*='--picture'] .main {
+    min-height: 0;
+    margin-bottom: 200px;
+    padding-bottom: 40px;
+  }
+}

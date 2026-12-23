@@ -30,6 +30,7 @@ import io.github.mikamakescode.tudu.data.Guest
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.Task
+import io.github.mikamakescode.tudu.data.Picture
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.ui.EventEdit
 import io.github.mikamakescode.tudu.ui.EventEditor
@@ -203,6 +204,30 @@ class ScreenshotTest {
     @Test fun weekBotanical() = shoot("week-botanical", ThemeMode.Botanical, tab = Tab.Week)
     @Test fun calendarBotanical() = shoot("calendar-botanical", ThemeMode.Botanical, tab = Tab.Calendar)
     @Test @Config(qualifiers = "+night") fun todayBotanicalNight() = shoot("today-botanical-night", ThemeMode.Botanical)
+
+    private fun picture(picture: Picture) {
+        Tudu.prefs.setPicture(picture)
+        shoot("today-${picture.name}", picture.look)
+    }
+    @Test fun todayGooseBunting() = picture(Picture.GooseBunting)
+    @Test fun todayGooseBows() = picture(Picture.GooseBows)
+    @Test fun todayGoosePicnic() = picture(Picture.GoosePicnic)
+    @Test fun todayGooseFlock() = picture(Picture.GooseFlock)
+    @Test fun todayCatCupcakes() = picture(Picture.CatCupcakes)
+    @Test fun todayCatGems() = picture(Picture.CatGems)
+    @Test fun todayCatMacarons() = picture(Picture.CatMacarons)
+    @Test fun todayCatParty() = picture(Picture.CatParty)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletGoose() {
+        Tudu.prefs.setPicture(Picture.GoosePicnic)
+        shoot("tablet-goose", ThemeMode.Goose)
+    }
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletCat() {
+        Tudu.prefs.setPicture(Picture.CatParty)
+        shoot("tablet-cat", ThemeMode.Cat)
+    }
+    @Test fun projectsGoose() = shoot("projects-goose", ThemeMode.Goose, tab = Tab.Projects)
 
     /** Holding "Buy wood screws" and dragging it up to today. */
     @Test fun weekDrag() {
