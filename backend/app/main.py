@@ -30,6 +30,7 @@ from .open_routes import OPEN_ROUTERS
 from .public_links import render
 from .routes import api, public
 from .wish_routes import wish_api
+from .wish_shared import shared_wish_api
 
 
 def create_app(database_url: str | None = None, reminders: bool = True) -> FastAPI:
@@ -68,6 +69,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(habits_api)
     app.include_router(gather_api)
     app.include_router(wish_api)
+    app.include_router(shared_wish_api)
     app.include_router(chat_api)
     app.include_router(forum_api)
     app.include_router(journal_api)

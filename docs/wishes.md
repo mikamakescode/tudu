@@ -5,7 +5,7 @@ home. You write the list, send its link, and people reserve what they want to gi
 
 - **Add a wish** by hand, or paste a link to a shop: Tudu reads the name, price and picture from
   the shop's page. Some shops don't let it, and then you fill in the rest yourself. A wish can have
-  a note, a number ("3 pairs"), and be marked as wished for the most, which puts it first.
+  a note and a number ("3 pairs").
 - **Paste a picture** instead of saving it first: copy it on any web page or in another app, and
   press Ctrl+V (⌘V) while adding or changing a wish, or press **Paste picture**. Tudu keeps its own
   copy. The button needs https in a browser; Ctrl+V doesn't.
@@ -16,6 +16,13 @@ home. You write the list, send its link, and people reserve what they want to gi
 - **Make a link** and send it. Whoever has it can open the list without an account. **Stop
   sharing** switches the link off; a new link gets another address. If your Tudu can't be reached
   from the internet, set up the [guest site](guest-site.md).
+- **Share with people here** lets others with an account on your Tudu see the list. They find it
+  under "Shared with you" in their own Wishes tab, and reserve from there. It works alongside the
+  link, and a gift reserved in one place is taken in the other too.
+- **In order of priority** is a switch on each list. On, the wishes are numbered: hold one and drag
+  it to its place, or use the arrows. Whoever sees the list sees the numbers. Off, the list says
+  "Not prioritized", and you can still mark single wishes as wished for the most. It's on for lists
+  you make in the apps, and off for lists from before there was a switch.
 - **I've got it** takes a wish off the list your guests see.
 - **Clear all reservations** makes the list ready to use again next year.
 
@@ -34,14 +41,24 @@ Guests aren't asked for their name, and nobody is told who reserved something. T
 remembers what they reserved, so they can change their mind there. To undo it from another device,
 they can choose a secret word while reserving.
 
+With an account it works the same way, without a word: you see what's taken but not by whom, and
+the owner of the list sees nothing. Someone who runs the server and digs through its database
+could still work out which account reserved what.
+
+If you stop sharing a list with someone, what they reserved stays reserved, as they may have
+bought it already.
+
 ## API
 
 - `GET/POST /api/wishlists`, `GET/PATCH/DELETE /api/wishlists/{id}`, `POST/DELETE .../link`,
-  `POST .../start-over`, `POST .../wishes`; `PATCH/DELETE /api/wishes/{id}` and
+  `POST .../start-over`, `POST .../wishes`, `PUT .../order` with `{"ids": [...]}`; `PATCH/DELETE /api/wishes/{id}` and
   `GET/PUT/DELETE .../picture`. Changes answer with the whole list.
 - `POST /api/wish-preview` with `{"url": ...}` reads a shop's page. It won't fetch addresses on a
   private network.
 - `POST /api/wish-pictures` with `{"query": ...}` finds pictures on the web;
   `POST /api/wish-pictures/fetch` with `{"url": ...}` answers with one of them.
+- `PUT /api/wishlists/{id}/people` with `{"user_ids": [...]}` chooses which accounts see a list.
+  They use `GET /api/shared-wishlists`, `POST .../{id}/reserve` with `{"wish_id", "count"}`
+  (0 takes it back) and `GET .../{id}/pictures/{name}`.
 - For guests, without a login: `GET /api/open/{token}`, `GET .../taken`, `POST .../reserve`,
   `POST .../undo`, `GET .../pictures/{name}`.

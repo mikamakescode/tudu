@@ -1,6 +1,6 @@
 import { api, getServer } from './api'
 import { store } from './store.svelte'
-import type { WishInput, WishList, WishListInput } from './types'
+import type { SharedWishList, Wish, WishInput, WishList, WishListInput } from './types'
 
 /**
  * The person's own wish lists. Whether something is reserved is deliberately not known here:
@@ -8,6 +8,8 @@ import type { WishInput, WishList, WishListInput } from './types'
  */
 class Wishes {
   lists = $state<WishList[]>([])
+  /** Lists other people here share with this person. For these it is known what is reserved. */
+  shared = $state<SharedWishList[]>([])
   loaded = $state(false)
   /** Changes go one at a time: each answer holds the whole list, so a late one could undo a newer change. */
   private queue: Promise<unknown> = Promise.resolve()
@@ -32,7 +34,7 @@ class Wishes {
 
   refresh() {
     return this.run(async () => {
-      this.lists = await api.wishLists()
+      ;[this.lists, this.shared] = await Promise.all([api.wishLists(), api.sharedWishLists()])
       this.loaded = true
     })
   }
@@ -55,6 +57,37 @@ class Wishes {
 
   share(id: number, on: boolean) {
     return this.run(async () => this.put(await (on ? api.shareWishList(id) : api.unshareWishList(id))))
+  }
+
+  /** Put the wishes in this order; it shows at once, and goes back if it can't be saved. */
+  async order(id: number, ids: number[]) {
+    const w = this.byId(id)
+    if (!w) return
+    const before = w.wishes
+    const place = (x: Wish) => (ids.includes(x.id) ? ids.indexOf(x.id) : ids.length)
+    this.put({ ...w, wishes: [...before].sort((a, b) => place(a) - place(b)) })
+    if (await this.run(async () => this.put(await api.orderWishes(id, ids)))) return
+    const now = this.byId(id)
+    if (now) this.put({ ...now, wishes: before })
+  }
+
+  setPeople(id: number, people: number[]) {
+    return this.run(async () => this.put(await api.setWishListPeople(id, people)))
+  }
+
+  /** Fetches the shared lists afresh and gives back one; throws when it's no longer shared. */
+  async lookAt(id: number): Promise<SharedWishList> {
+    this.shared = await api.sharedWishLists()
+    const w = this.shared.find((x) => x.id === id)
+    if (!w) throw new Error('This list is no longer shared with you')
+    return w
+  }
+
+  /** Reserve `count` of a wish on someone else's list; 0 takes it back. */
+  async give(listId: number, wishId: number, count: number): Promise<SharedWishList> {
+    const w = await api.giveWish(listId, wishId, count)
+    this.shared = this.shared.map((x) => (x.id === w.id ? w : x))
+    return w
   }
 
   async startOver(id: number) {
@@ -86,6 +119,12 @@ class Wishes {
 }
 
 export const wishes = new Wishes()
+
+/** Who can see a list, in a few words. */
+export function sharedText(w: WishList): string {
+  const with_ = [...w.people.map((p) => p.username), ...(w.link ? ['a link'] : [])]
+  return with_.length ? `Shared with ${with_.length > 1 ? `${with_.slice(0, -1).join(', ')} and ` : ''}${with_.at(-1)}` : 'Only you can see it'
+}
 
 /** The whole address to send to people. */
 export const linkOf = (w: WishList) =>

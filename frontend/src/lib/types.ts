@@ -912,14 +912,42 @@ export interface WishList {
   icon: string
   note: string
   day: string | null
+  /** The wishes are in the order they are wanted. */
+  prioritized: boolean
   /** The link guests open it with; null = not shared. Starts with /open/ when there is no guest site. */
   link: { token: string; url: string } | null
+  /** Accounts here it is shared with. */
+  people: ChatPerson[]
   created_at: string
   updated_at: string
   wishes: Wish[]
 }
 
-export type WishListInput = Partial<Pick<WishList, 'title' | 'icon' | 'note' | 'day'>>
+/** What the people who might give something see of a wish, and of a list. */
+export type GivingWish = Pick<Wish, 'id' | 'title' | 'note' | 'url' | 'price' | 'currency' | 'quantity' | 'favourite' | 'image'>
+export interface GivingList {
+  title: string
+  icon: string
+  note: string
+  day: string | null
+  /** Missing in what an older server sends. */
+  prioritized?: boolean
+  wishes: GivingWish[]
+}
+
+/** What is reserved on someone else's list: how many of each wish, and what of it by you. */
+export interface Taken {
+  taken: Record<string, number>
+  mine: { wish_id: number; title: string; count: number; gone: '' | 'removed' | 'received' }[]
+}
+
+/** A list someone else with an account here shares with you. */
+export interface SharedWishList extends GivingList, Taken {
+  id: number
+  owner: string
+}
+
+export type WishListInput = Partial<Pick<WishList, 'title' | 'icon' | 'note' | 'day' | 'prioritized'>>
 export type WishInput = Partial<
   Pick<Wish, 'title' | 'note' | 'url' | 'price' | 'currency' | 'quantity' | 'favourite' | 'received'>
 > & {

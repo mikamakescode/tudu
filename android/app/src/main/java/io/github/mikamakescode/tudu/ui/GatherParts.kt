@@ -146,14 +146,14 @@ private fun Flow(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 
 /** Pick any number of these. */
 @Composable
-private fun Chips(options: List<Pair<String, String>>, picked: List<String>, onChange: (List<String>) -> Unit) = Flow {
+internal fun Chips(options: List<Pair<String, String>>, picked: List<String>, onChange: (List<String>) -> Unit) = Flow {
     options.forEach { (key, label) ->
         PaperButton(label, selected = key in picked) { onChange(if (key in picked) picked - key else picked + key) }
     }
 }
 
 @Composable
-private fun SwitchLine(label: String, on: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+internal fun SwitchLine(label: String, on: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
     val paper = LocalPaper.current
     Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!on) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {

@@ -3,14 +3,15 @@
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import WishForm from '../lib/WishForm.svelte'
-  import { wishPictureUrl } from '../lib/api'
+  import { api, wishPictureUrl } from '../lib/api'
   import { linkOf, wishes } from '../lib/wishes.svelte'
   import { priceText, safeUrl, shopOf } from '../lib/wishText'
   import { shortDate } from '../lib/dates'
   import { plainText } from '../lib/myEmoji'
+  import { drag, dropZone, holdToDrag, placed } from '../lib/drag.svelte'
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
-  import type { Wish } from '../lib/types'
+  import type { ChatPerson, Wish } from '../lib/types'
 
   let { id }: { id: number } = $props()
 
@@ -29,6 +30,27 @@
   let deleting = $state<number | null>(null)
   let showGot = $state(false)
   let asking = $state<'' | 'delete' | 'over' | 'unlink'>('')
+
+  /** Everyone else with an account here. */
+  let others = $state<ChatPerson[]>([])
+  Promise.all([api.me(), api.chatPeople()]).then(([me, all]) => (others = all.filter((p) => p.id !== me.id)), () => {})
+
+  function toggle(p: ChatPerson) {
+    const now = w!.people.map((x) => x.id)
+    wishes.setPeople(id, now.includes(p.id) ? now.filter((x) => x !== p.id) : [...now, p.id])
+  }
+
+  function move(wish: number, before: number | null) {
+    const ids = open.map((x) => x.id)
+    if (w?.prioritized && ids.includes(wish)) wishes.order(id, placed(ids, wish, before))
+  }
+
+  /** The same without dragging: one place up or down. */
+  function step(at: number, by: -1 | 1) {
+    const ids = open.map((x) => x.id)
+    ;[ids[at], ids[at + by]] = [ids[at + by], ids[at]]
+    wishes.order(id, ids)
+  }
 
   function rename(e: Event) {
     const input = e.currentTarget as HTMLInputElement
@@ -59,25 +81,37 @@
   }
 </script>
 
-{#snippet item(x: Wish)}
+{#snippet item(x: Wish, at: number)}
+  {@const movable = at >= 0 && !!w?.prioritized}
   {#if editing === x.id}
-    <li class="wide"><WishForm listId={id} wish={x} {currency} ondone={() => (editing = null)} /></li>
+    <li class="wide"><WishForm listId={id} wish={x} ranked={w?.prioritized} {currency} ondone={() => (editing = null)} /></li>
   {:else}
-    <li class="wish" class:got={x.received}>
+    <li
+      class="wish"
+      class:got={x.received}
+      class:movable
+      class:lifted={drag.id === x.id}
+      data-task-id={at >= 0 ? x.id : undefined}
+      use:holdToDrag={{ id: x.id, title: x.title, enabled: movable }}
+    >
       {#if x.image}
-        <span class="pic">{#await wishPictureUrl(x) then src}<img {src} alt="" />{/await}</span>
+        <span class="pic">{#await wishPictureUrl(x) then src}<img {src} alt="" draggable="false" />{/await}</span>
       {:else}
         <span class="pic none" aria-hidden="true">🎁</span>
       {/if}
       <div class="body">
-        <span class="name"><EmojiText text={x.title} />{#if x.quantity > 1}{' '}<span class="many">× {x.quantity}</span>{/if}</span>
-        {#if x.favourite}<span class="most">Wished for the most</span>{/if}
+        <span class="name">{#if movable}<span class="place" title="Number {at + 1}">{at + 1}</span>{/if}<EmojiText text={x.title} />{#if x.quantity > 1}{' '}<span class="many">× {x.quantity}</span>{/if}</span>
+        {#if x.favourite && !w?.prioritized}<span class="most">Wished for the most</span>{/if}
         {#if x.note}<span class="note"><EmojiText text={x.note} /></span>{/if}
         <span class="stats">
           {#if x.price != null}<span>{priceText(x)}</span>{/if}
-          {#if safeUrl(x.url)}<a href={x.url} target="_blank" rel="noreferrer">{shopOf(x.url)}</a>{/if}
+          {#if safeUrl(x.url)}<a href={x.url} draggable="false" target="_blank" rel="noreferrer">{shopOf(x.url)}</a>{/if}
         </span>
-        <span class="tools">
+        <span class="tools actions">
+          {#if movable}
+            <button class="ghost small" disabled={at === 0} onclick={() => step(at, -1)} title="Move up" aria-label="Move {plainText(x.title)} up">↑</button>
+            <button class="ghost small" disabled={at === open.length - 1} onclick={() => step(at, 1)} title="Move down" aria-label="Move {plainText(x.title)} down">↓</button>
+          {/if}
           <button class="ghost small" onclick={() => (editing = x.id)}>Edit</button>
           <button class="ghost small" onclick={() => wishes.change(x.id, { received: !x.received })}>{x.received ? 'Wish for it again' : "I've got it"}</button>
           {#if deleting === x.id}
@@ -108,6 +142,17 @@
     <textarea class="hello" rows="2" value={w.note} maxlength="4000" aria-label="A note to your guests" placeholder="A note to whoever opens the list: your sizes, favourite colours, “no more mugs please”…" onchange={(e) => wishes.update(id, { note: e.currentTarget.value.trim() })}></textarea>
   </header>
 
+  {#if others.length}
+    <section class="share">
+      <h2>Share with people here</h2>
+      <div class="people">
+        {#each others as p (p.id)}
+          <button class="ghost small" class:on={w.people.some((x) => x.id === p.id)} aria-pressed={w.people.some((x) => x.id === p.id)} onclick={() => toggle(p)}>{p.username}</button>
+        {/each}
+      </div>
+      <p class="sub">They find the list in their own Wishes tab and can reserve a gift there. Tudu never tells you what is reserved.</p>
+    </section>
+  {/if}
   <section class="share">
     {#if w.link}
       <h2>Send this link</h2>
@@ -136,16 +181,27 @@
   <section>
     <div class="section-head"><h2>{open.length === 1 ? '1 wish' : `${open.length} wishes`}</h2></div>
     {#if adding}
-      <WishForm listId={id} {currency} ondone={() => (adding = false)} />
+      <WishForm listId={id} ranked={w.prioritized} {currency} ondone={() => (adding = false)} />
     {:else}
       <button class="primary" onclick={() => (adding = true)}>+ Add a wish</button>
     {/if}
-    <ul class="wishes">
-      {#each open as x (x.id)}{@render item(x)}{/each}
+    <label class="order">
+      <input type="checkbox" role="switch" checked={w.prioritized} onchange={(e) => wishes.update(id, { prioritized: e.currentTarget.checked })} />
+      <span>
+        In order of priority
+        <span class="sub">
+          {w.prioritized
+            ? 'The one you want the most comes first. Hold a wish and drag it to its place. Whoever sees the list sees the numbers.'
+            : 'Off, so the list says “Not prioritized” to whoever sees it.'}
+        </span>
+      </span>
+    </label>
+    <ul class="wishes" use:dropZone={move}>
+      {#each open as x, i (x.id)}{@render item(x, i)}{/each}
     </ul>
     {#if got.length}
       <button class="ghost small" onclick={() => (showGot = !showGot)}>{showGot ? 'Hide' : 'Show'} {got.length} you've got</button>
-      {#if showGot}<ul class="wishes">{#each got as x (x.id)}{@render item(x)}{/each}</ul>{/if}
+      {#if showGot}<ul class="wishes">{#each got as x (x.id)}{@render item(x, -1)}{/each}</ul>{/if}
     {/if}
   </section>
 
@@ -218,6 +274,58 @@
     padding: 14px 16px;
     border: 1.5px dashed var(--border-strong);
     border-radius: 12px;
+  }
+  .order {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    margin: 14px 0 0;
+    max-width: 700px;
+  }
+  .order input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 1px 0 0;
+    accent-color: var(--text);
+  }
+  .order .sub {
+    display: block;
+    font-size: 13px;
+  }
+  .place {
+    display: inline-block;
+    min-width: 24px;
+    margin-right: 8px;
+    padding: 0 6px;
+    border-radius: 12px;
+    background: var(--text);
+    color: var(--surface);
+    font-size: 14px;
+    line-height: 24px;
+    text-align: center;
+  }
+  .movable {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    cursor: grab;
+  }
+  .lifted {
+    opacity: 0.3;
+  }
+  .share + .share {
+    margin-top: 12px;
+  }
+  .people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .people .on {
+    background: var(--text);
+    color: var(--surface);
   }
   .share h2,
   .section-head h2 {

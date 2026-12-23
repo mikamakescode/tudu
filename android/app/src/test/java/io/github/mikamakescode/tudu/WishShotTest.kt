@@ -10,16 +10,22 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.mikamakescode.tudu.data.ChatPerson
+import io.github.mikamakescode.tudu.data.MyReservation
 import io.github.mikamakescode.tudu.data.PictureFound
 import io.github.mikamakescode.tudu.data.PlantsRepo
+import io.github.mikamakescode.tudu.data.SharedWishList
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.data.Wish
@@ -30,6 +36,9 @@ import io.github.mikamakescode.tudu.ui.PictureGrid
 import io.github.mikamakescode.tudu.ui.TuduTheme
 import io.github.mikamakescode.tudu.ui.copiedPicture
 import io.github.mikamakescode.tudu.ui.readPicture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -51,7 +60,7 @@ class WishShotTest {
     @get:Rule val compose = createComposeRule()
 
     private val birthday = WishList(
-        1, "Maja's birthday", day = "2027-02-06", note = "I wear size 39 socks and love everything green. No more mugs, please!",
+        1, "Maja's birthday", prioritized = true, day = "2027-02-06", note = "I wear size 39 socks and love everything green. No more mugs, please!",
         link = WishLink("abc", "/open/abc"),
         wishes = listOf(
             Wish(1, "Reading lamp", "For the chair by the window", "https://www.example.com/lamp", 499.0, "kr", favourite = true, image = "lamp"),
@@ -81,6 +90,14 @@ class WishShotTest {
         Tudu.prefs.token = "screenshot"
         Tudu.store.seed(Snapshot(lastSync = System.currentTimeMillis()))
         Wishes.set(listOf(birthday, WishList(2, "New home", icon = "🏡")))
+        Wishes.setShared(listOf(SharedWishList(
+            1, "Christmas", icon = "🎄", prioritized = true, note = "Anything cosy", day = "2027-12-24", owner = "anna",
+            wishes = listOf(
+                Wish(11, "Chess set", price = 300.0, currency = "kr"), Wish(12, "Lamp", image = "lamp", url = "https://www.example.com/lamp"),
+                Wish(13, "Candles", quantity = 4), Wish(14, "Scarf"),
+            ),
+            taken = mapOf(11L to 1, 12L to 1, 13L to 2), mine = listOf(MyReservation(12, "Lamp"), MyReservation(15, "Teapot", gone = "received")),
+        )))
         Wishes.keep("lamp", lamp())
     }
 
@@ -102,6 +119,51 @@ class WishShotTest {
     @Test fun list() = shoot("list", list = 1)
     @Test fun listDark() = shoot("list-dark", ThemeMode.Dark, list = 1)
     @Test fun listAnalogue() = shoot("list-analogue", ThemeMode.Analogue, list = 1)
+
+    @Test fun notPrioritized() {
+        Wishes.set(listOf(birthday.copy(prioritized = false)))
+        shoot("list-not-prioritized", list = 1)
+    }
+
+    @Test fun dragging() {
+        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Wishes, 0, wishList = 1) } }
+        compose.waitForIdle()
+        val first = mutableListOf<String>()
+        val watch = CoroutineScope(Dispatchers.Unconfined).launch { Wishes.lists.collect { first += it[0].wishes[0].title } }
+        compose.onNodeWithText("Warm socks", substring = true).performTouchInput {
+            down(center)
+            advanceEventTime(1000)
+            repeat(14) { moveBy(Offset(0f, -40f)) }
+            up()
+        }
+        try {
+            compose.waitUntil(10_000) { first.size >= 3 }
+        } finally {
+            watch.cancel()
+        }
+        // It moves at once, and goes back as there is no server here to save it.
+        assertEquals(listOf("Reading lamp", "Warm socks", "Reading lamp"), first)
+    }
+
+    @Test fun sharedList() = shoot("shared-list", list = -1)
+
+    @Test fun sharedWords() {
+        val w = Wishes.shared.value[0]
+        assertEquals(listOf("Lamp", "Candles", "Scarf", "Chess set"), w.sorted.map { it.title })
+        assertEquals(listOf(0, 0, 2, 1), w.wishes.map(w::left))
+        assertEquals(1, w.giving(w.wishes[1]))
+        // The number is the owner's order, also when what's taken is shown last.
+        assertEquals(listOf(2, 3, 4, 1), w.sorted.map(w::place))
+        val plain = w.copy(prioritized = false)
+        assertEquals(null, plain.place(w.wishes[0]))
+        assertEquals("Not prioritized", plain.orderText)
+        assertEquals("Not prioritized, apart from the ones wished for the most", plain.copy(wishes = birthday.wishes).orderText)
+        assertEquals(listOf(3L, 1L, 2L, 4L), birthday.inOrder(listOf(3, 1)).wishes.map { it.id })
+        val both = listOf(ChatPerson(1, "anna"), ChatPerson(2, "bob"))
+        assertEquals("Shared with anna, bob and a link", birthday.copy(people = both).sharedText)
+        assertEquals("Shared with anna and bob", birthday.copy(people = both, link = null).sharedText)
+        assertEquals("Only you can see it", birthday.copy(link = null).sharedText)
+    }
 
     @Test fun pastePicture() {
         val context = ApplicationProvider.getApplicationContext<Context>()

@@ -139,6 +139,8 @@ class Api(private val server: () -> String, private val token: () -> String) {
 
     // ---------- Chat ----------
 
+    /** This person's own account. */
+    suspend fun me(): ChatPerson = json.decodeFromString(call("GET", "/me"))
     suspend fun chatPeople(): List<ChatPerson> = json.decodeFromString(call("GET", "/chat/people"))
     suspend fun chatRooms(): List<ChatRoom> = json.decodeFromString(call("GET", "/chat/rooms"))
 
@@ -301,6 +303,15 @@ class Api(private val server: () -> String, private val token: () -> String) {
     }
     /** Make the link that opens the list without an account, or stop it working. */
     suspend fun shareWishList(id: Long, on: Boolean): WishList = json.decodeFromString(call(if (on) "POST" else "DELETE", "/wishlists/$id/link"))
+    suspend fun orderWishes(id: Long, ids: List<Long>): WishList =
+        json.decodeFromString(call("PUT", "/wishlists/$id/order", buildJsonObject { put("ids", kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) })) }))
+    suspend fun setWishListPeople(id: Long, people: List<Long>): WishList =
+        json.decodeFromString(call("PUT", "/wishlists/$id/people", buildJsonObject { put("user_ids", kotlinx.serialization.json.JsonArray(people.map { kotlinx.serialization.json.JsonPrimitive(it) })) }))
+    suspend fun sharedWishLists(): List<SharedWishList> = json.decodeFromString(call("GET", "/shared-wishlists"))
+
+    /** Reserve this many of a wish on someone else's list; 0 takes it back. */
+    suspend fun giveWish(listId: Long, wishId: Long, count: Int): SharedWishList =
+        json.decodeFromString(call("POST", "/shared-wishlists/$listId/reserve", buildJsonObject { put("wish_id", wishId); put("count", count) }))
     suspend fun startWishListOver(id: Long) {
         call("POST", "/wishlists/$id/start-over")
     }
@@ -320,9 +331,12 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun deleteWishPicture(id: Long): WishList = json.decodeFromString(call("DELETE", "/wishes/$id/picture"))
 
     /** A wish's picture, or null. */
-    suspend fun wishPicture(id: Long): ByteArray? = withContext(Dispatchers.IO) {
+    suspend fun wishPicture(id: Long): ByteArray? = pictureAt("wishes/$id/picture")
+    suspend fun sharedWishPicture(listId: Long, image: String): ByteArray? = pictureAt("shared-wishlists/$listId/pictures/$image")
+
+    private suspend fun pictureAt(path: String): ByteArray? = withContext(Dispatchers.IO) {
         val base = normalizeServer(server())
-        val req = Request.Builder().url("$base/api/wishes/$id/picture").header("Authorization", "Bearer ${token()}").build()
+        val req = Request.Builder().url("$base/api/$path").header("Authorization", "Bearer ${token()}").build()
         http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
     }
 

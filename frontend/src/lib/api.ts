@@ -62,6 +62,7 @@ import type {
   WishInput,
   WishList,
   WishListInput,
+  SharedWishList,
   WishPreview,
   PictureFound,
   TaskInput,
@@ -188,6 +189,7 @@ export const projectImageUrl = (id: number) => fileUrl(`/project-images/${id}`)
 
 /** A wish's picture. Its name is in the address, so a new picture is fetched afresh. */
 export const wishPictureUrl = (w: Wish) => fileUrl(`/wishes/${w.id}/picture?v=${w.image}`)
+export const sharedWishPictureUrl = (listId: number, image: string) => fileUrl(`/shared-wishlists/${listId}/pictures/${image}`)
 
 /** All notes, folders and files as an Obsidian vault zip. */
 export const exportVault = () => authedBlob('/notes-vault/export')
@@ -339,6 +341,11 @@ export const api = {
   deleteWishList: (id: number) => request<void>('DELETE', `/wishlists/${id}`),
   shareWishList: (id: number) => request<WishList>('POST', `/wishlists/${id}/link`),
   unshareWishList: (id: number) => request<WishList>('DELETE', `/wishlists/${id}/link`),
+  orderWishes: (id: number, ids: number[]) => request<WishList>('PUT', `/wishlists/${id}/order`, { ids }),
+  setWishListPeople: (id: number, user_ids: number[]) => request<WishList>('PUT', `/wishlists/${id}/people`, { user_ids }),
+  sharedWishLists: () => request<SharedWishList[]>('GET', '/shared-wishlists'),
+  giveWish: (listId: number, wish_id: number, count: number) =>
+    request<SharedWishList>('POST', `/shared-wishlists/${listId}/reserve`, { wish_id, count }),
   startWishListOver: (id: number) => request<void>('POST', `/wishlists/${id}/start-over`),
   previewWish: (url: string) => request<WishPreview>('POST', '/wish-preview', { url }),
   findPictures: (query: string) => request<PictureFound[]>('POST', '/wish-pictures', { query }),
