@@ -917,11 +917,12 @@
     line-height: 1.5;
   }
   .body.big {
-    font-size: 30px;
+    font-size: 48px;
     line-height: 1.3;
+    margin-bottom: 0.2em;
   }
   .body.large {
-    font-size: 48px;
+    font-size: 96px;
   }
   .body.deleted {
     color: var(--muted);
