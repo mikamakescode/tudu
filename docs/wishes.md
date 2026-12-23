@@ -6,6 +6,9 @@ home. You write the list, send its link, and people reserve what they want to gi
 - **Add a wish** by hand, or paste a link to a shop: Tudu reads the name, price and picture from
   the shop's page. Some shops don't let it, and then you fill in the rest yourself. A wish can have
   a note, a number ("3 pairs"), and be marked as wished for the most, which puts it first.
+- **Paste a picture** instead of saving it first: copy it on any web page or in another app, and
+  press Ctrl+V (⌘V) while adding or changing a wish, or press **Paste picture**. Tudu keeps its own
+  copy. The button needs https in a browser; Ctrl+V doesn't.
 - **Make a link** and send it. Whoever has it can open the list without an account. **Stop
   sharing** switches the link off; a new link gets another address. If your Tudu can't be reached
   from the internet, set up the [guest site](guest-site.md).
