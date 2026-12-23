@@ -1,0 +1,1004 @@
+package io.github.mikamakescode.tudu.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.Api
+import io.github.mikamakescode.tudu.data.CONTAINS
+import io.github.mikamakescode.tudu.data.COURSES
+import io.github.mikamakescode.tudu.data.ChatPerson
+import io.github.mikamakescode.tudu.data.DIETS
+import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Gather
+import io.github.mikamakescode.tudu.data.Gathering
+import io.github.mikamakescode.tudu.data.GatheringCost
+import io.github.mikamakescode.tudu.data.GatheringDate
+import io.github.mikamakescode.tudu.data.GatheringDish
+import io.github.mikamakescode.tudu.data.GatheringGuest
+import io.github.mikamakescode.tudu.data.GatheringMoment
+import io.github.mikamakescode.tudu.data.GatheringPack
+import io.github.mikamakescode.tudu.data.GatheringPart
+import io.github.mikamakescode.tudu.data.GatheringSupply
+import io.github.mikamakescode.tudu.data.MomentKind
+import io.github.mikamakescode.tudu.data.Snapshot
+import io.github.mikamakescode.tudu.data.guestLine
+import io.github.mikamakescode.tudu.data.inviteUrl
+import io.github.mikamakescode.tudu.data.money
+import io.github.mikamakescode.tudu.data.num
+import io.github.mikamakescode.tudu.data.paidBy
+import io.github.mikamakescode.tudu.data.whenText
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** A dialog over a plan: it gets the newest version of the plan, and how to close itself. */
+internal typealias GatherDialog = @Composable (GatherEditor, () -> Unit) -> Unit
+
+/** One plan, and everything its parts can do to it. Changes go to the server at once; there is no offline copy to edit. */
+internal class GatherEditor(
+    val g: Gathering,
+    val data: Snapshot,
+    val actions: Actions,
+    val h: RowHandlers,
+    /** Do some work on the server. True when it changes tasks too. */
+    val run: (tasks: Boolean, work: suspend Api.() -> Gathering?) -> Unit,
+    val show: (GatherDialog) -> Unit,
+    val fail: (String) -> Unit,
+) {
+    fun change(vararg f: Pair<String, Any?>, tasks: Boolean = false) = run(tasks) { updateGathering(g.id, body(*f)) }
+
+    /** Change a line, or add it when [partId] is 0. */
+    fun put(part: String, partId: Long, vararg f: Pair<String, Any?>, tasks: Boolean = false) = run(tasks) {
+        if (partId == 0L) addGatheringPart(g.id, part, body(*f)) else updateGatheringPart(g.id, part, partId, body(*f))
+    }
+
+    fun remove(part: String, partId: Long, tasks: Boolean = false) = run(tasks) { deleteGatheringPart(g.id, part, partId) }
+
+    fun act(method: String, path: String, vararg f: Pair<String, Any?>, tasks: Boolean = false) =
+        run(tasks) { gatheringAction(g.id, method, path, body(*f)) }
+
+    fun openMap(context: Context, place: String) = open(context, "geo:0,0?q=" + Uri.encode(place), "No map app on this phone")
+
+    fun openWeb(context: Context, url: String) =
+        open(context, if (Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(url)) url else "https://$url", "No browser on this phone")
+
+    fun open(context: Context, uri: String, otherwise: String) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri))) }.onFailure { fail(otherwise) }
+    }
+}
+
+// ---------- Small pieces ----------
+
+/** Underlined text that opens something. */
+@Composable
+internal fun LinkText(text: String, does: String, style: TextStyle = Type.small, onClick: () -> Unit) = Text(
+    text, style = style.copy(textDecoration = TextDecoration.Underline), color = LocalPaper.current.text,
+    modifier = Modifier.clickable(onClickLabel = does, onClick = onClick).padding(vertical = 2.dp),
+)
+
+@Composable
+private fun Hint(text: String, modifier: Modifier = Modifier) =
+    Text(text, style = Type.small, color = LocalPaper.current.muted, modifier = modifier.padding(vertical = 4.dp, horizontal = 6.dp))
+
+/** A small label, such as "No nuts" or "Booked". */
+@Composable
+private fun Tag(text: String, color: Color = LocalPaper.current.borderStrong) {
+    val shape = RoundedCornerShape(50)
+    Text(
+        text, style = Type.small, color = LocalPaper.current.text,
+        modifier = Modifier.clip(shape).background(color.copy(alpha = 0.14f)).border(BorderStroke(1.dp, color), shape).padding(horizontal = 9.dp, vertical = 1.dp),
+    )
+}
+
+@Composable
+private fun Flow(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+
+/** Pick any number of these. */
+@Composable
+private fun Chips(options: List<Pair<String, String>>, picked: List<String>, onChange: (List<String>) -> Unit) = Flow {
+    options.forEach { (key, label) ->
+        PaperButton(label, selected = key in picked) { onChange(if (key in picked) picked - key else picked + key) }
+    }
+}
+
+@Composable
+private fun SwitchLine(label: String, on: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+    val paper = LocalPaper.current
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!on) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(label, style = Type.body, color = paper.text)
+            if (hint != null) Text(hint, style = Type.small, color = paper.muted)
+        }
+        Switch(checked = on, onCheckedChange = null, colors = SwitchDefaults.colors(checkedTrackColor = paper.accent, checkedThumbColor = paper.onAccent))
+    }
+}
+
+/** A field with a list of likely answers next to it. */
+@Composable
+private fun FieldWithChoices(value: String, label: String, choices: List<String>, onChange: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        EventField(value, label, Modifier.weight(1f), onChange = onChange)
+        if (choices.isNotEmpty()) Choice("", choices.map { it to it }, onChange)
+    }
+}
+
+private val day: (LocalDate) -> String = { Dates.monthDay(it) }
+private fun time(text: String?) = text?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+private fun shortDay(d: LocalDate) = "${Dates.dayName(d).take(3)} ${d.dayOfMonth}"
+
+/** A time to pick or clear. */
+@Composable
+private fun TimeField(value: LocalTime?, empty: String, prefix: String, start: LocalTime, onChange: (LocalTime?) -> Unit) {
+    val context = LocalContext.current
+    Picked(value, empty, { "$prefix ${Dates.time(it.hhmm())}" }, onPick = { pickTime(context, value ?: start, onChange) }, onClear = { onChange(null) })
+}
+
+@Composable
+private fun DateField(value: LocalDate?, empty: String, prefix: String, start: LocalDate?, onChange: (LocalDate?) -> Unit) {
+    val context = LocalContext.current
+    Picked(value, empty, { "$prefix ${day(it)}" }, onPick = { pickDate(context, value ?: start, onChange) }, onClear = { onChange(null) })
+}
+
+/** Ask for a name, to save something under. */
+@Composable
+private fun NameDialog(title: String, start: String, hint: String, close: () -> Unit, onSave: (String) -> Unit) {
+    var name by remember { mutableStateOf(start) }
+    EditDialog(title, name.isNotBlank(), onSave = { onSave(name.trim()) }, onDismiss = close) {
+        Hint(hint)
+        EventField(name, "Name") { name = it.take(100) }
+    }
+}
+
+/** An "Add ..." button that opens a dialog. */
+private fun LazyListScope.addButton(key: String, text: String, onClick: () -> Unit) = item(key) {
+    Row(Modifier.padding(vertical = 4.dp)) { PaperButton(text, icon = Icons.Outlined.Add, onClick = onClick) }
+}
+
+private fun LazyListScope.heading(key: String, text: String) = item(key) {
+    Text(text, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = LocalPaper.current.text, modifier = Modifier.padding(top = 12.dp, start = 6.dp))
+}
+
+// ---------- What it has, planning together, templates ----------
+
+@Composable
+internal fun PartsDialog(p: GatherEditor, close: () -> Unit) {
+    // Kept here while the dialog is open, so that several quick taps all count.
+    var parts by remember { mutableStateOf(p.g.parts) }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("What this event has") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                GatheringPart.entries.forEach { x ->
+                    SwitchLine(x.label, x.key in parts, x.hint) { on ->
+                        parts = GatheringPart.entries.map { it.key }.filter { if (it == x.key) on else it in parts }
+                        p.change("parts" to parts)
+                    }
+                }
+                Hint("Switching something off hides it here; what you wrote is kept.")
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text("Done") } },
+    )
+}
+
+@Composable
+internal fun SaveTemplateDialog(p: GatherEditor, close: () -> Unit) {
+    val context = LocalContext.current
+    NameDialog("Save as a template", p.g.title.take(100), "Keeps the tasks, programme, menu and lists to start from another time, without the guests and prices.", close) { name ->
+        p.run(false) {
+            gatheringSend(p.g.id, "template", body("name" to name))
+            Toast.makeText(context, "Saved. Find it under Plan something", Toast.LENGTH_LONG).show()
+            null
+        }
+    }
+}
+
+@Composable
+internal fun TogetherDialog(p: GatherEditor, close: () -> Unit, onLeft: () -> Unit) {
+    val g = p.g
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var people by remember { mutableStateOf<List<ChatPerson>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    if (g.mine) LaunchedEffect(Unit) {
+        try {
+            people = Tudu.api.chatPeople()
+        } catch (e: Exception) {
+            error = said(e)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Plan it together") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (g.mine) {
+                    Text("People on your Tudu who can see and change this plan. You can give them tasks.", style = Type.small, color = paper.muted)
+                    val planning = g.members.filter { !it.owner }.map { it.user_id.toString() }
+                    val others = people?.filter { x -> g.members.none { it.me && it.user_id == x.id } }
+                    if (others != null && others.isEmpty()) Text("There's nobody else on your Tudu yet. An admin can add people in Settings.", style = Type.small, color = paper.muted)
+                    Chips(others.orEmpty().map { it.id.toString() to it.username }, planning) { ids ->
+                        p.act("PUT", "members", "user_ids" to ids.map { it.toLong() }, tasks = true)
+                    }
+                } else Text("${g.members.find { it.owner }?.username ?: "Someone else"} made this plan, and you plan along. If you leave, your tasks go back.", style = Type.body, color = paper.text)
+                error?.let { Text(it, style = Type.small, color = paper.danger) }
+            }
+        },
+        confirmButton = { TextButton(onClick = close) { Text("Done") } },
+        dismissButton = {
+            if (!g.mine) TextButton(onClick = {
+                scope.launch {
+                    try {
+                        Gather.inTurn { Tudu.api.gatheringSend(g.id, "leave"); Gather.remove(g.id) }
+                        Tudu.syncSoon(context, 0)
+                        onLeft()
+                    } catch (e: Exception) {
+                        error = said(e)
+                    }
+                }
+            }) { Text("Leave", color = paper.danger) }
+        },
+    )
+}
+
+// ---------- To do ----------
+
+internal fun LazyListScope.todoPart(p: GatherEditor, showDone: Boolean, onShowDone: () -> Unit) {
+    val g = p.g
+    val tasks = p.data.tasks.filter { it.parent_id == null && it.gathering_id == g.id }
+    // The plan is a time line: first what comes first.
+    val open = sortTasks(tasks.filter { !it.done }).sortedBy { it.due_date ?: "9" }
+    val done = tasks.filter { it.done }.sortedByDescending { it.done_at }
+    val all = tasks.size + g.others_tasks.size
+    item("todohead") { SectionHead(if (all == 0) "To do" else "To do · ${done.size + g.others_tasks.count { it.done }} of $all done") }
+    item("todoadd") { QuickAdd("Add something to do") { p.actions.quickAdd(it, gatheringId = g.id) } }
+    taskItems(open, p.data, p.h, showDate = true, showProject = false, keyPrefix = "o")
+    if (done.isNotEmpty()) item("tododone") {
+        Text(
+            "${if (showDone) "Hide" else "Show"} ${done.size} done", style = Type.handSmall, color = LocalPaper.current.muted,
+            modifier = Modifier.clickable(onClick = onShowDone).padding(12.dp),
+        )
+    }
+    if (showDone) taskItems(done, p.data, p.h, showProject = false, keyPrefix = "d")
+    if (g.members.size < 2) return
+    val people = g.members.map { it.user_id to if (it.me) "You" else it.username }
+    if (g.others_tasks.isNotEmpty()) heading("othershead", "The others")
+    items(g.others_tasks, key = { "ot" + it.id }) { t ->
+        val paper = LocalPaper.current
+        Line(onClick = {}) {
+            TickBox(t.done, 0) { p.act("PATCH", "tasks/${t.id}", "done" to !t.done, tasks = true) }
+            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                EmojiText(t.title, style = Type.body, color = if (t.done) paper.muted else paper.text)
+                Dates.parse(t.due_date)?.let { Text(Dates.relative(it), style = Type.small, color = paper.muted) }
+            }
+            Choice(t.username, people) { p.act("PATCH", "tasks/${t.id}", "user_id" to it, tasks = true) }
+        }
+    }
+    // A task that isn't on the server yet (id below 0) can't be given away.
+    val mine = open.filter { it.id > 0 }
+    if (mine.isNotEmpty()) item("give") {
+        Row(Modifier.padding(vertical = 6.dp)) {
+            PaperButton("Give a task to someone…") {
+                p.show { e, close ->
+                    var task by remember { mutableStateOf(mine.first()) }
+                    var to by remember { mutableStateOf(e.g.members.first { !it.me }) }
+                    EditDialog("Give a task away", true, onDismiss = close, onSave = { e.act("PATCH", "tasks/${task.id}", "user_id" to to.user_id, tasks = true) }) {
+                        Choice(task.title.take(30), mine.map { it to it.title }) { task = it }
+                        Choice("To ${to.username}", e.g.members.filter { !it.me }.map { it to it.username }) { to = it }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- Guests and the invitation ----------
+
+internal fun LazyListScope.guestsPart(p: GatherEditor) {
+    val g = p.g
+    item("guesthead") { SectionHead(g.guestLine().let { if (it.isEmpty()) "Guests" else "Guests · $it" }) }
+    item("guestadd") { QuickAdd("Add a guest") { p.put("guests", 0, "name" to it.trim().take(200)) } }
+    items(g.guests, key = { "gu" + it.id }) { x ->
+        val paper = LocalPaper.current
+        Line(onClick = { p.show { e, close -> GuestDialog(e, x, close) } }) {
+            Column(Modifier.weight(1f).padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(if (x.people > 1) "${x.name}  × ${x.people}" else x.name, style = Type.body, color = if (x.reply == "no") paper.muted else paper.text)
+                if (x.diet.isNotEmpty()) Flow { x.diet.forEach { Tag(DIETS[it] ?: it, paper.prio[2]) } }
+                listOf(x.note, x.answer, if (x.message.isBlank()) "" else "“${x.message}”").filter { it.isNotBlank() }
+                    .forEach { Text(it, style = Type.small, color = paper.muted) }
+            }
+            ReplyChip(x) { r -> p.put("guests", x.id, "reply" to r) }
+            Spacer(Modifier.width(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun GuestDialog(p: GatherEditor, x: GatheringGuest, close: () -> Unit) {
+    val g = p.g
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(x.name) }
+    var people by remember { mutableStateOf(x.people.toString()) }
+    var note by remember { mutableStateOf(x.note) }
+    var diet by remember { mutableStateOf(x.diet) }
+    val n = people.trim().toIntOrNull()
+    EditDialog(
+        "Guest", name.isNotBlank() && n != null && n in 1..500, onDismiss = close,
+        onSave = { p.put("guests", x.id, "name" to name.trim(), "people" to n, "note" to note.trim(), "diet" to diet) },
+        onRemove = { p.remove("guests", x.id) },
+    ) {
+        EventField(name, "Name") { name = it.take(200) }
+        EventField(people, "How many people", number = true) { people = it }
+        Chips(DIETS.toList(), diet) { diet = it }
+        EventField(note, "Note") { note = it.take(500) }
+        if (g.link != null && g.has(GatheringPart.Invite) && x.key.isNotEmpty()) PaperButton("Send their own link") {
+            shareLink(context, g.title, g.inviteUrl(Tudu.prefs.server, x))
+        }
+    }
+}
+
+/** The phone's own share menu. */
+private fun shareLink(context: Context, title: String, url: String) {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, url)
+    context.startActivity(Intent.createChooser(send, title))
+}
+
+private fun copyLink(context: Context, title: String, url: String) {
+    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(title, url))
+    Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+}
+
+/** A link to a page that others open without an account: to copy, or to send from the phone's own share menu. */
+@Composable
+fun ShareLink(url: String, title: String, onSee: () -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
+        Text(url, style = Type.small, color = paper.muted)
+        Flow(Modifier.padding(top = 6.dp)) {
+            PaperButton("Send…") { shareLink(context, title, url) }
+            PaperButton("Copy link") { copyLink(context, title, url) }
+            PaperButton("See it", onClick = onSee)
+        }
+    }
+}
+
+internal fun LazyListScope.invitePart(p: GatherEditor) {
+    val g = p.g
+    item("invhead") { SectionHead("Invitation") }
+    item("invlink") {
+        val context = LocalContext.current
+        if (g.link != null) Column {
+            val url = g.inviteUrl(Tudu.prefs.server)
+            ShareLink(url, g.title) { p.openWeb(context, url) }
+            Hint("Anyone with this link can see the invitation and answer; the answers land in your guest list. To send a guest a link that knows who they are, tap their name.")
+        } else Column {
+            Hint("Guests open a page without an account and answer there. Nothing is shared until you make the link.")
+            PaperButton("Make the link") { p.act("POST", "link") }
+        }
+    }
+    item("invtext") {
+        val paper = LocalPaper.current
+        Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Change the invitation") { p.show { e, close -> InviteDialog(e, close) } }.padding(6.dp)) {
+            if (g.invite_host.isNotBlank()) Text("From ${g.invite_host}", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+            Text(g.invite_text.ifBlank { "Write what the invitation says…" }, style = Type.body, color = if (g.invite_text.isBlank()) paper.muted else paper.text)
+            val asks = listOfNotNull(
+                Dates.parse(g.answer_by)?.let { "Answer by ${day(it)}" }, "how many are coming".takeIf { g.ask_people }, "allergies".takeIf { g.ask_diet },
+                g.invite_question.ifBlank { null }, "shows who's coming".takeIf { g.show_guests }, "shows the programme".takeIf { g.show_programme },
+            )
+            if (asks.isNotEmpty()) Text(asks.joinToString(" · "), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 2.dp))
+        }
+    }
+    if (g.first == null) {
+        heading("votehead", "Vote for a day")
+        item("votehint") { Hint("Add a few days that suit you. Guests say which ones they can.") }
+        addButton("voteadd", "Add a day") {
+            p.show { e, close ->
+                var d by remember { mutableStateOf<LocalDate?>(null) }
+                var t by remember { mutableStateOf<LocalTime?>(null) }
+                EditDialog("A day to vote for", d != null, onDismiss = close, onSave = { e.put("dates", 0, "day" to d, "time" to t?.hhmm()) }) {
+                    DateField(d, "Pick a day", "", null) { d = it }
+                    TimeField(t, "A time, if you know it", "At", LocalTime.of(18, 0)) { t = it }
+                }
+            }
+        }
+        val most = g.dates.maxOfOrNull { it.yes.size } ?: 0
+        items(g.dates, key = { "vo" + it.id }) { d -> VoteLine(p, d, best = most > 0 && d.yes.size == most) }
+    }
+}
+
+@Composable
+private fun VoteLine(p: GatherEditor, d: GatheringDate, best: Boolean) {
+    val paper = LocalPaper.current
+    val name = Dates.parse(d.day)?.let { "${shortDay(it).take(3)}, ${day(it)}" } ?: d.day
+    Line(onClick = {
+        p.show { e, close ->
+            AlertDialog(
+                onDismissRequest = close,
+                title = { Text(name) },
+                text = { Text("Pick this day for ${e.g.title}? The vote ends, and the tasks get their days.") },
+                confirmButton = { TextButton(onClick = { close(); e.act("POST", "dates/${d.id}/pick", tasks = true) }) { Text("Pick this day") } },
+                dismissButton = {
+                    Row {
+                        TextButton(onClick = { close(); e.remove("dates", d.id) }) { Text("Remove", color = LocalPaper.current.danger) }
+                        TextButton(onClick = close) { Text("Cancel") }
+                    }
+                },
+            )
+        }
+    }) {
+        Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
+            Text(listOfNotNull(name, Dates.time(d.time)).joinToString(", "), style = Type.body, color = paper.text)
+            listOf("Yes" to d.yes, "Maybe" to d.maybe, "No" to d.no).filter { it.second.isNotEmpty() }
+                .forEach { (word, names) -> Text("$word: ${names.joinToString(", ")}", style = Type.small, color = paper.muted) }
+        }
+        Tag("${d.yes.size} yes", if (best) COMING else paper.borderStrong)
+        Spacer(Modifier.width(8.dp))
+    }
+}
+
+@Composable
+private fun InviteDialog(p: GatherEditor, close: () -> Unit) {
+    val g = p.g
+    var host by remember { mutableStateOf(g.invite_host) }
+    var text by remember { mutableStateOf(g.invite_text) }
+    var question by remember { mutableStateOf(g.invite_question) }
+    var by by remember { mutableStateOf(Dates.parse(g.answer_by)) }
+    var people by remember { mutableStateOf(g.ask_people) }
+    var diet by remember { mutableStateOf(g.ask_diet) }
+    var guests by remember { mutableStateOf(g.show_guests) }
+    var programme by remember { mutableStateOf(g.show_programme) }
+    var stopping by remember { mutableStateOf(false) }
+    EditDialog("The invitation", true, onDismiss = close, onSave = {
+        p.change(
+            "invite_host" to host.trim(), "invite_text" to text.trim(), "invite_question" to question.trim(), "answer_by" to by,
+            "ask_people" to people, "ask_diet" to diet, "show_guests" to guests, "show_programme" to programme,
+        )
+    }) {
+        EventField(host, "Who is inviting") { host = it.take(100) }
+        EventField(text, "What it says", lines = 3) { text = it.take(5000) }
+        DateField(by, "Answer by…", "Answer by", g.first) { by = it }
+        SwitchLine("Ask how many are coming", people) { people = it }
+        SwitchLine("Ask about allergies", diet) { diet = it }
+        SwitchLine("Show who's coming", guests) { guests = it }
+        if (g.has(GatheringPart.Programme)) SwitchLine("Show the programme", programme) { programme = it }
+        EventField(question, "A question of your own") { question = it.take(300) }
+        if (g.link != null) TextButton(onClick = { if (stopping) { close(); p.act("DELETE", "link") } else stopping = true }) {
+            Text(if (stopping) "Tap again: the link stops for everyone" else "Stop the link…", color = LocalPaper.current.danger)
+        }
+    }
+}
+
+// ---------- Programme, travel and places ----------
+
+/** Programme and, for trips, travel and places. They share one list, so a flight stands between breakfast and the museum. */
+internal fun LazyListScope.programmePart(p: GatherEditor) {
+    val g = p.g
+    val trip = g.has(GatheringPart.Trip)
+    val days = g.days
+    val (ideas, planned) = g.moments.partition { it.idea }
+    item("proghead") { SectionHead(if (trip) "Day by day" else "Programme") }
+    addButton("progadd", if (trip) "Flight, hotel, museum…" else "Add to the programme") {
+        p.show { e, close -> MomentDialog(e, GatheringMoment(0, "", day = days.firstOrNull()?.toString()), close) }
+    }
+    planned.groupBy { if (days.isNotEmpty()) it.day ?: g.start_date.orEmpty() else "" }.toSortedMap().forEach { (key, list) ->
+        Dates.parse(key)?.let { d ->
+            // Where you sleep that night.
+            val stay = planned.find { it.kind == "stay" && (it.day ?: g.start_date.orEmpty()) < key && (it.end_day ?: "") > key }
+            heading("day$key", "${Dates.dayName(d)}, ${day(d)}" + (stay?.let { " · 🛏️ ${it.title}" } ?: ""))
+        }
+        items(list, key = { "mo" + it.id }) { MomentLine(p, it) }
+    }
+    if (!trip) return
+    heading("ideahead", "Ideas for the trip")
+    item("ideaadd") { QuickAdd("Places to see and eat; pick a day later") { p.put("moments", 0, "title" to it.trim().take(300), "kind" to "place", "idea" to true) } }
+    items(ideas, key = { "mo" + it.id }) { MomentLine(p, it) }
+}
+
+@Composable
+private fun MomentLine(p: GatherEditor, m: GatheringMoment) {
+    val g = p.g
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    Line(onClick = { p.show { e, close -> MomentDialog(e, m, close) } }) {
+        if (!m.idea) Text(Dates.time(m.time) ?: "", style = Type.handSmall, color = paper.pen, modifier = Modifier.width(84.dp).padding(start = 6.dp))
+        MomentKind.of(m.kind)?.let { EmojiIcon(it.icon, Type.body.fontSize, Modifier.padding(horizontal = 6.dp)) }
+        Column(Modifier.weight(1f).padding(start = if (m.idea && m.kind.isEmpty()) 6.dp else 0.dp)) {
+            EmojiText(m.title, style = Type.body, color = paper.text)
+            val ends = listOfNotNull(
+                m.end_day?.takeIf { it != (m.day ?: g.start_date) }?.let { Dates.parse(it) }?.let { shortDay(it) }, Dates.time(m.end_time),
+            ).joinToString(", ")
+            val facts = listOf(if (ends.isEmpty()) "" else "until $ends", if (m.ref.isBlank()) "" else "Booking ${m.ref}", m.note).filter { it.isNotBlank() }
+            if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = Type.small, color = paper.muted)
+            if (m.place.isNotBlank() || m.url.isNotBlank()) Flow {
+                if (m.place.isNotBlank()) LinkText(m.place, "Show on a map") { p.openMap(context, m.place) }
+                if (m.url.isNotBlank()) LinkText("Link", "Open the link") { p.openWeb(context, m.url) }
+            }
+        }
+        if (m.idea) {
+            val days = g.days
+            if (days.isEmpty()) PaperButton("Do it") { p.put("moments", m.id, "idea" to false) }
+            else Choice("Day", days.map { it to shortDay(it) }) { p.put("moments", m.id, "idea" to false, "day" to it) }
+        }
+    }
+}
+
+@Composable
+private fun MomentDialog(p: GatherEditor, m: GatheringMoment, close: () -> Unit) {
+    val g = p.g
+    val trip = g.has(GatheringPart.Trip)
+    val days = g.days
+    var title by remember { mutableStateOf(m.title) }
+    var kind by remember { mutableStateOf(m.kind) }
+    var on by remember { mutableStateOf(Dates.parse(m.day) ?: g.first) }
+    var at by remember { mutableStateOf(time(m.time)) }
+    var endDay by remember { mutableStateOf(Dates.parse(m.end_day)) }
+    var endAt by remember { mutableStateOf(time(m.end_time)) }
+    var place by remember { mutableStateOf(m.place) }
+    var ref by remember { mutableStateOf(m.ref) }
+    var url by remember { mutableStateOf(m.url) }
+    var note by remember { mutableStateOf(m.note) }
+    val stay = kind == "stay"
+    EditDialog(
+        if (trip) "Travel and places" else "Programme", title.isNotBlank(), onDismiss = close,
+        onSave = {
+            p.put(
+                "moments", m.id, "title" to title.trim(), "kind" to kind, "time" to at?.hhmm(),
+                "day" to if (days.isNotEmpty() && !m.idea) on else Dates.parse(m.day),
+                "end_day" to endDay, "end_time" to endAt?.hhmm(), "place" to place.trim(), "ref" to ref.trim(), "url" to url.trim(), "note" to note.trim(),
+            )
+        },
+        onRemove = if (m.id == 0L) null else ({ p.remove("moments", m.id) }),
+    ) {
+        if (trip) Choice(
+            MomentKind.of(kind)?.let { "${it.icon} ${it.label}" } ?: "What is it", MomentKind.entries.map { it.key to "${it.icon} ${it.label}" } + ("" to "Something else"),
+        ) { kind = it }
+        EventField(title, "What happens") { title = it.take(300) }
+        if (!m.idea) {
+            if (days.isNotEmpty()) Choice(on?.let { shortDay(it) } ?: "Which day", days.map { it to shortDay(it) }) { on = it }
+            TimeField(at, "Pick a time", "At", LocalTime.of(18, 0)) { at = it }
+            if (trip) DateField(endDay, if (stay) "Check out on…" else "Ends another day…", if (stay) "Check out" else "Ends", on) { endDay = it }
+            TimeField(endAt, if (stay) "Check out at…" else "Ends at…", if (stay) "Check out at" else "Ends at", at ?: LocalTime.of(12, 0)) { endAt = it }
+        }
+        EventField(place, "Where") { place = it.take(300) }
+        if (trip) EventField(ref, "Booking number") { ref = it.take(100) }
+        EventField(url, "Link") { url = it.take(1000) }
+        EventField(note, "Note") { note = it.take(500) }
+        if (trip && !m.idea && m.id != 0L) TextButton(onClick = { close(); p.put("moments", m.id, "idea" to true, "day" to null, "time" to null) }) { Text("Back to ideas") }
+    }
+}
+
+// ---------- Menu ----------
+
+internal fun LazyListScope.menuPart(p: GatherEditor) {
+    val g = p.g
+    item("menuhead") { SectionHead("Menu") }
+    addButton("menuadd", "Add a dish") { p.show { e, close -> DishDialog(e, GatheringDish(0, "", course = "main"), close) } }
+    COURSES.forEach { (course, label) ->
+        val dishes = g.dishes.filter { it.course == course }
+        if (dishes.isEmpty()) return@forEach
+        heading("course$course", label)
+        items(dishes, key = { "di" + it.id }) { d ->
+            val paper = LocalPaper.current
+            val context = LocalContext.current
+            Line(onClick = { p.show { e, close -> DishDialog(e, d, close) } }) {
+                Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                    EmojiText(d.title, style = Type.body, color = paper.text)
+                    if (d.clashes.isNotEmpty()) Text(
+                        "Not for " + d.clashes.joinToString(", ") { "${it.name} (${it.avoids.joinToString(", ")})" }, style = Type.small, color = paper.danger,
+                    )
+                    if (d.note.isNotBlank()) Text(d.note, style = Type.small, color = paper.muted)
+                }
+                if (d.url.isNotBlank()) LinkText("Recipe", "Open the recipe") { p.openWeb(context, d.url) }
+                Spacer(Modifier.width(8.dp))
+            }
+        }
+    }
+    if (g.dishes.isEmpty()) return
+    val notes = g.guests.filter { it.note.isNotBlank() && it.reply != "no" }
+    if (notes.isNotEmpty()) item("menunotes") { Hint("Also check what guests wrote themselves: " + notes.joinToString(". ") { "${it.name}: ${it.note}" }) }
+    item("menubuttons") {
+        Flow(Modifier.padding(vertical = 8.dp)) {
+            TimeField(time(g.serve_time), Dates.time(g.start_time)?.let { "Served at $it" } ?: "Served at…", "Served at", time(g.start_time) ?: LocalTime.of(18, 0)) {
+                p.change("serve_time" to it?.hhmm())
+            }
+            if (g.has(GatheringPart.Supplies) && g.dishes.any { it.ingredients.isNotBlank() }) PaperButton("Ingredients to the shopping list") { p.act("POST", "shopping") }
+        }
+    }
+    if (g.cooking.isNotEmpty()) heading("cookhead", "In the kitchen")
+    itemsIndexed(g.cooking, key = { i, _ -> "co$i" }) { _, s ->
+        val paper = LocalPaper.current
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp)) {
+            Text(s.whenText(), style = Type.handSmall, color = paper.pen, modifier = Modifier.width(104.dp).padding(end = 8.dp))
+            EmojiText(s.text, style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun DishDialog(p: GatherEditor, d: GatheringDish, close: () -> Unit) {
+    var title by remember { mutableStateOf(d.title) }
+    var course by remember { mutableStateOf(d.course) }
+    var contains by remember { mutableStateOf(d.contains) }
+    var prep by remember { mutableStateOf(d.prep_min?.toString() ?: "") }
+    var cook by remember { mutableStateOf(d.cook_min?.toString() ?: "") }
+    var rest by remember { mutableStateOf(d.rest_min?.toString() ?: "") }
+    var ingredients by remember { mutableStateOf(d.ingredients) }
+    var url by remember { mutableStateOf(d.url) }
+    var note by remember { mutableStateOf(d.note) }
+    fun minutes(text: String) = text.trim().toIntOrNull()?.takeIf { it in 0..2880 }
+    val ok = listOf(prep, cook, rest).all { it.isBlank() || minutes(it) != null }
+    EditDialog(
+        "Dish", title.isNotBlank() && ok, onDismiss = close,
+        onSave = {
+            p.put(
+                "dishes", d.id, "title" to title.trim(), "course" to course, "contains" to contains, "prep_min" to minutes(prep), "cook_min" to minutes(cook),
+                "rest_min" to minutes(rest), "ingredients" to ingredients.trim(), "url" to url.trim(), "note" to note.trim(),
+            )
+        },
+        onRemove = if (d.id == 0L) null else ({ p.remove("dishes", d.id) }),
+    ) {
+        EventField(title, "Dish") { title = it.take(200) }
+        Choice(COURSES.toMap()[course] ?: "Other", COURSES) { course = it }
+        Text("Contains", style = Type.label, color = LocalPaper.current.text)
+        Chips(CONTAINS.map { it to it }, contains) { contains = it }
+        EventField(prep, "Work, minutes", number = true) { prep = it }
+        EventField(cook, "On the heat, minutes", number = true) { cook = it }
+        EventField(rest, "Rest or cool, minutes", number = true) { rest = it }
+        EventField(ingredients, "Ingredients, one per line", lines = 3) { ingredients = it.take(5000) }
+        EventField(url, "Recipe link") { url = it.take(1000) }
+        EventField(note, "Note") { note = it.take(1000) }
+    }
+}
+
+// ---------- To get and bring, and packing ----------
+
+internal fun LazyListScope.suppliesPart(p: GatherEditor) {
+    val g = p.g
+    val total = g.supplies.sumOf { it.cost ?: 0.0 }
+    val left = g.supplies.count { !it.done }
+    val tally = listOfNotNull("$left left".takeIf { g.supplies.isNotEmpty() }, g.money(total).takeIf { total > 0 })
+    item("supplyhead") { SectionHead((listOf("To get and bring") + tally).joinToString(" · ")) }
+    item("supplyadd") { QuickAdd("Food, drinks, decorations…") { p.put("supplies", 0, "title" to it.trim().take(300)) } }
+    items(g.supplies, key = { "su" + it.id }) { s ->
+        val paper = LocalPaper.current
+        Line(onClick = { p.show { e, close -> SupplyDialog(e, s, close) } }) {
+            TickBox(s.done, 0) { p.put("supplies", s.id, "done" to !s.done) }
+            Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                EmojiText(s.title, style = Type.body, color = if (s.done) paper.muted else paper.text)
+                val facts = listOfNotNull(
+                    "Brought by ${s.who}".takeIf { s.who.isNotBlank() },
+                    "🙋 Guests can pick this".takeIf { s.wanted && s.who.isBlank() && g.has(GatheringPart.Invite) },
+                    "Paid by ${s.paid_by}".takeIf { s.paid_by.isNotBlank() && g.has(GatheringPart.Split) },
+                )
+                if (facts.isNotEmpty()) EmojiText(facts.joinToString(" · "), style = Type.small, color = paper.muted)
+            }
+            s.cost?.let { Text(g.money(it), style = Type.small, color = paper.muted) }
+            Spacer(Modifier.width(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun SupplyDialog(p: GatherEditor, s: GatheringSupply, close: () -> Unit) {
+    val g = p.g
+    var title by remember { mutableStateOf(s.title) }
+    var who by remember { mutableStateOf(s.who) }
+    var cost by remember { mutableStateOf(s.cost?.let { num(it) } ?: "") }
+    var wanted by remember { mutableStateOf(s.wanted) }
+    var paidBy by remember { mutableStateOf(s.paid_by) }
+    EditDialog(
+        "To get or bring", title.isNotBlank() && okAmount(cost), onDismiss = close,
+        onSave = { p.put("supplies", s.id, "title" to title.trim(), "who" to who.trim(), "cost" to amount(cost), "wanted" to wanted, "paid_by" to paidBy) },
+        onRemove = { p.remove("supplies", s.id) },
+    ) {
+        EventField(title, "What") { title = it.take(300) }
+        FieldWithChoices(who, "Who brings it", g.guests.map { it.name }) { who = it.take(200) }
+        EventField(cost, g.priced("Cost"), number = true) { cost = it }
+        PaidBy(g, paidBy) { paidBy = it }
+        if (g.has(GatheringPart.Invite)) SwitchLine("Guests can pick this", wanted, "On the invitation") { wanted = it }
+    }
+}
+
+private fun okAmount(text: String) = text.isBlank() || amount(text) != null
+private fun Gathering.priced(label: String) = if (currency.isEmpty()) label else "$label ($currency)"
+
+/** Who of the people who share the costs paid for something. */
+@Composable
+private fun PaidBy(g: Gathering, value: String, onPick: (String) -> Unit) {
+    if (g.has(GatheringPart.Split) && g.sharers.size > 1)
+        Choice(if (value.isEmpty()) "Paid by…" else "Paid by $value", listOf("" to "Nobody yet") + g.sharers.map { it to it }, onPick)
+}
+
+internal fun LazyListScope.packingPart(p: GatherEditor) {
+    val g = p.g
+    val left = g.packing.count { !it.done }
+    item("packhead") { SectionHead("Packing list" + if (g.packing.isEmpty()) "" else if (left > 0) " · $left left" else " · All packed") }
+    item("packadd") { QuickAdd("Add something to pack") { p.put("packing", 0, "title" to it.trim().take(200)) } }
+    items(g.packing, key = { "pa" + it.id }) { x ->
+        val paper = LocalPaper.current
+        Line(onClick = { p.show { e, close -> PackDialog(e, x, close) } }) {
+            TickBox(x.done, 0) { p.put("packing", x.id, "done" to !x.done) }
+            EmojiText(x.title, style = Type.body, color = if (x.done) paper.muted else paper.text, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
+            if (x.who.isNotBlank()) Text(x.who, style = Type.small, color = paper.muted)
+            Spacer(Modifier.width(8.dp))
+        }
+    }
+    item("packlists") {
+        val context = LocalContext.current
+        val lists by Gather.templates.collectAsState()
+        Flow(Modifier.padding(vertical = 8.dp)) {
+            val packing = lists.filter { it.what == "packing" }
+            if (packing.isNotEmpty()) Choice("Add a list", packing.map { it.key to "${it.icon} ${it.name}${if (it.mine) " (yours)" else ""}".trim() }) { p.act("POST", "packing/use", "key" to it) }
+            if (g.packing.isNotEmpty()) PaperButton("Save as a list") {
+                p.show { e, close ->
+                    NameDialog("Save as a list", "", "Keeps this packing list for other trips.", close) { name ->
+                        e.run(false) {
+                            gatheringSend(e.g.id, "packing/save", body("name" to name))
+                            Gather.loadTemplates(this)
+                            Toast.makeText(context, "Saved for other trips", Toast.LENGTH_SHORT).show()
+                            null
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PackDialog(p: GatherEditor, x: GatheringPack, close: () -> Unit) {
+    var title by remember { mutableStateOf(x.title) }
+    var who by remember { mutableStateOf(x.who) }
+    EditDialog(
+        "To pack", title.isNotBlank(), onDismiss = close,
+        onSave = { p.put("packing", x.id, "title" to title.trim(), "who" to who.trim()) }, onRemove = { p.remove("packing", x.id) },
+    ) {
+        EventField(title, "What") { title = it.take(200) }
+        EventField(who, "Whose") { who = it.take(100) }
+    }
+}
+
+// ---------- Budget, bookings and who owes whom ----------
+
+internal fun LazyListScope.budgetPart(p: GatherEditor) {
+    val g = p.g
+    val t = g.totals
+    val over = g.budget != null && t.expected > g.budget
+    item("budgethead") { SectionHead("Budget and bookings") }
+    item("budget") {
+        val paper = LocalPaper.current
+        Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Change the budget") { p.show { e, close -> BudgetDialog(e, close) } }.padding(6.dp)) {
+            if (g.budget == null && t.expected == 0.0) Text("Set a budget…", style = Type.body, color = paper.muted)
+            else Text(
+                g.money(t.expected) + (g.budget?.let { " of ${g.money(it)}" } ?: "") + if (t.paid > 0) " · ${g.money(t.paid)} paid" else "",
+                style = Type.body, color = if (over) paper.danger else paper.text,
+            )
+            if (g.budget != null && g.budget > 0) Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(paper.border)) {
+                Box(Modifier.fillMaxWidth((t.expected / g.budget).toFloat().coerceIn(0f, 1f)).height(6.dp).background(if (over) paper.danger else COMING))
+            }
+        }
+    }
+    addButton("costadd", "The venue, the caterer…") { p.show { e, close -> CostDialog(e, GatheringCost(0, ""), close) } }
+    items(g.costs, key = { "cs" + it.id }) { c ->
+        val paper = LocalPaper.current
+        val context = LocalContext.current
+        Line(onClick = { p.show { e, close -> CostDialog(e, c, close) } }) {
+            Column(Modifier.weight(1f).padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                EmojiText(c.title, style = Type.body, color = if (c.paid) paper.muted else paper.text)
+                val due = Dates.parse(c.due_date)
+                val tags = if (c.paid) listOf("Paid" to COMING) else listOfNotNull(
+                    ("Booked" to COMING).takeIf { c.booked },
+                    c.deposit?.takeIf { it > 0 }?.let { (if (c.deposit_paid) "Deposit paid" else "Deposit ${g.money(it)}") to paper.borderStrong },
+                    due?.let { "${if (c.left > 0) g.money(c.left) + " " else ""}due ${day(it)}" to if (it < Dates.today().plusDays(4)) paper.danger else paper.borderStrong },
+                )
+                if (tags.isNotEmpty()) Flow { tags.forEach { (text, color) -> Tag(text, color) } }
+                if (c.contact.isNotBlank() || c.phone.isNotBlank()) Flow {
+                    if (c.contact.isNotBlank()) Text(c.contact, style = Type.small, color = paper.muted)
+                    if (c.phone.isNotBlank()) LinkText(c.phone, "Call") {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", c.phone, null))) }.onFailure { p.fail("No phone app here") }
+                    }
+                }
+            }
+            (c.actual?.let { g.money(it) } ?: c.estimate?.let { "about ${g.money(it)}" })?.let { Text(it, style = Type.small, color = paper.muted) }
+            Spacer(Modifier.width(8.dp))
+        }
+    }
+    val rows = t.categories.filter { it.estimate > 0 || it.actual > 0 }
+    if (rows.size > 1) item("costtable") {
+        val paper = LocalPaper.current
+        Column(Modifier.padding(horizontal = 6.dp, vertical = 10.dp)) {
+            @Composable
+            fun row(a: String, b: String, c: String, color: Color = paper.text) = Row(Modifier.padding(vertical = 2.dp)) {
+                Text(a, style = Type.small, color = paper.text, modifier = Modifier.weight(1.4f))
+                Text(b, style = Type.small, color = paper.text, modifier = Modifier.weight(1f))
+                Text(c, style = Type.small, color = color, modifier = Modifier.weight(1f))
+            }
+            row("", "Estimate", "Actual")
+            rows.forEach { c ->
+                row(
+                    c.category.ifEmpty { "Other" }, if (c.estimate > 0) g.money(c.estimate) else "", if (c.actual > 0) g.money(c.actual) else "",
+                    if (c.estimate > 0 && c.actual > c.estimate) paper.danger else paper.text,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetDialog(p: GatherEditor, close: () -> Unit) {
+    var budget by remember { mutableStateOf(p.g.budget?.let { num(it) } ?: "") }
+    var currency by remember { mutableStateOf(p.g.currency) }
+    EditDialog("Budget", okAmount(budget), onDismiss = close, onSave = { p.change("budget" to amount(budget), "currency" to currency.trim()) }) {
+        EventField(budget, "Budget", number = true) { budget = it }
+        EventField(currency, "Currency, such as kr") { currency = it.take(10) }
+    }
+}
+
+@Composable
+private fun CostDialog(p: GatherEditor, c: GatheringCost, close: () -> Unit) {
+    val g = p.g
+    val context = LocalContext.current
+    fun text(n: Double?) = n?.let { num(it) } ?: ""
+    var title by remember { mutableStateOf(c.title) }
+    var category by remember { mutableStateOf(c.category) }
+    var estimate by remember { mutableStateOf(text(c.estimate)) }
+    var actual by remember { mutableStateOf(text(c.actual)) }
+    var deposit by remember { mutableStateOf(text(c.deposit)) }
+    var due by remember { mutableStateOf(Dates.parse(c.due_date)) }
+    var booked by remember { mutableStateOf(c.booked) }
+    var depositPaid by remember { mutableStateOf(c.deposit_paid) }
+    var paid by remember { mutableStateOf(c.paid) }
+    var paidBy by remember { mutableStateOf(c.paid_by) }
+    var contact by remember { mutableStateOf(c.contact) }
+    var phone by remember { mutableStateOf(c.phone) }
+    var email by remember { mutableStateOf(c.email) }
+    var url by remember { mutableStateOf(c.url) }
+    var note by remember { mutableStateOf(c.note) }
+    EditDialog(
+        "Cost", title.isNotBlank() && listOf(estimate, actual, deposit).all { okAmount(it) }, onDismiss = close,
+        onSave = {
+            val f = arrayOf(
+                "title" to title.trim(), "category" to category.trim(), "estimate" to amount(estimate), "actual" to amount(actual), "deposit" to amount(deposit),
+                "booked" to booked, "deposit_paid" to depositPaid, "paid" to paid, "paid_by" to paidBy, "contact" to contact.trim(), "phone" to phone.trim(),
+                "email" to email.trim(), "url" to url.trim(), "note" to note.trim(),
+            )
+            // Paying gets a task on that day, with a reminder at nine in the morning.
+            val pay = if (due == Dates.parse(c.due_date)) emptyArray() else arrayOf(
+                "due_date" to due,
+                "remind_at" to due?.takeIf { it >= Dates.today() }?.atTime(9, 0)?.atZone(ZoneId.systemDefault())?.toInstant()?.toString(),
+            )
+            p.put("costs", c.id, *f, *pay, tasks = true)
+        },
+        onRemove = if (c.id == 0L) null else ({ p.remove("costs", c.id, tasks = true) }),
+    ) {
+        EventField(title, "What") { title = it.take(200) }
+        FieldWithChoices(category, "Category", (listOf("Venue", "Food and drinks", "Decorations", "Entertainment", "Travel", "Stay") + g.costs.map { it.category }).filter { it.isNotBlank() }.distinct()) { category = it.take(60) }
+        EventField(estimate, g.priced("Estimate"), number = true) { estimate = it }
+        EventField(actual, g.priced("Actual price"), number = true) { actual = it }
+        EventField(deposit, g.priced("Deposit"), number = true) { deposit = it }
+        DateField(due, "Pay by… (you get a task)", "Pay by", null) { due = it }
+        SwitchLine("Booked", booked) { booked = it }
+        SwitchLine("Deposit paid", depositPaid) { depositPaid = it }
+        SwitchLine("Paid in full", paid) { paid = it }
+        PaidBy(g, paidBy) { paidBy = it }
+        EventField(contact, "Contact") { contact = it.take(200) }
+        EventField(phone, "Phone") { phone = it.take(50) }
+        EventField(email, "Email") { email = it.take(200) }
+        EventField(url, "Website") { url = it.take(1000) }
+        if (c.email.isNotBlank() || c.url.isNotBlank()) Flow {
+            if (c.email.isNotBlank()) LinkText("Write an email", "Write an email", Type.body) { p.open(context, "mailto:${Uri.encode(c.email, "@")}", "No mail app on this phone") }
+            if (c.url.isNotBlank()) LinkText("Open the website", "Open the website", Type.body) { p.openWeb(context, c.url) }
+        }
+        EventField(note, "Note") { note = it.take(1000) }
+    }
+}
+
+internal fun LazyListScope.splitPart(p: GatherEditor) {
+    val g = p.g
+    item("splithead") { SectionHead("Split the costs") }
+    item("splitadd") {
+        QuickAdd("Who shares the costs? You too") { text ->
+            p.change("sharers" to g.sharers + text.split(',').map { it.trim().take(100) }.filter { it.isNotEmpty() })
+        }
+    }
+    val asGuests = g.guests.map { it.name }.filter { it !in g.sharers }
+    if (asGuests.isNotEmpty()) item("splitguests") {
+        Row(Modifier.padding(vertical = 6.dp)) { Choice("Add a guest", asGuests.map { it to it }) { p.change("sharers" to g.sharers + it) } }
+    }
+    items(g.sharers, key = { "sh$it" }) { n ->
+        val paper = LocalPaper.current
+        val paid = g.paidBy(n)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(n, style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+            Text(if (paid > 0) "paid ${g.money(paid)}" else "paid nothing yet", style = Type.small, color = paper.muted)
+            TextButton(onClick = { p.change("sharers" to g.sharers - n) }) { Text("Take off") }
+        }
+    }
+    if (g.sharers.size < 2) item("splithint") { Hint("Add everyone who shares, yourself too. Then note who paid for each thing.") }
+    else if (g.settle.isEmpty()) item("splithint") { Hint(if (g.sharers.any { g.paidBy(it) > 0 }) "All even." else "Nothing paid yet. Tick what has been paid, and by whom.") }
+    else {
+        heading("settlehead", "To make it even")
+        itemsIndexed(g.settle, key = { i, _ -> "se$i" }) { _, s ->
+            val paper = LocalPaper.current
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
+                Text("${s.from_name} pays ${s.to_name}", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                Text(g.money(s.amount), style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+            }
+        }
+    }
+}
+
+// ---------- Notes ----------
+
+internal fun LazyListScope.notesPart(p: GatherEditor) {
+    val g = p.g
+    item("notehead") { SectionHead("Notes") }
+    item("note") {
+        val paper = LocalPaper.current
+        Text(
+            g.notes.ifBlank { "Ideas, the wifi password, links…" }, style = Type.body, color = if (g.notes.isBlank()) paper.muted else paper.text,
+            modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Write") {
+                p.show { e, close ->
+                    var notes by remember { mutableStateOf(e.g.notes) }
+                    EditDialog("Notes", true, onDismiss = close, onSave = { e.change("notes" to notes) }) {
+                        EventField(notes, "Notes", lines = 6) { notes = it.take(20000) }
+                    }
+                }
+            }.padding(6.dp),
+        )
+    }
+}

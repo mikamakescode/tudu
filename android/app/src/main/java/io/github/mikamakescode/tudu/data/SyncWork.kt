@@ -27,6 +27,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (forum && Chat.refresh(Tudu.api) == null) io.github.mikamakescode.tudu.reminders.ChatNotice.show(applicationContext, Chat.rooms.value)
         // New replies in board topics you started or wrote in.
         if (forum && Forum.refresh(Tudu.api) == null) io.github.mikamakescode.tudu.reminders.ChatNotice.showTopics(applicationContext, Forum.news.value)
+        // Guests who answered an invitation.
+        if (Tudu.prefs.showsTab("gather") && runCatching { Gather.refresh(Tudu.api) }.isSuccess) {
+            io.github.mikamakescode.tudu.reminders.GuestNotice.show(applicationContext)
+        }
         return when (val r = Tudu.store.sync()) {
             Store.Result.Done -> {
                 runCatching { Journal.flush(Tudu.api) }

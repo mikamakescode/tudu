@@ -2,10 +2,11 @@
   import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
-  import { countdown, gather, GATHER, guestLine, iconOf, isPast, KINDS, tasksOf, whenText } from '../lib/gather.svelte'
+  import PlanEditor from '../lib/gather/PlanEditor.svelte'
+  import { countdown, gather, GATHER, guestLine, iconOf, isPast, tasksOf, whenText } from '../lib/gather.svelte'
   import { go } from '../lib/router.svelte'
   import { parse } from '../lib/dates'
-  import type { Gathering, GatheringKind } from '../lib/types'
+  import type { Gathering, GatheringTemplate, PlanTask } from '../lib/types'
 
   let adding = $state(false)
   let picking = $state(false)
@@ -13,32 +14,43 @@
   let showPast = $state(false)
   let title = $state('')
   let icon = $state('')
-  let kind = $state<GatheringKind>('party')
+  let template = $state('')
   let start = $state('')
   let end = $state('')
   let time = $state('')
   let place = $state('')
-  let tasks = $state(KINDS[0].tasks.join('\n'))
+  let plan = $state<PlanTask[]>([])
+  let showPlan = $state(false)
+  let removing = $state('')
 
   gather.refresh()
+  gather.loadTemplates()
 
   const past = $derived(
     gather.list.filter((g) => g.status === 'cancelled' || isPast(g)).sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? '')),
   )
-  const kindIcon = $derived(KINDS.find((k) => k.key === kind)!.icon)
+  const plans = $derived(gather.templates.filter((t) => t.what === 'plan'))
+  const chosen = $derived(plans.find((t) => t.key === template))
 
-  /** Another kind brings its own list to start from, unless the list has been changed by hand. */
-  function choose(k: GatheringKind) {
-    const untouched = tasks === KINDS.find((x) => x.key === kind)!.tasks.join('\n')
-    kind = k
-    if (untouched) tasks = KINDS.find((x) => x.key === k)!.tasks.join('\n')
+  /** Each template brings its own tasks. They can be changed before the event is made. */
+  function choose(t: GatheringTemplate) {
+    template = t.key
+    plan = t.plan.map((x) => ({ ...x }))
   }
 
   function reset() {
-    adding = false
-    title = icon = start = end = time = place = ''
-    kind = 'party'
-    tasks = KINDS[0].tasks.join('\n')
+    adding = showPlan = false
+    title = icon = start = end = time = place = template = removing = ''
+    plan = []
+  }
+
+  async function removeTemplate(key: string) {
+    removing = ''
+    if (template === key) {
+      template = ''
+      plan = []
+    }
+    await gather.removeTemplate(key)
   }
 
   async function create(e: SubmitEvent) {
@@ -48,13 +60,15 @@
     const g = await gather.add({
       title: title.trim(),
       icon,
-      kind,
+      kind: chosen?.kind ?? 'other',
+      template,
+      parts: chosen?.parts ?? ['todo', 'guests', 'supplies', 'programme', 'notes'],
       start_date: start || null,
       end_date: start && end && end !== start ? end : null,
       start_time: time || null,
       place: place.trim(),
       currency: gather.list.filter((x) => x.currency).at(-1)?.currency ?? '',
-      tasks: tasks.split('\n').filter((t) => t.trim()),
+      plan: plan.filter((t) => t.title.trim()),
     })
     saving = false
     if (g) {
@@ -74,25 +88,38 @@
 {:else}
   <form class="new card" onsubmit={create}>
     <div class="title-row">
-      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon" title="Choose an icon"><Emoji icon={icon || kindIcon} /></button>
+      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon" title="Choose an icon"><Emoji icon={icon || chosen?.icon || '🎉'} /></button>
       <!-- svelte-ignore a11y_autofocus -->
       <input bind:value={title} placeholder="What are you planning?" aria-label="What are you planning?" maxlength="200" required autofocus />
     </div>
-    <div class="kinds" role="group" aria-label="Kind">
-      {#each KINDS as k (k.key)}
-        <button type="button" aria-pressed={kind === k.key} onclick={() => choose(k.key)}><Emoji icon={k.icon} /> {k.label}</button>
+    <div class="kinds" role="group" aria-label="Start from">
+      {#each plans as t (t.key)}
+        <button type="button" aria-pressed={template === t.key} onclick={() => choose(t)}><Emoji icon={t.icon || '⭐'} /> {t.name}</button>
       {/each}
     </div>
+    {#if chosen?.mine}
+      <p class="mine">
+        {#if removing === chosen.key}
+          Forget this template? <button type="button" class="danger small" onclick={() => removeTemplate(removing)}>Forget it</button>
+          <button type="button" class="ghost small" onclick={() => (removing = '')}>Keep</button>
+        {:else}
+          Your own template. <button type="button" class="ghost small" onclick={() => (removing = chosen.key)}>Forget it…</button>
+        {/if}
+      </p>
+    {/if}
     <div class="row">
       <label class="field"><span class="label">Day</span><input type="date" bind:value={start} /></label>
       <label class="field"><span class="label">Last day, if more than one</span><input type="date" bind:value={end} min={start} disabled={!start} /></label>
       <label class="field"><span class="label">Starts at</span><input type="time" bind:value={time} /></label>
       <label class="field grow"><span class="label">Where</span><input bind:value={place} maxlength="300" placeholder="At home, a restaurant…" /></label>
     </div>
-    <label class="field">
-      <span class="label">Things to do, one per line. Change them as you like; they become tasks.</span>
-      <textarea bind:value={tasks} rows={Math.max(3, tasks.split('\n').length)}></textarea>
-    </label>
+    {#if plan.length}
+      <div>
+        <button type="button" class="ghost small" aria-expanded={showPlan} onclick={() => (showPlan = !showPlan)}>{plan.length} things to do, spread out up to the day {showPlan ? '▴' : '▾'}</button>
+        {#if !showPlan}<p class="label">You can change them now or later. {start ? 'They move along if the day does.' : "They get their days once you've picked the event's."}</p>{/if}
+      </div>
+    {/if}
+    {#if showPlan}<PlanEditor bind:plan {start} />{/if}
     <div class="row end">
       <button type="button" class="ghost" onclick={reset}>Cancel</button>
       <button class="primary" disabled={saving || !title.trim()}>{saving ? 'Saving…' : 'Start planning'}</button>
@@ -121,6 +148,7 @@
         <span class="stats">{g.start_date ? whenText(g) : ''}{g.start_date && g.place ? ' · ' : ''}{g.place}</span>
         {#if guests}<span class="stats">{guests}</span>{/if}
         {#if todo.length}<span class="stats">{todo.filter((t) => t.done).length} of {todo.length} things done</span>{/if}
+        {#if g.members.length > 1}<span class="stats">With {g.members.filter((m) => !m.me).map((m) => m.username).join(', ')}</span>{/if}
       </span>
     </a>
   </li>
@@ -197,6 +225,11 @@
     border-color: var(--accent);
     color: var(--on-accent);
     font-weight: 600;
+  }
+  .mine {
+    margin: -4px 0 0;
+    font-size: 14px;
+    color: var(--muted);
   }
   .row {
     display: flex;

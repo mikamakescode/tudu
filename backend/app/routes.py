@@ -294,10 +294,9 @@ def _check_goal(session: Session, user: User, goal_id: int | None) -> None:
 def _check_gathering(session: Session, user: User, gathering_id: int | None) -> None:
     if gathering_id is None:
         return
-    from .models import Gathering
+    from .gather_routes import can_plan
 
-    gathering = session.get(Gathering, gathering_id)
-    if gathering is None or gathering.user_id != user.id:
+    if can_plan(session, gathering_id, user) is None:
         raise HTTPException(404, "Gathering not found")
 
 
@@ -448,6 +447,13 @@ def update_task(
             child.due_date = changes["due_date"]
             session.add(child)
     task.sqlmodel_update(changes)
+    if task.gathering_id is not None:
+        from . import gather_routes
+
+        if "due_date" in changes:
+            gather_routes.task_moved(session, task)
+        if "done" in changes:
+            gather_routes.task_ticked(session, task)
     if finishing:
         _stop_timer(task)
         if task.recurrence:
@@ -498,6 +504,10 @@ def delete_task(task_id: int, session: Session = Depends(get_session), user: Use
             child.updated_at = utcnow()
             session.add(child)
         session.flush()
+    if task.gathering_id is not None:
+        from . import gather_routes
+
+        gather_routes.task_gone(session, task_id)
     ids = [task_id, *session.exec(select(Task.id).where(Task.parent_id == task_id))]
     session.exec(delete(TaskLabel).where(col(TaskLabel.task_id).in_(ids)))
     session.exec(delete(Task).where(Task.parent_id == task_id))

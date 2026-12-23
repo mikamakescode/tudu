@@ -114,6 +114,7 @@ class TuduApp : Application() {
         TimerNotice.createChannel(this)
         Morning.createChannel(this)
         io.github.mikamakescode.tudu.reminders.ChatNotice.createChannel(this)
+        io.github.mikamakescode.tudu.reminders.GuestNotice.createChannel(this)
         if (Tudu.loggedIn) SyncWork.schedulePeriodic(this)
 
         // Keep Android's reminder alarms in step with the tasks.

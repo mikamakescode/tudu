@@ -295,7 +295,7 @@ fun PaperButton(
     ) {
         if (icon != null) Icon(icon, contentDescription, tint = paper.text, modifier = Modifier.size(20.dp))
         if (icon != null && text != null) Spacer(Modifier.width(6.dp))
-        if (text != null) Text(text, style = Type.label.copy(fontSize = Type.body.fontSize), color = paper.text)
+        if (text != null) EmojiText(text, style = Type.label.copy(fontSize = Type.body.fontSize), color = paper.text)
     }
 }
 

@@ -3,31 +3,53 @@
 The **Gather** tab (web and Android, the birthday cake) is for planning events: parties, dinners,
 trips, celebrations. An ordinary appointment still belongs in the Calendar.
 
-- **Plan something**: give it a name and pick a kind. Each kind suggests a short list of things to
-  do, which you can change before you start. The day can wait until you know it.
+- **Plan something**: pick a plan to start from (birthday, dinner party, wedding, holiday trip...)
+  or your own template. Each brings tasks with a distance to the day ("3 weeks before"), so they get
+  their dates once the event has one, and move along when it moves. Change them before you start.
+- **What it has**: every event has its own switches for the parts below. Switching one off hides
+  it for that event; what you wrote is kept.
 - **To do**: ordinary tasks. Give one a day and it shows up in Today, Week and the Calendar with
   the event's name on it. On the web, any task can be added from the task editor ("To do for").
-- **Guests**: note who is coming, how many they are (a family of four is one line, × 4), and
-  allergies or other notes. The heading counts heads. Tudu doesn't send the invitations; the list
-  is for keeping track of the answers.
-- **To get and bring**: food, drinks, decorations. Note who brings it and what it costs; with a
-  budget set, a bar shows how much is spent.
-- **Programme**: what happens when. A trip of several days gets a heading for each day. Moving the
-  event to another date moves the programme with it.
+- **Guests**: who is coming, how many they are (a family of four is one line, × 4), and what they
+  don't eat. The heading counts heads.
+- **Invitation**: makes a link to a page your guests open without an account. They answer, say how
+  many they are, tick allergies, pick something to bring and leave a message; it lands in the guest
+  list, and you get a notification. No date yet? Add a few days and let them vote. Each guest can
+  also have a link of their own that already knows their name. Guests only see the invitation, never
+  the rest of your plan. To let people outside your home open it, see [guest-site.md](guest-site.md).
+- **Menu**: dishes, with a warning for guests who can't eat them, a cooking plan counted back from
+  when you serve, and the ingredients to the shopping list in one tap.
+- **To get and bring**: the shopping list, and who brings what.
+- **Programme**: what happens when. Moving the event moves the programme with it.
+- **Travel and places**: turns the programme into a day-by-day trip with flights, places to stay,
+  booking numbers and links, and a list of ideas to put on a day later.
+- **Packing list**: start from a ready-made list, and save your own for the next trip.
+- **Budget and bookings**: estimate and actual price, deposits, contacts. A "pay by" day makes a
+  task with a reminder.
+- **Split the costs**: who shares, who paid, and who owes whom.
 - **Notes**: anything else.
+
+Under **What it has** (on Android, some of it in the ⋮ menu) you can also **plan it together** with
+others on your Tudu, who then see and change the plan and can be given tasks, and **save it as a
+template** without the guests and prices.
 
 The event is flagged on its days in Today, Week and the Calendar on the web, and in Today on
 Android. It isn't written to your Nextcloud calendar. **Cancel this plan** keeps everything but
 takes the flags away. Events that are over move to "past or cancelled".
 
 On the web, paste several lines into the guest or shopping line to add them all. Each person's
-plans are private to their account.
+plans are private to their account, unless they let others plan along. On Android, tasks work offline;
+the other parts can be read offline, but changing them needs a connection. Android looks for new
+answers from guests about every 15 minutes.
 
 ## API
 
 `GET/POST /api/gatherings`, `GET/PATCH/DELETE /api/gatherings/{id}` (`?keep_tasks=true` on delete).
-`POST /api/gatherings/{id}/{guests|supplies|moments}` and `PATCH/DELETE .../{part id}`; each answers
-with the whole gathering. Tasks take `gathering_id`.
+`POST /api/gatherings/{id}/{guests|supplies|moments|costs|dishes|packing|dates}` and
+`PATCH/DELETE .../{part id}`; each answers with the whole gathering. `GET /api/gatherings/templates`
+lists the plans and packing lists; the other actions (`link`, `members`, `shopping`, `packing/use`,
+`dates/{id}/pick`...) are in `backend/app/gather_routes.py`. Tasks take `gathering_id`, and
+`gathering_days` for their distance to the first day.
 
 ## Renaming the tab
 

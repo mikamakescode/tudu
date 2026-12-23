@@ -244,13 +244,24 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun deleteGathering(id: Long, keepTasks: Boolean) {
         call("DELETE", "/gatherings/$id" + if (keepTasks) "?keep_tasks=true" else "")
     }
-    /** [part] is "guests", "supplies" or "moments"; every answer is the whole gathering. */
+    /** [part] is "guests", "supplies", "moments", "costs", "dishes", "packing" or "dates"; every answer is the whole gathering. */
     suspend fun addGatheringPart(id: Long, part: String, fields: JsonObject): Gathering =
         json.decodeFromString(call("POST", "/gatherings/$id/$part", fields))
     suspend fun updateGatheringPart(id: Long, part: String, partId: Long, fields: JsonObject): Gathering =
         json.decodeFromString(call("PATCH", "/gatherings/$id/$part/$partId", fields))
     suspend fun deleteGatheringPart(id: Long, part: String, partId: Long): Gathering =
         json.decodeFromString(call("DELETE", "/gatherings/$id/$part/$partId"))
+    /** Anything that isn't a change to one line, such as "link" or "packing/use". */
+    suspend fun gatheringAction(id: Long, method: String, path: String, fields: JsonObject? = null): Gathering =
+        json.decodeFromString(call(method, "/gatherings/$id/$path", fields))
+    /** The same, for what answers with nothing: saving a template or a packing list, and leaving. */
+    suspend fun gatheringSend(id: Long, path: String, fields: JsonObject? = null) {
+        call("POST", "/gatherings/$id/$path", fields)
+    }
+    suspend fun gatheringTemplates(): List<GatheringTemplate> = json.decodeFromString(call("GET", "/gatherings/templates"))
+    suspend fun deleteGatheringTemplate(key: String) {
+        call("DELETE", "/gatherings/templates/$key")
+    }
 
     // ---------- A project's ideas, materials and pictures ----------
 

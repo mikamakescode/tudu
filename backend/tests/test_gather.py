@@ -39,7 +39,7 @@ def test_guests_supplies_and_programme(client):
 
     g = client.post(f"{url}/supplies", json={"title": "Cake", "who": "Anna", "cost": 120.5}).json()
     g = client.patch(f"{url}/supplies/{g['supplies'][0]['id']}", json={"done": True}).json()
-    assert g["supplies"][0] == {"id": g["supplies"][0]["id"], "title": "Cake", "who": "Anna", "cost": 120.5, "done": True}
+    assert g["supplies"][0].items() >= {"title": "Cake", "who": "Anna", "cost": 120.5, "done": True}.items()
 
     for body in ({"title": "Cake", "time": "20:00"}, {"title": "Sometime"}, {"title": "Doors open", "time": "18:00"}):
         g = client.post(f"{url}/moments", json=body).json()

@@ -80,14 +80,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
 
 /** Changes go one at a time: each answer holds the whole list, so a late one could undo a newer change. */
 private val oneAtATime = Mutex()
 
-private fun body(vararg pairs: Pair<String, Any?>) = JsonObject(fields(*pairs))
-
-private fun said(e: Exception) = if (e is java.io.IOException) "Couldn't reach the server" else e.message ?: "Something went wrong"
+internal fun said(e: Throwable) = if (e is java.io.IOException) "Couldn't reach the server" else e.message ?: "Something went wrong"
 
 @Composable
 fun WishesScreen(status: SyncStatus, pending: Int, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
