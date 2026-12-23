@@ -89,6 +89,8 @@ data class Paper(
     val picture: Boolean = false,
     /** How strong the wash of paper over the picture is: stronger for dark or tall pictures. */
     val pictureWash: Float = 0.68f,
+    /** The upright picture has a border down both sides: where its two copies meet, they change over quickly. */
+    val pictureBorder: Boolean = false,
     /** Colour of the big page titles (plum in the botanical look, rose in Goose). */
     val titleInk: Color = text,
 ) {
@@ -184,8 +186,8 @@ private fun picturePaper(
 
 /** Goose. Geese, gingham blue and cherry red. */
 private fun goosePaper(hl: Color) = picturePaper(
-    bg = Color(0xFFFBEBCC), surface = Color(0xFFFFF8E8), surface2 = Color(0xFFF2EAD2),
-    border = Color(0xFFE3D5B2), borderStrong = Color(0xFFAEBDC9), rule = Color(0xFFE8DCBC),
+    bg = Color(0xFFFEFAEE), surface = Color(0xFFFFFEFA), surface2 = Color(0xFFF3F1E3),
+    border = Color(0xFFE6DFC9), borderStrong = Color(0xFFAEBDC9), rule = Color(0xFFEBE5D2),
     text = Color(0xFF2F3D52), muted = Color(0xFF59606A), accent = Color(0xFF2F5F8C),
     side = Color(0xFFCFE0F0), sideText = Color(0xFF27435F), sideMuted = Color(0xFF436079),
     pen = Color(0xFFA8323F), titleInk = Color(0xFFA8323F), hl = hl,
@@ -343,7 +345,10 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
             val picture = pictures.getValue(mode)
             val image = if (upright) picture.image else picture.wide
-            pictured.copy(frameImage = image?.let { ImageBitmap.imageResource(it) })
+            pictured.copy(frameImage = image?.let { ImageBitmap.imageResource(it) }).let {
+                // The geese on phones are pale, so they need less paper over them.
+                if (upright && mode == ThemeMode.Goose) it.copy(pictureBorder = true, pictureWash = 0.45f) else it
+            }
         }
         dark -> darkPaper(hl).copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> lightPaper(hl)
@@ -457,7 +462,8 @@ private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper
         else cover(img, size)
     val fade = Brush.verticalGradient(
         listOf(Color.Black, Color.Transparent),
-        startY = minOf(size.height * 0.30f, size.width * 0.60f), endY = minOf(size.height * 0.43f, size.width * 0.85f),
+        startY = if (paper.pictureBorder) minOf(size.height * 0.47f, size.width * 0.86f) else minOf(size.height * 0.30f, size.width * 0.60f),
+        endY = if (paper.pictureBorder) minOf(size.height * 0.50f, size.width * 0.92f) else minOf(size.height * 0.43f, size.width * 0.85f),
     )
     val layer = Paint()
     onDrawBehind {

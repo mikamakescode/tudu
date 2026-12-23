@@ -1,5 +1,6 @@
 package io.github.mikamakescode.tudu.ui
 
+import android.content.res.Configuration
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -39,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,8 +107,10 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                     ThemeMode.entries.forEach { m -> PaperButton(m.label, selected = mode == m) { Tudu.prefs.setTheme(m) } }
                 }
                 Text(mode.hint, style = Type.small, color = paper.muted)
+                // Nothing to choose when every picture of the look is the same one this way up.
+                val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
                 val pictures = Picture.of(mode)
-                if (pictures.isNotEmpty()) {
+                if (pictures.distinctBy { if (upright) it.image else it.wide }.size > 1) {
                     val chosen by Tudu.prefs.pictures.collectAsState()
                     Text("Picture", style = Type.label, color = paper.text)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
