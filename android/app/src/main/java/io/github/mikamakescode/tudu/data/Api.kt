@@ -343,11 +343,13 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun note(id: Long): Note = json.decodeFromString(call("GET", "/notes/$id"))
     suspend fun createNote(c: NoteChange): Note = json.decodeFromString(call("POST", "/notes", buildJsonObject {
         put("uid", c.uid)
+        c.writer?.let { put("writer", it) }
         c.toJson().forEach { (k, v) -> if (!(k == "project_id" && v.toString() == "0")) put(k, v) }
     }))
     suspend fun updateNote(id: Long, c: NoteChange): Note = json.decodeFromString(call("PATCH", "/notes/$id", buildJsonObject {
         c.toJson().forEach { (k, v) -> put(k, v) }
         c.base?.let { put("base_version", it) }
+        c.writer?.let { put("writer", it) }
     }))
     suspend fun deleteNote(id: Long) {
         call("DELETE", "/notes/$id")

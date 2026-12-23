@@ -122,8 +122,35 @@ def _check_project(session: Session, user: User, project_id: int | None) -> int 
     return project_id
 
 
-def _revision(session: Session, note: Note, user: User) -> None:
-    session.add(NoteRevision(note_id=note.id, version=note.version, title=note.title, body=note.body, user_id=user.id, at=utcnow()))
+def _revision(session: Session, note: Note, user: User, writer: str = "", sent: tuple[str, str] | None = None) -> None:
+    title, body = sent or (note.title, note.body)
+    session.add(NoteRevision(
+        note_id=note.id, version=note.version, title=note.title, body=note.body, user_id=user.id, at=utcnow(),
+        writer=writer,
+        sent_title=title if title != note.title else None,
+        sent_body=body if body != note.body else None,
+    ))
+
+
+def _started_from(session: Session, note: Note, base_version: int, writer: str) -> tuple[str, str] | None:
+    """The title and text a save was written on top of; None when that version is gone.
+
+    That is the version it names, unless the same run of typing has saved since: then it
+    is what that save sent. Taking the older one would make the writer clash with
+    themselves, and every line they were still typing on would be kept twice.
+    """
+    revs = select(NoteRevision).where(NoteRevision.note_id == note.id)
+    if writer:
+        own = session.exec(
+            revs.where(NoteRevision.writer == writer, NoteRevision.version > base_version).order_by(col(NoteRevision.version).desc())
+        ).first()
+        if own is not None:
+            return (
+                own.title if own.sent_title is None else own.sent_title,
+                own.body if own.sent_body is None else own.sent_body,
+            )
+    base = session.exec(revs.where(NoteRevision.version == base_version)).first()
+    return (base.title, base.body) if base is not None else None
 
 
 def _prune(session: Session, note_id: int) -> None:
@@ -206,11 +233,13 @@ def list_notes(
 
 @notes_api.post("", response_model=NoteRead, status_code=201)
 def create_note(body: NoteCreate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
-    """A new note. Sending the same uid twice (a phone retrying) gives back the first one."""
+    """A new note. Sending the same uid twice (a phone retrying) doesn't make a second one:
+    what was written since the first try is saved in the note that is there."""
     if body.uid:
         found = session.exec(select(Note).where(Note.user_id == user.id, Note.uid == body.uid)).first()
         if found is not None:
-            return _read(session, found, user)
+            text = body.model_dump(include={"title", "body"}, exclude_unset=True)
+            return update_note(found.id, NoteUpdate(**text, base_version=1, writer=body.writer), session=session, user=user)
     note = Note(
         user_id=user.id,
         uid=body.uid or secrets.token_hex(8),
@@ -227,7 +256,7 @@ def create_note(body: NoteCreate, session: Session = Depends(get_session), user:
     session.add(note)
     session.commit()
     session.refresh(note)
-    _revision(session, note, user)
+    _revision(session, note, user, body.writer)
     session.commit()
     return _read(session, note, user)
 
@@ -245,6 +274,7 @@ def update_note(note_id: int, body: NoteUpdate, session: Session = Depends(get_s
     merge = ""
     others: set[str] = set()
     title, text = note.title, note.body
+    sent = (title, text)
     if body.title is not None or body.body is not None:
         new_title = body.title.strip() if body.title is not None else note.title
         new_body = body.body if body.body is not None else note.body
@@ -258,25 +288,30 @@ def update_note(note_id: int, body: NoteUpdate, session: Session = Depends(get_s
                 for r in session.exec(select(NoteRevision).where(NoteRevision.note_id == note.id, NoteRevision.version > base_v))
                 if r.user_id != user.id
             }
-            base = session.exec(
-                select(NoteRevision).where(NoteRevision.note_id == note.id, NoteRevision.version == base_v)
-            ).first()
+            base = _started_from(session, note, base_v, body.writer)
             if base is None:
                 # Too old to merge: this save wins, and what was there is kept in History.
                 merge = "conflict"
                 title, text = new_title, new_body
+                sent = (new_title, new_body)
             else:
-                text, clashed = merge3(base.body, note.body, new_body)
-                title = new_title if new_title != base.title else note.title
+                base_title, base_body = base
+                sent = (
+                    new_title if body.title is not None else base_title,
+                    new_body if body.body is not None else base_body,
+                )
+                text, clashed = merge3(base_body, note.body, sent[1])
+                title = sent[0] if sent[0] != base_title else note.title
                 merge = "conflict" if clashed else "merged"
         else:
             title, text = new_title, new_body
+            sent = (new_title, new_body)
     if (title, text) != (note.title, note.body):
         note.title, note.body = title, text
         note.version += 1
         note.updated_by = user.id
         note.updated_at = utcnow()
-        _revision(session, note, user)
+        _revision(session, note, user, body.writer, sent)
     # How the note is filed is the owner's business.
     if mine:
         if body.icon is not None:

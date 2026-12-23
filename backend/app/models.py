@@ -2051,6 +2051,11 @@ class NoteRevision(SQLModel, table=True):
     body: str = ""
     user_id: int | None = None
     at: datetime = Field(default_factory=utcnow)
+    # Which run of typing saved this (see NoteUpdate.writer), and what it sent, where
+    # merging made that differ from what was saved.
+    writer: str = ""
+    sent_title: str | None = None
+    sent_body: str | None = None
 
 
 class NoteCreate(SQLModel):
@@ -2063,6 +2068,7 @@ class NoteCreate(SQLModel):
     pinned: bool = False
     hidden: bool = False
     project_id: int | None = None
+    writer: str = Field(default="", max_length=64)
 
 
 class NoteUpdate(SQLModel):
@@ -2071,6 +2077,10 @@ class NoteUpdate(SQLModel):
     # The version the writer started from. When the note has moved on since,
     # both people's changes are merged instead of one replacing the other.
     base_version: int | None = None
+    # One id for a run of saves that build on each other. An app that keeps typing while a
+    # save is on its way (or never hears back) sends the next one from the same base_version;
+    # this tells the server that it continues the earlier save rather than clashing with it.
+    writer: str = Field(default="", max_length=64)
     icon: str | None = Field(default=None, max_length=32)
     notebook: str | None = Field(default=None, max_length=300)
     pinned: bool | None = None

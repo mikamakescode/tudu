@@ -510,13 +510,15 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
 
     // Others' writing arriving: put it in the box, keeping the cursor where it was.
     LaunchedEffect(note.body) {
-        if (note.body != field.text) {
+        // The newest text, not the one last drawn: a letter may have been typed since.
+        val body = Notes.note(uid)?.body ?: note.body
+        if (body != field.text) {
             val old = field.text
             var same = 0
-            while (same < old.length && same < note.body.length && old[same] == note.body[same]) same++
-            val shift = note.body.length - old.length
-            fun move(i: Int) = (if (i > same) i + shift else i).coerceIn(0, note.body.length)
-            field = TextFieldValue(note.body, TextRange(move(field.selection.start), move(field.selection.end)))
+            while (same < old.length && same < body.length && old[same] == body[same]) same++
+            val shift = body.length - old.length
+            fun move(i: Int) = (if (i > same) i + shift else i).coerceIn(0, body.length)
+            field = TextFieldValue(body, TextRange(move(field.selection.start), move(field.selection.end)))
         }
     }
     LaunchedEffect(note.title) { if (note.title != title && uid !in unsent) title = note.title }

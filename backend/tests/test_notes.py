@@ -146,3 +146,41 @@ def test_mcp_leaves_hidden_text_out_of_lists(client):
     listed = _call(client, key, "read_notes")["structuredContent"]["notes"][0]
     assert listed["hidden"] and "body" not in listed
     assert _call(client, key, "read_notes", id=n["id"])["structuredContent"]["body"] == "A scarf"
+
+
+def test_typing_on_while_a_save_is_on_its_way(client):
+    """The next save still names the old version; it continues the first one, it doesn't clash with it."""
+    n = client.post("/api/notes", json={"title": "List", "body": "Shopping"}).json()
+    url = f"/api/notes/{n['id']}"
+    for text in ("Shopping\nmilk", "Shopping\nmilk and bread", "Shopping\nmilk and bread\njam"):
+        r = client.patch(url, json={"body": text, "base_version": 1, "writer": "w1"}).json()
+        assert r["body"] == text
+    # Sent again because the answer got lost, then typed on.
+    assert client.patch(url, json={"body": text, "base_version": 1, "writer": "w1"}).json()["version"] == r["version"]
+    assert client.patch(url, json={"body": "Shopping", "base_version": 1, "writer": "w1"}).json()["body"] == "Shopping"
+
+
+def test_typing_on_with_someone_else_in_the_note(client):
+    kim = _login(client, "kim")
+    n = client.post("/api/notes", json={"title": "Trip", "body": "Packing\n- tent\n- stove"}).json()
+    url = f"/api/notes/{n['id']}"
+    people = {p["username"]: p["id"] for p in client.get("/api/chat/people").json()}
+    client.put(f"{url}/shares", json=[{"user_id": people["kim"], "can_edit": True}])
+    client.patch(url, headers=kim, json={"body": "Packing\n- big tent\n- stove", "base_version": 1, "writer": "k"})
+    # Two saves from version 1: Kim's line stays, and the line being typed is there once.
+    client.patch(url, json={"body": "Packing\n- tent\n- stove\n- ro", "base_version": 1, "writer": "w1"})
+    # Only the title: the text it was typed on is still remembered.
+    client.patch(url, json={"title": "Camping", "base_version": 1, "writer": "w1"})
+    r = client.patch(url, json={"title": "Camping", "body": "Packing\n- tent\n- stove\n- rope", "base_version": 1, "writer": "w1"}).json()
+    assert r["body"] == "Packing\n- big tent\n- stove\n- rope" and r["title"] == "Camping"
+    # A real clash still keeps both.
+    r = client.patch(url, headers=kim, json={"body": "Packing\n- tiny tent\n- stove", "base_version": 1, "writer": "k2"}).json()
+    assert r["merge"] == "conflict" and "- big tent\n- tiny tent" in r["body"]
+
+
+def test_new_note_sent_twice_keeps_what_was_added(client):
+    first = client.post("/api/notes", json={"uid": "u1", "title": "A", "body": "one", "writer": "w"}).json()
+    again = client.post("/api/notes", json={"uid": "u1", "title": "A", "body": "one two", "writer": "w"}).json()
+    assert again["id"] == first["id"] and again["body"] == "one two"
+    more = client.patch(f"/api/notes/{first['id']}", json={"body": "one two three", "base_version": 1, "writer": "w"}).json()
+    assert more["body"] == "one two three"

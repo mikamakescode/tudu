@@ -1024,4 +1024,6 @@ export interface NoteFile {
 
 export type NoteInput = Partial<Pick<Note, 'title' | 'body' | 'icon' | 'notebook' | 'pinned' | 'hidden' | 'project_id' | 'uid' | 'kind'>> & {
   base_version?: number
+  /** One id for a run of saves that build on each other (see notes.svelte.ts). */
+  writer?: string
 }

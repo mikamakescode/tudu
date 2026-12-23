@@ -59,6 +59,8 @@ data class NoteChange(
     val isNew: Boolean = false,
     /** The version the change was made from, so the server can merge others' writing in. */
     val base: Int? = null,
+    /** The same until everything is sent, so the server knows a later save continues an earlier one. */
+    val writer: String? = null,
     val title: String? = null,
     val body: String? = null,
     val icon: String? = null,
@@ -93,6 +95,9 @@ object Notes {
     private var file: File? = null
     private var unsentFile: File? = null
     private val lock = Mutex()
+    /** Counts saves, and at which one each note was last sent: an answer asked for before that is old news. */
+    @Volatile private var saves = 0
+    private val savedAt = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val noteList = ListSerializer(Note.serializer())
     private val changeMap = MapSerializer(String.serializer(), NoteChange.serializer())
 
@@ -246,7 +251,7 @@ object Notes {
         val now = Instant.now().toString()
         val n = Note(uid = newUid(), title = title, body = body, notebook = notebook, project_id = projectId, kind = kind, icon = icon, created_at = now, updated_at = now)
         saveList(listOf(n) + _list.value)
-        saveUnsent(_unsent.value + (n.uid to NoteChange(n.uid, isNew = true, title = title, body = body, notebook = notebook, project_id = projectId, kind = kind.ifEmpty { null }, icon = icon.ifEmpty { null })))
+        saveUnsent(_unsent.value + (n.uid to NoteChange(n.uid, isNew = true, writer = newUid(), title = title, body = body, notebook = notebook, project_id = projectId, kind = kind.ifEmpty { null }, icon = icon.ifEmpty { null })))
         return n
     }
 
@@ -256,7 +261,7 @@ object Notes {
         val n = note(uid) ?: return
         val text = change.title != null || change.body != null
         put(applyTo(n, change).copy(updated_at = if (text) Instant.now().toString() else n.updated_at))
-        val old = _unsent.value[uid] ?: NoteChange(uid, base = n.version)
+        val old = _unsent.value[uid] ?: NoteChange(uid, base = n.version, writer = newUid())
         saveUnsent(_unsent.value + (uid to merge(old, change)))
     }
 
@@ -265,11 +270,17 @@ object Notes {
         flush(api)?.let { return it }
         refreshExtras(api)
         return try {
+            val asked = saves
             val fresh = api.notes()
-            val waiting = _unsent.value
-            val merged = fresh.map { n -> waiting[n.uid]?.let { applyTo(n, it) } ?: n } +
-                waiting.values.filter { c -> c.isNew && fresh.none { it.uid == c.uid } }.mapNotNull { note(it.uid) }
-            saveList(merged)
+            synchronized(this) {
+                val waiting = _unsent.value
+                val merged = fresh.map { got ->
+                    // Saved while this list was on its way: the copy here is newer than the one in it.
+                    val n = if ((savedAt[got.uid] ?: 0) > asked) note(got.uid) ?: got else got
+                    waiting[n.uid]?.let { applyTo(n, it) } ?: n
+                } + waiting.values.filter { c -> c.isNew && fresh.none { it.uid == c.uid } }.mapNotNull { note(it.uid) }
+                saveList(merged)
+            }
             null
         } catch (e: AuthException) {
             throw e
@@ -282,7 +293,9 @@ object Notes {
     suspend fun refreshOne(api: Api, uid: String) {
         val n = note(uid) ?: return
         if (n.id <= 0 || uid in _unsent.value) return
-        runCatching { api.note(n.id) }.getOrNull()?.let { fresh -> if (uid !in _unsent.value) put(fresh) }
+        val asked = saves
+        val fresh = runCatching { api.note(n.id) }.getOrNull() ?: return
+        synchronized(this) { if (uid !in _unsent.value && (savedAt[uid] ?: 0) <= asked) put(fresh) }
     }
 
     /** Send the changes made here. Returns an error message, or null when all went. */
@@ -290,8 +303,9 @@ object Notes {
         lock.withLock {
             for ((uid, c) in _unsent.value) {
                 val local = note(uid)
+                val isNew = c.isNew || local == null || local.id <= 0
                 val fresh = try {
-                    if (c.isNew || local == null || local.id <= 0) api.createNote(c)
+                    if (local == null || isNew) api.createNote(c)
                     else api.updateNote(local.id, c)
                 } catch (e: AuthException) {
                     throw e
@@ -301,6 +315,8 @@ object Notes {
                     return e.message
                 }
                 synchronized(this) {
+                    saves += 1
+                    savedAt[uid] = saves
                     val now = _unsent.value[uid]
                     if (now == c) {
                         saveUnsent(_unsent.value - uid)
@@ -310,8 +326,9 @@ object Notes {
                             "conflict" -> merged.value = "You and ${fresh.merged_with.ifEmpty { "someone" }} changed the same lines at once: both versions are kept, one under the other."
                         }
                     } else if (now != null) {
-                        // More was written meanwhile: send that from the same starting point next.
-                        saveUnsent(_unsent.value + (uid to now.copy(isNew = false, base = if (c.isNew) fresh.version else (c.base ?: fresh.version))))
+                        // More was written meanwhile: send that next, from the same starting point and as
+                        // the same writer, so the server adds it to this save instead of keeping both.
+                        saveUnsent(_unsent.value + (uid to now.copy(isNew = false, base = if (isNew) 1 else (c.base ?: fresh.version))))
                         put(applyTo(fresh, now))
                     }
                 }
