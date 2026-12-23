@@ -30,9 +30,9 @@ def test_backup_holds_the_database_and_files(client, picture):
     assert path.stat().st_mode & 0o077 == 0
     assert sorted(zipfile.ZipFile(path).namelist()) == ["plants/1-1.img", "tudu.db"]
     assert backup.check(path)["task"] == 1
-    # The next one doesn't include the first.
-    assert "backups" not in " ".join(zipfile.ZipFile(backup.make()).namelist())
     assert client.get(f"/api/backups/{b['name']}").content[:2] == b"PK"
+    # The next one doesn't include the first, and takes its place: only the newest of a day is kept.
+    assert "backups" not in " ".join(zipfile.ZipFile(backup.make()).namelist())
     assert client.get("/api/backups/test.db").status_code == 404
 
 
