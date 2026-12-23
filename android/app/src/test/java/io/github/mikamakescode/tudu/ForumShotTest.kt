@@ -16,6 +16,7 @@ import io.github.mikamakescode.tudu.data.ForumLast
 import io.github.mikamakescode.tudu.data.ForumPost
 import io.github.mikamakescode.tudu.data.ForumQuote
 import io.github.mikamakescode.tudu.data.ForumTopic
+import io.github.mikamakescode.tudu.data.Reaction
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.ui.TuduTheme
@@ -89,6 +90,12 @@ class ForumShotTest {
     @Test fun boardList() = shoot("boards", 0, 0)
     @Test fun board() = shoot("board", 1, 0)
     @Test fun topic() = shoot("topic", 1, 1)
+    @Test fun topicReactions() {
+        Forum.postCache[1] = posts.mapIndexed { i, p ->
+            p.copy(reactions = if (i == 0) listOf(Reaction("😋", listOf("jens", "mika"), mine = true), Reaction("🎄", listOf("jens"))) else if (i == 1) listOf(Reaction("my:grey_cat", listOf("sofie"))) else emptyList())
+        }
+        shoot("topic-reactions", 1, 1)
+    }
     @Test fun topicEmoji() {
         val texts = listOf("🎄", "🎄 :grey_cat: 👍🏽", "🎄🎁🐈‍⬛🧑‍🍳", "Merry Christmas 🎄")
         Forum.postCache[1] = texts.mapIndexed { i, t -> ForumPost(5L + i, 1, 4, "sofie", t, created_at = at(20L - i)) }

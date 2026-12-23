@@ -293,6 +293,15 @@ class Forum {
     }
   }
 
+  async react(pid: number, emoji: string, on: boolean) {
+    if (this.topicId == null) return
+    try {
+      this.merge([await api.reactPost(this.topicId, pid, emoji, on)])
+    } catch (e) {
+      store.fail(e)
+    }
+  }
+
   async deletePost(pid: number) {
     if (this.topicId == null) return
     try {
