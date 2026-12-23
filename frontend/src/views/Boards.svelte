@@ -229,7 +229,7 @@
 <div class="forum" class:in-board={view !== 'list'}>
   <section class="boards" aria-label="Boards">
     <header class="view-head">
-      <h1>Forum</h1>
+      <h1>Pigeon Post</h1>
       <p class="sub">Message boards: topics with replies, for longer talks.</p>
     </header>
     <ChatSwitch on="boards" />

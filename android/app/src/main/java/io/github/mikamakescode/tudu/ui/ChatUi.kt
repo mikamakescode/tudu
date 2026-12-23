@@ -96,7 +96,7 @@ fun ChatButton() {
     val news by Forum.news.collectAsState()
     // Unread chat messages, and topics you take part in with new replies.
     val unread = rooms.sumOf { if (it.muted) 0 else it.unread } + news.size
-    IconButton(onClick = open, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Forum, $unread unread" else "Forum" }) {
+    IconButton(onClick = open, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Pigeon Post, $unread unread" else "Pigeon Post" }) {
         BadgedBox(badge = { if (unread > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$unread") } }) {
             Icon(Icons.Outlined.ChatBubbleOutline, null, tint = paper.text)
         }
@@ -152,7 +152,7 @@ private fun ChatList(onOpen: (Long) -> Unit, onClose: () -> Unit, onBoards: () -
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onClose)
                 Spacer(Modifier.width(16.dp))
-                Highlighted("Forum")
+                Highlighted("Pigeon Post")
             }
         }
         item("head") {

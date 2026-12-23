@@ -87,7 +87,7 @@ def send_to(session: Session, user_id: int | None, payload: dict) -> None:
     """Send to every device of one person."""
     if str(payload.get("url", "")).startswith(("#/chat", "#/boards")):
         user = session.get(User, user_id)
-        if user is not None and user.hides("chat"):  # they switched the Forum tab off
+        if user is not None and user.hides("chat"):  # they switched the Pigeon Post tab off
             return
     payload = {k: plain(v) if k in ("title", "body") else v for k, v in payload.items()}
     subs = session.exec(select(PushSubscription).where(PushSubscription.user_id == user_id))

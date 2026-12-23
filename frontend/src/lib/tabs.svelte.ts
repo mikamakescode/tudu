@@ -18,7 +18,7 @@ export const TABS = [
   { key: 'gather', href: '#/gather', label: 'Gather' },
   { key: 'wishes', href: '#/wishes', label: 'Wishes' },
   { key: 'prepare', href: '#/prepare', label: 'SHTF' },
-  { key: 'chat', href: '#/chat', label: 'Forum' },
+  { key: 'chat', href: '#/chat', label: 'Pigeon Post' },
 ] as const
 export type TabKey = (typeof TABS)[number]['key']
 
@@ -47,7 +47,7 @@ class Tabs {
   private saving = 0
 
   shown = $derived(TABS.filter((t) => !this.hidden.includes(t.key)))
-  /** On phones the Forum is the speech bubble at the top, not a tab. */
+  /** On phones Pigeon Post is the speech bubble at the top, not a tab. */
   private phone = $derived(this.shown.filter((t) => t.key !== 'chat'))
   /** The phone's bottom bar, and what is behind its More button. */
   bar = $derived(this.phone.length > PHONE_PLACES ? this.phone.slice(0, PHONE_PLACES - 1) : this.phone)

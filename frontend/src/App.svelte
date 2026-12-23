@@ -198,7 +198,7 @@
 
     <main class="main" class:timing={!!store.timing}>
       {#if tabs.on('chat') && router.route.name !== 'chat' && router.route.name !== 'boards'}
-        <a href={chat.unread || !forum.unread ? '#/chat' : '#/boards'} class="phone-chat" aria-label={chatUnread ? `Forum, ${chatUnread} unread` : 'Forum'}>
+        <a href={chat.unread || !forum.unread ? '#/chat' : '#/boards'} class="phone-chat" aria-label={chatUnread ? `Pigeon Post, ${chatUnread} unread` : 'Pigeon Post'}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d={bubble} /></svg>
           {#if chatUnread}<span class="dot">{chatUnread}</span>{/if}
         </a>

@@ -137,9 +137,9 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                     "Switch off the ones you don't use. Nothing in them is deleted, and they come back as you left them. Counts for all your devices.",
                     style = Type.small, color = paper.muted,
                 )
-                // The Forum is the speech bubble next to Settings, not a tab in the bar.
+                // Pigeon Post is the speech bubble next to Settings, not a tab in the bar.
                 val rows = Tab.entries.map { Triple(it.key, it.title, navIcon(it, paper.dark)) } +
-                    Triple("chat", "Forum", null)
+                    Triple("chat", "Pigeon Post", null)
                 rows.forEach { (key, title, picture) ->
                     val on = key !in off
                     Row(verticalAlignment = Alignment.CenterVertically) {

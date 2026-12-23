@@ -204,7 +204,7 @@
 <div class="chat" class:in-room={id != null}>
   <section class="rooms" aria-label="Chat rooms">
     <header class="view-head">
-      <h1>Forum</h1>
+      <h1>Pigeon Post</h1>
       <p class="sub">Chat rooms: quick talk, with everyone or just the people you invite.</p>
     </header>
     <ChatSwitch on="rooms" />
@@ -236,7 +236,7 @@
 
   <section class="room-view" aria-label={room?.name ?? 'Conversation'}>
     {#if id != null && !room && chat.loaded}
-      <p class="sub pad">This room is gone, or you're no longer in it. <a href="#/chat">Back to the Forum</a></p>
+      <p class="sub pad">This room is gone, or you're no longer in it. <a href="#/chat">Back to Pigeon Post</a></p>
     {:else if room}
       <header class="room-head">
         <a href="#/chat" class="back" aria-label="All rooms">‹</a>
