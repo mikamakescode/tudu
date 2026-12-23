@@ -222,7 +222,7 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
         }
         item("search") {
             EmojiOutlinedField(
-                value = search, onValueChange = { search = it; if (it.isNotEmpty()) pane = "recent" }, singleLine = true,
+                value = search, onValueChange = { search = it; if (it.isNotEmpty()) pane = "recent" }, singleLine = true, suggest = false,
                 placeholder = { Text("Search notes (#tag, path:folder)", style = Type.body) },
                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
             )
@@ -330,7 +330,7 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
         AlertDialog(
             onDismissRequest = { newFolder = null },
             title = { Text("New folder") },
-            text = { EmojiOutlinedField(value, { value = it }, singleLine = true, label = { Text("Folder (Home/Garden for one inside another)") }) },
+            text = { EmojiOutlinedField(value, { value = it }, singleLine = true, suggest = false, label = { Text("Folder (Home/Garden for one inside another)") }) },
             confirmButton = {
                 TextButton(enabled = value.trim('/', ' ').isNotEmpty(), onClick = {
                     val path = value.trim('/', ' ')
@@ -376,7 +376,7 @@ private fun QuickSwitcher(onDismiss: () -> Unit, onPick: (String) -> Unit) {
         title = { Text("Jump to a note") },
         text = {
             Column {
-                EmojiOutlinedField(q, { q = it }, singleLine = true, placeholder = { Text("Type a name…") }, modifier = Modifier.fillMaxWidth().focusRequester(focus))
+                EmojiOutlinedField(q, { q = it }, singleLine = true, suggest = false, placeholder = { Text("Type a name…") }, modifier = Modifier.fillMaxWidth().focusRequester(focus))
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
                     hits.forEach { (n, _) ->
                         Row(Modifier.fillMaxWidth().clickable { onPick(n.uid) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1371,7 +1371,7 @@ private fun FilingDialog(note: Note, data: Snapshot, onDone: () -> Unit) {
         title = { Text("Where it belongs") },
         text = {
             Column {
-                EmojiOutlinedField(notebook, { notebook = it }, singleLine = true, label = { Text("Folder") }, placeholder = { Text("None, or type one (Home/Garden)") })
+                EmojiOutlinedField(notebook, { notebook = it }, singleLine = true, suggest = false, label = { Text("Folder") }, placeholder = { Text("None, or type one (Home/Garden)") })
                 if (notebooks.isNotEmpty()) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     notebooks.forEach { nb -> Chip(nb, notebook == nb) { notebook = nb } }
                 }

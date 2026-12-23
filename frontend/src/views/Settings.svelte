@@ -18,6 +18,7 @@
   import ApiKeys from '../lib/settings/ApiKeys.svelte'
   import TabChoice from '../lib/settings/TabChoice.svelte'
   import { tabs } from '../lib/tabs.svelte'
+  import { emojiSuggest } from '../lib/suggestSetting.svelte'
   import { onMount } from 'svelte'
 
   let { section }: { section?: string } = $props()
@@ -143,6 +144,18 @@
   </div>
 </section>
 {/if}
+
+<section class="block">
+  <h2>Emoji while you type</h2>
+  <p class="sub">
+    Write a word such as “cat” or “kat” and the matching emoji pop up. Tap one to put it in place of the word, or just
+    keep writing. To see more, start with a colon, like :cat. Works in English and Danish. Saved on this device.
+  </p>
+  <label class="toggle">
+    <input type="checkbox" checked={emojiSuggest.on} onchange={(e) => emojiSuggest.set(e.currentTarget.checked)} />
+    Show matching emoji
+  </label>
+</section>
 
 <section class="block">
   <h2>Reminders on this device</h2>

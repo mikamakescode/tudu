@@ -197,6 +197,20 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                 }
             }
         }
+        item("emoji") {
+            val suggest by Tudu.prefs.suggestEmoji.collectAsState()
+            Group("Emoji while you type") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Show matching emoji", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                    Switch(checked = suggest, onCheckedChange = { Tudu.prefs.setSuggestEmoji(it) },
+                        colors = SwitchDefaults.colors(checkedTrackColor = paper.accent, checkedThumbColor = paper.onAccent))
+                }
+                Text(
+                    "Write a word such as “cat” or “kat” and the matching emoji pop up. Tap one to put it in place of the word, or just keep writing. To see more, start with a colon, like :cat. Works in English and Danish.",
+                    style = Type.small, color = paper.muted,
+                )
+            }
+        }
         item("calendar") {
             val cal by Tudu.calendar.state.collectAsState()
             val show by Tudu.prefs.showAppointments.collectAsState()
