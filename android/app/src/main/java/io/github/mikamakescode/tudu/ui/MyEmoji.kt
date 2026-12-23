@@ -123,6 +123,27 @@ object MyEmoji {
         return out
     }
 
+    // One emoji of any kind: a flag, a keycap (1️⃣), or a symbol with its skin tone
+    // and anything joined to it. Same as ONE_EMOJI in the web app's myEmoji.ts.
+    private const val SYMBOL =
+        "[\\x{203C}\\x{2049}\\x{2122}\\x{2139}\\x{2194}-\\x{21AA}\\x{231A}-\\x{23FF}\\x{24C2}\\x{25AA}-\\x{25FE}\\x{2600}-\\x{27BF}\\x{2934}\\x{2935}\\x{2B05}-\\x{2B55}" +
+            "\\x{3030}\\x{303D}\\x{3297}\\x{3299}\\x{1F000}-\\x{1F1E5}\\x{1F200}-\\x{1F3FA}\\x{1F400}-\\x{1FAFF}]\\x{FE0F}?[\\x{1F3FB}-\\x{1F3FF}]?[\\x{E0020}-\\x{E007F}]*"
+    private val ONE_EMOJI = Regex("[\\x{1F1E6}-\\x{1F1FF}]{2}|[0-9#*]\\x{FE0F}?\\x{20E3}|$SYMBOL(?:\\x{200D}$SYMBOL)*")
+    private val OWN = Regex(":([a-z0-9_]{1,29}):|[\\x{F0000}-\\x{FFFFD}]")
+
+    enum class Size { Regular, Medium, Large }
+
+    /** How big to show a message: up to three emoji on their own are large, more
+     *  are medium, and anything with text in it is the usual size. */
+    fun sizeOf(context: Context, text: String): Size {
+        val ix = index(context)
+        var count = 0
+        val rest = OWN.replace(text) { m ->
+            if (m.groups[1]?.value in ix.byId || m.value in ix.byGlyph) { count++; "" } else m.value
+        }.let { ONE_EMOJI.replace(it) { count++; "" } }
+        return if (count == 0 || rest.isNotBlank()) Size.Regular else if (count <= 3) Size.Large else Size.Medium
+    }
+
     /** For places that can't show pictures (widgets, notifications): ":id:" becomes
      *  the ordinary emoji it stands for, or is left out. */
     fun plainText(context: Context, text: String): String {
@@ -210,6 +231,18 @@ fun EmojiText(
         }
     }
     Text(annotated, modifier, color = color, style = style, maxLines = maxLines, overflow = overflow, softWrap = softWrap, inlineContent = inline)
+}
+
+/** What someone wrote in the Forum: emoji on their own are drawn bigger, see [MyEmoji.sizeOf]. */
+@Composable
+fun MessageText(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
+    val context = LocalContext.current
+    val style = when (remember(text) { MyEmoji.sizeOf(context, text) }) {
+        MyEmoji.Size.Large -> Type.body.copy(fontSize = 48.sp, lineHeight = 64.sp)
+        MyEmoji.Size.Medium -> Type.body.copy(fontSize = 30.sp, lineHeight = 40.sp)
+        MyEmoji.Size.Regular -> Type.body
+    }
+    EmojiText(text, modifier, style = style, color = color)
 }
 
 /** For plain text only (lists, notifications): own emoji have no text form. */

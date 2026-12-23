@@ -76,6 +76,12 @@ class ChatShotTest {
     @Test fun roomDark() = shoot("room-dark", Tab.Today, 1, ThemeMode.Dark)
     @Test fun roomAnalogue() = shoot("room-analogue", Tab.Today, 1, ThemeMode.Analogue)
 
+    @Test fun emojiOnly() {
+        val texts = listOf("😄", ":grey_cat:", "🎄 :grey_cat: 👍🏽", "🎄🎁🐈‍⬛🧑‍🍳 :grey_cat: 🇩🇰", "Merry Christmas 🎄")
+        Chat.cache[1] = texts.mapIndexed { i, t -> ChatMessage(i + 1L, 1, 3L + i % 2, if (i % 2 == 0) "mika" else "sofie", t, at(20L - i), mine = i % 2 == 0) }
+        shoot("room-emoji", Tab.Today, 1)
+    }
+
     @Test fun unreadLeavesOutMutedRooms() {
         assertEquals(2, Chat.unread)
         Chat.put(rooms[1].copy(muted = true))

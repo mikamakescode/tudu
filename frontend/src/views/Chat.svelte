@@ -5,6 +5,7 @@
   import { shortDate, today, iso, addDays } from '../lib/dates'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiText from '../lib/EmojiText.svelte'
+  import { emojiSize } from '../lib/myEmoji'
   import { textFor } from '../lib/myEmoji'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import ChatSwitch from '../lib/ChatSwitch.svelte'
@@ -195,7 +196,6 @@
   }
 
   /** Only emoji (up to three): shown big, like in a phone chat. */
-  const bigEmoji = (body: string) => /^(\p{Extended_Pictographic}(\uFE0F|\u200D|\p{Emoji_Modifier}|\p{Extended_Pictographic})*\s*){1,3}$/u.test(body.trim().replace(/:[a-z0-9_]{1,29}:/g, '🙂'))
 
   // Only admins can manage the Everyone room; they can also remove anyone's message.
   const isAdmin = $derived(chat.rooms.some((r) => r.can_manage && r.is_default))
@@ -294,7 +294,8 @@
                 </div>
               </form>
             {:else}
-              <div class="bubble" class:deleted={m.deleted} class:big={!m.deleted && bigEmoji(m.body)}>
+              {@const size = m.deleted ? null : emojiSize(m.body)}
+              <div class="bubble" class:deleted={m.deleted} class:big={size} class:large={size === 'large'}>
                 {#if m.deleted}
                   <em>Message deleted</em>
                 {:else}
@@ -638,12 +639,15 @@
     text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
   }
   .bubble.big {
-    font-size: 34px;
-    line-height: 1.15;
+    font-size: 30px;
+    line-height: 1.3;
     background: none;
     border-color: transparent;
     color: var(--text);
     padding: 0 2px;
+  }
+  .bubble.large {
+    font-size: 48px;
   }
   .bubble.deleted {
     background: none;
@@ -659,6 +663,10 @@
     margin-top: 4px;
   }
   .bubble.big .time {
+    display: block;
+    float: none;
+    margin: 8px 0 0;
+    text-align: right;
     font-size: 11px;
     color: var(--muted);
     opacity: 1;
