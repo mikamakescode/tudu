@@ -35,6 +35,7 @@
   import GatheringView from './views/Gathering.svelte'
   import Wishes from './views/Wishes.svelte'
   import WishListView from './views/WishList.svelte'
+  import SharedWishListView from './views/SharedWishList.svelte'
   import { gather } from './lib/gather.svelte'
   import { chat } from './lib/chat.svelte'
   import Chat from './views/Chat.svelte'
@@ -124,7 +125,7 @@
           ? 'goals'
           : router.route.name === 'gathering'
             ? 'gather'
-            : router.route.name === 'wishlist'
+            : router.route.name === 'wishlist' || router.route.name === 'sharedwishlist'
               ? 'wishes'
               : router.route.name === 'boards'
                 ? 'chat'
@@ -238,6 +239,8 @@
         {#key router.route.id}<GatheringView id={router.route.id} />{/key}
       {:else if router.route.name === 'wishes'}
         <Wishes />
+      {:else if router.route.name === 'sharedwishlist'}
+        {#key router.route.id}<SharedWishListView id={router.route.id} />{/key}
       {:else if router.route.name === 'wishlist'}
         {#key router.route.id}<WishListView id={router.route.id} />{/key}
       {:else if router.route.name === 'chat'}

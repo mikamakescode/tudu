@@ -2,7 +2,7 @@
   import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
-  import { wishes } from '../lib/wishes.svelte'
+  import { sharedText, wishes } from '../lib/wishes.svelte'
   import { shortDate } from '../lib/dates'
   import { go } from '../lib/router.svelte'
 
@@ -30,7 +30,7 @@
 
 <header class="view-head">
   <h1>Wishes</h1>
-  <p class="sub">Write down what you'd like, and send the link to whoever asks. They can reserve a gift without you finding out.</p>
+  <p class="sub">Write down what you'd like, and share it with whoever asks. They can reserve a gift without you finding out.</p>
 </header>
 
 {#if !adding}
@@ -64,7 +64,7 @@
           <span class="body">
             <span class="name"><EmojiText text={w.title} /></span>
             <span class="stats">{open === 1 ? '1 wish' : `${open} wishes`}{w.day ? ` · ${shortDate(w.day)}` : ''}</span>
-            <span class="stats">{w.link ? 'Shared with a link' : 'Only you can see it'}</span>
+            <span class="stats">{sharedText(w)}</span>
           </span>
         </a>
       </li>
@@ -72,6 +72,25 @@
   </ul>
 {:else if !adding}
   <p class="empty">No wish lists yet. Make one for your birthday or Christmas, or just to remember what you'd like.</p>
+{/if}
+
+{#if wishes.shared.length}
+  <h2>Shared with you</h2>
+  <ul class="list">
+    {#each wishes.shared as w (w.id)}
+      {@const giving = w.mine.filter((m) => !m.gone).length}
+      <li>
+        <a class="card" href="#/wishes/shared/{w.id}">
+          <span class="icon"><Emoji icon={w.icon || '🎁'} size={30} /></span>
+          <span class="body">
+            <span class="name"><EmojiText text={w.title} /></span>
+            <span class="stats">From {w.owner}{w.day ? ` · ${shortDate(w.day)}` : ''}</span>
+            <span class="stats">{w.wishes.length === 1 ? '1 wish' : `${w.wishes.length} wishes`}{giving ? ` · you're giving ${giving}` : ''}</span>
+          </span>
+        </a>
+      </li>
+    {/each}
+  </ul>
 {/if}
 
 <style>
@@ -124,6 +143,13 @@
   .label,
   .stats {
     font-size: 13px;
+    color: var(--muted);
+  }
+  h2 {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 24px;
+    margin: 28px 0 0;
     color: var(--muted);
   }
   .list {

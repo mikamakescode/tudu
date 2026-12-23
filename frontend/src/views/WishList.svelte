@@ -3,14 +3,14 @@
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import WishForm from '../lib/WishForm.svelte'
-  import { wishPictureUrl } from '../lib/api'
+  import { api, wishPictureUrl } from '../lib/api'
   import { linkOf, wishes } from '../lib/wishes.svelte'
   import { priceText, safeUrl, shopOf } from '../lib/wishText'
   import { shortDate } from '../lib/dates'
   import { plainText } from '../lib/myEmoji'
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
-  import type { Wish } from '../lib/types'
+  import type { ChatPerson, Wish } from '../lib/types'
 
   let { id }: { id: number } = $props()
 
@@ -29,6 +29,15 @@
   let deleting = $state<number | null>(null)
   let showGot = $state(false)
   let asking = $state<'' | 'delete' | 'over' | 'unlink'>('')
+
+  /** Everyone else with an account here. */
+  let others = $state<ChatPerson[]>([])
+  Promise.all([api.me(), api.chatPeople()]).then(([me, all]) => (others = all.filter((p) => p.id !== me.id)), () => {})
+
+  function toggle(p: ChatPerson) {
+    const now = w!.people.map((x) => x.id)
+    wishes.setPeople(id, now.includes(p.id) ? now.filter((x) => x !== p.id) : [...now, p.id])
+  }
 
   function rename(e: Event) {
     const input = e.currentTarget as HTMLInputElement
@@ -108,6 +117,17 @@
     <textarea class="hello" rows="2" value={w.note} maxlength="4000" aria-label="A note to your guests" placeholder="A note to whoever opens the list: your sizes, favourite colours, “no more mugs please”…" onchange={(e) => wishes.update(id, { note: e.currentTarget.value.trim() })}></textarea>
   </header>
 
+  {#if others.length}
+    <section class="share">
+      <h2>Share with people here</h2>
+      <div class="people">
+        {#each others as p (p.id)}
+          <button class="ghost small" class:on={w.people.some((x) => x.id === p.id)} aria-pressed={w.people.some((x) => x.id === p.id)} onclick={() => toggle(p)}>{p.username}</button>
+        {/each}
+      </div>
+      <p class="sub">They find the list in their own Wishes tab and can reserve a gift there. Tudu never tells you what is reserved.</p>
+    </section>
+  {/if}
   <section class="share">
     {#if w.link}
       <h2>Send this link</h2>
@@ -218,6 +238,19 @@
     padding: 14px 16px;
     border: 1.5px dashed var(--border-strong);
     border-radius: 12px;
+  }
+  .share + .share {
+    margin-top: 12px;
+  }
+  .people {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 8px 0;
+  }
+  .people .on {
+    background: var(--text);
+    color: var(--surface);
   }
   .share h2,
   .section-head h2 {

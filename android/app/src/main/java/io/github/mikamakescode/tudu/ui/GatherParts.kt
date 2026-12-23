@@ -146,7 +146,7 @@ private fun Flow(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 
 /** Pick any number of these. */
 @Composable
-private fun Chips(options: List<Pair<String, String>>, picked: List<String>, onChange: (List<String>) -> Unit) = Flow {
+internal fun Chips(options: List<Pair<String, String>>, picked: List<String>, onChange: (List<String>) -> Unit) = Flow {
     options.forEach { (key, label) ->
         PaperButton(label, selected = key in picked) { onChange(if (key in picked) picked - key else picked + key) }
     }

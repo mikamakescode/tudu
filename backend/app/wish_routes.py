@@ -13,12 +13,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete
 from sqlmodel import Session, col, select
 
-from . import picture_search, shop_page
+from . import picture_search, push, shop_page
 from .auth import require_auth
 from .config import settings
 from .db import get_session
-from .models import User, utcnow
+from .models import ChatPerson, User, utcnow
 from .public_links import drop_link, find_link, make_link, read_link
+from .wish_giving import account_guest, drop
 from .wish_models import (
     PictureFetch,
     PictureFound,
@@ -29,7 +30,9 @@ from .wish_models import (
     WishCreate,
     WishList,
     WishListFields,
+    WishListPeople,
     WishListRead,
+    WishListShare,
     WishListUpdate,
     WishRead,
     WishReservation,
@@ -85,10 +88,18 @@ def visible(session: Session, list_id: int) -> list[Wish]:
     ))
 
 
+def _people(session: Session, w: WishList) -> list[ChatPerson]:
+    found = session.exec(
+        select(User).where(WishListShare.list_id == w.id, User.id == WishListShare.user_id).order_by(col(User.username))
+    )
+    return [ChatPerson(id=u.id, username=u.username) for u in found]
+
+
 def _read(session: Session, w: WishList) -> WishListRead:
     return WishListRead(
         **w.model_dump(),
         link=read_link(find_link(session, LINK_KIND, w.id)),
+        people=_people(session, w),
         wishes=[WishRead(**x.model_dump()) for x in visible(session, w.id)],
     )
 
@@ -120,6 +131,9 @@ def forget_wishes(session: Session, user_id: int) -> list[str]:
     pictures = [n for n in session.exec(select(Wish.image).where(Wish.user_id == user_id)) if n]
     lists = select(WishList.id).where(WishList.user_id == user_id)
     session.exec(delete(WishReservation).where(col(WishReservation.list_id).in_(lists)))
+    session.exec(delete(WishListShare).where(col(WishListShare.list_id).in_(lists) | (WishListShare.user_id == user_id)))
+    # What they were going to give is free again.
+    drop(session, list(session.exec(select(WishReservation).where(WishReservation.guest == account_guest(user_id)))))
     session.exec(delete(Wish).where(Wish.user_id == user_id))
     session.exec(delete(WishList).where(WishList.user_id == user_id))
     return pictures
@@ -157,6 +171,7 @@ def delete_wishlist(list_id: int, session: Session = Depends(get_session), user:
     pictures = list(session.exec(select(Wish.image).where(Wish.list_id == w.id)))
     session.exec(delete(WishReservation).where(WishReservation.list_id == w.id))
     session.exec(delete(Wish).where(Wish.list_id == w.id))
+    session.exec(delete(WishListShare).where(WishListShare.list_id == w.id))
     drop_link(session, LINK_KIND, w.id)
     session.delete(w)
     session.commit()
@@ -188,6 +203,29 @@ def unshare_wishlist(list_id: int, session: Session = Depends(get_session), user
     w = _get_list(session, user, list_id)
     drop_link(session, LINK_KIND, w.id)
     return _save(session, w)
+
+
+@wish_api.put("/wishlists/{list_id}/people", response_model=WishListRead)
+def set_people(list_id: int, body: WishListPeople, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Which accounts here can see the list and reserve from it.
+
+    What someone reserved is kept when they are taken off, just like with a link.
+    """
+    w = _get_list(session, user, list_id)
+    wanted = set(body.user_ids) - {user.id}
+    if set(session.exec(select(User.id).where(col(User.id).in_(wanted)))) != wanted:
+        raise HTTPException(404, "There's no such account")
+    now = set(session.exec(select(WishListShare.user_id).where(WishListShare.list_id == w.id)))
+    session.exec(delete(WishListShare).where(WishListShare.list_id == w.id, col(WishListShare.user_id).in_(now - wanted)))
+    for uid in wanted - now:
+        session.add(WishListShare(list_id=w.id, user_id=uid))
+    saved = _save(session, w)
+    for uid in wanted - now:
+        push.send_to(session, uid, {
+            "title": saved.title, "body": f"{user.username} shared a wish list with you.",
+            "tag": f"wishes-{saved.id}", "url": f"#/wishes/shared/{saved.id}",
+        })
+    return saved
 
 
 # ---------- Wishes ----------

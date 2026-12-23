@@ -18,8 +18,11 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.mikamakescode.tudu.data.ChatPerson
+import io.github.mikamakescode.tudu.data.MyReservation
 import io.github.mikamakescode.tudu.data.PictureFound
 import io.github.mikamakescode.tudu.data.PlantsRepo
+import io.github.mikamakescode.tudu.data.SharedWishList
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.data.Wish
@@ -81,6 +84,14 @@ class WishShotTest {
         Tudu.prefs.token = "screenshot"
         Tudu.store.seed(Snapshot(lastSync = System.currentTimeMillis()))
         Wishes.set(listOf(birthday, WishList(2, "New home", icon = "🏡")))
+        Wishes.setShared(listOf(SharedWishList(
+            1, "Christmas", icon = "🎄", note = "Anything cosy", day = "2027-12-24", owner = "anna",
+            wishes = listOf(
+                Wish(11, "Chess set", price = 300.0, currency = "kr"), Wish(12, "Lamp", image = "lamp", url = "https://www.example.com/lamp"),
+                Wish(13, "Candles", quantity = 4), Wish(14, "Scarf"),
+            ),
+            taken = mapOf(11L to 1, 12L to 1, 13L to 2), mine = listOf(MyReservation(12, "Lamp"), MyReservation(15, "Teapot", gone = "received")),
+        )))
         Wishes.keep("lamp", lamp())
     }
 
@@ -102,6 +113,19 @@ class WishShotTest {
     @Test fun list() = shoot("list", list = 1)
     @Test fun listDark() = shoot("list-dark", ThemeMode.Dark, list = 1)
     @Test fun listAnalogue() = shoot("list-analogue", ThemeMode.Analogue, list = 1)
+
+    @Test fun sharedList() = shoot("shared-list", list = -1)
+
+    @Test fun sharedWords() {
+        val w = Wishes.shared.value[0]
+        assertEquals(listOf("Lamp", "Candles", "Scarf", "Chess set"), w.sorted.map { it.title })
+        assertEquals(listOf(0, 0, 2, 1), w.wishes.map(w::left))
+        assertEquals(1, w.giving(w.wishes[1]))
+        val both = listOf(ChatPerson(1, "anna"), ChatPerson(2, "bob"))
+        assertEquals("Shared with anna, bob and a link", birthday.copy(people = both).sharedText)
+        assertEquals("Shared with anna and bob", birthday.copy(people = both, link = null).sharedText)
+        assertEquals("Only you can see it", birthday.copy(link = null).sharedText)
+    }
 
     @Test fun pastePicture() {
         val context = ApplicationProvider.getApplicationContext<Context>()

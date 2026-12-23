@@ -6,7 +6,7 @@ from pydantic import field_validator
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
-from .models import PublicLinkRead, utcnow
+from .models import ChatPerson, PublicLinkRead, utcnow
 
 
 def _web_address(v: str | None) -> str | None:
@@ -35,6 +35,16 @@ class WishList(WishListFields, table=True):
     user_id: int = Field(foreign_key="user.id", index=True)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class WishListShare(SQLModel, table=True):
+    """Someone with an account here who can see the list and reserve from it."""
+    list_id: int = Field(primary_key=True)
+    user_id: int = Field(primary_key=True, foreign_key="user.id", index=True)
+
+
+class WishListPeople(SQLModel):
+    user_ids: list[int] = Field(max_length=200)
 
 
 class WishListUpdate(SQLModel):
@@ -129,6 +139,8 @@ class WishListRead(WishListFields):
     updated_at: datetime
     # The link people open it with; None = not shared.
     link: PublicLinkRead | None = None
+    # Accounts here it is shared with.
+    people: list[ChatPerson] = []
     wishes: list[WishRead] = []
 
 

@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.Tab
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Api
+import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.PictureFound
 import io.github.mikamakescode.tudu.data.PlantsRepo
@@ -92,10 +93,12 @@ private val oneAtATime = Mutex()
 
 internal fun said(e: Throwable) = if (e is java.io.IOException) "Couldn't reach the server" else e.message ?: "Something went wrong"
 
+/** [onOpen] gets the list's id; for someone else's list it's below zero, see [WishListScreen]. */
 @Composable
 fun WishesScreen(status: SyncStatus, pending: Int, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
     val paper = LocalPaper.current
     val lists by Wishes.lists.collectAsState()
+    val shared by Wishes.shared.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -110,7 +113,7 @@ fun WishesScreen(status: SyncStatus, pending: Int, onOpen: (Long) -> Unit, onSet
         item("top") { TopButtons(left = { Highlighted(Tab.Wishes.title) }, onSettings = onSettings) }
         item("head") {
             Text(
-                "Write down what you'd like, and send the link to whoever asks. They can reserve a gift without you finding out.",
+                "Write down what you'd like, and share it with whoever asks. They can reserve a gift without you finding out.",
                 style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp, end = 8.dp),
             )
         }
@@ -130,7 +133,20 @@ fun WishesScreen(status: SyncStatus, pending: Int, onOpen: (Long) -> Unit, onSet
                     EmojiText(w.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
                     val n = w.open.size
                     Text(listOfNotNull(if (n == 1) "1 wish" else "$n wishes", w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.small, color = paper.muted)
-                    Text(if (w.link != null) "Shared with a link" else "Only you can see it", style = Type.small, color = paper.muted)
+                    Text(w.sharedText, style = Type.small, color = paper.muted)
+                }
+            }
+        }
+        if (shared.isNotEmpty()) item("sharedhead") { SectionHead("Shared with you") }
+        items(shared, key = { "s" + it.id }) { w ->
+            Card(onClick = { onOpen(-w.id) }) {
+                EmojiIcon(w.icon.ifEmpty { "🎁" }, 28.sp)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    EmojiText(w.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+                    Text(listOfNotNull("From ${w.owner}", w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.small, color = paper.muted)
+                    val giving = w.mine.count { it.gone.isEmpty() }
+                    Text((if (w.wishes.size == 1) "1 wish" else "${w.wishes.size} wishes") + if (giving > 0) " · you're giving $giving" else "", style = Type.small, color = paper.muted)
                 }
             }
         }
@@ -235,14 +251,16 @@ private fun Picture(bitmap: ImageBitmap?, side: Int) {
 }
 
 @Composable
-private fun rememberWishPicture(wish: Wish?): ImageBitmap? {
+private fun rememberWishPicture(wish: Wish?, sharedList: Long? = null): ImageBitmap? {
     var bitmap by remember(wish?.image) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(wish?.image) { if (wish != null && wish.image.isNotEmpty()) bitmap = decode(Wishes.picture(Tudu.api, wish)) }
+    LaunchedEffect(wish?.image) { if (wish != null && wish.image.isNotEmpty()) bitmap = decode(Wishes.picture(Tudu.api, wish, sharedList)) }
     return bitmap
 }
 
+/** One list. An [id] below zero is that of a list someone else shares: their ids and one's own share the same numbers. */
 @Composable
 fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Unit) {
+    if (id < 0) return SharedWishListScreen(-id, status, pending, onBack)
     val paper = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -250,6 +268,7 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
     val w = lists.find { it.id == id }
     var error by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var wish by remember { mutableStateOf<Wish?>(null) }
@@ -316,6 +335,7 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
         item("share") {
             Column(Modifier.padding(top = 10.dp, end = 8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PaperButton("Share with people here") { sharing = true }
                     if (address == null) PaperButton("Make a link to share") { run { Wishes.put(shareWishList(id, true)) } }
                     else {
                         PaperButton("Send the link") {
@@ -327,6 +347,7 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
                         }
                     }
                 }
+                if (w.people.isNotEmpty()) Text(w.sharedText, style = Type.small, color = paper.text, modifier = Modifier.padding(top = 6.dp))
                 Text(
                     if (address == null) "People can open the list without an account and reserve a gift. Tudu never tells you which."
                     else "Anyone with the link can reserve a gift. Tudu never tells you what is reserved. To keep the surprise, don't open the link yourself.",
@@ -336,7 +357,7 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
         }
         item("wishhead") { SectionHead(if (w.open.size == 1) "1 wish" else "${w.open.size} wishes") }
         item("add") { Row(Modifier.padding(bottom = 6.dp)) { PaperButton("Add a wish", icon = Icons.Outlined.Add) { adding = true } } }
-        items(w.open, key = { "w" + it.id }) { x -> WishCard(x) { wish = x } }
+        items(w.open, key = { "w" + it.id }) { x -> WishCard(x, onClick = { wish = x }) }
         if (w.got.isNotEmpty()) {
             item("got") {
                 Text(
@@ -344,10 +365,11 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
                     modifier = Modifier.clickable { showGot = !showGot }.padding(12.dp),
                 )
             }
-            if (showGot) items(w.got, key = { "g" + it.id }) { x -> WishCard(x) { wish = x } }
+            if (showGot) items(w.got, key = { "g" + it.id }) { x -> WishCard(x, onClick = { wish = x }) }
         }
     }
 
+    if (sharing) PeopleDialog(w) { sharing = false }
     if (editing) ListDialog(w, onDismiss = { editing = false }, onSaved = { editing = false })
     if (adding) WishDialog(w, null) { adding = false }
     wish?.let { x ->
@@ -367,20 +389,142 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
     }
 }
 
+/** Pick who with an account here can see a list and reserve from it. */
+@Composable
+private fun PeopleDialog(w: WishList, onDone: () -> Unit) {
+    val paper = LocalPaper.current
+    val scope = rememberCoroutineScope()
+    var people by remember { mutableStateOf<List<ChatPerson>?>(null) }
+    var picked by remember { mutableStateOf(w.people.map { it.id.toString() }) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            val me = Tudu.api.me().id
+            people = Tudu.api.chatPeople().filter { it.id != me }
+        } catch (e: Exception) {
+            error = said(e)
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Share with people here") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("They find the list in their own Wishes tab and can reserve a gift there. Tudu never tells you what is reserved.", style = Type.small, color = paper.muted)
+                if (people?.isEmpty() == true) Text("There's nobody else on your Tudu yet. An admin can add people in Settings.", style = Type.small, color = paper.muted)
+                Chips(people.orEmpty().map { it.id.toString() to it.username }, picked) { picked = it }
+                error?.let { Text(it, style = Type.small, color = paper.danger) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = people != null && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        oneAtATime.withLock { Wishes.put(Tudu.api.setWishListPeople(w.id, picked.map { it.toLong() })) }
+                        onDone()
+                    } catch (e: Exception) {
+                        error = said(e)
+                    }
+                    busy = false
+                }
+            }) { Text(if (busy) "Saving…" else "Save") }
+        },
+        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+    )
+}
+
+/** Someone else's list: see what is still free, and reserve it. */
+@Composable
+private fun SharedWishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lists by Wishes.shared.collectAsState()
+    val w = lists.find { it.id == id }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun give(wish: Long, count: Int) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            error = try {
+                oneAtATime.withLock { Wishes.putShared(Tudu.api.giveWish(id, wish, count)) }
+                null
+            } catch (e: Exception) {
+                // Someone else may have been first, or the wish may be gone.
+                runCatching { oneAtATime.withLock { Wishes.refresh(Tudu.api) } }
+                said(e)
+            }
+            busy = false
+        }
+    }
+    LaunchedEffect(id) { runCatching { oneAtATime.withLock { Wishes.refresh(Tudu.api) } } }
+
+    Page(status, pending) {
+        item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack) }
+        if (w == null) {
+            item("gone") { Text("This list is no longer shared with you.", style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
+            return@Page
+        }
+        item("head") {
+            Column(Modifier.padding(top = 8.dp, bottom = 8.dp, end = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    EmojiIcon(w.icon.ifEmpty { "🎁" }, 32.sp, Modifier.padding(end = 10.dp))
+                    Highlighted(w.title, Type.title.copy(fontSize = Type.title.fontSize * 0.75f, lineHeight = Type.title.lineHeight * 0.8f))
+                }
+                Text(listOfNotNull("From ${w.owner}", w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.hand, color = paper.pen, modifier = Modifier.padding(top = 8.dp))
+                if (w.note.isNotBlank()) EmojiText(w.note, style = Type.body, color = paper.text, modifier = Modifier.padding(top = 4.dp))
+                Text(
+                    "Reserve what you'd like to give, so nobody else buys it too. ${w.owner} isn't told that it's reserved, and nobody is told that it was you.",
+                    style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+        error?.let { e -> item("err") { Text(e, style = Type.small, color = paper.danger) } }
+        items(w.mine.filter { it.gone.isNotEmpty() }, key = { "gone" + it.wish_id }) { m ->
+            Card(onClick = { give(m.wish_id, 0) }) {
+                EmojiText(
+                    "You reserved “${m.title}”, but " + (if (m.gone == "received") "it's been marked as received." else "it's no longer on the list."),
+                    style = Type.body, color = paper.text, modifier = Modifier.weight(1f),
+                )
+                PaperButton("OK") { give(m.wish_id, 0) }
+            }
+        }
+        if (w.wishes.isEmpty()) item("empty") { Text("There's nothing on this list right now.", style = Type.body, color = paper.muted) }
+        items(w.sorted, key = { "w" + it.id }) { x ->
+            val mine = w.giving(x)
+            val left = w.left(x)
+            WishCard(x, w.id, faded = left == 0 && mine == 0, onClick = { if (x.url.isNotEmpty()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(x.url))) } }) {
+                if (mine > 0) Text("You're giving " + if (x.quantity == 1) "this" else if (mine == 1) "one" else "$mine", style = Type.handSmall, color = paper.pen)
+                if (left == 0 && mine == 0) Text("Someone is already giving this", style = Type.small, color = paper.muted)
+                else if (x.quantity > 1) Text("$left of ${x.quantity} still free", style = Type.small, color = paper.muted)
+                FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (left > 0) PaperButton(if (mine > 0) "One more" else "I'll give this") { give(x.id, mine + 1) }
+                    if (mine > 0) PaperButton("Change my mind") { give(x.id, 0) }
+                }
+            }
+        }
+    }
+}
+
 /** Something to confirm first. */
 private class Ask(val title: String, val text: String, val yes: String, val go: () -> Unit)
 
 @Composable
-private fun WishCard(x: Wish, onClick: () -> Unit) {
+private fun WishCard(x: Wish, sharedList: Long? = null, faded: Boolean = x.received, onClick: () -> Unit, more: @Composable () -> Unit = {}) {
     val paper = LocalPaper.current
-    Card(onClick, faded = x.received) {
-        Picture(rememberWishPicture(x), 76)
+    Card(onClick, faded = faded) {
+        Picture(rememberWishPicture(x, sharedList), 76)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             EmojiText(if (x.quantity > 1) "${x.title}  × ${x.quantity}" else x.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
             if (x.favourite) Text("Wished for the most", style = Type.handSmall, color = paper.pen)
             if (x.note.isNotBlank()) EmojiText(x.note, style = Type.small, color = paper.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (x.facts.isNotEmpty()) Text(x.facts, style = Type.small, color = paper.muted)
+            more()
         }
     }
 }

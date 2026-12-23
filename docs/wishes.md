@@ -16,6 +16,9 @@ home. You write the list, send its link, and people reserve what they want to gi
 - **Make a link** and send it. Whoever has it can open the list without an account. **Stop
   sharing** switches the link off; a new link gets another address. If your Tudu can't be reached
   from the internet, set up the [guest site](guest-site.md).
+- **Share with people here** lets others with an account on your Tudu see the list. They find it
+  under "Shared with you" in their own Wishes tab, and reserve from there. It works alongside the
+  link, and a gift reserved in one place is taken in the other too.
 - **I've got it** takes a wish off the list your guests see.
 - **Clear all reservations** makes the list ready to use again next year.
 
@@ -34,6 +37,13 @@ Guests aren't asked for their name, and nobody is told who reserved something. T
 remembers what they reserved, so they can change their mind there. To undo it from another device,
 they can choose a secret word while reserving.
 
+With an account it works the same way, without a word: you see what's taken but not by whom, and
+the owner of the list sees nothing. Someone who runs the server and digs through its database
+could still work out which account reserved what.
+
+If you stop sharing a list with someone, what they reserved stays reserved, as they may have
+bought it already.
+
 ## API
 
 - `GET/POST /api/wishlists`, `GET/PATCH/DELETE /api/wishlists/{id}`, `POST/DELETE .../link`,
@@ -43,5 +53,8 @@ they can choose a secret word while reserving.
   private network.
 - `POST /api/wish-pictures` with `{"query": ...}` finds pictures on the web;
   `POST /api/wish-pictures/fetch` with `{"url": ...}` answers with one of them.
+- `PUT /api/wishlists/{id}/people` with `{"user_ids": [...]}` chooses which accounts see a list.
+  They use `GET /api/shared-wishlists`, `POST .../{id}/reserve` with `{"wish_id", "count"}`
+  (0 takes it back) and `GET .../{id}/pictures/{name}`.
 - For guests, without a login: `GET /api/open/{token}`, `GET .../taken`, `POST .../reserve`,
   `POST .../undo`, `GET .../pictures/{name}`.
