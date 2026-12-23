@@ -1,7 +1,7 @@
-# Forum (chat rooms and boards)
+# Pigeon Post (chat rooms and boards)
 
 TUDU has a small chat for the people who have an account on your server.
-The tab is called **Forum**. It has two sides: quick **chat rooms** and message **boards**.
+The tab is called **Pigeon Post**. It has two sides: quick **chat rooms** and message **boards**.
 
 - **Everyone**: every server has this room, and every account is in it, also ones the admin
   adds later. It can't be deleted or left; mute it instead if it's too chatty.
@@ -19,7 +19,7 @@ The tab is called **Forum**. It has two sides: quick **chat rooms** and message 
   app, hold it. Posts on boards have a **React** button. Press an emoji under a message to add
   yours too, or to take it away; **+** shows who reacted. Reactions don't notify anyone or count
   as unread, and they also work in locked topics.
-- **Unread**: the Forum tab (web, desktop) or the speech bubble at the top of every page (phone
+- **Unread**: the Pigeon Post tab (web, desktop) or the pigeon at the top of every page (phone
   and Android app) shows how many messages you haven't read. Opening a room marks it read.
 - **Notifications**: on the web, turn on **Notifications** in Settings (TUDU also offers
   it once on each device) and new messages arrive as notifications; tapping one opens the room. The Android

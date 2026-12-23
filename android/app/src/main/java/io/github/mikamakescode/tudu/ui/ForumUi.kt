@@ -141,7 +141,7 @@ fun BoardList(onRooms: () -> Unit, onOpen: (Long) -> Unit, onClose: () -> Unit) 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onClose)
                 Spacer(Modifier.width(16.dp))
-                Highlighted("Forum")
+                Highlighted("Pigeon Post")
             }
         }
         item("head") {

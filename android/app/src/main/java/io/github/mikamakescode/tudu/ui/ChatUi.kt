@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.pigeonIcon
 import io.github.mikamakescode.tudu.data.Chat
 import io.github.mikamakescode.tudu.data.ChatMessage
 import io.github.mikamakescode.tudu.data.ChatPerson
@@ -85,7 +87,7 @@ import java.time.Instant
 /** Opens the chat (the room list) from any page's top buttons. */
 val LocalOpenChat = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** The speech bubble next to Settings, with the number of unread messages. */
+/** The pigeon next to Settings, with the number of unread messages. */
 @Composable
 fun ChatButton() {
     val open = LocalOpenChat.current ?: return
@@ -96,9 +98,9 @@ fun ChatButton() {
     val news by Forum.news.collectAsState()
     // Unread chat messages, and topics you take part in with new replies.
     val unread = rooms.sumOf { if (it.muted) 0 else it.unread } + news.size
-    IconButton(onClick = open, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Forum, $unread unread" else "Forum" }) {
+    IconButton(onClick = open, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Pigeon Post, $unread unread" else "Pigeon Post" }) {
         BadgedBox(badge = { if (unread > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$unread") } }) {
-            Icon(Icons.Outlined.ChatBubbleOutline, null, tint = paper.text)
+            Image(painterResource(pigeonIcon(paper.dark)), null, Modifier.size(width = 30.dp, height = 32.5.dp))
         }
     }
 }
@@ -152,7 +154,7 @@ private fun ChatList(onOpen: (Long) -> Unit, onClose: () -> Unit, onBoards: () -
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onClose)
                 Spacer(Modifier.width(16.dp))
-                Highlighted("Forum")
+                Highlighted("Pigeon Post")
             }
         }
         item("head") {
