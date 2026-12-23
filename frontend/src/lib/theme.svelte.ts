@@ -34,6 +34,7 @@ export type Mode = (typeof MODES)[number]['id']
  * Pictures that can stand behind the page, by look: every assets/pictures/<look>/<name>.webp (upright,
  * for phones) with its <name>-wide.webp (for wide screens, which get plain paper without one) and
  * <name>-small.webp (the wide one again, tiny, to choose from in Settings).
+ * A look with one upright picture for all its wide ones has it as phone.webp.
  * To add one, drop the files in; it shows up in Settings under its file name.
  * The colours of each look are in pictures.css.
  */
@@ -42,9 +43,12 @@ const PICTURES: Partial<Record<Mode, Picture[]>> = {}
 const files = import.meta.glob<string>('../assets/pictures/*/*.webp', { eager: true, query: '?url', import: 'default' })
 for (const [path, url] of Object.entries(files)) {
   const [look, file] = path.split('/').slice(-2)
-  const id = file.replace('.webp', '')
-  if (id.endsWith('-wide') || id.endsWith('-small')) continue
-  ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url, wide: files[path.replace('.webp', '-wide.webp')], small: files[path.replace('.webp', '-small.webp')] })
+  const id = file.replace(/(-wide|-small)?\.webp$/, '')
+  const at = (name: string) => files[path.replace(file, `${name}.webp`)]
+  const own = at(id)
+  // Each picture once: by its upright file, or by its wide one where the look shares phone.webp.
+  if (id === 'phone' || file !== (own ? `${id}.webp` : `${id}-wide.webp`)) continue
+  ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url: own ?? at('phone') ?? url, wide: at(`${id}-wide`), small: at(`${id}-small`) })
 }
 const pictureKey = (look: Mode) => `tudu-picture-${look}`
 
@@ -96,6 +100,11 @@ class Theme {
   /** The pictures to choose from in this look; empty for looks without any. */
   get pictures(): Picture[] {
     return PICTURES[this.mode] ?? []
+  }
+
+  /** The look has one upright picture, so there is only something to choose on wide screens. */
+  get onePhonePicture(): boolean {
+    return new Set(this.pictures.map((p) => p.url)).size === 1
   }
 
   /** The chosen picture, or the first one. */

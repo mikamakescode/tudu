@@ -79,9 +79,12 @@
     {/each}
   </div>
   {#if theme.pictures.length}
+    <div class:wide-only={theme.onePhonePicture}>
     <h3>Picture</h3>
     <p class="sub">
-      {#if theme.pictures.every((p) => p.wide)}
+      {#if theme.onePhonePicture}
+        For computers. Phones have one picture of their own in this look.
+      {:else if theme.pictures.every((p) => p.wide)}
         Each one has an upright version for phones and a wide one for computers.
       {:else}
         Shown on phones. Wide screens have plain paper in the same colours for now.
@@ -104,6 +107,7 @@
           <strong>{p.name}</strong>
         </button>
       {/each}
+    </div>
     </div>
   {/if}
 </section>
@@ -396,6 +400,11 @@
   .preview.beach span:last-child { background: url('../assets/pictures/beach/deckchair-small.webp') center bottom / cover; }
   .preview.fall span:first-child { background: #5a2f17; }
   .preview.fall span:last-child { background: url('../assets/pictures/fall/raven-small.webp') center bottom / cover; }
+  @media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+    .wide-only {
+      display: none;
+    }
+  }
   .pictures {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));

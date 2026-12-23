@@ -9,12 +9,12 @@
  * ------------------------------------------------------------------ */
 /* Goose: Geese, gingham blue and cherry red. */
 :root[data-look='goose'] {
-  --bg: #fbebcc;
-  --surface: #fff8e8;
-  --surface-2: #f2ead2;
-  --border: #e3d5b2;
+  --bg: #fefaee;
+  --surface: #fffefa;
+  --surface-2: #f3f1e3;
+  --border: #e6dfc9;
   --border-strong: #aebdc9;
-  --rule: #e8dcbc;
+  --rule: #ebe5d2;
   --dots: transparent;
   --text: #2f3d52;
   --muted: #59606a;
@@ -225,8 +225,15 @@
     pointer-events: none;
     z-index: 0;
     background: var(--picture) center top / 100% auto no-repeat;
-    -webkit-mask-image: linear-gradient(#000 min(30%, 60vw), transparent min(43%, 85vw));
-    mask-image: linear-gradient(#000 min(30%, 60vw), transparent min(43%, 85vw));
+    -webkit-mask-image: linear-gradient(#000 var(--join-from, min(30%, 60vw)), transparent var(--join-to, min(43%, 85vw)));
+    mask-image: linear-gradient(#000 var(--join-from, min(30%, 60vw)), transparent var(--join-to, min(43%, 85vw)));
+  }
+  /* Goose has a flower border all the way down, so the two copies meet in a short fade just above the goose
+     instead of showing the flowers double. Its picture is pale too, so it needs less paper over it. */
+  :root[data-look='goose'] {
+    --join-from: min(47%, 86vw);
+    --join-to: min(50%, 92vw);
+    --wash-strength: 45%;
   }
   :root[style*='--picture']:has(.side) body::after {
     left: 240px;

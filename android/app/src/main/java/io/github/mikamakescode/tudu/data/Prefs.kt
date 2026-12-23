@@ -30,11 +30,11 @@ enum class ThemeMode(val label: String, val hint: String) {
 
 /** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */
 enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes val image: Int, @param:DrawableRes val wide: Int? = null) {
-    GooseApples(ThemeMode.Goose, "Apples", R.drawable.goose_apples, R.drawable.goose_apples_wide),
-    GooseCherries(ThemeMode.Goose, "Cherries", R.drawable.goose_cherries, R.drawable.goose_cherries_wide),
-    GooseDuckling(ThemeMode.Goose, "Duckling", R.drawable.goose_duckling, R.drawable.goose_duckling_wide),
-    GooseHearts(ThemeMode.Goose, "Hearts", R.drawable.goose_hearts, R.drawable.goose_hearts_wide),
-    GooseLemon(ThemeMode.Goose, "Lemon", R.drawable.goose_lemon, R.drawable.goose_lemon_wide),
+    GooseApples(ThemeMode.Goose, "Apples", R.drawable.goose_phone, R.drawable.goose_apples_wide),
+    GooseCherries(ThemeMode.Goose, "Cherries", R.drawable.goose_phone, R.drawable.goose_cherries_wide),
+    GooseDuckling(ThemeMode.Goose, "Duckling", R.drawable.goose_phone, R.drawable.goose_duckling_wide),
+    GooseHearts(ThemeMode.Goose, "Hearts", R.drawable.goose_phone, R.drawable.goose_hearts_wide),
+    GooseLemon(ThemeMode.Goose, "Lemon", R.drawable.goose_phone, R.drawable.goose_lemon_wide),
     CatCakes(ThemeMode.Cat, "Cakes", R.drawable.cat_cakes, R.drawable.cat_cakes_wide),
     CatCupcakes(ThemeMode.Cat, "Cupcakes", R.drawable.cat_cupcakes, R.drawable.cat_cupcakes_wide),
     CatCushion(ThemeMode.Cat, "Cushion", R.drawable.cat_cushion, R.drawable.cat_cushion_wide),
