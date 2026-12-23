@@ -1,52 +1,171 @@
 /* ------------------------------------------------------------------
- * Looks with a picture behind the page, such as Goose (watercolours of
- * geese, gingham and fruit) and Cat. Set as data-look on top of data-theme.
+ * Looks with a picture behind the page, such as Goose, Cat and the seasons.
+ * Set as data-look on top of data-theme.
  *
  * To add a look: a block of colours here, its name in MODES in
  * lib/theme.svelte.ts and in index.html, and its pictures in
  * assets/pictures/<look>/. theme.svelte.ts sets --picture and
  * --picture-wide to the one the person chose.
  * ------------------------------------------------------------------ */
+/* Goose: Geese, gingham blue and cherry red. */
 :root[data-look='goose'] {
-  --bg: #fefdee;
-  --surface: #fffef7;
-  --surface-2: #eff4f3;
-  --border: #dde4df;
-  --border-strong: #b3c6d4;
-  --rule: #e4e7d9;
+  --bg: #fbebcc;
+  --surface: #fff8e8;
+  --surface-2: #f2ead2;
+  --border: #e3d5b2;
+  --border-strong: #aebdc9;
+  --rule: #e8dcbc;
   --dots: transparent;
-  --text: #34455a;
-  --muted: #5f6b73;
-  --accent: #39688f;
-  --accent-strong: #2a5073;
-  --side: #dceaf5;
-  --side-text: #2f4b68;
-  --side-muted: #4b667f;
-  --pen: #a8475c;
-  --leaf: #4b6e3d;
-  --plum: #a8475c;
+  --text: #2f3d52;
+  --muted: #59606a;
+  --accent: #2f5f8c;
+  --accent-strong: #234a70;
+  --side: #cfe0f0;
+  --side-text: #27435f;
+  --side-muted: #436079;
+  --pen: #a8323f;
+  --leaf: #44672f;
+  --plum: #a8323f;
 }
-/* Cat: kittens, hummingbirds, gems and cakes on pale blue. */
+/* Cat: Lavender, rose and gems. */
 :root[data-look='cat'] {
-  --bg: #ecf6fd;
-  --surface: #fafdff;
-  --surface-2: #e6eef8;
-  --border: #d3dfee;
-  --border-strong: #afbfdc;
-  --rule: #d6e3f0;
+  --bg: #fbebcc;
+  --surface: #fff8ea;
+  --surface-2: #f3e8dd;
+  --border: #e4d3c3;
+  --border-strong: #c3aac6;
+  --rule: #e8d9c4;
   --dots: transparent;
-  --text: #333c5c;
-  --muted: #5b6482;
-  --accent: #6250a6;
-  --accent-strong: #4a3a8a;
-  --side: #e3dcf6;
-  --side-text: #40356e;
-  --side-muted: #5d5388;
-  --pen: #a83a72;
-  --leaf: #1c6b72;
-  --plum: #6a3fa0;
-  /* The cats are darker and reach higher than the geese. */
-  --wash-strength: 72%;
+  --text: #42304f;
+  --muted: #675870;
+  --accent: #74479a;
+  --accent-strong: #59327b;
+  --side: #e4d3ec;
+  --side-text: #4a2f63;
+  --side-muted: #654a7d;
+  --pen: #a5305f;
+  --leaf: #5a4a8c;
+  --plum: #74479a;
+}
+/* Christmas: Holly green and berry red. */
+:root[data-look='christmas'] {
+  --bg: #fbe9ca;
+  --surface: #fff7e6;
+  --surface-2: #f3e6c6;
+  --border: #e3d0a5;
+  --border-strong: #bda877;
+  --rule: #e8d7b0;
+  --dots: transparent;
+  --text: #33291d;
+  --muted: #65563d;
+  --accent: #a02222;
+  --accent-strong: #7d1717;
+  --side: #254632;
+  --side-text: #f6ecd2;
+  --side-muted: #c3cfb4;
+  --pen: #a02222;
+  --leaf: #2f5e39;
+  --plum: #a02222;
+}
+/* Snow: Slate blue and winter berries. */
+:root[data-look='snow'] {
+  --bg: #f9ecd4;
+  --surface: #fff9ee;
+  --surface-2: #e9ebea;
+  --border: #d5d8d9;
+  --border-strong: #a3b4c4;
+  --rule: #dfdfd6;
+  --dots: transparent;
+  --text: #29394a;
+  --muted: #53616f;
+  --accent: #33608a;
+  --accent-strong: #254a6d;
+  --side: #d3e0ec;
+  --side-text: #263f58;
+  --side-muted: #456078;
+  --pen: #a52c33;
+  --leaf: #3b6370;
+  --plum: #2f5478;
+}
+/* Spring: Leaf green and tulip pink. */
+:root[data-look='spring'] {
+  --bg: #fbe9c9;
+  --surface: #fff8e6;
+  --surface-2: #eeebc9;
+  --border: #ddd8ac;
+  --border-strong: #adb87c;
+  --rule: #e4dbb3;
+  --dots: transparent;
+  --text: #35381f;
+  --muted: #5f6040;
+  --accent: #4d6b22;
+  --accent-strong: #3a5318;
+  --side: #dde6b8;
+  --side-text: #37491c;
+  --side-muted: #55662f;
+  --pen: #b03358;
+  --leaf: #4b6a22;
+  --plum: #b03358;
+}
+/* Summer: Oak green and foxglove purple. */
+:root[data-look='summer'] {
+  --bg: #fbe9c7;
+  --surface: #fff7e4;
+  --surface-2: #eae8c3;
+  --border: #d8d3a5;
+  --border-strong: #a3ad72;
+  --rule: #e1d8ae;
+  --dots: transparent;
+  --text: #2f3519;
+  --muted: #5c5d3c;
+  --accent: #46621d;
+  --accent-strong: #344a14;
+  --side: #38491d;
+  --side-text: #f3efd2;
+  --side-muted: #c8d0a4;
+  --pen: #8a3a7c;
+  --leaf: #46621d;
+  --plum: #8a3a7c;
+}
+/* Beach: Sea blue and coral. */
+:root[data-look='beach'] {
+  --bg: #fae8cd;
+  --surface: #fff8ea;
+  --surface-2: #e3ebea;
+  --border: #d3d8d2;
+  --border-strong: #9db9c4;
+  --rule: #e3dcc5;
+  --dots: transparent;
+  --text: #2b3e49;
+  --muted: #566469;
+  --accent: #1f6681;
+  --accent-strong: #164e64;
+  --side: #c9e1e9;
+  --side-text: #1f4557;
+  --side-muted: #3b6072;
+  --pen: #b23e28;
+  --leaf: #276a6a;
+  --plum: #b23e28;
+}
+/* Fall: Pumpkin, rust and bark. */
+:root[data-look='fall'] {
+  --bg: #fbe8c6;
+  --surface: #fff6e4;
+  --surface-2: #f5e2c0;
+  --border: #e6cfa6;
+  --border-strong: #c9a36c;
+  --rule: #ecd6ae;
+  --dots: transparent;
+  --text: #3d2a1c;
+  --muted: #6b5238;
+  --accent: #9a4a12;
+  --accent-strong: #7a380b;
+  --side: #5a2f17;
+  --side-text: #fbe9cd;
+  --side-muted: #e2c39b;
+  --pen: #a2360f;
+  --leaf: #5c5a16;
+  --plum: #8a3a10;
 }
 
 /* ---------- every look with a picture ---------- */
@@ -85,7 +204,7 @@
 /* A thin wash of paper behind the page, so a list that scrolls over the picture stays easy to read.
    It fades out where the page ends, with room below for the picture to stand clear. */
 :root[style*='--picture'] .main {
-  --wash: color-mix(in srgb, var(--bg) var(--wash-strength, 62%), transparent);
+  --wash: color-mix(in srgb, var(--bg) var(--wash-strength, 68%), transparent);
   /* A border image, because it can reach past the page's widest width to the edge of the window. */
   border-image: linear-gradient(color-mix(in srgb, var(--bg) 40%, transparent), var(--wash) 90px calc(100% - 90px), transparent) fill 0 / 0 / 0 100vw 0 0;
 }
@@ -122,24 +241,11 @@
     background-color: color-mix(in srgb, var(--surface) 78%, transparent);
   }
 }
-/* Cat's wide pictures have everything at the sides and a plain middle, so they get the same treatment
-   sideways: one copy keeps to the left edge and one to the right, and no cat is cropped away. */
-@media (min-width: 641px) and (orientation: landscape), (min-width: 901px) {
-  :root[data-look='cat'] body::before {
-    background: var(--picture-wide) left bottom / auto 100% no-repeat;
-  }
-  :root[data-look='cat'] body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    background: var(--picture-wide) right bottom / auto 100% no-repeat;
-    -webkit-mask-image: linear-gradient(to left, #000 37%, transparent 43%);
-    mask-image: linear-gradient(to left, #000 37%, transparent 43%);
-  }
-  :root[data-look='cat']:has(.side) body::after {
-    left: 240px;
+/* A wide picture has a border all the way round. Where the window's shape is close to the picture's, fit it
+   exactly rather than cropping the garland off the top; the slight stretch doesn't show. */
+@media (min-aspect-ratio: 3/2) and (max-aspect-ratio: 21/10) and (min-width: 901px) {
+  :root[style*='--picture'] body::before {
+    background-size: 100% 100%;
   }
 }
 @media (max-width: 720px) {

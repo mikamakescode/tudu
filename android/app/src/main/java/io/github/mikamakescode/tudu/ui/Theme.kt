@@ -88,7 +88,7 @@ data class Paper(
     /** A picture the person chose stands behind the page, such as the geese. It is [frameImage]. */
     val picture: Boolean = false,
     /** How strong the wash of paper over the picture is: stronger for dark or tall pictures. */
-    val pictureWash: Float = 0.4f,
+    val pictureWash: Float = 0.68f,
     /** Colour of the big page titles (plum in the botanical look, rose in Goose). */
     val titleInk: Color = text,
 ) {
@@ -170,31 +170,102 @@ fun blackPaper() = Paper(
     hl = Color(0xFFA6A6A6), onHl = Color(0xFF0A0A0A), onPen = Color(0xFF0A0A0A), black = true,
 )
 
-/** Cream paper with gingham blue and rose (frontend/src/pictures.css). */
-fun goosePaper(hl: Color) = Paper(
-    dark = false,
-    bg = Color(0xFFFEFDEE), surface = Color(0xFFFFFEF7), surface2 = Color(0xFFEFF4F3),
-    border = Color(0xFFDDE4DF), borderStrong = Color(0xFFB3C6D4), rule = Color(0xFFE4E7D9),
-    dots = Color.Transparent, text = Color(0xFF34455A), muted = Color(0xFF5F6B73),
-    accent = Color(0xFF39688F), onAccent = Color.White,
-    side = Color(0xFFDCEAF5), sideText = Color(0xFF2F4B68), sideMuted = Color(0xFF4B667F),
-    pen = Color(0xFFA8475C), danger = Color(0xFFB4352A),
+/** What the looks with a picture share: light parchment, with the colours of the art (frontend/src/pictures.css). */
+private fun picturePaper(
+    bg: Color, surface: Color, surface2: Color, border: Color, borderStrong: Color, rule: Color, text: Color, muted: Color,
+    accent: Color, side: Color, sideText: Color, sideMuted: Color, pen: Color, titleInk: Color, hl: Color,
+) = Paper(
+    dark = false, bg = bg, surface = surface, surface2 = surface2, border = border, borderStrong = borderStrong, rule = rule,
+    dots = Color.Transparent, text = text, muted = muted, accent = accent, onAccent = Color.White,
+    side = side, sideText = sideText, sideMuted = sideMuted, pen = pen, danger = Color(0xFFB4352A),
     prio = listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
-    hl = hl, picture = true, titleInk = Color(0xFFA8475C),
+    hl = hl, picture = true, titleInk = titleInk,
 )
 
-/** Pale blue paper with lavender and hummingbird teal (frontend/src/pictures.css). */
-fun catPaper(hl: Color) = Paper(
-    dark = false,
-    bg = Color(0xFFECF6FD), surface = Color(0xFFFAFDFF), surface2 = Color(0xFFE6EEF8),
-    border = Color(0xFFD3DFEE), borderStrong = Color(0xFFAFBFDC), rule = Color(0xFFD6E3F0),
-    dots = Color.Transparent, text = Color(0xFF333C5C), muted = Color(0xFF5B6482),
-    accent = Color(0xFF6250A6), onAccent = Color.White,
-    side = Color(0xFFE3DCF6), sideText = Color(0xFF40356E), sideMuted = Color(0xFF5D5388),
-    pen = Color(0xFFA83A72), danger = Color(0xFFB4352A),
-    prio = listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
-    hl = hl, picture = true, pictureWash = 0.66f, titleInk = Color(0xFF6A3FA0),
+/** Goose. Geese, gingham blue and cherry red. */
+private fun goosePaper(hl: Color) = picturePaper(
+    bg = Color(0xFFFBEBCC), surface = Color(0xFFFFF8E8), surface2 = Color(0xFFF2EAD2),
+    border = Color(0xFFE3D5B2), borderStrong = Color(0xFFAEBDC9), rule = Color(0xFFE8DCBC),
+    text = Color(0xFF2F3D52), muted = Color(0xFF59606A), accent = Color(0xFF2F5F8C),
+    side = Color(0xFFCFE0F0), sideText = Color(0xFF27435F), sideMuted = Color(0xFF436079),
+    pen = Color(0xFFA8323F), titleInk = Color(0xFFA8323F), hl = hl,
 )
+
+/** Cat. Lavender, rose and gems. */
+private fun catPaper(hl: Color) = picturePaper(
+    bg = Color(0xFFFBEBCC), surface = Color(0xFFFFF8EA), surface2 = Color(0xFFF3E8DD),
+    border = Color(0xFFE4D3C3), borderStrong = Color(0xFFC3AAC6), rule = Color(0xFFE8D9C4),
+    text = Color(0xFF42304F), muted = Color(0xFF675870), accent = Color(0xFF74479A),
+    side = Color(0xFFE4D3EC), sideText = Color(0xFF4A2F63), sideMuted = Color(0xFF654A7D),
+    pen = Color(0xFFA5305F), titleInk = Color(0xFF74479A), hl = hl,
+)
+
+/** Christmas. Holly green and berry red. */
+private fun christmasPaper(hl: Color) = picturePaper(
+    bg = Color(0xFFFBE9CA), surface = Color(0xFFFFF7E6), surface2 = Color(0xFFF3E6C6),
+    border = Color(0xFFE3D0A5), borderStrong = Color(0xFFBDA877), rule = Color(0xFFE8D7B0),
+    text = Color(0xFF33291D), muted = Color(0xFF65563D), accent = Color(0xFFA02222),
+    side = Color(0xFF254632), sideText = Color(0xFFF6ECD2), sideMuted = Color(0xFFC3CFB4),
+    pen = Color(0xFFA02222), titleInk = Color(0xFFA02222), hl = hl,
+)
+
+/** Snow. Slate blue and winter berries. */
+private fun snowPaper(hl: Color) = picturePaper(
+    bg = Color(0xFFF9ECD4), surface = Color(0xFFFFF9EE), surface2 = Color(0xFFE9EBEA),
+    border = Color(0xFFD5D8D9), borderStrong = Color(0xFFA3B4C4), rule = Color(0xFFDFDFD6),
+    text = Color(0xFF29394A), muted = Color(0xFF53616F), accent = Color(0xFF33608A),
+    side = Color(0xFFD3E0EC), sideText = Color(0xFF263F58), sideMuted = Color(0xFF456078),
+    pen = Color(0xFFA52C33), titleInk = Color(0xFF2F5478), hl = hl,
+)
+
+/** Spring. Leaf green and tulip pink. */
+private fun springPaper(hl: Color) = picturePaper(
+    bg = Color(0xFFFBE9C9), surface = Color(0xFFFFF8E6), surface2 = Color(0xFFEEEBC9),
+    border = Color(0xFFDDD8AC), borderStrong = Color(0xFFADB87C), rule = Color(0xFFE4DBB3),
+    text = Color(0xFF35381F), muted = Color(0xFF5F6040), accent = Color(0xFF4D6B22),
+    side = Color(0xFFDDE6B8), sideText = Color(0xFF37491C), sideMuted = Color(0xFF55662F),
+    pen = Color(0xFFB03358), titleInk = Color(0xFFB03358), hl = hl,
+)
+
+/** Summer. Oak green and foxglove purple. */
+private fun summerPaper(hl: Color) = picturePaper(
+    bg = Color(0xFFFBE9C7), surface = Color(0xFFFFF7E4), surface2 = Color(0xFFEAE8C3),
+    border = Color(0xFFD8D3A5), borderStrong = Color(0xFFA3AD72), rule = Color(0xFFE1D8AE),
+    text = Color(0xFF2F3519), muted = Color(0xFF5C5D3C), accent = Color(0xFF46621D),
+    side = Color(0xFF38491D), sideText = Color(0xFFF3EFD2), sideMuted = Color(0xFFC8D0A4),
+    pen = Color(0xFF8A3A7C), titleInk = Color(0xFF8A3A7C), hl = hl,
+)
+
+/** Beach. Sea blue and coral. */
+private fun beachPaper(hl: Color) = picturePaper(
+    bg = Color(0xFFFAE8CD), surface = Color(0xFFFFF8EA), surface2 = Color(0xFFE3EBEA),
+    border = Color(0xFFD3D8D2), borderStrong = Color(0xFF9DB9C4), rule = Color(0xFFE3DCC5),
+    text = Color(0xFF2B3E49), muted = Color(0xFF566469), accent = Color(0xFF1F6681),
+    side = Color(0xFFC9E1E9), sideText = Color(0xFF1F4557), sideMuted = Color(0xFF3B6072),
+    pen = Color(0xFFB23E28), titleInk = Color(0xFFB23E28), hl = hl,
+)
+
+/** Fall. Pumpkin, rust and bark. */
+private fun fallPaper(hl: Color) = picturePaper(
+    bg = Color(0xFFFBE8C6), surface = Color(0xFFFFF6E4), surface2 = Color(0xFFF5E2C0),
+    border = Color(0xFFE6CFA6), borderStrong = Color(0xFFC9A36C), rule = Color(0xFFECD6AE),
+    text = Color(0xFF3D2A1C), muted = Color(0xFF6B5238), accent = Color(0xFF9A4A12),
+    side = Color(0xFF5A2F17), sideText = Color(0xFFFBE9CD), sideMuted = Color(0xFFE2C39B),
+    pen = Color(0xFFA2360F), titleInk = Color(0xFF8A3A10), hl = hl,
+)
+
+/** The colours of a look with a picture, or null for the other looks. */
+private fun picturePaper(mode: ThemeMode, hl: Color): Paper? = when (mode) {
+    ThemeMode.Goose -> goosePaper(hl)
+    ThemeMode.Cat -> catPaper(hl)
+    ThemeMode.Christmas -> christmasPaper(hl)
+    ThemeMode.Snow -> snowPaper(hl)
+    ThemeMode.Spring -> springPaper(hl)
+    ThemeMode.Summer -> summerPaper(hl)
+    ThemeMode.Beach -> beachPaper(hl)
+    ThemeMode.Fall -> fallPaper(hl)
+    else -> null
+}
 
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }
 
@@ -251,10 +322,11 @@ object Type {
 fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.Auto, ThemeMode.Botanical -> isSystemInDarkTheme()
-        ThemeMode.Light, ThemeMode.Analogue, ThemeMode.Goose, ThemeMode.Cat -> false
         ThemeMode.Dark, ThemeMode.Black -> true
+        else -> false
     }
     val hl = Color(highlighter)
+    val pictured = picturePaper(mode, hl)
     val paper = when {
         mode == ThemeMode.Analogue -> analoguePaper().copy(
             paperTexture = ImageBitmap.imageResource(R.drawable.analogue_paper),
@@ -266,12 +338,12 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             frameImage = ImageBitmap.imageResource(if (dark) R.drawable.botanic_foliage else R.drawable.botanic_frame),
         )
         mode == ThemeMode.Black -> blackPaper()
-        mode == ThemeMode.Goose || mode == ThemeMode.Cat -> {
+        pictured != null -> {
             val pictures by Tudu.prefs.pictures.collectAsState()
             val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
             val picture = pictures.getValue(mode)
             val image = if (upright) picture.image else picture.wide
-            (if (mode == ThemeMode.Cat) catPaper(hl) else goosePaper(hl)).copy(frameImage = image?.let { ImageBitmap.imageResource(it) })
+            pictured.copy(frameImage = image?.let { ImageBitmap.imageResource(it) })
         }
         dark -> darkPaper(hl).copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> lightPaper(hl)

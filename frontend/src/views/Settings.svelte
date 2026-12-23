@@ -99,7 +99,7 @@
         >
           <picture>
             <source media="(max-width: 720px)" srcset={p.url} />
-            <img src={p.wide ?? p.url} alt="" />
+            <img src={p.small ?? p.wide ?? p.url} alt="" loading="lazy" />
           </picture>
           <strong>{p.name}</strong>
         </button>
@@ -380,13 +380,25 @@
   }
   .preview.botanical span:first-child { background: #3d2140; }
   .preview.botanical span:last-child { background: url('../assets/botanic/frame-wide.webp') center / cover, #efe2c2; }
-  .preview.goose span:first-child { background: #dceaf5; }
-  .preview.goose span:last-child { background: url('../assets/pictures/goose/flock-wide.webp') center bottom / cover; }
-  .preview.cat span:first-child { background: #e3dcf6; }
-  .preview.cat span:last-child { background: url('../assets/pictures/cat/party-wide.webp') center bottom / cover; }
+  .preview.goose span:first-child { background: #cfe0f0; }
+  .preview.goose span:last-child { background: url('../assets/pictures/goose/duckling-small.webp') center bottom / cover; }
+  .preview.cat span:first-child { background: #e4d3ec; }
+  .preview.cat span:last-child { background: url('../assets/pictures/cat/cupcakes-small.webp') center bottom / cover; }
+  .preview.christmas span:first-child { background: #254632; }
+  .preview.christmas span:last-child { background: url('../assets/pictures/christmas/poinsettia-small.webp') center bottom / cover; }
+  .preview.snow span:first-child { background: #d3e0ec; }
+  .preview.snow span:last-child { background: url('../assets/pictures/snow/owl-small.webp') center bottom / cover; }
+  .preview.spring span:first-child { background: #dde6b8; }
+  .preview.spring span:last-child { background: url('../assets/pictures/spring/rabbit-small.webp') center bottom / cover; }
+  .preview.summer span:first-child { background: #38491d; }
+  .preview.summer span:last-child { background: url('../assets/pictures/summer/hedgehog-small.webp') center bottom / cover; }
+  .preview.beach span:first-child { background: #c9e1e9; }
+  .preview.beach span:last-child { background: url('../assets/pictures/beach/deckchair-small.webp') center bottom / cover; }
+  .preview.fall span:first-child { background: #5a2f17; }
+  .preview.fall span:last-child { background: url('../assets/pictures/fall/raven-small.webp') center bottom / cover; }
   .pictures {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 10px;
     margin-top: 10px;
   }
@@ -398,14 +410,17 @@
   .look.picture img {
     width: 100%;
     display: block;
-    aspect-ratio: 1792 / 1024;
+    aspect-ratio: 5 / 3;
     border-radius: 3px;
     object-fit: cover;
     object-position: bottom;
   }
   @media (max-width: 720px) {
+    .pictures {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .look.picture img {
-      aspect-ratio: 1024 / 1792;
+      aspect-ratio: 1 / 2;
     }
   }
   .cals {

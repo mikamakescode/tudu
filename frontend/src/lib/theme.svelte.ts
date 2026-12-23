@@ -19,25 +19,32 @@ export const MODES = [
   { id: 'black', name: 'Black', hint: 'All black with grey, no pictures behind the page' },
   { id: 'analogue', name: 'Analogue', hint: 'An old leather-bound diary' },
   { id: 'botanical', name: 'Botanical', hint: 'Ferns and wildflowers on parchment; dark leaves when your device is dark' },
-  { id: 'goose', name: 'Goose', hint: 'Geese, gingham and fruit in watercolour. Always light' },
-  { id: 'cat', name: 'Cat', hint: 'Kittens, hummingbirds, gems and cakes on pale blue. Always light' },
+  { id: 'goose', name: 'Goose', hint: 'Geese in hats and bows, gingham, buttons and fruit. Always light' },
+  { id: 'cat', name: 'Cat', hint: 'Royal cats with gems, roses and cakes. Always light' },
+  { id: 'christmas', name: 'Christmas', hint: 'Holly, lanterns, robins and presents. Always light' },
+  { id: 'snow', name: 'Snow', hint: 'Owls, rabbits and lanterns in the snow. Always light' },
+  { id: 'spring', name: 'Spring', hint: 'Blossom, daffodils, rabbits and small birds. Always light' },
+  { id: 'summer', name: 'Summer', hint: 'Squirrels, foxgloves and oak leaves. Always light' },
+  { id: 'beach', name: 'Beach', hint: 'Shells, seagulls, deckchairs and the sea. Always light' },
+  { id: 'fall', name: 'Fall', hint: 'Hedgehogs, pumpkins and red leaves. Always light' },
 ] as const
 export type Mode = (typeof MODES)[number]['id']
 
 /**
  * Pictures that can stand behind the page, by look: every assets/pictures/<look>/<name>.webp (upright,
- * for phones) with its <name>-wide.webp (for wide screens, which get plain paper without one).
+ * for phones) with its <name>-wide.webp (for wide screens, which get plain paper without one) and
+ * <name>-small.webp (the wide one again, tiny, to choose from in Settings).
  * To add one, drop the files in; it shows up in Settings under its file name.
  * The colours of each look are in pictures.css.
  */
-export type Picture = { id: string; name: string; url: string; wide?: string }
+export type Picture = { id: string; name: string; url: string; wide?: string; small?: string }
 const PICTURES: Partial<Record<Mode, Picture[]>> = {}
 const files = import.meta.glob<string>('../assets/pictures/*/*.webp', { eager: true, query: '?url', import: 'default' })
 for (const [path, url] of Object.entries(files)) {
   const [look, file] = path.split('/').slice(-2)
   const id = file.replace('.webp', '')
-  if (id.endsWith('-wide')) continue
-  ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url, wide: files[path.replace('.webp', '-wide.webp')] })
+  if (id.endsWith('-wide') || id.endsWith('-small')) continue
+  ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url, wide: files[path.replace('.webp', '-wide.webp')], small: files[path.replace('.webp', '-small.webp')] })
 }
 const pictureKey = (look: Mode) => `tudu-picture-${look}`
 
@@ -78,12 +85,12 @@ class Theme {
   mode = $state<Mode>(loadMode())
   private chosen = $state(loadPictures())
 
-  /** The look in use right now: light, dark or analogue. Botanical is light or dark underneath, like the device; Black is dark underneath, Goose and Cat light. */
+  /** The look in use right now: light, dark or analogue. Botanical is light or dark underneath, like the device; Black is dark underneath, looks with a picture are light. */
   get resolved(): 'light' | 'dark' | 'analogue' {
     if (this.mode === 'auto' || this.mode === 'botanical') return darkQuery?.matches ? 'dark' : 'light'
     if (this.mode === 'black') return 'dark'
-    if (this.mode === 'goose' || this.mode === 'cat') return 'light'
-    return this.mode
+    if (this.mode === 'light' || this.mode === 'dark' || this.mode === 'analogue') return this.mode
+    return 'light'
   }
 
   /** The pictures to choose from in this look; empty for looks without any. */
