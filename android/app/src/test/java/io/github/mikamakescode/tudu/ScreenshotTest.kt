@@ -209,23 +209,28 @@ class ScreenshotTest {
         Tudu.prefs.setPicture(picture)
         shoot("today-${picture.name}", picture.look)
     }
-    @Test fun todayGooseBunting() = picture(Picture.GooseBunting)
-    @Test fun todayGooseBows() = picture(Picture.GooseBows)
-    @Test fun todayGoosePicnic() = picture(Picture.GoosePicnic)
-    @Test fun todayGooseFlock() = picture(Picture.GooseFlock)
-    @Test fun todayCatCupcakes() = picture(Picture.CatCupcakes)
-    @Test fun todayCatGems() = picture(Picture.CatGems)
-    @Test fun todayCatMacarons() = picture(Picture.CatMacarons)
-    @Test fun todayCatParty() = picture(Picture.CatParty)
+    @Test fun todayGoose() = picture(Picture.GooseDuckling)
+    @Test fun todayCat() = picture(Picture.CatCupcakes)
+    @Test fun todayChristmas() = picture(Picture.ChristmasPoinsettia)
+    @Test fun todaySnow() = picture(Picture.SnowOwl)
+    @Test fun todaySpring() = picture(Picture.SpringRabbit)
+    @Test fun todaySummer() = picture(Picture.SummerHedgehog)
+    @Test fun todayBeach() = picture(Picture.BeachBottle)
+    @Test fun todayFall() = picture(Picture.FallRaven)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
-        Tudu.prefs.setPicture(Picture.GoosePicnic)
+        Tudu.prefs.setPicture(Picture.GooseCherries)
         shoot("tablet-goose", ThemeMode.Goose)
     }
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletCat() {
-        Tudu.prefs.setPicture(Picture.CatParty)
+        Tudu.prefs.setPicture(Picture.CatCushion)
         shoot("tablet-cat", ThemeMode.Cat)
+    }
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletBeach() {
+        Tudu.prefs.setPicture(Picture.BeachDeckchair)
+        shoot("tablet-beach", ThemeMode.Beach)
     }
     @Test fun projectsGoose() = shoot("projects-goose", ThemeMode.Goose, tab = Tab.Projects)
 
