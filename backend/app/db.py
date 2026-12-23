@@ -29,10 +29,12 @@ def init_engine(url: str | None = None):
         cur.close()
 
     upgrade(engine)
+    from . import goal_history
     from .auth import bootstrap
 
     with Session(engine) as session:
         bootstrap(session)
+        goal_history.seed(session)
     return engine
 
 

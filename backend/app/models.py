@@ -973,6 +973,36 @@ class GoalEntryRead(SQLModel):
     note: str
 
 
+class GoalEvent(SQLModel, table=True):
+    """A line in a goal's history (see goal_history.py)."""
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
+    goal_id: int = Field(index=True)
+    # created, ticked, unticked, amount, amount_removed, achieved, dropped, resumed or reset
+    kind: str = Field(max_length=20)
+    text: str = Field(default="", max_length=1000)
+    # The step or amount it is about, while that still exists.
+    task_id: int | None = Field(default=None, index=True)
+    entry_id: int | None = Field(default=None, index=True)
+    # How things were before, as JSON, to put them back.
+    data_json: str = ""
+    at: datetime = Field(default_factory=utcnow)
+    undone_at: datetime | None = None
+
+
+class GoalEventRead(SQLModel):
+    id: int
+    kind: str
+    text: str
+    at: datetime
+    undone: bool
+    can_undo: bool
+
+    @field_serializer("at")
+    def _utc(self, dt: datetime) -> str:
+        return as_utc(dt).replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
 # ---------- Pages without an account (see public_links.py) ----------
 
 class PublicLink(SQLModel, table=True):

@@ -52,6 +52,18 @@
       running,
   )
 
+  async function setDone(id: number, done: boolean) {
+    await store.updateTask(id, { done })
+    goals.saved++
+  }
+
+  function toggle() {
+    const done = !task.done
+    const id = task.id
+    setDone(id, done)
+    // On a goal's page a tick is a step on the way: easy to take back.
+    if (done && router.route.name === 'goal') store.say('Ticked off', () => setDone(id, false))
+  }
 </script>
 
 <li
@@ -69,7 +81,7 @@
     class="check prio-{task.priority}"
     checked={task.done}
     aria-label={task.done ? 'Mark as not done' : 'Mark as done'}
-    onchange={() => store.updateTask(task.id, { done: !task.done })}
+    onchange={toggle}
   />
   <button class="body" onclick={() => (store.editing = task.id)}>
     <span class="title">

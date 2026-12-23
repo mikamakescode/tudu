@@ -31,7 +31,7 @@ from .models import (
     utcnow,
 )
 from .recurrence import next_due, per_week
-from . import push
+from . import goal_history, push
 
 public = APIRouter(prefix="/api")
 api = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
@@ -435,7 +435,8 @@ def update_task(
             task.reminder_sent_at = None
     if "duration_min" in changes:
         task.timer_alerted = False
-    finishing = changes.get("done") is True and not task.done
+    was_done = task.done
+    finishing = changes.get("done") is True and not was_done
     if "done" in changes and changes["done"] != task.done:
         task.done_at = utcnow() if changes["done"] else None
     from . import plant_routes
@@ -454,6 +455,8 @@ def update_task(
             gather_routes.task_moved(session, task)
         if "done" in changes:
             gather_routes.task_ticked(session, task)
+    if task.done != was_done:
+        goal_history.task_ticked(session, task)
     if finishing:
         _stop_timer(task)
         if task.recurrence:
@@ -508,6 +511,7 @@ def delete_task(task_id: int, session: Session = Depends(get_session), user: Use
         from . import gather_routes
 
         gather_routes.task_gone(session, task_id)
+    goal_history.task_gone(session, task_id)
     ids = [task_id, *session.exec(select(Task.id).where(Task.parent_id == task_id))]
     session.exec(delete(TaskLabel).where(col(TaskLabel.task_id).in_(ids)))
     session.exec(delete(Task).where(Task.parent_id == task_id))

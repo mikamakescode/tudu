@@ -6,6 +6,8 @@ import type { Goal, GoalInput } from './types'
 class Goals {
   list = $state<Goal[]>([])
   loaded = $state(false)
+  /** Goes up each time a goal or a ticked step has been saved, so the history knows to look again. */
+  saved = $state(0)
 
   byId(id: number | null | undefined): Goal | undefined {
     return id == null ? undefined : this.list.find((g) => g.id === id)
@@ -25,6 +27,7 @@ class Goals {
   }
 
   private put(g: Goal) {
+    this.saved++
     this.list = this.list.some((x) => x.id === g.id) ? this.list.map((x) => (x.id === g.id ? g : x)) : [g, ...this.list]
     return g
   }
@@ -73,11 +76,38 @@ class Goals {
     }
   }
 
+  /** Untick every step, or remove every amount, and take the goal off the trophy shelf. */
+  async reset(id: number) {
+    try {
+      const g = this.put(await api.resetGoal(id))
+      await store.refresh()
+      store.say(`Reset “${g.title}”`, async () => {
+        const event = (await api.goalHistory(id).catch(() => [])).find((e) => e.kind === 'reset' && e.can_undo)
+        if (event) await this.undoEvent(id, event.id)
+      })
+      return g
+    } catch (e) {
+      store.fail(e)
+    }
+  }
+
+  /** Undo one line of the goal's history. */
+  async undoEvent(id: number, eventId: number) {
+    try {
+      const g = this.put(await api.undoGoalEvent(id, eventId))
+      await store.refresh()
+      return g
+    } catch (e) {
+      store.fail(e)
+    }
+  }
+
   async remove(id: number, keepSteps: boolean) {
     try {
       await api.deleteGoal(id, keepSteps)
       this.list = this.list.filter((g) => g.id !== id)
       await store.refresh()
+      return true
     } catch (e) {
       store.fail(e)
     }

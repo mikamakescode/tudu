@@ -2,11 +2,17 @@ package io.github.mikamakescode.tudu
 
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.mikamakescode.tudu.data.Goal
+import io.github.mikamakescode.tudu.data.GoalEvent
 import io.github.mikamakescode.tudu.data.Goals
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Snapshot
@@ -46,6 +52,8 @@ class GoalShotTest {
         Task(5, "Run 15 km", goal_id = 1),
         Task(6, "Make a starter", goal_id = 3),
         Task(7, "Water seedlings", project_id = 10, due_date = today.toString()),
+        Task(9, "Pay the last bit", goal_id = 4, done = true),
+        Task(12, "Sell the old bike", goal_id = 4, done = true),
         Task(8, "Plan the party 🎉 with :grey_cat:", due_date = today.toString()),
     )
     private val goals = listOf(
@@ -71,6 +79,14 @@ class GoalShotTest {
             ),
         )
         Goals.set(goals)
+        Goals.history.value = mapOf(
+            4L to listOf(
+                GoalEvent(4, "achieved", "Goal achieved", "${today}T10:05:00Z", can_undo = true),
+                GoalEvent(3, "ticked", "Ticked off “Pay the last bit”", "${today}T10:04:00Z", can_undo = true),
+                GoalEvent(2, "unticked", "Unticked “Sell the old bike”", "${today}T09:00:00Z", undone = true),
+                GoalEvent(1, "created", "Goal started", "${today.minusDays(40)}T09:00:00Z"),
+            ),
+        )
     }
 
     private fun shoot(name: String, tab: Tab, mode: ThemeMode = ThemeMode.Light, goal: Long? = null) {
@@ -86,6 +102,19 @@ class GoalShotTest {
     @Test fun goalsDark() = shoot("goals-dark", Tab.Goals, ThemeMode.Dark)
     @Test fun goalsAnalogue() = shoot("goals-analogue", Tab.Goals, ThemeMode.Analogue)
     @Test fun goal() = shoot("goal", Tab.Goals, goal = 1)
+    @Test fun achievedGoal() {
+        shoot("goal-achieved", Tab.Goals, goal = 4)
+        compose.onAllNodesWithText("↶ Undo Achieved ▾").onFirst().performClick()
+        compose.onNodeWithText("Only undo Achieved").assertExists()
+        compose.onNodeWithText("Reset the whole goal").assertExists()
+    }
+    @Test fun deleteFromTheShelf() {
+        shoot("goals-shelf", Tab.Goals)
+        compose.onNodeWithContentDescription("Options for Pay off the car").performClick()
+        compose.onNodeWithText("Reset the whole goal").assertExists()
+        compose.onNodeWithText("Delete goal").performClick()
+        compose.onNodeWithText("Delete with steps").assertExists()
+    }
     @Test fun numberGoal() = shoot("goal-number", Tab.Goals, ThemeMode.Botanical, goal = 2)
     @Test fun projects() = shoot("projects", Tab.Projects)
     @Test fun today() = shoot("today", Tab.Today)

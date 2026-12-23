@@ -326,6 +326,9 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun deleteGoal(id: Long, keepSteps: Boolean) {
         call("DELETE", "/goals/$id" + if (keepSteps) "?keep_steps=true" else "")
     }
+    suspend fun resetGoal(id: Long): Goal = json.decodeFromString(call("POST", "/goals/$id/reset"))
+    suspend fun goalHistory(id: Long): List<GoalEvent> = json.decodeFromString(call("GET", "/goals/$id/history"))
+    suspend fun undoGoalEvent(id: Long, eventId: Long): Goal = json.decodeFromString(call("POST", "/goals/$id/history/$eventId/undo"))
     suspend fun goalEntries(id: Long): List<GoalEntry> = json.decodeFromString(call("GET", "/goals/$id/entries"))
     suspend fun addGoalEntry(id: Long, amount: Double, note: String = ""): Goal =
         json.decodeFromString(call("POST", "/goals/$id/entries", buildJsonObject { put("amount", amount); put("note", note) }))
