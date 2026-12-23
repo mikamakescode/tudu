@@ -11,6 +11,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Calendar on top of your Nextcloud calendar: Day (drag to move), Week, Month, Year and Agenda views; repeats, several reminders sent as notifications, travel time, checklists, tags, colours, time zones; type, say or paste an appointment; plans for things you do often; invite people, share calendars and subscribe to calendar addresses ([how](docs/calendar.md))
 - Projects to group related tasks, each with its own emoji if you like, and a choice of where its tasks show up (Today, Week and Calendar; Someday too; or only in the project). A project page also holds its date and time, notes, ideas, a materials list to tick off, and pictures
 - Goals with steps or a number to reach, and a trophy shelf for the ones you've achieved ([how](docs/goals.md))
+- Habits for the whole family, with a target and a bad-day floor, stars, rewards and trophies ([how](docs/habits.md))
 - Gather: plan parties, dinners and trips from templates that date themselves: invitations guests answer without an account, menu and cooking plan, budget and bookings, trips, packing lists and splitting the costs, each switched on or off per event ([how](docs/gather.md))
 - Wishes: wish lists you share with a link; people reserve a gift without an account, and you never find out what ([how](docs/wishes.md))
 - Notes: private Markdown pages with checklists you tick on the page, [[links]] between notes, #tags, notebooks and a + task button; share one to read or to write in together, with both people's changes kept ([how](docs/notes.md))
@@ -21,6 +22,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Android app with Today, calendar and Projects widgets and a morning summary
 - Plants: add a plant with a photo, get Best and Good enough care plans from your own AI, and its watering and care land on your calendar, grouped into watering rounds (forgot to tick one off? note it later from the calendar's +), plus plant ideas that suit your rooms and pets ([how](docs/plants.md))
 - SHTF: the Danish authorities' crisis preparedness checklist, with reminders for best-before dates ([how](docs/prepare.md))
+- Automatic backups every night, each one checked, with a command to put one back ([how](docs/backup.md))
 - API keys and an MCP endpoint, so an AI assistant or a script can use your TUDU ([how](docs/api.md))
 
 ## Getting the Android app

@@ -1,6 +1,7 @@
 import type {
   PetWarning,
   Account,
+  BackupStatus,
   ApiKey,
   CalEvent,
   FoundEvent,
@@ -33,6 +34,12 @@ import type {
   ForumNotify,
   ForumPost,
   ForumTopic,
+  Family,
+  HabitInput,
+  HabitLevel,
+  HabitStats,
+  RewardInput,
+  StarLine,
   Goal,
   GoalEntry,
   GoalEvent,
@@ -182,6 +189,8 @@ export const wishPictureUrl = (w: Wish) => fileUrl(`/wishes/${w.id}/picture?v=${
 /** All notes, folders and files as an Obsidian vault zip. */
 export const exportVault = () => authedBlob('/notes-vault/export')
 
+export const downloadBackup = (name: string) => authedBlob(`/backups/${name}`)
+
 /** A plant's photo as an object URL (the request needs the login, so <img src> can't fetch it). */
 export async function plantPhoto(id: number): Promise<string> {
   const headers: Record<string, string> = {}
@@ -281,6 +290,21 @@ export const api = {
     request<ForumPost>('POST', `/forum/topics/${id}/posts`, { body, ...(replyTo ? { reply_to: replyTo } : {}) }),
   editPost: (id: number, pid: number, body: string) => request<ForumPost>('PATCH', `/forum/topics/${id}/posts/${pid}`, { body }),
   deletePost: (id: number, pid: number) => request<ForumPost>('DELETE', `/forum/topics/${id}/posts/${pid}`),
+  family: () => request<Family>('GET', '/habits'),
+  addPerson: (p: { name: string; icon: string }) => request<Family>('POST', '/family', p),
+  updatePerson: (id: number, p: { name?: string; icon?: string }) => request<Family>('PATCH', `/family/${id}`, p),
+  removePerson: (id: number) => request<Family>('DELETE', `/family/${id}`),
+  stars: (person: number) => request<StarLine[]>('GET', `/family/${person}/stars`),
+  addHabit: (h: HabitInput & { title: string; person_id: number }) => request<Family>('POST', '/habits', h),
+  updateHabit: (id: number, h: HabitInput & { paused?: boolean }) => request<Family>('PATCH', `/habits/${id}`, h),
+  deleteHabit: (id: number) => request<Family>('DELETE', `/habits/${id}`),
+  setHabitDay: (id: number, day: string, level: HabitLevel | null) => request<Family>('PUT', `/habits/${id}/days/${day}`, { level }),
+  habitStats: (id: number) => request<HabitStats>('GET', `/habits/${id}/stats`),
+  addReward: (r: RewardInput & { title: string; person_id: number }) => request<Family>('POST', '/rewards', r),
+  updateReward: (id: number, r: RewardInput) => request<Family>('PATCH', `/rewards/${id}`, r),
+  deleteReward: (id: number) => request<Family>('DELETE', `/rewards/${id}`),
+  claimReward: (id: number) => request<Family>('POST', `/rewards/${id}/claim`),
+  undoTrophy: (id: number) => request<Family>('POST', `/trophies/${id}/undo`),
   goals: () => request<Goal[]>('GET', '/goals'),
   createGoal: (g: GoalInput & { title: string }) => request<Goal>('POST', '/goals', g),
   updateGoal: (id: number, g: GoalInput) => request<Goal>('PATCH', `/goals/${id}`, g),
@@ -358,6 +382,8 @@ export const api = {
   apiKeys: () => request<ApiKey[]>('GET', '/me/api-keys'),
   createApiKey: (name: string) => request<ApiKey & { key: string }>('POST', '/me/api-keys', { name }),
   deleteApiKey: (id: string) => request<void>('DELETE', `/me/api-keys/${id}`),
+  backups: () => request<BackupStatus>('GET', '/backups'),
+  backUpNow: () => request<BackupStatus>('POST', '/backups'),
   users: () => request<Account[]>('GET', '/users'),
   createUser: (u: { username: string; password: string; is_admin: boolean }) => request<Account>('POST', '/users', u),
   updateUser: (id: number, u: { password?: string; is_admin?: boolean }) => request<Account>('PATCH', `/users/${id}`, u),

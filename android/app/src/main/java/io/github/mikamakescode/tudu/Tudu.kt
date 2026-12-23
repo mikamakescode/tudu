@@ -52,6 +52,7 @@ object Tudu {
         plants = io.github.mikamakescode.tudu.data.PlantsRepo(api)
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
         io.github.mikamakescode.tudu.data.Goals.init(context)
+        io.github.mikamakescode.tudu.data.Habits.init(context)
         io.github.mikamakescode.tudu.data.Gather.init(context)
         io.github.mikamakescode.tudu.data.Wishes.init(context)
         io.github.mikamakescode.tudu.data.Journal.init(context)
@@ -71,6 +72,13 @@ object Tudu {
         }
     }
 
+    /** Tick a habit (or untick it, null). It waits on the phone when there is no connection. */
+    fun tickHabit(context: Context, habitId: Long, day: java.time.LocalDate, level: String?) {
+        val habits = io.github.mikamakescode.tudu.data.Habits
+        habits.tick(habitId, day, level)
+        if (loggedIn) scope.launch { if (habits.flush(api) != null) SyncWork.whenOnline(context) }
+    }
+
     suspend fun syncNow(context: Context): Store.Result {
         if (!loggedIn) return Store.Result.LoggedOut
         val result = store.sync()
@@ -79,6 +87,8 @@ object Tudu {
             runCatching { io.github.mikamakescode.tudu.data.Journal.flush(api) }
             // Notes too, quietly: the list is fetched in the background, never in front of anything.
             runCatching { io.github.mikamakescode.tudu.data.Notes.sync(api) }
+            // Habits ticked offline, and everyone's stars.
+            if (prefs.showsTab("goals")) runCatching { io.github.mikamakescode.tudu.data.Habits.sync(api) }
             // Gatherings, for the flags on their days in Today.
             runCatching { io.github.mikamakescode.tudu.data.Gather.refresh(api) }
             runCatching { prefs.syncTabs(api) }

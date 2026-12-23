@@ -21,6 +21,8 @@ The **Goals** tab (web and Android, the trophy) holds the bigger things you're w
   Undo next to what can still be undone. Goals from before this list start with what was known.
 - **Delete** is in the ⋯ menu of every goal, on the trophy shelf too. It asks first, and removes the goal and its steps, or keeps the steps as ordinary tasks.
 
+[Habits](habits.md) are the other half of this tab, and their trophies stand on the same shelf.
+
 Each goal has an emoji, chosen from the same picker as projects.
 
 ## Project emoji

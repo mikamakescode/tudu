@@ -161,11 +161,11 @@ fun TuduApp(openTask: Long, onOpened: () -> Unit) {
 
 /** For screenshots: start on [tab], optionally with a task open. */
 @Composable
-fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null, project: Long? = null, gathering: Long? = null, wishList: Long? = null) =
-    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note, project, gathering, wishList)
+fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null, project: Long? = null, gathering: Long? = null, wishList: Long? = null, habits: Long? = null) =
+    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note, project, gathering, wishList, habits)
 
 @Composable
-fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null, startProject: Long? = null, startGathering: Long? = null, startWishList: Long? = null) {
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null, startProject: Long? = null, startGathering: Long? = null, startWishList: Long? = null, startHabits: Long? = null) {
     val context = LocalContext.current
     val paper = LocalPaper.current
     val data by Tudu.store.data.collectAsState()
@@ -210,6 +210,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     }
     var projectId by rememberSaveable { mutableStateOf(startProject) }
     var plantId by rememberSaveable { mutableStateOf(startPlant) }
+    // The Habits half of the Goals tab: null = goals, 0 = all habits, otherwise that habit unfolded.
+    var habitId by rememberSaveable { mutableStateOf(startHabits) }
     var goalId by rememberSaveable { mutableStateOf(startGoal) }
     var gatheringId by rememberSaveable { mutableStateOf(startGathering) }
     var wishListId by rememberSaveable { mutableStateOf(startWishList) }
@@ -275,6 +277,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         io.github.mikamakescode.tudu.ui.LocalOpenNote provides { uid -> tab = Tab.Notes; noteUid = uid; projectId = null },
         io.github.mikamakescode.tudu.ui.LocalOpenChat provides { chatOpen = true; chatRoom = null },
         io.github.mikamakescode.tudu.ui.LocalOpenGathering provides { id: Long -> tab = Tab.Gather; gatheringId = id },
+        io.github.mikamakescode.tudu.ui.LocalOpenHabit provides { id: Long -> tab = Tab.Goals; habitId = id },
     ) {
     Scaffold(
         containerColor = paper.bg,
@@ -308,7 +311,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) })
                     tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
                     tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
-                    tab == Tab.Goals -> GoalsScreen(data, status, onOpen = { goalId = it }) { settings = true }
+                    tab == Tab.Goals && habitId != null -> io.github.mikamakescode.tudu.ui.HabitsScreen(habitId!!, status, data.outbox.size, onGoals = { habitId = null }) { settings = true }
+                    tab == Tab.Goals -> GoalsScreen(data, status, onOpen = { goalId = it }, onHabits = { habitId = 0 }) { settings = true }
                     tab == Tab.Journal -> io.github.mikamakescode.tudu.ui.JournalScreen(data, status, onSettings = { settings = true })
                     tab == Tab.Notes -> io.github.mikamakescode.tudu.ui.NotesScreen(data, status, actions, noteUid, onOpen = { noteUid = it }, onSettings = { settings = true })
                     tab == Tab.Gather -> io.github.mikamakescode.tudu.ui.GatherScreen(data, status, onOpen = { gatheringId = it }) { settings = true }

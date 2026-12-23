@@ -14,6 +14,7 @@
   import { planner } from '../lib/planner.svelte'
   import CalendarSharing from '../lib/settings/CalendarSharing.svelte'
   import People from '../lib/settings/People.svelte'
+  import Backups from '../lib/settings/Backups.svelte'
   import ApiKeys from '../lib/settings/ApiKeys.svelte'
   import TabChoice from '../lib/settings/TabChoice.svelte'
   import { tabs } from '../lib/tabs.svelte'
@@ -55,6 +56,9 @@
 
 {#if me?.is_admin}
   <People {me} />
+  <section class="block" id="backups" use:reveal>
+    <Backups />
+  </section>
 {/if}
 
 <ApiKeys />

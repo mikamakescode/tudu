@@ -7,6 +7,9 @@
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
   import { daysBetween, shortDate, today } from '../lib/dates'
+  import GoalSwitch from '../lib/GoalSwitch.svelte'
+  import TrophyShelf from '../lib/TrophyShelf.svelte'
+  import { habits } from '../lib/habits.svelte'
   import GoalMenu from '../lib/GoalMenu.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import type { Goal, GoalKind } from '../lib/types'
@@ -34,6 +37,8 @@
   const achieved = $derived(
     goals.list.filter((g) => g.status === 'achieved').sort((a, b) => (b.achieved_on ?? '').localeCompare(a.achieved_on ?? '')),
   )
+  /** Those who won trophies with their habits. */
+  const winners = $derived(habits.data.people.filter((p) => habits.trophiesOf(p.id).length))
   const dropped = $derived(goals.list.filter((g) => g.status === 'dropped'))
 
   function reset() {
@@ -77,6 +82,7 @@
 </script>
 
 <header class="view-head">
+  <GoalSwitch on="goals" />
   <h1>Goals</h1>
   <p class="sub">The bigger things you're working towards, one step at a time.</p>
 </header>
@@ -160,10 +166,24 @@
   </li>
 {/snippet}
 
+{#snippet shelf()}
+  {#if achieved.length || winners.length}
+    <h2 class="section-title shelf-title">🏆 Trophy shelf</h2>
+    <ul class="goals">
+      {#each achieved as g (g.id)}{@render goalCard(g)}{/each}
+    </ul>
+    {#each winners as p (p.id)}
+      <h3 class="winner"><EmojiText text={p.name} /></h3>
+      <TrophyShelf person={p} />
+    {/each}
+  {/if}
+{/snippet}
+
 {#if !goals.loaded}
   <p class="sub">Loading…</p>
 {:else if !goals.list.length}
   <p class="empty">No goals yet. Pick something you'd love to have done in a few months, and break it into small steps. The steps show up in Today and Week once they have a day.</p>
+  {@render shelf()}
 {:else}
   {#if active.length}
     <ul class="goals">
@@ -173,12 +193,7 @@
     <p class="empty">No goals on the go. Time for a new one?</p>
   {/if}
 
-  {#if achieved.length}
-    <h2 class="section-title shelf-title">🏆 Trophy shelf</h2>
-    <ul class="goals">
-      {#each achieved as g (g.id)}{@render goalCard(g)}{/each}
-    </ul>
-  {/if}
+  {@render shelf()}
 
   {#if dropped.length}
     <button class="ghost small toggle" onclick={() => (showDropped = !showDropped)}>
@@ -353,6 +368,10 @@
   }
   .shelf-title {
     margin-top: 28px;
+  }
+  .winner {
+    margin: 20px 0 0;
+    font-size: 16px;
   }
   .toggle {
     margin-top: 20px;

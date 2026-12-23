@@ -8,6 +8,7 @@
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
   import Someday from '../lib/Someday.svelte'
+  import HabitsToday from '../lib/HabitsToday.svelte'
   import { tabs } from '../lib/tabs.svelte'
 
   let { day }: { day?: string } = $props()
@@ -103,6 +104,8 @@
         : 'Nothing planned for this day yet.'}
     />
   </section>
+
+  {#if tabs.on('goals')}<HabitsToday day={t} />{/if}
 
   {#if doneToday.length}
     <section>
