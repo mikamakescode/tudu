@@ -242,7 +242,7 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
         item("past-head") { SectionHead("Past pages") }
         item("search") {
             EmojiOutlinedField(
-                value = search, onValueChange = { search = it }, singleLine = true,
+                value = search, onValueChange = { search = it }, singleLine = true, suggest = false,
                 placeholder = { Text("Search your journal", style = Type.body) },
                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 6.dp),
             )

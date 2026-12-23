@@ -49,6 +49,7 @@
 
 <script lang="ts">
   import EmojiIcon from './Emoji.svelte'
+  import { emojiFor, loadEmojiWords, type EmojiWords } from './emojiWords'
 
   let {
     open = $bindable(false),
@@ -60,6 +61,8 @@
   let dialog: HTMLDialogElement | undefined = $state()
   let groups = $state<Group[]>([])
   let failed = $state(false)
+  /** The words that also pop emoji up while you type, for Danish searches. */
+  let words = $state.raw<EmojiWords | null>(null)
   let query = $state('')
   let tab = $state(0)
   let grid: HTMLDivElement | undefined = $state()
@@ -70,24 +73,27 @@
       query = ''
       dialog.showModal()
       load().then((g) => (groups = g), () => (failed = true))
+      loadEmojiWords().then((w) => (words = w), () => {})
     } else if (!open && dialog.open) dialog.close()
   })
 
   const found = $derived.by(() => {
     const q = query.trim().toLowerCase()
     if (!q) return null
-    const words = q.split(/\s+/)
+    const parts = q.split(/\s+/)
     const out: Emoji[] = []
     const shown = new Set<string>()
-    for (const g of groups)
-      for (const e of g.emoji) {
-        if (!words.every((w) => e[1].includes(w) || e[2].includes(w))) continue
-        // An ordinary emoji drawn as one of yours shows only once.
-        const own = ownFor(e[0])?.id
-        if (own && shown.has(own)) continue
-        if (own) shown.add(own)
-        out.push(e)
-      }
+    const all = groups.flatMap((g) => g.emoji)
+    const best = words && parts.length === 1 ? emojiFor(words, q, { asked: true }) : []
+    const first = best.map((b) => all.find((e) => (ownFor(e[0])?.id ?? e[0]) === (ownFor(b)?.id ?? b))).filter((e) => e !== undefined)
+    const rest = all.filter((e) => !first.includes(e) && parts.every((w) => e[1].includes(w) || e[2].includes(w)))
+    for (const e of [...first, ...rest]) {
+      // An ordinary emoji drawn as one of yours shows only once.
+      const own = ownFor(e[0])?.id
+      if (own && shown.has(own)) continue
+      if (own) shown.add(own)
+      out.push(e)
+    }
     return out
   })
 

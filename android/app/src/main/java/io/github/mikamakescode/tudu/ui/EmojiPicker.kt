@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.mikamakescode.tudu.data.EmojiWords
 import io.github.mikamakescode.tudu.data.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -99,7 +100,7 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
     var query by remember { mutableStateOf("") }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { groups = withContext(Dispatchers.Default) { EmojiData.load(context) } }
+    LaunchedEffect(Unit) { groups = withContext(Dispatchers.Default) { EmojiWords.load(context); EmojiData.load(context) } }
 
     // Where each group's header sits in the grid, to jump to it.
     val starts = remember(groups) {
@@ -113,7 +114,12 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
         else {
             val words = q.split(Regex("\\s+"))
             val shown = HashSet<String>()
-            groups.orEmpty().flatMap { it.emoji }.filter { e -> words.all { w -> w in e.name || w in e.tags } }
+            val all = groups.orEmpty().flatMap { it.emoji }
+            // The words that also pop emoji up while you type come first, and work in Danish.
+            fun key(char: String) = MyEmoji.ownFor(context, char)?.id ?: char
+            val best = EmojiWords.ready?.takeIf { words.size == 1 }?.find(q, asked = true).orEmpty()
+                .mapNotNull { b -> all.find { it.char == b } ?: all.find { key(it.char) == key(b) } }
+            (best + all.filter { e -> words.all { w -> w in e.name || w in e.tags } }).distinct()
                 // An ordinary emoji drawn as one of yours shows only once.
                 .filter { e -> MyEmoji.ownFor(context, e.char)?.let { shown.add(it.id) } ?: true }
         }
@@ -129,7 +135,7 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
             EmojiOutlinedField(
-                query, { query = it }, singleLine = true,
+                query, { query = it }, singleLine = true, suggest = false,
                 placeholder = { Text("Search, e.g. heart, plant, car") },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             )

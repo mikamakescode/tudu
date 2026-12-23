@@ -10,6 +10,7 @@
   import TaskMenu from './lib/TaskMenu.svelte'
   import TimerBar from './lib/TimerBar.svelte'
   import Toast from './lib/Toast.svelte'
+  import EmojiSuggest from './lib/EmojiSuggest.svelte'
   import DragLayer from './lib/DragLayer.svelte'
   import { push } from './lib/push.svelte'
   import NotifyOffer from './lib/NotifyOffer.svelte'
@@ -269,6 +270,7 @@
   <TimerBar />
   <NotifyOffer />
   <Toast />
+  <EmojiSuggest />
   <DragLayer />
   <EventEditor />
 {/if}
