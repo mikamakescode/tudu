@@ -156,6 +156,16 @@ export function emojiSize(text: string): 'large' | 'medium' | null {
   return count <= 3 ? 'large' : 'medium'
 }
 
+/** A picker choice as it is kept for a reaction: the ordinary emoji when there is
+ *  one, so 🎁 and its painted picture count as the same, otherwise "my:<id>". */
+export function reactionFor(choice: string): string {
+  return iconText(choice) || choice
+}
+
+export function sameEmoji(a: string, b: string): boolean {
+  return plain(a) === plain(b)
+}
+
 /** Text for places that can't show pictures (drop-down lists, tooltips):
  *  an own emoji becomes the ordinary emoji, or is left out. */
 export function plainText(text: string): string {

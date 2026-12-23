@@ -385,6 +385,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ForumPost?>(null) }
+    var reacting by remember { mutableStateOf<ForumPost?>(null) }
     val list = rememberLazyListState()
 
     fun merge(more: List<ForumPost>) {
@@ -445,6 +446,16 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                 if (fresh.any { !it.mine }) markRead()
             } catch (_: Exception) {
                 // Try again on the next round.
+            }
+        }
+    }
+
+    fun react(p: ForumPost, emoji: String, on: Boolean) {
+        scope.launch {
+            try {
+                merge(listOf(Tudu.api.reactPost(topicId, p.id, emoji, on)))
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(context, e.message ?: "Couldn't reach the server", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -536,6 +547,8 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                     }
                     PostCard(
                         p, first = i == 0,
+                        onReact = { e, on -> react(p, e, on) },
+                        onAddReaction = { reacting = p },
                         onReply = if (canReply) ({ replyTo = p }) else null,
                         onEdit = if (p.mine) ({ editing = p }) else null,
                         onDelete = if (i > 0 && (p.mine || topic?.can_moderate == true)) ({
@@ -582,6 +595,9 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
         if (e.isNotEmpty()) text += MyEmoji.textFor(context, e)
     }, onDismiss = { picking = false })
 
+    reacting?.let { p ->
+        ReactDialog(p.body, posts.find { it.id == p.id }?.reactions.orEmpty(), { e, on -> react(p, e, on) }, onDismiss = { reacting = null })
+    }
     editing?.let { p ->
         var t by remember(p.id) { mutableStateOf(p.body) }
         AlertDialog(
@@ -641,6 +657,8 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
 private fun PostCard(
     p: ForumPost,
     first: Boolean,
+    onReact: (String, Boolean) -> Unit,
+    onAddReaction: () -> Unit,
     onReply: (() -> Unit)?,
     onEdit: (() -> Unit)?,
     onDelete: (() -> Unit)?,
@@ -688,8 +706,10 @@ private fun PostCard(
                 }
                 if (p.deleted) Text("Post deleted", style = Type.body.copy(fontStyle = FontStyle.Italic), color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
                 else MessageText(p.body, color = paper.text, modifier = Modifier.padding(vertical = 6.dp))
-                if (!p.deleted && (onReply != null || onEdit != null || onDelete != null)) {
+                if (!p.deleted) {
+                    Reactions(p.reactions, onReact, onAdd = onAddReaction)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onAddReaction) { Text("☺\uFE0E React", style = Type.small, color = paper.muted) }
                         onReply?.let { TextButton(onClick = it) { Text("↩ Reply", style = Type.small, color = paper.muted) } }
                         onEdit?.let { TextButton(onClick = it) { Text("Edit", style = Type.small, color = paper.muted) } }
                         onDelete?.let { TextButton(onClick = it) { Text("Delete", style = Type.small, color = paper.muted) } }

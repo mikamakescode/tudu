@@ -174,6 +174,8 @@ class Api(private val server: () -> String, private val token: () -> String) {
         json.decodeFromString(call("POST", "/chat/rooms/$id/messages", buildJsonObject { put("body", body) }))
     suspend fun editChat(id: Long, mid: Long, body: String): ChatMessage =
         json.decodeFromString(call("PATCH", "/chat/rooms/$id/messages/$mid", buildJsonObject { put("body", body) }))
+    suspend fun reactChat(id: Long, mid: Long, emoji: String, on: Boolean): ChatMessage =
+        json.decodeFromString(call("PUT", "/chat/rooms/$id/messages/$mid/reactions", buildJsonObject { put("emoji", emoji); put("on", on) }))
     suspend fun deleteChat(id: Long, mid: Long): ChatMessage =
         json.decodeFromString(call("DELETE", "/chat/rooms/$id/messages/$mid"))
 
@@ -233,6 +235,8 @@ class Api(private val server: () -> String, private val token: () -> String) {
         }))
     suspend fun editPost(id: Long, pid: Long, body: String): ForumPost =
         json.decodeFromString(call("PATCH", "/forum/topics/$id/posts/$pid", buildJsonObject { put("body", body) }))
+    suspend fun reactPost(id: Long, pid: Long, emoji: String, on: Boolean): ForumPost =
+        json.decodeFromString(call("PUT", "/forum/topics/$id/posts/$pid/reactions", buildJsonObject { put("emoji", emoji); put("on", on) }))
     suspend fun deletePost(id: Long, pid: Long): ForumPost =
         json.decodeFromString(call("DELETE", "/forum/topics/$id/posts/$pid"))
 

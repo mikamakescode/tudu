@@ -270,6 +270,8 @@ export const api = {
   sendChat: (id: number, body: string) => request<ChatMessage>('POST', `/chat/rooms/${id}/messages`, { body }),
   editChat: (id: number, mid: number, body: string) => request<ChatMessage>('PATCH', `/chat/rooms/${id}/messages/${mid}`, { body }),
   deleteChat: (id: number, mid: number) => request<ChatMessage>('DELETE', `/chat/rooms/${id}/messages/${mid}`),
+  reactChat: (id: number, mid: number, emoji: string, on: boolean) =>
+    request<ChatMessage>('PUT', `/chat/rooms/${id}/messages/${mid}/reactions`, { emoji, on }),
   forumBoards: () => request<ForumBoard[]>('GET', '/forum/boards'),
   createBoard: (b: ForumBoardInput & { name: string }) => request<ForumBoard>('POST', '/forum/boards', b),
   updateBoard: (id: number, b: ForumBoardInput) => request<ForumBoard>('PATCH', `/forum/boards/${id}`, b),
@@ -292,6 +294,8 @@ export const api = {
   createPost: (id: number, body: string, replyTo?: number | null) =>
     request<ForumPost>('POST', `/forum/topics/${id}/posts`, { body, ...(replyTo ? { reply_to: replyTo } : {}) }),
   editPost: (id: number, pid: number, body: string) => request<ForumPost>('PATCH', `/forum/topics/${id}/posts/${pid}`, { body }),
+  reactPost: (id: number, pid: number, emoji: string, on: boolean) =>
+    request<ForumPost>('PUT', `/forum/topics/${id}/posts/${pid}/reactions`, { emoji, on }),
   deletePost: (id: number, pid: number) => request<ForumPost>('DELETE', `/forum/topics/${id}/posts/${pid}`),
   family: () => request<Family>('GET', '/habits'),
   addPerson: (p: { name: string; icon: string }) => request<Family>('POST', '/family', p),

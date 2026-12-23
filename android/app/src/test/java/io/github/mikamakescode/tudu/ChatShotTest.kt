@@ -2,7 +2,12 @@ package io.github.mikamakescode.tudu
 
 import android.app.Application
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -11,6 +16,7 @@ import io.github.mikamakescode.tudu.data.ChatMessage
 import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.ChatRoom
 import io.github.mikamakescode.tudu.data.ChatTime
+import io.github.mikamakescode.tudu.data.Reaction
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.ui.TuduTheme
@@ -80,6 +86,38 @@ class ChatShotTest {
         val texts = listOf("😄", ":grey_cat:", "🎄 :grey_cat: 👍🏽", "🎄🎁🐈‍⬛🧑‍🍳 :grey_cat: 🇩🇰", "Merry Christmas 🎄")
         Chat.cache[1] = texts.mapIndexed { i, t -> ChatMessage(i + 1L, 1, 3L + i % 2, if (i % 2 == 0) "mika" else "sofie", t, at(20L - i), mine = i % 2 == 0) }
         shoot("room-emoji", Tab.Today, 1)
+    }
+
+    private fun withReactions() {
+        val on = mapOf(
+            1L to listOf(Reaction("👍", listOf("jens"))),
+            2L to listOf(Reaction("❤️", listOf("sofie", "admin"), mine = true), Reaction("my:grey_cat", listOf("mika"))),
+            4L to listOf(Reaction("🎉", listOf("jens", "sofie", "mika")), Reaction("🎁", listOf("sofie"))),
+            5L to listOf(Reaction("😮", listOf("jens"))),
+        )
+        Chat.cache[1] = messages.map { it.copy(reactions = on[it.id].orEmpty()) }
+    }
+
+    @Test fun reactions() {
+        withReactions()
+        shoot("room-reactions", Tab.Today, 1)
+    }
+
+    @Test fun reactionsDark() {
+        withReactions()
+        shoot("room-reactions-dark", Tab.Today, 1, ThemeMode.Dark)
+    }
+
+    /** Holding someone else's message offers reactions, but not Edit. */
+    @Test fun react() {
+        withReactions()
+        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0, chat = 1) } }
+        compose.onNodeWithText("I can take the groceries on Saturday").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("React with 👍").assertExists()
+        compose.onNodeWithText("sofie, admin").assertExists()
+        compose.onNodeWithText("Edit").assertDoesNotExist()
+        compose.onNode(isDialog()).captureRoboImage("$dir/react-dialog.png")
     }
 
     @Test fun unreadLeavesOutMutedRooms() {

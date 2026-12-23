@@ -1,8 +1,10 @@
+import re
 from datetime import date, datetime, timezone
 
 from typing import Annotated
 
 from pydantic import BeforeValidator, StringConstraints, field_serializer, field_validator
+from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 # "perweek": recur_every times a week, on whichever days (spread over what is left of the week).
@@ -1685,7 +1687,41 @@ class ChatMessage(SQLModel, table=True):
     body: str = Field(default="", max_length=4000)
     created_at: datetime = Field(default_factory=utcnow)
     edited_at: datetime | None = None
+    # When someone last added or removed a reaction, so open rooms fetch it again.
+    reacted_at: datetime | None = None
     deleted: bool = False
+
+
+class ChatReaction(SQLModel, table=True):
+    """One person's emoji on a chat message."""
+    __table_args__ = (UniqueConstraint("message_id", "user_id", "emoji"),)
+    id: int | None = Field(default=None, primary_key=True)
+    message_id: int = Field(foreign_key="chatmessage.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    emoji: str = Field(max_length=40)
+
+
+class ReactionRead(SQLModel):
+    """An emoji on a message or post, with everyone who put it there."""
+    emoji: str
+    people: list[str] = []
+    mine: bool = False
+
+
+class ReactionSet(SQLModel):
+    """Add an emoji (on) or take yours away. An ordinary emoji, or "my:<id>" for a painted one."""
+    emoji: str = Field(min_length=1, max_length=40)
+    on: bool = True
+
+    @field_validator("emoji")
+    @classmethod
+    def _emoji(cls, v: str) -> str:
+        own = re.fullmatch(r"my:[a-z0-9_]{1,29}", v)
+        # Only emoji, not words. ℹ is the one emoji that Unicode counts as a letter.
+        plain = any(ord(c) >= 0xA9 for c in v) and not any(c.isspace() or (c.isalpha() and c != "ℹ") for c in v)
+        if not own and not plain:
+            raise ValueError("Pick an emoji")
+        return v
 
 
 def _chat_utc(dt: datetime | None) -> str | None:
@@ -1722,6 +1758,7 @@ class ChatMessageRead(SQLModel):
     edited_at: datetime | None
     deleted: bool
     mine: bool = False
+    reactions: list[ReactionRead] = []
 
     @field_serializer("created_at", "edited_at")
     def _utc(self, dt: datetime | None) -> str | None:
@@ -1809,7 +1846,18 @@ class ForumPost(SQLModel, table=True):
     reply_to: int | None = None
     created_at: datetime = Field(default_factory=utcnow)
     edited_at: datetime | None = None
+    # When someone last added or removed a reaction, so open topics fetch it again.
+    reacted_at: datetime | None = None
     deleted: bool = False
+
+
+class ForumReaction(SQLModel, table=True):
+    """One person's emoji on a post."""
+    __table_args__ = (UniqueConstraint("post_id", "user_id", "emoji"),)
+    id: int | None = Field(default=None, primary_key=True)
+    post_id: int = Field(foreign_key="forumpost.id", index=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    emoji: str = Field(max_length=40)
 
 
 class ForumRead(SQLModel, table=True):
@@ -1867,6 +1915,7 @@ class ForumPostRead(SQLModel):
     edited_at: datetime | None
     deleted: bool
     mine: bool = False
+    reactions: list[ReactionRead] = []
 
     @field_serializer("created_at", "edited_at")
     def _utc(self, dt: datetime | None) -> str | None:

@@ -44,16 +44,20 @@ from .models import (
     ForumPostRead,
     ForumPostUpdate,
     ForumQuote,
+    ForumReaction,
     ForumRead,
     ForumReadMark,
     ForumTopic,
     ForumTopicCreate,
     ForumTopicRead,
     ForumTopicUpdate,
+    ReactionRead,
+    ReactionSet,
     User,
     as_utc,
     utcnow,
 )
+from .reactions import reactions_for, set_reaction
 
 log = logging.getLogger("tudu")
 
@@ -153,12 +157,19 @@ def _quote(session: Session, post_id: int | None) -> ForumQuote | None:
     return ForumQuote(id=q.id, author=q.author, body=body, deleted=q.deleted)
 
 
-def _post(session: Session, p: ForumPost, user: User) -> ForumPostRead:
+def _post(session: Session, p: ForumPost, user: User, reactions: list[ReactionRead] | None = None) -> ForumPostRead:
     return ForumPostRead(
         id=p.id, topic_id=p.topic_id, user_id=p.user_id, author=p.author,
         body="" if p.deleted else p.body, reply_to=_quote(session, p.reply_to),
         created_at=p.created_at, edited_at=p.edited_at, deleted=p.deleted, mine=p.user_id == user.id,
+        reactions=reactions or [],
     )
+
+
+def _posts(session: Session, rows: list[ForumPost], user: User) -> list[ForumPostRead]:
+    """Posts with their reactions."""
+    found = reactions_for(session, ForumReaction, "post_id", [p.id for p in rows], user)
+    return [_post(session, p, user, found.get(p.id)) for p in rows]
 
 
 def _last(session: Session, topic: ForumTopic, user: User) -> ForumLast | None:
@@ -290,6 +301,8 @@ def _delete_topics(session: Session, topic_ids: list[int]) -> None:
     if not topic_ids:
         return
     session.exec(delete(ForumMention).where(col(ForumMention.topic_id).in_(topic_ids)))
+    posts = select(ForumPost.id).where(col(ForumPost.topic_id).in_(topic_ids))
+    session.exec(delete(ForumReaction).where(col(ForumReaction.post_id).in_(posts)))
     session.exec(delete(ForumPost).where(col(ForumPost.topic_id).in_(topic_ids)))
     session.exec(delete(ForumRead).where(col(ForumRead.topic_id).in_(topic_ids)))
     session.exec(delete(ForumTopic).where(col(ForumTopic.id).in_(topic_ids)))
@@ -579,26 +592,26 @@ def list_posts(
     q = select(ForumPost).where(ForumPost.topic_id == topic.id)
     if before is not None:
         rows = session.exec(q.where(ForumPost.id < before).order_by(col(ForumPost.id).desc()).limit(limit)).all()
-        return [_post(session, p, user) for p in reversed(rows)]
+        return _posts(session, rows[::-1], user)
     if after is not None:
         q = q.where(ForumPost.id > after)
     rows = session.exec(q.order_by(col(ForumPost.id)).limit(limit)).all()
-    return [_post(session, p, user) for p in rows]
+    return _posts(session, rows, user)
 
 
 @forum_api.get("/topics/{topic_id}/changes", response_model=list[ForumPostRead])
 def changed_posts(topic_id: int, since: str, session: Session = Depends(get_session), user: User = Depends(require_auth)):
-    """Posts edited or deleted since a time, so an open topic stays right."""
+    """Posts edited, deleted or reacted to since a time, so an open topic stays right."""
     topic, _ = _topic(session, topic_id, user)
     try:
         t = as_utc(datetime.fromisoformat(since.replace("Z", "+00:00")))
     except ValueError:
         raise HTTPException(422, "since must be a time") from None
     rows = session.exec(
-        select(ForumPost).where(ForumPost.topic_id == topic.id, ForumPost.edited_at != None, ForumPost.edited_at > t)  # noqa: E711
+        select(ForumPost).where(ForumPost.topic_id == topic.id, (ForumPost.edited_at > t) | (ForumPost.reacted_at > t))
         .order_by(col(ForumPost.id)).limit(200)
     ).all()
-    return [_post(session, p, user) for p in rows]
+    return _posts(session, rows, user)
 
 
 def _notify(topic_id: int, post_id: int, called: set[int] | None = None, new_topic: bool = False,
@@ -703,7 +716,7 @@ def edit_post(
     session.refresh(p)
     if called:
         background.add_task(_notify, topic.id, p.id, called, only_mentions=True)
-    return _post(session, p, user)
+    return _posts(session, [p], user)[0]
 
 
 @forum_api.delete("/topics/{topic_id}/posts/{post_id}", response_model=ForumPostRead)
@@ -714,13 +727,29 @@ def delete_post(topic_id: int, post_id: int, session: Session = Depends(get_sess
     p.body = ""
     p.edited_at = utcnow()
     session.add(p)
+    session.exec(delete(ForumReaction).where(ForumReaction.post_id == p.id))
     session.commit()
     session.refresh(p)
     return _post(session, p, user)
 
 
+@forum_api.put("/topics/{topic_id}/posts/{post_id}/reactions", response_model=ForumPostRead)
+def react(
+    topic_id: int, post_id: int, body: ReactionSet,
+    session: Session = Depends(get_session), user: User = Depends(require_auth),
+):
+    """Put an emoji on anyone's post, or take yours away. Also in a locked topic: that only stops replies."""
+    topic, _ = _topic(session, topic_id, user)
+    p = session.get(ForumPost, post_id)
+    if p is None or p.topic_id != topic.id or p.deleted:
+        raise HTTPException(404, "Post not found")
+    set_reaction(session, ForumReaction, "post_id", p, body, user)
+    return _posts(session, [p], user)[0]
+
+
 def forget_user(session: Session, user_id: int) -> None:
-    """When an account is deleted: its posts stay (with its name), its read marks go."""
+    """When an account is deleted: its posts stay (with its name), its read marks and reactions go."""
+    session.exec(delete(ForumReaction).where(ForumReaction.user_id == user_id))
     session.exec(update(ForumPost).where(ForumPost.user_id == user_id).values(user_id=None))
     session.exec(update(ForumTopic).where(ForumTopic.user_id == user_id).values(user_id=None))
     session.exec(delete(ForumRead).where(ForumRead.user_id == user_id))

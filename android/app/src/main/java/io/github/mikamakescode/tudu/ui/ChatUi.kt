@@ -268,6 +268,8 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                 merge(changed)
                 merge(fresh)
                 error = null
+                // A reaction on the last message makes it taller: stay at the bottom.
+                if (fresh.isEmpty() && changed.isNotEmpty() && atBottom) list.scrollToItem(messages.size - 1)
                 if (fresh.isNotEmpty()) {
                     if (atBottom) list.animateScrollToItem(messages.size - 1)
                     if (fresh.any { !it.mine }) markRead()
@@ -306,6 +308,18 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                 error = e.message ?: "Couldn't send"
             } finally {
                 sending = false
+            }
+        }
+    }
+
+    fun react(m: ChatMessage, emoji: String, on: Boolean) {
+        scope.launch {
+            try {
+                val atBottom = !list.canScrollForward
+                merge(listOf(Tudu.api.reactChat(roomId, m.id, emoji, on)))
+                if (atBottom) list.scrollToItem(messages.size - 1)
+            } catch (e: Exception) {
+                android.widget.Toast.makeText(context, e.message ?: "Couldn't reach the server", android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -381,7 +395,8 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                     }
                     Bubble(
                         m, cont,
-                        onLongPress = if (!m.deleted && (m.mine || isAdmin)) ({ acting = m }) else null,
+                        onLongPress = if (!m.deleted) ({ acting = m }) else null,
+                        onReact = { e, on -> react(m, e, on) },
                     )
                 }
             }
@@ -414,21 +429,13 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
     }, onDismiss = { picking = false })
 
     acting?.let { m ->
-        AlertDialog(
-            onDismissRequest = { acting = null },
-            title = { Text("Message") },
-            text = { Text(m.body.take(200), color = paper.muted) },
-            confirmButton = {
-                Row {
-                    if (m.mine) TextButton(onClick = { acting = null; editing = m }) { Text("Edit") }
-                    TextButton(onClick = {
-                        acting = null
-                        scope.launch { runCatching { merge(listOf(Tudu.api.deleteChat(roomId, m.id))) } }
-                    }) { Text("Delete", color = paper.danger) }
-                }
-            },
-            dismissButton = { TextButton(onClick = { acting = null }) { Text("Cancel") } },
-        )
+        ReactDialog(m.body, messages.find { it.id == m.id }?.reactions.orEmpty(), { e, on -> react(m, e, on) }, onDismiss = { acting = null }) {
+            if (m.mine) TextButton(onClick = { acting = null; editing = m }) { Text("Edit") }
+            if (m.mine || isAdmin) TextButton(onClick = {
+                acting = null
+                scope.launch { runCatching { merge(listOf(Tudu.api.deleteChat(roomId, m.id))) } }
+            }) { Text("Delete", color = paper.danger) }
+        }
     }
     editing?.let { m ->
         var t by remember(m.id) { mutableStateOf(m.body) }
@@ -470,7 +477,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Bubble(m: ChatMessage, cont: Boolean, onLongPress: (() -> Unit)?) {
+private fun Bubble(m: ChatMessage, cont: Boolean, onLongPress: (() -> Unit)?, onReact: (String, Boolean) -> Unit) {
     val paper = LocalPaper.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val big = remember(m.body, m.deleted) { !m.deleted && MyEmoji.sizeOf(context, m.body) != MyEmoji.Size.Regular }
@@ -501,6 +508,7 @@ private fun Bubble(m: ChatMessage, cont: Boolean, onLongPress: (() -> Unit)?) {
                 modifier = Modifier.align(Alignment.End),
             )
         }
+        if (onLongPress != null) Reactions(m.reactions, onReact, onAdd = onLongPress, modifier = Modifier.widthIn(max = 300.dp).padding(top = 4.dp, bottom = 2.dp))
     }
 }
 

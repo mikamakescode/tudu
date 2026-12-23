@@ -111,3 +111,60 @@ def test_notifies_others(client, monkeypatch):
     # Not a mention: a longer name, or an email address.
     client.post(f"/api/chat/rooms/{room['id']}/messages", json={"body": "@administrator or me@admin"}, headers=bob)
     assert len(sent) == 2
+
+
+def test_reactions(client):
+    bob = _login(client, "bob")
+    room = client.get("/api/chat/rooms").json()[0]["id"]
+    m = client.post(f"/api/chat/rooms/{room}/messages", json={"body": "Cake at three"}).json()
+    assert m["reactions"] == []
+    url = f"/api/chat/rooms/{room}/messages/{m['id']}/reactions"
+
+    # Bob reacts to someone else's message; the same emoji written slightly differently counts together.
+    r = client.put(url, json={"emoji": "❤️"}, headers=bob).json()
+    assert r["reactions"] == [{"emoji": "❤️", "people": ["bob"], "mine": True}] and r["edited_at"] is None
+    client.put(url, json={"emoji": "❤"})
+    r = client.put(url, json={"emoji": "my:goose"}).json()
+    assert r["reactions"] == [
+        {"emoji": "❤️", "people": ["bob", "admin"], "mine": True}, {"emoji": "my:goose", "people": ["admin"], "mine": True},
+    ]
+    # Twice is the same as once, and open rooms hear about it.
+    assert client.put(url, json={"emoji": "my:goose"}).json()["reactions"] == r["reactions"]
+    changed = client.get(f"/api/chat/rooms/{room}/changes", params={"since": "2020-01-01T00:00:00Z"}, headers=bob).json()
+    assert [(x["emoji"], x["mine"]) for x in changed[0]["reactions"]] == [("❤️", True), ("my:goose", False)]
+    # Reactions aren't unread messages.
+    client.post(f"/api/chat/rooms/{room}/read", json={"last_read_id": m["id"]}, headers=bob)
+    client.put(url, json={"emoji": "🎉"})
+    assert client.get("/api/chat/rooms", headers=bob).json()[0]["unread"] == 0
+
+    r = client.put(url, json={"emoji": "❤️", "on": False}).json()
+    assert r["reactions"][0] == {"emoji": "❤️", "people": ["bob"], "mine": False}
+    # An edit keeps them.
+    e = client.patch(f"/api/chat/rooms/{room}/messages/{m['id']}", json={"body": "Cake at four"}).json()
+    assert len(e["reactions"]) == 3
+
+    for ok in ("ℹ️", "1️⃣", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "👩🏽‍🚀", "©️"):
+        assert client.put(url, json={"emoji": ok}).status_code == 200, ok
+    for bad in ("hello", "my:Not ok", "7", "", "👍 yes", "é"):
+        assert client.put(url, json={"emoji": bad}).status_code == 422, bad
+
+    # Deleting an account takes its reactions along; deleting a message all of them.
+    uid = next(p["id"] for p in client.get("/api/chat/people").json() if p["username"] == "bob")
+    assert client.delete(f"/api/users/{uid}").status_code in (200, 204)
+    msgs = client.get(f"/api/chat/rooms/{room}/messages").json()
+    assert all("bob" not in x["people"] for x in msgs[0]["reactions"])
+    assert client.delete(f"/api/chat/rooms/{room}/messages/{m['id']}").json()["reactions"] == []
+    assert client.put(url, json={"emoji": "👍"}).status_code == 404
+
+
+def test_reactions_private_room(client):
+    bob = _login(client, "bob")
+    r = client.post("/api/chat/rooms", json={"name": "Mine"}, headers=bob).json()
+    m = client.post(f"/api/chat/rooms/{r['id']}/messages", json={"body": "Secret"}, headers=bob).json()
+    url = f"/api/chat/rooms/{r['id']}/messages/{m['id']}/reactions"
+    assert client.put(url, json={"emoji": "👍"}).status_code == 404
+    assert client.put(url, json={"emoji": "👍"}, headers=bob).status_code == 200
+    # A message can't be reached through another room.
+    other = client.get("/api/chat/rooms").json()[0]["id"]
+    assert client.put(f"/api/chat/rooms/{other}/messages/{m['id']}/reactions", json={"emoji": "👍"}).status_code == 404
+    assert client.delete(f"/api/chat/rooms/{r['id']}", headers=bob).status_code == 204

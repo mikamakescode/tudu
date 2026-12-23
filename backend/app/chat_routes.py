@@ -22,16 +22,20 @@ from .models import (
     ChatMessageCreate,
     ChatMessageRead,
     ChatPerson,
+    ChatReaction,
     ChatRead,
     ChatReadMark,
     ChatRoom,
     ChatRoomCreate,
     ChatRoomRead,
     ChatRoomUpdate,
+    ReactionRead,
+    ReactionSet,
     User,
     as_utc,
     utcnow,
 )
+from .reactions import reactions_for, set_reaction
 
 log = logging.getLogger("tudu")
 
@@ -92,12 +96,18 @@ def _read_row(session: Session, room_id: int, user_id: int) -> ChatRead:
     return row
 
 
-def _msg(m: ChatMessage, user: User) -> ChatMessageRead:
+def _msg(m: ChatMessage, user: User, reactions: list[ReactionRead] | None = None) -> ChatMessageRead:
     return ChatMessageRead(
         id=m.id, room_id=m.room_id, user_id=m.user_id, author=m.author,
         body="" if m.deleted else m.body, created_at=m.created_at, edited_at=m.edited_at,
-        deleted=m.deleted, mine=m.user_id == user.id,
+        deleted=m.deleted, mine=m.user_id == user.id, reactions=reactions or [],
     )
+
+
+def _msgs(session: Session, rows: list[ChatMessage], user: User) -> list[ChatMessageRead]:
+    """Messages with their reactions."""
+    found = reactions_for(session, ChatReaction, "message_id", [m.id for m in rows], user)
+    return [_msg(m, user, found.get(m.id)) for m in rows]
 
 
 def _room(session: Session, room: ChatRoom, user: User, people: dict[int, str]) -> ChatRoomRead:
@@ -216,6 +226,8 @@ def delete_room(room_id: int, session: Session = Depends(get_session), user: Use
         raise HTTPException(409, "The Everyone room can't be deleted")
     if not _can_manage(room, user):
         raise HTTPException(403, "Only the person who made this room (or an admin) can delete it")
+    messages = select(ChatMessage.id).where(ChatMessage.room_id == room.id)
+    session.exec(delete(ChatReaction).where(col(ChatReaction.message_id).in_(messages)))
     for model in (ChatMessage, ChatMember, ChatRead):
         session.exec(delete(model).where(model.room_id == room.id))
     session.delete(room)
@@ -268,11 +280,11 @@ def list_messages(
     q = select(ChatMessage).where(ChatMessage.room_id == room.id)
     if after is not None:
         rows = session.exec(q.where(ChatMessage.id > after).order_by(col(ChatMessage.id)).limit(limit)).all()
-        return [_msg(m, user) for m in rows]
+        return _msgs(session, rows, user)
     if before is not None:
         q = q.where(ChatMessage.id < before)
     rows = session.exec(q.order_by(col(ChatMessage.id).desc()).limit(limit)).all()
-    return [_msg(m, user) for m in reversed(rows)]
+    return _msgs(session, rows[::-1], user)
 
 
 def _notify(room_id: int, message_id: int) -> None:
@@ -353,7 +365,7 @@ def edit_message(
     session.add(m)
     session.commit()
     session.refresh(m)
-    return _msg(m, user)
+    return _msgs(session, [m], user)[0]
 
 
 @chat_api.delete("/rooms/{room_id}/messages/{message_id}", response_model=ChatMessageRead)
@@ -366,9 +378,27 @@ def delete_message(
     m.body = ""
     m.edited_at = utcnow()
     session.add(m)
+    session.exec(delete(ChatReaction).where(ChatReaction.message_id == m.id))
     session.commit()
     session.refresh(m)
     return _msg(m, user)
+
+
+@chat_api.put("/rooms/{room_id}/messages/{message_id}/reactions", response_model=ChatMessageRead)
+def react(
+    room_id: int,
+    message_id: int,
+    body: ReactionSet,
+    session: Session = Depends(get_session),
+    user: User = Depends(require_auth),
+):
+    """Put an emoji on anyone's message in a room you're in, or take yours away."""
+    _get(session, user, room_id)
+    m = session.get(ChatMessage, message_id)
+    if m is None or m.room_id != room_id or m.deleted:
+        raise HTTPException(404, "Message not found")
+    set_reaction(session, ChatReaction, "message_id", m, body, user)
+    return _msgs(session, [m], user)[0]
 
 
 @chat_api.get("/rooms/{room_id}/changes", response_model=list[ChatMessageRead])
@@ -378,7 +408,7 @@ def changed_messages(
     session: Session = Depends(get_session),
     user: User = Depends(require_auth),
 ):
-    """Messages edited or deleted since a time (as given in edited_at), so open rooms stay right."""
+    """Messages edited, deleted or reacted to since a time (as given in edited_at), so open rooms stay right."""
     from datetime import datetime
 
     room = _get(session, user, room_id)
@@ -387,14 +417,15 @@ def changed_messages(
     except ValueError:
         raise HTTPException(422, "since must be a time") from None
     rows = session.exec(
-        select(ChatMessage).where(ChatMessage.room_id == room.id, ChatMessage.edited_at != None, ChatMessage.edited_at > t)  # noqa: E711
+        select(ChatMessage).where(ChatMessage.room_id == room.id, (ChatMessage.edited_at > t) | (ChatMessage.reacted_at > t))
         .order_by(col(ChatMessage.id)).limit(200)
     ).all()
-    return [_msg(m, user) for m in rows]
+    return _msgs(session, rows, user)
 
 
 def forget_user(session: Session, user_id: int) -> None:
-    """When an account is deleted: its messages stay (with its name), its memberships go."""
+    """When an account is deleted: its messages stay (with its name), its memberships and reactions go."""
+    session.exec(delete(ChatReaction).where(ChatReaction.user_id == user_id))
     session.exec(update(ChatMessage).where(ChatMessage.user_id == user_id).values(user_id=None))
     session.exec(delete(ChatMember).where(ChatMember.user_id == user_id))
     session.exec(delete(ChatRead).where(ChatRead.user_id == user_id))
