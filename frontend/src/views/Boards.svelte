@@ -7,6 +7,7 @@
   import { shortDate, today, iso, addDays } from '../lib/dates'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiText from '../lib/EmojiText.svelte'
+  import { emojiSize } from '../lib/myEmoji'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import ChatSwitch from '../lib/ChatSwitch.svelte'
   import { textFor } from '../lib/myEmoji'
@@ -438,7 +439,8 @@
               {:else if p.deleted}
                 <p class="body deleted"><em>Post deleted</em></p>
               {:else}
-                <p class="body">{#each linkParts(p.body) as part}{#if part.href}<a href={part.href} target="_blank" rel="noopener noreferrer">{part.text}</a>{:else}<EmojiText text={part.text} />{/if}{/each}</p>
+                {@const size = emojiSize(p.body)}
+                <p class="body" class:big={size} class:large={size === 'large'}>{#each linkParts(p.body) as part}{#if part.href}<a href={part.href} target="_blank" rel="noopener noreferrer">{part.text}</a>{:else}<EmojiText text={part.text} />{/if}{/each}</p>
               {/if}
               {#if !p.deleted && editing !== p.id}
                 <footer class="post-tools">
@@ -913,6 +915,13 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     line-height: 1.5;
+  }
+  .body.big {
+    font-size: 30px;
+    line-height: 1.3;
+  }
+  .body.large {
+    font-size: 48px;
   }
   .body.deleted {
     color: var(--muted);

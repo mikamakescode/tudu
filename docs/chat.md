@@ -12,6 +12,8 @@ The tab is called **Forum**. It has two sides: quick **chat rooms** and message 
   Your own messages can be edited or deleted (on the web, hover over a message; on Android,
   hold it). Admins can delete anyone's message. A deleted message stays as "Message deleted"
   so the conversation still makes sense. Links can be clicked.
+- **Emoji on their own** are shown bigger, here and in boards: up to three are large, four or
+  more are medium. With any text in the message they are the usual size.
 - **Unread**: the Forum tab (web, desktop) or the speech bubble at the top of every page (phone
   and Android app) shows how many messages you haven't read. Opening a room marks it read.
 - **Notifications**: on the web, turn on notifications in Settings (the same switch as

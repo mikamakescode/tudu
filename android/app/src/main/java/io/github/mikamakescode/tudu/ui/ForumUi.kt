@@ -687,7 +687,7 @@ private fun PostCard(
                     }
                 }
                 if (p.deleted) Text("Post deleted", style = Type.body.copy(fontStyle = FontStyle.Italic), color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
-                else EmojiText(p.body, style = Type.body, color = paper.text, modifier = Modifier.padding(vertical = 6.dp))
+                else MessageText(p.body, color = paper.text, modifier = Modifier.padding(vertical = 6.dp))
                 if (!p.deleted && (onReply != null || onEdit != null || onDelete != null)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         onReply?.let { TextButton(onClick = it) { Text("↩ Reply", style = Type.small, color = paper.muted) } }

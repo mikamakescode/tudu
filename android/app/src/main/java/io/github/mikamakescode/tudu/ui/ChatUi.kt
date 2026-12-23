@@ -466,13 +466,12 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
     }
 }
 
-private val EMOJI_ONLY = Regex("^(\\p{So}|\\p{Sk}|\\p{Cs}|\\u200D|\\uFE0F|\\s){1,12}$")
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Bubble(m: ChatMessage, cont: Boolean, onLongPress: (() -> Unit)?) {
     val paper = LocalPaper.current
-    val big = !m.deleted && m.body.isNotBlank() && EMOJI_ONLY.matches(m.body.trim().replace(Regex(":[a-z0-9_]{1,29}:"), "🙂"))
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val big = remember(m.body, m.deleted) { !m.deleted && MyEmoji.sizeOf(context, m.body) != MyEmoji.Size.Regular }
     val shape = if (m.mine) RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp) else RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp)
     Column(
         Modifier.fillMaxWidth().padding(top = if (cont) 2.dp else 8.dp),
@@ -493,7 +492,7 @@ private fun Bubble(m: ChatMessage, cont: Boolean, onLongPress: (() -> Unit)?) {
                 .padding(horizontal = if (big) 2.dp else 12.dp, vertical = 7.dp),
         ) {
             if (m.deleted) Text("Message deleted", style = Type.body.copy(fontStyle = FontStyle.Italic), color = paper.muted)
-            else EmojiText(m.body, style = if (big) Type.body.copy(fontSize = 34.sp, lineHeight = 40.sp) else Type.body, color = fg)
+            else MessageText(m.body, color = fg)
             Text(
                 ChatTime.clock(m.created_at) + if (m.edited_at != null && !m.deleted) " · edited" else "",
                 style = Type.small.copy(fontSize = 11.sp, lineHeight = 13.sp), color = fg.copy(alpha = 0.65f),

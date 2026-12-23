@@ -136,6 +136,26 @@ export function splitEmoji(text: string): Piece[] {
   return out
 }
 
+// One emoji of any kind: a flag, a keycap (1️⃣), or a symbol with its skin tone
+// and anything joined to it. Same as ONE_EMOJI in the Android app's MyEmoji.kt.
+const SYMBOL =
+  '[\\u203C\\u2049\\u2122\\u2139\\u2194-\\u21AA\\u231A-\\u23FF\\u24C2\\u25AA-\\u25FE\\u2600-\\u27BF\\u2934\\u2935\\u2B05-\\u2B55' +
+  '\\u3030\\u303D\\u3297\\u3299\\u{1F000}-\\u{1F1E5}\\u{1F200}-\\u{1F3FA}\\u{1F400}-\\u{1FAFF}]\\uFE0F?[\\u{1F3FB}-\\u{1F3FF}]?[\\u{E0020}-\\u{E007F}]*'
+const ONE_EMOJI = new RegExp(`[\\u{1F1E6}-\\u{1F1FF}]{2}|[0-9#*]\\uFE0F?\\u20E3|${SYMBOL}(?:\\u200D${SYMBOL})*`, 'gu')
+
+/** How big to show a message: up to three emoji on their own are large, more
+ *  are medium, and anything with text in it is the usual size (null). */
+export function emojiSize(text: string): 'large' | 'medium' | null {
+  let count = 0
+  const one = () => (count++, '')
+  const rest = text
+    .replace(/:([a-z0-9_]{1,29}):/g, (all, id) => (byId.has(id) ? one() : all))
+    .replace(GLYPHS, (g) => (byGlyph.has(g) ? one() : g))
+    .replace(ONE_EMOJI, one)
+  if (!count || rest.trim()) return null
+  return count <= 3 ? 'large' : 'medium'
+}
+
 /** Text for places that can't show pictures (drop-down lists, tooltips):
  *  an own emoji becomes the ordinary emoji, or is left out. */
 export function plainText(text: string): string {

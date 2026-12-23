@@ -89,6 +89,11 @@ class ForumShotTest {
     @Test fun boardList() = shoot("boards", 0, 0)
     @Test fun board() = shoot("board", 1, 0)
     @Test fun topic() = shoot("topic", 1, 1)
+    @Test fun topicEmoji() {
+        val texts = listOf("🎄", "🎄 :grey_cat: 👍🏽", "🎄🎁🐈‍⬛🧑‍🍳", "Merry Christmas 🎄")
+        Forum.postCache[1] = texts.mapIndexed { i, t -> ForumPost(5L + i, 1, 4, "sofie", t, created_at = at(20L - i)) }
+        shoot("topic-emoji", 1, 1)
+    }
     @Test fun topicDark() = shoot("topic-dark", 1, 1, ThemeMode.Dark)
     @Test fun topicAnalogue() = shoot("topic-analogue", 1, 1, ThemeMode.Analogue)
 

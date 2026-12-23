@@ -58,6 +58,13 @@ class EmojiFieldTest {
 
     @Before fun start() = Tudu.init(context, fresh = true)
 
+    @Test fun emojiOnTheirOwnAreBigger() {
+        fun check(size: MyEmoji.Size, vararg texts: String) = texts.forEach { assertEquals(it, size, MyEmoji.sizeOf(context, it)) }
+        check(MyEmoji.Size.Large, "😄", ":grey_cat:", "❤️", "👍🏽", "🇩🇰", "1️⃣", "👨‍👩‍👧‍👦 🐈‍⬛ 🏴󠁧󠁢󠁥󠁮󠁧󠁿", " 🎄🎁\n:grey_cat: ")
+        check(MyEmoji.Size.Medium, "😄😄😄😄", "🎄🎁 :grey_cat: :grey_cat:", "😄 ".repeat(2000))
+        check(MyEmoji.Size.Regular, "", "Hi", "Hi 😄", "😄!", "123", ":not_an_emoji:", "😄 :not_an_emoji:")
+    }
+
     @Test fun aNameIsOneCharacterInsideTheFieldAndANameAgainOutside() {
         val inside = intoField(context, "a :grey_cat: b")
         assertEquals("a xx b".length, inside.text.length)
