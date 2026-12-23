@@ -19,7 +19,7 @@
     e.preventDefault()
     if (!title.trim() || saving) return
     saving = true
-    const w = await wishes.add({ title: title.trim(), icon, day: day || null })
+    const w = await wishes.add({ title: title.trim(), icon, day: day || null, prioritized: true })
     saving = false
     if (!w) return
     adding = false

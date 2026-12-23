@@ -26,10 +26,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -67,6 +70,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +82,7 @@ import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.PictureFound
 import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.SyncStatus
+import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.Wish
 import io.github.mikamakescode.tudu.data.WishList
 import io.github.mikamakescode.tudu.data.Wishes
@@ -213,7 +218,10 @@ private fun ListDialog(list: WishList?, onDismiss: () -> Unit, onSaved: (WishLis
                 busy = true
                 scope.launch {
                     try {
-                        val fields = body("title" to title.trim(), "icon" to icon, "note" to note.trim(), "day" to day)
+                        val fields = body(
+                            "title" to title.trim(), "icon" to icon, "note" to note.trim(), "day" to day,
+                            "prioritized" to (list?.prioritized ?: true),
+                        )
                         onSaved(oneAtATime.withLock { (if (list == null) Tudu.api.createWishList(fields) else Tudu.api.updateWishList(list.id, fields)).also { Wishes.put(it) } })
                     } catch (e: Exception) {
                         error = said(e)
@@ -295,8 +303,24 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
         return
     }
     val address = w.address(Tudu.prefs.server)
+    val listState = rememberLazyListState()
+    val drag = remember(listState) { ListDrag(listState, "w") }
+    drag.ids = w.open.map { it.id }
+    drag.onEnd = {
+        drag.drop()?.let { ids ->
+            Wishes.put(w.inOrder(ids)) // shows at once
+            run {
+                try {
+                    Wishes.put(orderWishes(id, ids))
+                } catch (e: Exception) {
+                    Wishes.lists.value.find { it.id == id }?.let { now -> Wishes.put(now.inOrder(w.wishes.map { it.id })) }
+                    throw e
+                }
+            }
+        }
+    }
 
-    Page(status, pending) {
+    Page(status, pending, state = listState, overlay = { DragOverlay(drag, listState) }) {
         item("top") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
@@ -357,7 +381,18 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
         }
         item("wishhead") { SectionHead(if (w.open.size == 1) "1 wish" else "${w.open.size} wishes") }
         item("add") { Row(Modifier.padding(bottom = 6.dp)) { PaperButton("Add a wish", icon = Icons.Outlined.Add) { adding = true } } }
-        items(w.open, key = { "w" + it.id }) { x -> WishCard(x, onClick = { wish = x }) }
+        if (w.open.isNotEmpty()) item("order") {
+            SwitchLine(
+                "In order of priority", w.prioritized,
+                if (w.prioritized) "The one you want the most comes first. Hold a wish and drag it to its place. Whoever sees the list sees the numbers."
+                else "Off, so the list says “Not prioritized” to whoever sees it.",
+            ) { on -> run { Wishes.put(updateWishList(id, body("prioritized" to on))) } }
+        }
+        itemsIndexed(w.open, key = { _, x -> "w" + x.id }) { i, x ->
+            Box(if (w.prioritized) Modifier.draggableTask(drag, Task(x.id, x.title), "w${x.id}") else Modifier) {
+                WishCard(x, place = if (w.prioritized) i + 1 else null, onClick = { wish = x })
+            }
+        }
         if (w.got.isNotEmpty()) {
             item("got") {
                 Text(
@@ -494,10 +529,11 @@ private fun SharedWishListScreen(id: Long, status: SyncStatus, pending: Int, onB
             }
         }
         if (w.wishes.isEmpty()) item("empty") { Text("There's nothing on this list right now.", style = Type.body, color = paper.muted) }
+        else item("order") { Text(w.orderText, style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 4.dp)) }
         items(w.sorted, key = { "w" + it.id }) { x ->
             val mine = w.giving(x)
             val left = w.left(x)
-            WishCard(x, w.id, faded = left == 0 && mine == 0, onClick = { if (x.url.isNotEmpty()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(x.url))) } }) {
+            WishCard(x, w.id, faded = left == 0 && mine == 0, place = w.place(x), onClick = { if (x.url.isNotEmpty()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(x.url))) } }) {
                 if (mine > 0) Text("You're giving " + if (x.quantity == 1) "this" else if (mine == 1) "one" else "$mine", style = Type.handSmall, color = paper.pen)
                 if (left == 0 && mine == 0) Text("Someone is already giving this", style = Type.small, color = paper.muted)
                 else if (x.quantity > 1) Text("$left of ${x.quantity} still free", style = Type.small, color = paper.muted)
@@ -514,14 +550,20 @@ private fun SharedWishListScreen(id: Long, status: SyncStatus, pending: Int, onB
 private class Ask(val title: String, val text: String, val yes: String, val go: () -> Unit)
 
 @Composable
-private fun WishCard(x: Wish, sharedList: Long? = null, faded: Boolean = x.received, onClick: () -> Unit, more: @Composable () -> Unit = {}) {
+private fun WishCard(x: Wish, sharedList: Long? = null, faded: Boolean = x.received, place: Int? = null, onClick: () -> Unit, more: @Composable () -> Unit = {}) {
     val paper = LocalPaper.current
     Card(onClick, faded = faded) {
         Picture(rememberWishPicture(x, sharedList), 76)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            EmojiText(if (x.quantity > 1) "${x.title}  × ${x.quantity}" else x.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
-            if (x.favourite) Text("Wished for the most", style = Type.handSmall, color = paper.pen)
+            Row {
+                if (place != null) Text(
+                    "$place", style = Type.small.copy(fontWeight = FontWeight.SemiBold), color = paper.surface, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(end = 8.dp).background(paper.text, RoundedCornerShape(12.dp)).widthIn(min = 24.dp).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+                EmojiText(if (x.quantity > 1) "${x.title}  × ${x.quantity}" else x.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+            }
+            if (x.favourite && place == null) Text("Wished for the most", style = Type.handSmall, color = paper.pen)
             if (x.note.isNotBlank()) EmojiText(x.note, style = Type.small, color = paper.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (x.facts.isNotEmpty()) Text(x.facts, style = Type.small, color = paper.muted)
             more()
@@ -650,7 +692,8 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                     Field(currency, "Currency", Modifier.weight(1f)) { currency = it.take(10) }
                     Field(quantity, "How many", Modifier.weight(1f), KeyboardType.Number) { quantity = it.take(2) }
                 }
-                Row(Modifier.fillMaxWidth().clickable { favourite = !favourite }, verticalAlignment = Alignment.CenterVertically) {
+                // In a list in order of priority the first one says it already.
+                if (!list.prioritized) Row(Modifier.fillMaxWidth().clickable { favourite = !favourite }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(favourite, { favourite = it })
                     Text("Wished for the most", style = Type.body, color = paper.text)
                 }

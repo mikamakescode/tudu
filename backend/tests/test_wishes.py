@@ -74,6 +74,45 @@ def test_lists_and_wishes(client):
     assert client.get("/api/wishlists").json() == []
 
 
+def _titles(w):
+    return [x["title"] for x in w["wishes"]]
+
+
+def test_order_of_priority(client):
+    w = _list(client, prioritized=True)
+    url = f"/api/wishlists/{w['id']}"
+    assert w["prioritized"]
+    a, b, c = (_wish(client, w["id"], t)["id"] for t in "ABC")
+    assert _titles(client.get(url).json()) == ["A", "B", "C"]
+    # A mark doesn't move a wish, and one the app didn't know about yet goes last.
+    client.patch(f"/api/wishes/{b}", json={"favourite": True})
+    assert _titles(client.put(f"{url}/order", json={"ids": [c, 9999, a]}).json()) == ["C", "A", "B"]
+    assert _wish(client, w["id"], "D")["title"] == "D"
+    assert _titles(client.get(url).json()) == ["C", "A", "B", "D"]
+    # Off: the marked ones first, as they were added. The order is there again when it's switched on.
+    assert _titles(client.patch(url, json={"prioritized": False}).json()) == ["B", "A", "C", "D"]
+    assert _titles(client.patch(url, json={"prioritized": True}).json()) == ["C", "A", "B", "D"]
+
+
+def test_lists_from_before_have_no_order(client):
+    from sqlalchemy import text
+
+    from app import db
+
+    w = _list(client)
+    _wish(client, w["id"], "Old"), _wish(client, w["id"], "Dear", favourite=True)
+    with db.engine.begin() as con:
+        con.execute(text("ALTER TABLE wishlist DROP COLUMN prioritized"))
+        con.execute(text("ALTER TABLE wish DROP COLUMN sort_order"))
+    db.upgrade(db.engine)
+    url = f"/api/wishlists/{w['id']}"
+    assert client.get(url).json()["prioritized"] is False
+    # Switched on, it starts with the ones wished for the most; new ones go to the bottom.
+    assert _titles(client.patch(url, json={"prioritized": True}).json()) == ["Dear", "Old"]
+    _wish(client, w["id"], "New", favourite=True)
+    assert _titles(client.get(url).json()) == ["Dear", "Old", "New"]
+
+
 def test_details_from_a_shop(client, shop):
     r = client.post("/api/wish-preview", json={"url": "shop.example/lamp"}).json()
     assert r == {

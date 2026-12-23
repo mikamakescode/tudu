@@ -44,9 +44,9 @@ def _shared(list_id: int, user: User = Depends(require_auth), session: Session =
 def _read(session: Session, w: WishList, user: User) -> SharedWishList:
     owner = session.get(User, w.user_id)
     return SharedWishList(
-        **w.model_dump(include={"id", "title", "icon", "note", "day"}),
+        **w.model_dump(include={"id", "title", "icon", "note", "day", "prioritized"}),
         owner=owner.username if owner else "",
-        wishes=[SharedWish(**x.model_dump()) for x in visible(session, w.id) if not x.received],
+        wishes=[SharedWish(**x.model_dump()) for x in visible(session, w) if not x.received],
         **taken(session, w.id, account_guest(user.id)).model_dump(),
     )
 

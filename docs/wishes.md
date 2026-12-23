@@ -5,7 +5,7 @@ home. You write the list, send its link, and people reserve what they want to gi
 
 - **Add a wish** by hand, or paste a link to a shop: Tudu reads the name, price and picture from
   the shop's page. Some shops don't let it, and then you fill in the rest yourself. A wish can have
-  a note, a number ("3 pairs"), and be marked as wished for the most, which puts it first.
+  a note and a number ("3 pairs").
 - **Paste a picture** instead of saving it first: copy it on any web page or in another app, and
   press Ctrl+V (⌘V) while adding or changing a wish, or press **Paste picture**. Tudu keeps its own
   copy. The button needs https in a browser; Ctrl+V doesn't.
@@ -19,6 +19,10 @@ home. You write the list, send its link, and people reserve what they want to gi
 - **Share with people here** lets others with an account on your Tudu see the list. They find it
   under "Shared with you" in their own Wishes tab, and reserve from there. It works alongside the
   link, and a gift reserved in one place is taken in the other too.
+- **In order of priority** is a switch on each list. On, the wishes are numbered: hold one and drag
+  it to its place, or use the arrows. Whoever sees the list sees the numbers. Off, the list says
+  "Not prioritized", and you can still mark single wishes as wished for the most. It's on for lists
+  you make in the apps, and off for lists from before there was a switch.
 - **I've got it** takes a wish off the list your guests see.
 - **Clear all reservations** makes the list ready to use again next year.
 
@@ -47,7 +51,7 @@ bought it already.
 ## API
 
 - `GET/POST /api/wishlists`, `GET/PATCH/DELETE /api/wishlists/{id}`, `POST/DELETE .../link`,
-  `POST .../start-over`, `POST .../wishes`; `PATCH/DELETE /api/wishes/{id}` and
+  `POST .../start-over`, `POST .../wishes`, `PUT .../order` with `{"ids": [...]}`; `PATCH/DELETE /api/wishes/{id}` and
   `GET/PUT/DELETE .../picture`. Changes answer with the whole list.
 - `POST /api/wish-preview` with `{"url": ...}` reads a shop's page. It won't fetch addresses on a
   private network.

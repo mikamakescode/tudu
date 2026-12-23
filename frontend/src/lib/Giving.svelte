@@ -45,6 +45,7 @@
   const taken = (w: GivingWish) => now?.taken[w.id] ?? 0
   const mine = (w: GivingWish) => now?.mine.find((m) => m.wish_id === w.id)?.count ?? 0
   const left = (w: GivingWish) => Math.max(0, w.quantity - taken(w))
+  const place = (w: GivingWish) => data.wishes.indexOf(w) + 1
   const gone = $derived(now?.mine.filter((m) => m.gone) ?? [])
   // Once it's known what is taken, that goes last.
   const list = $derived(
@@ -133,6 +134,11 @@
 {#if error && !asking}<p class="error" role="alert">{error}</p>{/if}
 
 {#if data.wishes.length}
+  {#if data.prioritized}
+    <p class="order">Numbered by what's wished for the most</p>
+  {:else if data.prioritized === false}
+    <p class="order">Not prioritized{data.wishes.some((w) => w.favourite) ? ', apart from the ones wished for the most' : ''}</p>
+  {/if}
   <ul>
     {#each list as w (w.id)}
       {@const my = mine(w)}
@@ -147,8 +153,8 @@
           {/if}
         {/if}
         <div class="body">
-          <h2><EmojiText text={w.title} />{#if w.quantity > 1}{' '}<span class="many">× {w.quantity}</span>{/if}</h2>
-          {#if w.favourite}<span class="most">Wished for the most</span>{/if}
+          <h2>{#if data.prioritized}<span class="place" title="Number {place(w)}">{place(w)}</span>{/if}<EmojiText text={w.title} />{#if w.quantity > 1}{' '}<span class="many">× {w.quantity}</span>{/if}</h2>
+          {#if w.favourite && !data.prioritized}<span class="most">Wished for the most</span>{/if}
           {#if w.note}<p class="about"><EmojiText text={w.note} /></p>{/if}
           <p class="stats">
             {#if w.price != null}<span>About {priceText(w)}</span>{/if}
@@ -236,6 +242,23 @@
     text-align: center;
     margin: 0 auto 18px;
     max-width: 56ch;
+  }
+  .order {
+    margin: 0 0 10px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .place {
+    display: inline-block;
+    min-width: 24px;
+    margin-right: 8px;
+    padding: 0 6px;
+    border-radius: 12px;
+    background: var(--text);
+    color: var(--surface);
+    font-size: 14px;
+    line-height: 24px;
+    text-align: center;
   }
   .error {
     color: var(--danger);

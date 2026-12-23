@@ -22,6 +22,8 @@ data class WishList(
     val icon: String = "",
     val note: String = "",
     val day: String? = null,
+    /** The wishes are in the order they are wanted. */
+    val prioritized: Boolean = false,
     val link: WishLink? = null,
     /** Accounts here it is shared with. */
     val people: List<ChatPerson> = emptyList(),
@@ -30,6 +32,9 @@ data class WishList(
     val date: LocalDate? get() = Dates.parse(day)
     val open: List<Wish> get() = wishes.filter { !it.received }
     val got: List<Wish> get() = wishes.filter { it.received }
+
+    /** The same list with its wishes in this order; the ones not mentioned come after. */
+    fun inOrder(ids: List<Long>): WishList = copy(wishes = wishes.sortedBy { w -> ids.indexOf(w.id).let { if (it < 0) ids.size else it } })
 
     /** Who can see it, in a few words. */
     val sharedText: String
@@ -53,6 +58,8 @@ data class SharedWishList(
     val icon: String = "",
     val note: String = "",
     val day: String? = null,
+    /** The wishes are in the order they are wanted. */
+    val prioritized: Boolean = false,
     val owner: String = "",
     val wishes: List<Wish> = emptyList(),
     /** How many of each wish are reserved, by its id. */
@@ -62,6 +69,16 @@ data class SharedWishList(
     val date: LocalDate? get() = Dates.parse(day)
     fun giving(w: Wish): Int = mine.find { it.wish_id == w.id }?.count ?: 0
     fun left(w: Wish): Int = (w.quantity - (taken[w.id] ?: 0)).coerceAtLeast(0)
+
+    /** The wish's number in the order of priority, or null when the list has none. */
+    fun place(w: Wish): Int? = if (prioritized) wishes.indexOf(w) + 1 else null
+
+    val orderText: String
+        get() = when {
+            prioritized -> "Numbered by what's wished for the most"
+            wishes.any { it.favourite } -> "Not prioritized, apart from the ones wished for the most"
+            else -> "Not prioritized"
+        }
 
     /** What is all taken by others goes last. */
     val sorted: List<Wish> get() = wishes.sortedBy { left(it) == 0 && giving(it) == 0 }

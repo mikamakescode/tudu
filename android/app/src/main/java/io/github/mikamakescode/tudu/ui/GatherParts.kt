@@ -153,7 +153,7 @@ internal fun Chips(options: List<Pair<String, String>>, picked: List<String>, on
 }
 
 @Composable
-private fun SwitchLine(label: String, on: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
+internal fun SwitchLine(label: String, on: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
     val paper = LocalPaper.current
     Row(Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!on) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 10.dp)) {

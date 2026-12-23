@@ -24,12 +24,13 @@ def show_wishlist(session: Session, link: PublicLink, key: str | None) -> OpenPa
     w = session.get(WishList, link.target_id)
     if w is None:
         return None
-    wishes = [x for x in visible(session, w.id) if not x.received]
+    wishes = [x for x in visible(session, w) if not x.received]
     return OpenPage(
         title=w.title,
         description="A wish list. Open it to see the wishes and reserve one.",
         data={
             "title": w.title, "icon": w.icon, "note": w.note, "day": w.day.isoformat() if w.day else None,
+            "prioritized": w.prioritized,
             "wishes": [
                 x.model_dump(include={"id", "title", "note", "url", "price", "currency", "quantity", "favourite", "image"})
                 for x in wishes

@@ -8,7 +8,20 @@
   import type { Wish } from './types'
 
   /** Add a wish, or change one. A link to a shop fills in the rest. */
-  let { listId, wish = null, currency = '', ondone }: { listId: number; wish?: Wish | null; currency?: string; ondone: () => void } = $props()
+  let {
+    listId,
+    wish = null,
+    currency = '',
+    ranked = false,
+    ondone,
+  }: {
+    listId: number
+    wish?: Wish | null
+    currency?: string
+    /** The list is in order of priority, so there is no need to mark what is wished for the most. */
+    ranked?: boolean
+    ondone: () => void
+  } = $props()
 
   const was = untrack(() => wish)
   let url = $state(was?.url ?? '')
@@ -173,7 +186,7 @@
         <label class="field price"><span class="label">Price, about</span><input type="number" min="0" step="any" bind:value={price} /></label>
         <label class="field cur"><span class="label">Currency</span><input bind:value={money} maxlength="10" placeholder="kr" /></label>
         <label class="field cur"><span class="label">How many</span><input type="number" min="1" max="99" bind:value={quantity} /></label>
-        <label class="check"><input type="checkbox" bind:checked={favourite} /> Wished for the most</label>
+        {#if !ranked}<label class="check"><input type="checkbox" bind:checked={favourite} /> Wished for the most</label>{/if}
       </div>
     </div>
   </div>

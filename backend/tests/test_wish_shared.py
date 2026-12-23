@@ -138,3 +138,20 @@ def test_taken_off_and_deleted(client, people, shared):
     client.delete(f"/api/wishlists/{list_id}")
     with Session(db.engine) as s:
         assert s.exec(select(WishListShare)).all() == s.exec(select(WishReservation)).all() == []
+
+
+def test_everyone_sees_the_order(client, people, shared):
+    list_id, lamp, socks = shared
+    link = client.post(f"/api/wishlists/{list_id}/link").json()["link"]["token"]
+
+    def seen():
+        page = TestClient(open_app()).get(f"/api/open/{link}").json()["data"]
+        inside = client.get(SHARED, headers=people["anna"][1]).json()[0]
+        return [(d["prioritized"], [w["title"] for w in d["wishes"]]) for d in (page, inside)]
+
+    client.patch(f"/api/wishlists/{list_id}", json={"prioritized": True})
+    client.put(f"/api/wishlists/{list_id}/order", json={"ids": [socks, lamp]})
+    assert seen() == [(True, ["Socks", "Lamp"])] * 2
+    client.patch(f"/api/wishlists/{list_id}", json={"prioritized": False})
+    assert seen() == [(False, ["Lamp", "Socks"])] * 2
+    assert client.put(f"/api/wishlists/{list_id}/order", json={"ids": [lamp]}, headers=people["anna"][1]).status_code == 404

@@ -303,6 +303,8 @@ class Api(private val server: () -> String, private val token: () -> String) {
     }
     /** Make the link that opens the list without an account, or stop it working. */
     suspend fun shareWishList(id: Long, on: Boolean): WishList = json.decodeFromString(call(if (on) "POST" else "DELETE", "/wishlists/$id/link"))
+    suspend fun orderWishes(id: Long, ids: List<Long>): WishList =
+        json.decodeFromString(call("PUT", "/wishlists/$id/order", buildJsonObject { put("ids", kotlinx.serialization.json.JsonArray(ids.map { kotlinx.serialization.json.JsonPrimitive(it) })) }))
     suspend fun setWishListPeople(id: Long, people: List<Long>): WishList =
         json.decodeFromString(call("PUT", "/wishlists/$id/people", buildJsonObject { put("user_ids", kotlinx.serialization.json.JsonArray(people.map { kotlinx.serialization.json.JsonPrimitive(it) })) }))
     suspend fun sharedWishLists(): List<SharedWishList> = json.decodeFromString(call("GET", "/shared-wishlists"))

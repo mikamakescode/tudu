@@ -10,7 +10,7 @@ import secrets
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import delete
+from sqlalchemy import delete, func
 from sqlmodel import Session, col, select
 
 from . import picture_search, push, shop_page
@@ -34,6 +34,7 @@ from .wish_models import (
     WishListRead,
     WishListShare,
     WishListUpdate,
+    WishOrder,
     WishRead,
     WishReservation,
     WishUpdate,
@@ -80,11 +81,13 @@ def picture_response(name: str) -> Response:
 
 # ---------- Reading and saving ----------
 
-def visible(session: Session, list_id: int) -> list[Wish]:
-    """The wishes on a list, most wanted first."""
+def visible(session: Session, w: WishList) -> list[Wish]:
+    """The wishes on a list: in the owner's order, or else the ones wished for the most first."""
+    order = [col(Wish.favourite).desc(), col(Wish.id)]
+    if w.prioritized:
+        order.insert(0, col(Wish.sort_order))
     return list(session.exec(
-        select(Wish).where(Wish.list_id == list_id, Wish.removed == False)  # noqa: E712
-        .order_by(col(Wish.favourite).desc(), col(Wish.id))
+        select(Wish).where(Wish.list_id == w.id, Wish.removed == False).order_by(*order)  # noqa: E712
     ))
 
 
@@ -100,7 +103,7 @@ def _read(session: Session, w: WishList) -> WishListRead:
         **w.model_dump(),
         link=read_link(find_link(session, LINK_KIND, w.id)),
         people=_people(session, w),
-        wishes=[WishRead(**x.model_dump()) for x in visible(session, w.id)],
+        wishes=[WishRead(**x.model_dump()) for x in visible(session, w)],
     )
 
 
@@ -205,6 +208,18 @@ def unshare_wishlist(list_id: int, session: Session = Depends(get_session), user
     return _save(session, w)
 
 
+@wish_api.put("/wishlists/{list_id}/order", response_model=WishListRead)
+def set_order(list_id: int, body: WishOrder, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Put the wishes in order of priority. Ones that aren't mentioned come after, as they were."""
+    w = _get_list(session, user, list_id)
+    place = {wish_id: i for i, wish_id in enumerate(body.ids)}
+    ordered = sorted(visible(session, w), key=lambda x: place.get(x.id, len(place)))
+    for i, wish in enumerate(ordered, 1):
+        wish.sort_order = i
+        session.add(wish)
+    return _save(session, w)
+
+
 @wish_api.put("/wishlists/{list_id}/people", response_model=WishListRead)
 def set_people(list_id: int, body: WishListPeople, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Which accounts here can see the list and reserve from it.
@@ -264,6 +279,8 @@ async def add_wish(list_id: int, body: WishCreate, session: Session = Depends(ge
     wish = Wish(**body.model_dump(exclude={"image_url"}), list_id=w.id, user_id=user.id)
     if data:
         wish.image = _keep_picture(data)
+    # A new wish starts at the bottom.
+    wish.sort_order = session.exec(select(func.coalesce(func.max(Wish.sort_order), 0)).where(Wish.list_id == w.id)).one() + 1
     session.add(wish)
     return _save(session, w)
 

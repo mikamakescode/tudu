@@ -341,6 +341,7 @@ export const api = {
   deleteWishList: (id: number) => request<void>('DELETE', `/wishlists/${id}`),
   shareWishList: (id: number) => request<WishList>('POST', `/wishlists/${id}/link`),
   unshareWishList: (id: number) => request<WishList>('DELETE', `/wishlists/${id}/link`),
+  orderWishes: (id: number, ids: number[]) => request<WishList>('PUT', `/wishlists/${id}/order`, { ids }),
   setWishListPeople: (id: number, user_ids: number[]) => request<WishList>('PUT', `/wishlists/${id}/people`, { user_ids }),
   sharedWishLists: () => request<SharedWishList[]>('GET', '/shared-wishlists'),
   giveWish: (listId: number, wish_id: number, count: number) =>

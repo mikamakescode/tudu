@@ -1,6 +1,6 @@
 import { api, getServer } from './api'
 import { store } from './store.svelte'
-import type { SharedWishList, WishInput, WishList, WishListInput } from './types'
+import type { SharedWishList, Wish, WishInput, WishList, WishListInput } from './types'
 
 /**
  * The person's own wish lists. Whether something is reserved is deliberately not known here:
@@ -57,6 +57,18 @@ class Wishes {
 
   share(id: number, on: boolean) {
     return this.run(async () => this.put(await (on ? api.shareWishList(id) : api.unshareWishList(id))))
+  }
+
+  /** Put the wishes in this order; it shows at once, and goes back if it can't be saved. */
+  async order(id: number, ids: number[]) {
+    const w = this.byId(id)
+    if (!w) return
+    const before = w.wishes
+    const place = (x: Wish) => (ids.includes(x.id) ? ids.indexOf(x.id) : ids.length)
+    this.put({ ...w, wishes: [...before].sort((a, b) => place(a) - place(b)) })
+    if (await this.run(async () => this.put(await api.orderWishes(id, ids)))) return
+    const now = this.byId(id)
+    if (now) this.put({ ...now, wishes: before })
   }
 
   setPeople(id: number, people: number[]) {

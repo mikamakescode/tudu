@@ -28,6 +28,9 @@ class WishListFields(SQLModel):
     note: str = Field(default="", max_length=4000)
     # The birthday, wedding or Christmas it is for.
     day: date | None = None
+    # The wishes are in the order they are wanted, set by dragging. Off = no order is meant.
+    # The apps switch it on for new lists; older ones can't show the order, so it isn't assumed.
+    prioritized: bool = False
 
 
 class WishList(WishListFields, table=True):
@@ -43,6 +46,11 @@ class WishListShare(SQLModel, table=True):
     user_id: int = Field(primary_key=True, foreign_key="user.id", index=True)
 
 
+class WishOrder(SQLModel):
+    """The ids of the wishes, the most wanted first."""
+    ids: list[int] = Field(max_length=2000)
+
+
 class WishListPeople(SQLModel):
     user_ids: list[int] = Field(max_length=200)
 
@@ -52,6 +60,7 @@ class WishListUpdate(SQLModel):
     icon: str | None = Field(default=None, max_length=32)
     note: str | None = Field(default=None, max_length=4000)
     day: date | None = None
+    prioritized: bool | None = None
 
 
 class WishFields(SQLModel):
@@ -82,6 +91,8 @@ class Wish(WishFields, table=True):
     # Deleted by the owner. Kept until its reservations are gone, so that whoever
     # reserved it can be told.
     removed: bool = False
+    # Place in the order of priority; 0 = never placed, which comes first.
+    sort_order: int = 0
     created_at: datetime = Field(default_factory=utcnow)
 
 

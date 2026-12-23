@@ -912,6 +912,8 @@ export interface WishList {
   icon: string
   note: string
   day: string | null
+  /** The wishes are in the order they are wanted. */
+  prioritized: boolean
   /** The link guests open it with; null = not shared. Starts with /open/ when there is no guest site. */
   link: { token: string; url: string } | null
   /** Accounts here it is shared with. */
@@ -928,6 +930,8 @@ export interface GivingList {
   icon: string
   note: string
   day: string | null
+  /** Missing in what an older server sends. */
+  prioritized?: boolean
   wishes: GivingWish[]
 }
 
@@ -943,7 +947,7 @@ export interface SharedWishList extends GivingList, Taken {
   owner: string
 }
 
-export type WishListInput = Partial<Pick<WishList, 'title' | 'icon' | 'note' | 'day'>>
+export type WishListInput = Partial<Pick<WishList, 'title' | 'icon' | 'note' | 'day' | 'prioritized'>>
 export type WishInput = Partial<
   Pick<Wish, 'title' | 'note' | 'url' | 'price' | 'currency' | 'quantity' | 'favourite' | 'received'>
 > & {
