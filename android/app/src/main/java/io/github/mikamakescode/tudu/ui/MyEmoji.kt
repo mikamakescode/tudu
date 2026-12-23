@@ -160,6 +160,10 @@ object MyEmoji {
         return index(context).byId[id]?.char ?: ":$id:"
     }
 
+    /** A picker choice as it is kept for a reaction: the ordinary emoji, or "my:<id>". */
+    fun reactionFor(context: Context, choice: String): String =
+        if (isMine(choice)) index(context).byId[choice.removePrefix("my:")]?.char ?: choice else choice
+
     fun list(context: Context): List<Item> = cached ?: synchronized(this) {
         cached ?: runCatching {
             val text = context.assets.open("my-emoji.json").bufferedReader().use { it.readText() }

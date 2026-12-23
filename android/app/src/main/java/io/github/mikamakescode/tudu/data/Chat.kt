@@ -9,6 +9,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ChatPerson(val id: Long, val username: String)
 
+/** An emoji people put on a chat message or a post: an ordinary one, or "my:<id>" for a painted one. */
+@Serializable
+data class Reaction(val emoji: String, val people: List<String> = emptyList(), val mine: Boolean = false)
+
 @Serializable
 data class ChatMessage(
     val id: Long,
@@ -20,6 +24,7 @@ data class ChatMessage(
     val edited_at: String? = null,
     val deleted: Boolean = false,
     val mine: Boolean = false,
+    val reactions: List<Reaction> = emptyList(),
 )
 
 @Serializable

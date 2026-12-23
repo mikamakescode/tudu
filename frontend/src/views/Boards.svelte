@@ -9,6 +9,8 @@
   import EmojiText from '../lib/EmojiText.svelte'
   import { emojiSize } from '../lib/myEmoji'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
+  import Reactions from '../lib/Reactions.svelte'
+  import ReactPicker from '../lib/ReactPicker.svelte'
   import ChatSwitch from '../lib/ChatSwitch.svelte'
   import { textFor } from '../lib/myEmoji'
   import { linkParts } from '../lib/links'
@@ -157,6 +159,7 @@
   let editing = $state<number | null>(null)
   let editText = $state('')
   let pickingEmoji = $state(false)
+  let reactPicker = $state<ReactPicker>()
   let firstUnread = $state<number | null>(null)
 
   /** Open a topic where you left off: at the first post you haven't read. */
@@ -443,7 +446,9 @@
                 <p class="body" class:big={size} class:large={size === 'large'}>{#each linkParts(p.body) as part}{#if part.href}<a href={part.href} target="_blank" rel="noopener noreferrer">{part.text}</a>{:else}<EmojiText text={part.text} />{/if}{/each}</p>
               {/if}
               {#if !p.deleted && editing !== p.id}
+                <Reactions list={p.reactions} onreact={(emoji, on) => forum.react(p.id, emoji, on)} onadd={(b) => reactPicker?.open(p.id, b)} />
                 <footer class="post-tools">
+                  <button class="ghost small" onclick={(e) => reactPicker?.open(p.id, e.currentTarget)}>☺ React</button>
                   {#if canReply}<button class="ghost small" onclick={() => answer(p)}>↩ Reply</button>{/if}
                   {#if p.mine}<button class="ghost small" onclick={() => ((editing = p.id), (editText = p.body))}>✏️ Edit</button>{/if}
                   {#if (p.mine && i > 0) || (topic?.can_moderate && i > 0)}
@@ -455,6 +460,8 @@
           {/each}
         </div>
 
+        <ReactPicker bind:this={reactPicker} list={(pid) => forum.posts.find((p) => p.id === pid)?.reactions ?? []}
+          onreact={(pid, emoji, on) => forum.react(pid, emoji, on)} />
         {#if canReply}
           <form class="composer" onsubmit={send}>
             {#if replyTo}

@@ -8,6 +8,8 @@
   import { emojiSize } from '../lib/myEmoji'
   import { textFor } from '../lib/myEmoji'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
+  import Reactions from '../lib/Reactions.svelte'
+  import ReactPicker from '../lib/ReactPicker.svelte'
   import ChatSwitch from '../lib/ChatSwitch.svelte'
   import { linkParts as parts } from '../lib/links'
   import type { ChatMessage, ChatRoom } from '../lib/types'
@@ -105,6 +107,7 @@
   let editing = $state<number | null>(null)
   let editText = $state('')
   let pickingEmoji = $state(false)
+  let reactPicker = $state<ReactPicker>()
 
   function nearBottom() {
     return !scroller || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120
@@ -125,6 +128,11 @@
       lastSeen = last
       untrack(() => scrollDown(!!mine))
     }
+  })
+
+  // A reaction on the last message makes it taller: stay at the bottom.
+  $effect(() => {
+    if (chat.messages.at(-1)?.reactions.length) untrack(() => scrollDown())
   })
 
   async function send(e?: Event) {
@@ -281,7 +289,7 @@
           {@const sameAuthor = !newDay && prev && prev.user_id === m.user_id && prev.author === m.author && !prev.deleted}
           {#if newDay}<div class="day"><span>{dayLabel(dayOf(m.created_at))}</span></div>{/if}
           <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <div class="msg" class:mine={m.mine} class:cont={sameAuthor} tabindex={!m.deleted && (m.mine || isAdmin) ? 0 : undefined}>
+          <div class="msg" class:mine={m.mine} class:cont={sameAuthor} tabindex={m.deleted ? undefined : 0}>
             {#if !m.mine && !sameAuthor}<span class="author">{m.author}</span>{/if}
             {#if editing === m.id}
               <form class="edit" onsubmit={saveEdit}>
@@ -303,10 +311,12 @@
                 {/if}
                 <span class="time" title={new Date(m.created_at).toLocaleString()}>{timeOf(m.created_at)}{m.edited_at && !m.deleted ? ' · edited' : ''}</span>
               </div>
-              {#if !m.deleted && (m.mine || isAdmin)}
+              {#if !m.deleted}
+                <Reactions list={m.reactions} onreact={(emoji, on) => chat.react(m.id, emoji, on)} onadd={(b) => reactPicker?.open(m.id, b)} />
                 <span class="tools">
+                  <button class="ghost small" onclick={(e) => reactPicker?.open(m.id, e.currentTarget)} aria-label="React with an emoji" title="React">☺</button>
                   {#if m.mine}<button class="ghost small" onclick={() => startEdit(m)} aria-label="Edit message" title="Edit">✏️</button>{/if}
-                  <button class="ghost small" onclick={() => chat.deleteMessage(m.id)} aria-label="Delete message" title="Delete">🗑️</button>
+                  {#if m.mine || isAdmin}<button class="ghost small" onclick={() => chat.deleteMessage(m.id)} aria-label="Delete message" title="Delete">🗑️</button>{/if}
                 </span>
               {/if}
             {/if}
@@ -328,6 +338,8 @@
         <button class="primary send" disabled={!text.trim() || sending} aria-label="Send">Send</button>
       </form>
       <EmojiPicker bind:open={pickingEmoji} title="Emoji" onpick={insertEmoji} />
+      <ReactPicker bind:this={reactPicker} list={(mid) => chat.messages.find((m) => m.id === mid)?.reactions ?? []}
+        onreact={(mid, emoji, on) => chat.react(mid, emoji, on)} />
     {:else}
       <p class="sub pad">Pick a room to start chatting.</p>
     {/if}

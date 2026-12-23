@@ -979,6 +979,14 @@ export interface ChatPerson {
   username: string
 }
 
+/** An emoji people put on a chat message or a post. */
+export interface Reaction {
+  /** An ordinary emoji, or "my:<id>" for an own painted one. */
+  emoji: string
+  people: string[]
+  mine: boolean
+}
+
 export interface ChatMessage {
   id: number
   room_id: number
@@ -989,6 +997,7 @@ export interface ChatMessage {
   edited_at: string | null
   deleted: boolean
   mine: boolean
+  reactions: Reaction[]
 }
 
 export interface ChatRoom {
@@ -1093,6 +1102,7 @@ export interface ForumPost {
   edited_at: string | null
   deleted: boolean
   mine: boolean
+  reactions: Reaction[]
 }
 
 /** One journal (diary) page: what was written on a day, and how the day felt. */

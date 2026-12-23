@@ -78,6 +78,7 @@ data class ForumPost(
     val edited_at: String? = null,
     val deleted: Boolean = false,
     val mine: Boolean = false,
+    val reactions: List<Reaction> = emptyList(),
 )
 
 /** The boards, and topics with replies for you, kept in memory and asked for again every so often. */

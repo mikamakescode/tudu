@@ -211,3 +211,50 @@ def test_notification_settings_follow_and_mentions(client, monkeypatch):
     m = client.post(f"/api/forum/topics/{t['id']}/read", json={"muted": True}, headers=carl).json()
     assert m["muted"] and not m["following"]
     assert client.put(f"/api/forum/boards/{gid}/notify", json={"level": "topics"}, headers=carl).json()["notify"] == "topics"
+
+
+def test_reactions(client):
+    bob = _login(client, "bob")
+    general = client.get("/api/forum/boards").json()[0]["id"]
+    t = client.post(f"/api/forum/boards/{general}/topics", json={"title": "Dinner", "body": "Duck?"}).json()
+    post = client.get(f"/api/forum/topics/{t['id']}/posts").json()[0]
+    url = f"/api/forum/topics/{t['id']}/posts/{post['id']}/reactions"
+    assert post["reactions"] == []
+
+    r = client.put(url, json={"emoji": "👍"}, headers=bob).json()
+    assert r["reactions"] == [{"emoji": "👍", "people": ["bob"], "mine": True}] and r["edited_at"] is None
+    # Open topics hear about it, and also about one taken away.
+    since = {"since": "2020-01-01T00:00:00Z"}
+    assert client.get(f"/api/forum/topics/{t['id']}/changes", params=since).json()[0]["reactions"] == [{"emoji": "👍", "people": ["bob"], "mine": False}]
+    client.put(url, json={"emoji": "👍", "on": False}, headers=bob)
+    assert client.get(f"/api/forum/topics/{t['id']}/changes", params=since).json()[0]["reactions"] == []
+
+    # A locked topic takes no replies, but still reactions.
+    client.patch(f"/api/forum/topics/{t['id']}", json={"locked": True})
+    assert client.put(url, json={"emoji": "my:goose"}, headers=bob).status_code == 200
+    assert client.put(url, json={"emoji": "words"}, headers=bob).status_code == 422
+    # A reaction is no reply: it's not news to anyone.
+    assert client.get("/api/forum/news").json() == []
+
+    for i in range(19):
+        assert client.put(url, json={"emoji": chr(0x1F400 + i)}).status_code == 200
+    assert client.put(url, json={"emoji": "🎉"}).status_code == 409
+    assert client.put(url, json={"emoji": "my:goose"}).status_code == 200  # joining one is fine
+    assert client.delete(f"/api/forum/topics/{t['id']}").status_code == 204
+
+
+def test_reactions_private_board_and_deleted_post(client):
+    bob = _login(client, "bob")
+    b = client.post("/api/forum/boards", json={"name": "Secret", "everyone": False}, headers=bob).json()
+    t = client.post(f"/api/forum/boards/{b['id']}/topics", json={"title": "Gift", "body": "A goose"}, headers=bob).json()
+    p = client.post(f"/api/forum/topics/{t['id']}/posts", json={"body": "Or two"}, headers=bob).json()
+    url = f"/api/forum/topics/{t['id']}/posts/{p['id']}/reactions"
+    assert client.put(url, json={"emoji": "👍"}).status_code == 404
+    assert client.put(url, json={"emoji": "👍"}, headers=bob).status_code == 200
+    gone = client.delete(f"/api/forum/topics/{t['id']}/posts/{p['id']}", headers=bob).json()
+    assert gone["deleted"] and gone["reactions"] == []
+    assert client.put(url, json={"emoji": "👍"}, headers=bob).status_code == 404
+    first = client.get(f"/api/forum/topics/{t['id']}/posts", headers=bob).json()[0]["id"]
+    client.put(f"/api/forum/topics/{t['id']}/posts/{first}/reactions", json={"emoji": "👍"}, headers=bob)
+    uid = next(u["id"] for u in client.get("/api/users").json() if u["username"] == "bob")
+    assert client.delete(f"/api/users/{uid}").status_code in (200, 204)

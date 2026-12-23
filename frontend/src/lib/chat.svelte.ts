@@ -205,6 +205,15 @@ class Chat {
     }
   }
 
+  async react(mid: number, emoji: string, on: boolean) {
+    if (this.openId == null) return
+    try {
+      this.merge([await api.reactChat(this.openId, mid, emoji, on)])
+    } catch (e) {
+      store.fail(e)
+    }
+  }
+
   async deleteMessage(mid: number) {
     if (this.openId == null) return
     try {
