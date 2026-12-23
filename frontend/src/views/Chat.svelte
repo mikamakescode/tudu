@@ -639,7 +639,7 @@
     text-decoration-color: color-mix(in srgb, currentColor 50%, transparent);
   }
   .bubble.big {
-    font-size: 30px;
+    font-size: 48px;
     line-height: 1.3;
     background: none;
     border-color: transparent;
@@ -647,7 +647,7 @@
     padding: 0 2px;
   }
   .bubble.large {
-    font-size: 48px;
+    font-size: 96px;
   }
   .bubble.deleted {
     background: none;
@@ -670,6 +670,9 @@
     font-size: 11px;
     color: var(--muted);
     opacity: 1;
+  }
+  .bubble.large .time {
+    margin-top: 16px;
   }
   .tools {
     position: absolute;

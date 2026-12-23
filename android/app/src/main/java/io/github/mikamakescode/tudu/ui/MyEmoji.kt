@@ -238,8 +238,8 @@ fun EmojiText(
 fun MessageText(text: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {
     val context = LocalContext.current
     val style = when (remember(text) { MyEmoji.sizeOf(context, text) }) {
-        MyEmoji.Size.Large -> Type.body.copy(fontSize = 48.sp, lineHeight = 64.sp)
-        MyEmoji.Size.Medium -> Type.body.copy(fontSize = 30.sp, lineHeight = 40.sp)
+        MyEmoji.Size.Large -> Type.body.copy(fontSize = 96.sp, lineHeight = 126.sp)
+        MyEmoji.Size.Medium -> Type.body.copy(fontSize = 48.sp, lineHeight = 64.sp)
         MyEmoji.Size.Regular -> Type.body
     }
     EmojiText(text, modifier, style = style, color = color)
