@@ -73,7 +73,7 @@ All under `/api/notes`, with the usual login or API key:
 | `GET /api/notes` | Your notes and those shared with you (`?q=` searches, `?trash=true` lists the trash) |
 | `POST /api/notes` | New note: `title`, `body`, `icon`, `notebook`, `pinned`, `project_id`, and an optional `uid` so a retry doesn't make it twice |
 | `GET /api/notes/{id}` | One note |
-| `PATCH /api/notes/{id}` | Change it. Send `base_version` (the `version` you started from) with `title`/`body` so others' changes are merged in, not overwritten |
+| `PATCH /api/notes/{id}` | Change it. Send `base_version` (the `version` you started from) with `title`/`body` so others' changes are merged in, not overwritten. When sending again from the same `base_version` before an answer came back, give both saves the same `writer` (any id), so the second continues the first instead of clashing with it |
 | `DELETE /api/notes/{id}` | To the trash (owner; `?forever=true` deletes it), or off your list (others) |
 | `POST /api/notes/{id}/restore` | Back from the trash |
 | `PUT /api/notes/{id}/shares` | Who it's shared with: `[{"user_id": 2, "can_edit": true}]` |

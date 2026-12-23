@@ -8,8 +8,11 @@ const FOLDERS_KEY = 'tudu.notes.folders'
 export const DAILY_FOLDER = 'Daily notes'
 export const TEMPLATE_FOLDER = 'Templates'
 
-/** Changes made on this device that the server doesn't have yet, by note uid. */
-type Unsent = NoteInput & { uid: string; base?: number; isNew?: boolean }
+/**
+ * Changes made on this device that the server doesn't have yet, by note uid. `writer` stays the
+ * same until everything is sent, so the server knows a later save continues an earlier one.
+ */
+type Unsent = NoteInput & { uid: string; base?: number; isNew?: boolean; writer?: string }
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -51,6 +54,9 @@ class Notes {
   private unsent: Record<string, Unsent> = load(UNSENT_KEY, {})
   private timer: ReturnType<typeof setTimeout> | undefined
   private sending = false
+  /** Counts saves, and at which one each note was last sent: an answer asked for before that is old news. */
+  private saves = 0
+  private savedAt: Record<string, number> = {}
 
   byUid(uid: string): Note | undefined {
     return this.list.find((n) => n.uid === uid)
@@ -213,8 +219,14 @@ class Notes {
   }
 
   async refresh() {
+    const asked = this.saves
     try {
       const fresh = await api.notes()
+      // A note saved while this list was on its way: the copy here is newer than the one in it.
+      for (const [i, n] of fresh.entries()) {
+        const local = this.byUid(n.uid)
+        if (local && (this.savedAt[n.uid] ?? 0) > asked) fresh[i] = local
+      }
       // What's typed here and not sent yet wins over the server's copy until it's sent.
       for (const [uid, u] of Object.entries(this.unsent)) {
         const at = fresh.findIndex((n) => n.uid === uid)
@@ -236,9 +248,10 @@ class Notes {
   async refreshOne(uid: string): Promise<Note | undefined> {
     const n = this.byUid(uid)
     if (!n || n.id <= 0 || uid in this.unsent) return n
+    const asked = this.saves
     try {
       const fresh = await api.note(n.id)
-      if (!(uid in this.unsent)) {
+      if (!(uid in this.unsent) && (this.savedAt[uid] ?? 0) <= asked) {
         this.put(fresh)
         this.save()
       }
@@ -275,7 +288,7 @@ class Notes {
       updated_at: now,
     }
     this.list = [note, ...this.list]
-    this.unsent[uid] = { uid, isNew: true, ...pick(note) }
+    this.unsent[uid] = { uid, isNew: true, writer: newUid(), ...pick(note) }
     this.save()
     this.soon(0)
     return note
@@ -287,7 +300,7 @@ class Notes {
     if (!n) return
     const textChange = changes.title !== undefined || changes.body !== undefined
     this.put({ ...n, ...changes, project_id: changes.project_id === 0 ? null : (changes.project_id ?? n.project_id), updated_at: textChange ? new Date().toISOString() : n.updated_at })
-    const u = this.unsent[uid] ?? { uid, base: n.version }
+    const u = this.unsent[uid] ?? { uid, base: n.version, writer: newUid() }
     this.unsent[uid] = { ...u, ...changes }
     this.save()
     this.status = 'waiting'
@@ -317,12 +330,14 @@ class Notes {
         const sent = JSON.stringify(u)
         const local = this.byUid(uid)
         let fresh: Note
-        if (u.isNew || !local || local.id <= 0) {
-          fresh = await api.createNote({ ...pick(u), uid, project_id: u.project_id || undefined })
+        const isNew = u.isNew || !local || local.id <= 0
+        if (isNew) {
+          fresh = await api.createNote({ ...pick(u), uid, writer: u.writer, project_id: u.project_id || undefined })
         } else {
           const { uid: _u, base, isNew: _n, ...changes } = u
           fresh = await api.updateNote(local.id, { ...changes, base_version: base })
         }
+        this.savedAt[uid] = ++this.saves
         const now = this.unsent[uid]
         if (now && JSON.stringify(now) === sent) {
           // Nothing new typed meanwhile: take the server's copy (it may hold others' words too).
@@ -331,12 +346,12 @@ class Notes {
           if (fresh.merge === 'merged') this.mergedNote = `${fresh.merged_with || 'Someone'} was writing here too: both of your changes are kept.`
           if (fresh.merge === 'conflict') this.mergedNote = `You and ${fresh.merged_with || 'someone'} changed the same lines at once: both versions are kept, one under the other.`
         } else if (now) {
-          // More was typed while this was on its way: send that next, from the same starting point,
-          // so anything merged in on the server is merged again rather than overwritten.
-          const keepBase = u.isNew ? fresh.version : (u.base ?? fresh.version)
+          // More was typed while this was on its way: send that next, from the same starting point
+          // and as the same writer, so the server adds it to this save, and anything merged in
+          // there is merged again rather than overwritten.
+          const keepBase = isNew ? 1 : (u.base ?? fresh.version)
           this.unsent[uid] = { ...now, isNew: false, base: keepBase }
-          const l = this.byUid(uid)
-          if (l) this.put({ ...fresh, ...pick(now), id: fresh.id })
+          if (this.byUid(uid)) this.put({ ...fresh, ...pick(now), id: fresh.id })
         }
       }
       this.status = Object.keys(this.unsent).length ? 'waiting' : 'saved'
