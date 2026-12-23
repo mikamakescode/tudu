@@ -21,6 +21,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Android app with Today, calendar and Projects widgets and a morning summary
 - Plants: add a plant with a photo, get Best and Good enough care plans from your own AI, and its watering and care land on your calendar, grouped into watering rounds (forgot to tick one off? note it later from the calendar's +), plus plant ideas that suit your rooms and pets ([how](docs/plants.md))
 - SHTF: the Danish authorities' crisis preparedness checklist, with reminders for best-before dates ([how](docs/prepare.md))
+- Automatic backups every night, each one checked, with a command to put one back ([how](docs/backup.md))
 - API keys and an MCP endpoint, so an AI assistant or a script can use your TUDU ([how](docs/api.md))
 
 ## Getting the Android app

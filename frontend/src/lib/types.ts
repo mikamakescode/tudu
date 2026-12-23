@@ -152,6 +152,12 @@ export interface Guest {
   optional?: boolean
 }
 
+/** The nightly backups, newest first, and why the last try failed (empty when it went well). */
+export interface BackupStatus {
+  backups: { name: string; made_at: string; size: number }[]
+  error: string
+}
+
 export interface Account {
   id: number
   username: string

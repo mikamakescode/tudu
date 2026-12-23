@@ -7,6 +7,9 @@ class Settings:
 
     def __init__(self) -> None:
         self.data_dir = Path(os.environ.get("TUDU_DATA_DIR", "./data"))
+        # Where the nightly backups go (see docs/backup.md). Empty: a folder in the data folder.
+        backup_dir = os.environ.get("TUDU_BACKUP_DIR", "").strip()
+        self.backup_dir = Path(backup_dir) if backup_dir else None
         # Only used once: the first time TUDU starts with accounts, this password becomes
         # the first account (an admin). After that, passwords are changed in the app.
         self.password = os.environ.get("TUDU_PASSWORD", "")

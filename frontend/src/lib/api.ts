@@ -1,6 +1,7 @@
 import type {
   PetWarning,
   Account,
+  BackupStatus,
   ApiKey,
   CalEvent,
   FoundEvent,
@@ -182,6 +183,8 @@ export const wishPictureUrl = (w: Wish) => fileUrl(`/wishes/${w.id}/picture?v=${
 /** All notes, folders and files as an Obsidian vault zip. */
 export const exportVault = () => authedBlob('/notes-vault/export')
 
+export const downloadBackup = (name: string) => authedBlob(`/backups/${name}`)
+
 /** A plant's photo as an object URL (the request needs the login, so <img src> can't fetch it). */
 export async function plantPhoto(id: number): Promise<string> {
   const headers: Record<string, string> = {}
@@ -358,6 +361,8 @@ export const api = {
   apiKeys: () => request<ApiKey[]>('GET', '/me/api-keys'),
   createApiKey: (name: string) => request<ApiKey & { key: string }>('POST', '/me/api-keys', { name }),
   deleteApiKey: (id: string) => request<void>('DELETE', `/me/api-keys/${id}`),
+  backups: () => request<BackupStatus>('GET', '/backups'),
+  backUpNow: () => request<BackupStatus>('POST', '/backups'),
   users: () => request<Account[]>('GET', '/users'),
   createUser: (u: { username: string; password: string; is_admin: boolean }) => request<Account>('POST', '/users', u),
   updateUser: (id: number, u: { password?: string; is_admin?: boolean }) => request<Account>('PATCH', `/users/${id}`, u),

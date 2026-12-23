@@ -11,6 +11,7 @@ services:
       # It becomes the password of the first account (user name: admin) on the first start.
       TUDU_PASSWORD: ${TUDU_PASSWORD:?Set TUDU_PASSWORD in .env}
       TUDU_ADMIN_USERNAME: ${TUDU_ADMIN_USERNAME:-admin}
+      TUDU_BACKUP_DIR: /backups
       # Optional: the guest site, where people without an account open invitations and
       # wish lists (see docs/guest-site.md).
       TUDU_GUEST_URL: ${TUDU_GUEST_URL:-}
@@ -33,6 +34,8 @@ services:
       FORWARDED_ALLOW_IPS: "*"
     volumes:
       - ./data:/data
+      # Nightly backups. Set TUDU_BACKUP_PATH in .env to keep them on another disk (docs/backup.md).
+      - ${TUDU_BACKUP_PATH:-./backups}:/backups
     depends_on:
       - searxng
 

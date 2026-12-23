@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlmodel import Session
 
-from . import db, push
+from . import backup, db, push
 from .config import settings
 from .accounts import accounts, admin
 from .calendar_routes import calendar_api
@@ -36,7 +36,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     async def lifespan(_app: FastAPI):
         if db.engine is None or database_url is not None:
             db.init_engine(database_url)
-        jobs = [asyncio.create_task(push.run_forever())] if reminders else []
+        jobs = [asyncio.create_task(push.run_forever()), asyncio.create_task(backup.run_forever())] if reminders else []
         if reminders and settings.guest_url and settings.guest_key:
             jobs.append(asyncio.create_task(run_bridge()))
         yield
@@ -76,6 +76,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(prepare_api)
     app.include_router(accounts)
     app.include_router(admin)
+    app.include_router(backup.backup_api)
     app.include_router(mcp)
     for router in OPEN_ROUTERS:
         app.include_router(router)
