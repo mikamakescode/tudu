@@ -624,7 +624,7 @@ export interface FoundEvent {
   timezone?: string
 }
 
-/** Appointment notifications, sent to every device with reminders on. */
+/** Appointment notifications, sent to every device with notifications on. */
 export interface EventNotify {
   alarms: boolean
   /** "HH:MM" for a morning agenda; empty is off. */

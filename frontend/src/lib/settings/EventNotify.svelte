@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** Which appointment notifications this person gets (on every device with reminders on). */
+  /** Which appointment notifications this person gets (on every device with notifications on). */
   import { onMount } from 'svelte'
   import { api } from '../api'
   import type { EventNotify } from '../types'
@@ -43,7 +43,7 @@
       <input type="time" bind:value={agendaTime} onchange={save} disabled={!agendaOn} aria-label="Morning agenda time" />
     </div>
     <label class="check"><input type="checkbox" bind:checked={n.weekly} onchange={save} /> Week ahead on Mondays</label>
-    <p class="sub">These go to every phone and computer where reminders are on. Your calendar is checked about every two minutes.</p>
+    <p class="sub">These go to every phone and computer where notifications are on. Your calendar is checked about every two minutes.</p>
   </div>
 {/if}
 {#if err}<p class="msg danger-text">{err}</p>{/if}

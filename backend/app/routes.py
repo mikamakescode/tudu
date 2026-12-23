@@ -591,7 +591,7 @@ def push_test(body: PushUnsubscribe, session: Session = Depends(get_session), us
     """Send a test notification to one device."""
     sub = session.get(PushSubscription, body.endpoint)
     if sub is None or sub.user_id != user.id:
-        raise HTTPException(404, "This device isn't signed up for reminders")
-    if not push.send(session, sub, {"title": "TUDU", "body": "Reminders are working on this device."}):
+        raise HTTPException(404, "This device isn't signed up for notifications")
+    if not push.send(session, sub, {"title": "TUDU", "body": "Notifications are working on this device."}):
         raise HTTPException(502, "The notification couldn't be delivered")
     return Response(status_code=204)

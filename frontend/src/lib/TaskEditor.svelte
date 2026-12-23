@@ -317,7 +317,7 @@
             <input type="datetime-local" class="when" bind:value={remindCustom} aria-label="Reminder time" />
           {/if}
           {#if push.state !== 'on'}
-            <a class="note" href="#/settings" onclick={close}>Turn on reminders for this device in Settings</a>
+            <a class="note" href="#/settings/notifications" onclick={close}>Turn on notifications for this device in Settings</a>
           {/if}
         {/if}
       </section>
