@@ -19,13 +19,16 @@
   let favourite = $state(was?.favourite ?? false)
   /** A picture found on the shop's page. */
   let found = $state('')
-  /** A photo from this device; null = take the picture off. */
+  /** A photo picked or pasted on this device; null = take the picture off. */
   let photo = $state<Blob | null | undefined>()
   let looking = $state(false)
   let saving = $state(false)
   let hint = $state('')
   let looked = untrack(() => url.trim())
   let picker: HTMLInputElement
+  let form: HTMLFormElement
+  /** Browsers only let a page read the clipboard at the press of a button over https. Ctrl+V works regardless. */
+  const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.read
 
   const photoUrl = $derived(photo ? URL.createObjectURL(photo) : '')
   $effect(() => {
@@ -64,16 +67,49 @@
     looking = false
   }
 
-  async function pick(e: Event) {
-    const input = e.currentTarget as HTMLInputElement
-    const file = input.files?.[0]
-    input.value = ''
-    if (!file) return
+  let reading: Promise<void> = Promise.resolve()
+  const use = (file: Blob) => (reading = read(file))
+
+  async function read(file: Blob) {
     try {
       photo = await shrinkPhoto(file)
       found = ''
+      hint = ''
     } catch {
       hint = "This browser can't read that picture. Try a JPEG or PNG."
+    }
+  }
+
+  function pick(e: Event) {
+    const input = e.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (file) use(file)
+  }
+
+  /** Ctrl+V anywhere on the page while the form is open, unless it's meant for something else. */
+  function onPaste(e: ClipboardEvent) {
+    const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
+    if (!file || e.defaultPrevented || saving) return
+    const field = (e.target as Element | null)?.closest?.('input, textarea, [contenteditable]')
+    if (field) {
+      if (!form.contains(field)) return
+      // Office programs add a picture of the text that was copied: in a field, the text is what's meant.
+      if (e.clipboardData!.getData('text/plain').trim() && e.clipboardData!.types.includes('text/html')) return
+    }
+    e.preventDefault()
+    use(file)
+  }
+
+  async function pasteButton() {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'))
+        if (type) return await use(await item.getType(type))
+      }
+      hint = "There's no picture to paste. Copy one first."
+    } catch {
+      hint = "The browser didn't let Tudu read what you copied. Try Ctrl+V (⌘V on a Mac)."
     }
   }
 
@@ -86,7 +122,7 @@
     e.preventDefault()
     if (!title.trim() || saving) return
     saving = true
-    await search // the shop's picture may still be on its way
+    await Promise.all([search, reading]) // a picture may still be on its way
     const n = Number(price)
     const ok = await wishes.save(
       listId,
@@ -108,7 +144,9 @@
   }
 </script>
 
-<form class="wish-form" onsubmit={save}>
+<svelte:window onpaste={onPaste} />
+
+<form bind:this={form} class="wish-form" onsubmit={save}>
   <label class="field">
     <!-- One line for all three, so the buttons below don't move just as someone presses them. -->
     <span class="label" role="status">{looking ? 'Looking at the shop…' : hint || 'Link to a shop, if you have one. It fills in the name, price and picture.'}</span>
@@ -120,8 +158,9 @@
         {#await showing then src}<img {src} alt="" referrerpolicy="no-referrer" />{/await}
         <button type="button" class="ghost small" onclick={noPicture}>Remove</button>
       {:else}
-        <button type="button" class="pick" onclick={() => picker.click()}>+ Picture</button>
+        <button type="button" class="pick" onclick={() => picker.click()}>+ Picture<small>or paste one here</small></button>
       {/if}
+      {#if canPaste}<button type="button" class="ghost small" onclick={pasteButton}>Paste picture</button>{/if}
       <input bind:this={picker} type="file" accept="image/*" hidden onchange={pick} />
     </div>
     <div class="fields">
@@ -184,6 +223,11 @@
     border: 1.5px dashed var(--border-strong);
     background: transparent;
     color: var(--muted);
+  }
+  .pick small {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
   }
   .field {
     display: flex;

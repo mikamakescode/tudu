@@ -271,6 +271,10 @@ class PlantsRepo(private val api: Api) {
                 }
             }.getOrDefault(0f)
             if (turn != 0f) out = Bitmap.createBitmap(out, 0, 0, out.width, out.height, android.graphics.Matrix().apply { postRotate(turn) }, true)
+            // JPEG has no see-through parts; without this they turn black.
+            if (out.hasAlpha()) out = Bitmap.createBitmap(out.width, out.height, Bitmap.Config.ARGB_8888).also { white ->
+                android.graphics.Canvas(white).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(out, 0f, 0f, null) }
+            }
             return ByteArrayOutputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 85, it); it.toByteArray() }
         }
     }

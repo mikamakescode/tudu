@@ -379,6 +379,16 @@ private fun WishCard(x: Wish, onClick: () -> Unit) {
     }
 }
 
+/** The picture copied last, in the browser or another app; null when something else was copied. */
+internal fun copiedPicture(context: Context): Uri? {
+    val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip ?: return null
+    return (0 until clip.itemCount).firstNotNullOfOrNull { clip.getItemAt(it).uri?.takeIf { uri -> uri.scheme == "content" } }
+}
+
+internal suspend fun readPicture(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
+    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { PlantsRepo.shrink(it, 1280) } }.getOrNull()
+}
+
 /** Add a wish, or change one. A link to a shop fills in the rest. */
 @Composable
 private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = null, onDone: () -> Unit) {
@@ -402,14 +412,20 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
     var error by remember { mutableStateOf<String?>(null) }
     val kept = rememberWishPicture(wish)
 
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        if (uri != null) scope.launch {
-            val jpeg = withContext(Dispatchers.IO) {
-                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { PlantsRepo.shrink(it, 1280) } }.getOrNull()
-            }
-            if (jpeg == null) error = "Couldn't read the picture"
-            else { photo = jpeg; photoShown = decode(jpeg); found = ""; noPicture = false }
+    fun use(uri: Uri) {
+        scope.launch {
+            val jpeg = readPicture(context, uri)
+            val shown = decode(jpeg)
+            if (jpeg == null || shown == null) error = "Couldn't read the picture"
+            else { photo = jpeg; photoShown = shown; found = ""; noPicture = false; error = null }
         }
+    }
+
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let(::use) }
+
+    fun paste() {
+        val uri = copiedPicture(context)
+        if (uri == null) error = "There's no picture to paste. Copy one first." else use(uri)
     }
 
     fun look() {
@@ -480,10 +496,14 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                     Checkbox(favourite, { favourite = it })
                     Text("Wished for the most", style = Type.body, color = paper.text)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     val shown = photoShown ?: kept.takeIf { !noPicture }
                     if (shown != null) Picture(shown, 64)
                     PaperButton(if (shown != null) "Change" else "Add a picture") { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    PaperButton("Paste picture") { paste() }
                     if (shown != null) TextButton(onClick = { photo = null; photoShown = null; noPicture = true }) { Text("Remove") }
                 }
                 if (found.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {

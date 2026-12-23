@@ -60,13 +60,17 @@ export function everyLabel(days: number): string {
 }
 
 /** Shrink a photo before it's sent: phones take 5-10 MB pictures. */
-export async function shrinkPhoto(file: File, max = 1280): Promise<Blob> {
+export async function shrinkPhoto(file: Blob, max = 1280): Promise<Blob> {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(bitmap.width * scale)
   canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  const paint = canvas.getContext('2d')!
+  // JPEG has no see-through parts; without this they turn black.
+  paint.fillStyle = '#fff'
+  paint.fillRect(0, 0, canvas.width, canvas.height)
+  paint.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't read the picture"))), 'image/jpeg', 0.85),

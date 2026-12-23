@@ -1,14 +1,20 @@
 package io.github.mikamakescode.tudu
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.net.Uri
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.data.Wish
@@ -16,12 +22,16 @@ import io.github.mikamakescode.tudu.data.WishLink
 import io.github.mikamakescode.tudu.data.WishList
 import io.github.mikamakescode.tudu.data.Wishes
 import io.github.mikamakescode.tudu.ui.TuduTheme
+import io.github.mikamakescode.tudu.ui.copiedPicture
+import io.github.mikamakescode.tudu.ui.readPicture
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
@@ -86,6 +96,29 @@ class WishShotTest {
     @Test fun list() = shoot("list", list = 1)
     @Test fun listDark() = shoot("list-dark", ThemeMode.Dark, list = 1)
     @Test fun listAnalogue() = shoot("list-analogue", ThemeMode.Analogue, list = 1)
+
+    @Test fun pastePicture() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val uri = Uri.parse("content://browser/lamp.png")
+        shadowOf(context.contentResolver).registerInputStream(uri, lamp().inputStream())
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+        clipboard.setPrimaryClip(ClipData.newPlainText("", "only words"))
+        assertEquals(null, copiedPicture(context))
+        clipboard.setPrimaryClip(ClipData("", arrayOf("image/png"), ClipData.Item(uri)))
+        assertEquals(uri, copiedPicture(context))
+
+        val jpeg = runBlocking { readPicture(context, uri) }!!
+        assertEquals(300, BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).width)
+    }
+
+    /** Copied product pictures are often see-through around the edges; that must turn white, not black. */
+    @Test fun seeThroughTurnsWhite() {
+        val clear = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
+        val png = ByteArrayOutputStream().also { clear.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        val jpeg = PlantsRepo.shrink(png)
+        assertEquals(android.graphics.Color.WHITE, BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size).getPixel(10, 10))
+    }
 
     @Test fun words() {
         assertEquals("499 kr · example.com", birthday.wishes[0].facts)
