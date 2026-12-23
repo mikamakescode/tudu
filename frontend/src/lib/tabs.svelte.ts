@@ -47,7 +47,7 @@ class Tabs {
   private saving = 0
 
   shown = $derived(TABS.filter((t) => !this.hidden.includes(t.key)))
-  /** On phones Pigeon Post is the speech bubble at the top, not a tab. */
+  /** On phones Pigeon Post is the pigeon at the top, not a tab. */
   private phone = $derived(this.shown.filter((t) => t.key !== 'chat'))
   /** The phone's bottom bar, and what is behind its More button. */
   bar = $derived(this.phone.length > PHONE_PLACES ? this.phone.slice(0, PHONE_PLACES - 1) : this.phone)

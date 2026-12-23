@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.Image
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -56,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import io.github.mikamakescode.tudu.BuildConfig
 import io.github.mikamakescode.tudu.Tab
 import io.github.mikamakescode.tudu.navIcon
+import io.github.mikamakescode.tudu.pigeonIcon
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.HIGHLIGHTERS
@@ -137,15 +137,14 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                     "Switch off the ones you don't use. Nothing in them is deleted, and they come back as you left them. Counts for all your devices.",
                     style = Type.small, color = paper.muted,
                 )
-                // Pigeon Post is the speech bubble next to Settings, not a tab in the bar.
+                // Pigeon Post is the pigeon next to Settings, not a tab in the bar.
                 val rows = Tab.entries.map { Triple(it.key, it.title, navIcon(it, paper.dark)) } +
-                    Triple("chat", "Pigeon Post", null)
+                    Triple("chat", "Pigeon Post", pigeonIcon(paper.dark))
                 rows.forEach { (key, title, picture) ->
                     val on = key !in off
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(width = 30.dp, height = 32.5.dp).alpha(if (on) 1f else 0.4f), contentAlignment = Alignment.Center) {
-                            if (picture != null) Image(painterResource(picture), null)
-                            else Icon(Icons.Outlined.ChatBubbleOutline, null, tint = paper.text)
+                            Image(painterResource(picture), null)
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(title, style = Type.body, color = if (on) paper.text else paper.muted, modifier = Modifier.weight(1f))

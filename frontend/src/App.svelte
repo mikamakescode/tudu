@@ -133,7 +133,6 @@
   let more = $state(false)
   // Unread chat messages, and new replies in topics you take part in.
   const chatUnread = $derived(chat.unread + forum.unread)
-  const bubble = 'M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12zM8.5 12h.01M12 12h.01M15.5 12h.01'
   const gear =
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
 </script>
@@ -199,7 +198,7 @@
     <main class="main" class:timing={!!store.timing}>
       {#if tabs.on('chat') && router.route.name !== 'chat' && router.route.name !== 'boards'}
         <a href={chat.unread || !forum.unread ? '#/chat' : '#/boards'} class="phone-chat" aria-label={chatUnread ? `Pigeon Post, ${chatUnread} unread` : 'Pigeon Post'}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={bubble} /></svg>
+          <TabPicture tab="chat" />
           {#if chatUnread}<span class="dot">{chatUnread}</span>{/if}
         </a>
       {/if}
@@ -568,15 +567,10 @@
       place-items: center;
       position: absolute;
       top: 18px;
-      right: 56px;
+      right: 50px;
       width: 40px;
       height: 40px;
-      color: var(--muted);
-      border-radius: 50%;
-    }
-    .phone-chat svg {
-      width: 22px;
-      height: 22px;
+      --pic-w: 30px;
     }
     .phone-chat .dot {
       position: absolute;

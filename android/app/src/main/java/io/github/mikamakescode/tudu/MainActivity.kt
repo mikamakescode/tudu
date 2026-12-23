@@ -137,6 +137,9 @@ enum class Tab(val key: String) {
     val title: String get() = if (this == Prepared) "SHTF" else name
 }
 
+/** Pigeon Post's picture. It is a button next to Settings, not a tab in the bar. */
+fun pigeonIcon(dark: Boolean): Int = if (dark) R.drawable.nav_chat_dark else R.drawable.nav_chat_light
+
 /** The hand-painted tab pictures, in their day (parchment) or night (forest) version. */
 fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
     Tab.Today -> if (dark) R.drawable.nav_today_dark else R.drawable.nav_today_light
