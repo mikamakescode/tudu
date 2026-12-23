@@ -144,6 +144,14 @@ class Prefs(context: Context) {
         _showAppointments.value = v
     }
 
+    private val _suggestEmoji = MutableStateFlow(sp.getBoolean("suggestEmoji", true))
+    /** Pop up matching emoji while typing a word. */
+    val suggestEmoji: StateFlow<Boolean> = _suggestEmoji.asStateFlow()
+    fun setSuggestEmoji(v: Boolean) {
+        sp.edit().putBoolean("suggestEmoji", v).apply()
+        _suggestEmoji.value = v
+    }
+
     private val _hidden = MutableStateFlow(sp.getStringSet("hiddenCalendars", emptySet())?.toSet() ?: emptySet())
     /** Calendars (by address) the person chose not to see. */
     val hiddenCalendars: StateFlow<Set<String>> = _hidden.asStateFlow()

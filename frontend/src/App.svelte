@@ -10,8 +10,10 @@
   import TaskMenu from './lib/TaskMenu.svelte'
   import TimerBar from './lib/TimerBar.svelte'
   import Toast from './lib/Toast.svelte'
+  import EmojiSuggest from './lib/EmojiSuggest.svelte'
   import DragLayer from './lib/DragLayer.svelte'
   import { push } from './lib/push.svelte'
+  import NotifyOffer from './lib/NotifyOffer.svelte'
   import LabelView from './views/Label.svelte'
   import EventEditor from './lib/EventEditor.svelte'
   import Today from './views/Today.svelte'
@@ -49,7 +51,6 @@
 
   onMount(() => {
     store.refresh()
-    push.check()
     // Keep devices in sync: pull on focus and every 30 seconds while visible.
     const onVisible = () => {
       // Leaving the app: send deletes that are still waiting for Undo.
@@ -88,6 +89,10 @@
     }
   })
 
+  // Notifications belong to whoever is logged in, so look again after each login.
+  $effect(() => {
+    if (store.loggedIn) push.check()
+  })
   // Find out whether a calendar is connected, once logged in.
   $effect(() => {
     if (store.loggedIn && !calendar.checked) calendar.checkStatus()
@@ -266,7 +271,9 @@
   <TaskEditor />
   <TaskMenu />
   <TimerBar />
+  <NotifyOffer />
   <Toast />
+  <EmojiSuggest />
   <DragLayer />
   <EventEditor />
 {/if}

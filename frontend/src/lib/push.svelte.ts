@@ -1,8 +1,20 @@
 /**
- * Reminders through Web Push. The server sends them, so they arrive even when TUDU is closed.
+ * Notifications through Web Push: Pigeon Post messages, reminders, appointments and more. The server sends them, so they arrive even when TUDU is closed.
  * Each device (browser) has to be switched on once.
  */
-import { api } from './api'
+import { api, lastUsername } from './api'
+
+/** Who said no to notifications on this device, so TUDU doesn't offer them again. */
+const DECLINED_KEY = 'tudu.notify-declined'
+
+function readDeclined(): string[] {
+  try {
+    const names = JSON.parse(localStorage.getItem(DECLINED_KEY) ?? '[]')
+    return Array.isArray(names) ? names : []
+  } catch {
+    return []
+  }
+}
 
 function urlB64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   const pad = '='.repeat((4 - (b64.length % 4)) % 4)
@@ -18,6 +30,8 @@ class Push {
   state = $state<PushState>('checking')
   busy = $state(false)
   message = $state('')
+  /** This person doesn't want the offer to turn notifications on (the switch in Settings stays). */
+  declined = $state(false)
 
   async registration(): Promise<ServiceWorkerRegistration | undefined> {
     if (!('serviceWorker' in navigator)) return undefined
@@ -25,6 +39,7 @@ class Push {
   }
 
   async check() {
+    this.declined = readDeclined().includes(lastUsername())
     if (!window.isSecureContext) return (this.state = 'insecure')
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))
       return (this.state = 'unsupported')
@@ -37,6 +52,16 @@ class Push {
       if (sub) api.pushSubscribe(sub.toJSON()).catch(() => {})
     } catch {
       this.state = 'off'
+    }
+  }
+
+  decline() {
+    this.declined = true
+    this.message = ''
+    try {
+      localStorage.setItem(DECLINED_KEY, JSON.stringify([...new Set([...readDeclined(), lastUsername()])]))
+    } catch {
+      /* no storage: it's only remembered until the page is reloaded */
     }
   }
 
@@ -84,7 +109,7 @@ class Push {
     try {
       const reg = await this.registration()
       const sub = await reg?.pushManager.getSubscription()
-      if (!sub) throw new Error('Reminders are not on for this device')
+      if (!sub) throw new Error('Notifications are not on for this device')
       await api.pushTest(sub.endpoint)
       this.message = 'Sent. It should pop up in a few seconds.'
     } catch (e) {

@@ -21,8 +21,8 @@ The tab is called **Forum**. It has two sides: quick **chat rooms** and message 
   as unread, and they also work in locked topics.
 - **Unread**: the Forum tab (web, desktop) or the speech bubble at the top of every page (phone
   and Android app) shows how many messages you haven't read. Opening a room marks it read.
-- **Notifications**: on the web, turn on notifications in Settings (the same switch as
-  reminders) and new messages arrive as notifications; tapping one opens the room. The Android
+- **Notifications**: on the web, turn on **Notifications** in Settings (TUDU also offers
+  it once on each device) and new messages arrive as notifications; tapping one opens the room. The Android
   app checks for new messages when it syncs in the background (about every 15 minutes) and
   shows a note per room. **Mute notifications** in a room's menu turns them off for that room.
 

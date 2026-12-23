@@ -39,7 +39,7 @@ every N, until a date or for a number of times. When you change or delete a repe
 ## Reminders and notifications
 
 Each appointment can have several reminders: a plain reminder, **time to get ready**, and **time to leave**
-(which counts the travel time). With reminders turned on in Settings → Reminders on this device, TUDU sends
+(which counts the travel time). With notifications turned on in Settings → Notifications, TUDU sends
 them as notifications with **Snooze 10 min** and **Dismiss**. You can also get a **morning agenda** and a
 **week ahead** message on Mondays. Reminders set in Nextcloud or another calendar app arrive too.
 

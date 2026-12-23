@@ -18,6 +18,7 @@
   import ApiKeys from '../lib/settings/ApiKeys.svelte'
   import TabChoice from '../lib/settings/TabChoice.svelte'
   import { tabs } from '../lib/tabs.svelte'
+  import { emojiSuggest } from '../lib/suggestSetting.svelte'
   import { onMount } from 'svelte'
 
   let { section }: { section?: string } = $props()
@@ -34,6 +35,12 @@
       /* offline: the account box just leaves out the name */
     }
   })
+
+  /** Turned off by hand: don't offer it again either. */
+  async function turnOff() {
+    push.decline()
+    await push.disable()
+  }
 
   async function doLogout() {
     if (push.state === 'on') await push.disable().catch(() => {})
@@ -53,6 +60,44 @@
 </header>
 
 <Account {me} onlogout={doLogout} />
+
+<section class="block" id="notifications" use:reveal>
+  <h2>Notifications</h2>
+  {#if push.state === 'on'}
+    <p class="sub">On for this device. Pigeon Post messages, reminders and "time's up" alerts pop up here, even when TUDU is closed.</p>
+    <div class="row">
+      <button class="ghost small" disabled={push.busy} onclick={() => push.test()}>Send a test</button>
+      <button class="ghost small" disabled={push.busy} onclick={turnOff}>Turn off</button>
+    </div>
+    {#if calendar.own}<EventNotifyOpts />{/if}
+  {:else if push.state === 'off'}
+    <p class="sub">
+      Off for this device. Turn them on to hear about new Pigeon Post messages, reminders and appointments, even when TUDU is
+      closed. Do this on every phone and computer you want them on. Your browser will ask for permission.
+    </p>
+    <div class="row">
+      <button class="primary small" disabled={push.busy} onclick={() => push.enable()}>Turn on notifications</button>
+    </div>
+  {:else if push.state === 'denied'}
+    <p class="sub">
+      Notifications are blocked for TUDU in this browser. Allow them in the browser's site settings (the icon next to
+      the address), then reload.
+    </p>
+  {:else if push.state === 'insecure'}
+    <p class="sub">
+      Notifications need a secure (https) address. Open TUDU through its https address, such as tudu.tdgs.org, to turn
+      them on.
+    </p>
+  {:else if push.state === 'unsupported'}
+    <p class="sub">
+      This browser can't receive notifications. On an iPhone or iPad, add TUDU to the home screen first and open it from
+      there.
+    </p>
+  {:else}
+    <p class="sub">Checking…</p>
+  {/if}
+  {#if push.message}<p class="sub msg">{push.message}</p>{/if}
+</section>
 
 {#if me?.is_admin}
   <People {me} />
@@ -145,40 +190,15 @@
 {/if}
 
 <section class="block">
-  <h2>Reminders on this device</h2>
-  {#if push.state === 'on'}
-    <p class="sub">On. Reminders and "time's up" alerts pop up here, even when TUDU is closed.</p>
-    <div class="row">
-      <button class="ghost small" disabled={push.busy} onclick={() => push.test()}>Send a test</button>
-      <button class="ghost small" disabled={push.busy} onclick={() => push.disable()}>Turn off</button>
-    </div>
-    {#if calendar.own}<EventNotifyOpts />{/if}
-  {:else if push.state === 'off'}
-    <p class="sub">
-      Off. Turn this on for every phone and computer you want reminders on. Your browser will ask for permission.
-    </p>
-    <div class="row">
-      <button class="primary small" disabled={push.busy} onclick={() => push.enable()}>Turn on reminders</button>
-    </div>
-  {:else if push.state === 'denied'}
-    <p class="sub">
-      Notifications are blocked for TUDU in this browser. Allow them in the browser's site settings (the icon next to
-      the address), then reload.
-    </p>
-  {:else if push.state === 'insecure'}
-    <p class="sub">
-      Reminders need a secure (https) address. Open TUDU through its https address, such as tudu.tdgs.org, to turn
-      them on.
-    </p>
-  {:else if push.state === 'unsupported'}
-    <p class="sub">
-      This browser can't receive reminders. On an iPhone or iPad, add TUDU to the home screen first and open it from
-      there.
-    </p>
-  {:else}
-    <p class="sub">Checking…</p>
-  {/if}
-  {#if push.message}<p class="sub msg">{push.message}</p>{/if}
+  <h2>Emoji while you type</h2>
+  <p class="sub">
+    Write a word such as “cat” or “kat” and the matching emoji pop up. Tap one to put it in place of the word, or just
+    keep writing. To see more, start with a colon, like :cat. Works in English and Danish. Saved on this device.
+  </p>
+  <label class="toggle">
+    <input type="checkbox" checked={emojiSuggest.on} onchange={(e) => emojiSuggest.set(e.currentTarget.checked)} />
+    Show matching emoji
+  </label>
 </section>
 
 <section class="block">

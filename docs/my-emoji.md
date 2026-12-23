@@ -21,6 +21,26 @@ They show as your pictures while you type, too. A text field can only show
 letters, so the pictures are also packed into a font that the text fields use
 (`scripts/my_emoji_font.py` makes it; the script below runs it for you).
 
+## Words that pop up emoji
+
+Write a word such as "cat" or "kat" in any text field and the matching emoji pop
+up by the cursor. Tap one and it takes the word's place; keep writing and the
+word stays. English and Danish both work, endings too ("hunden", "dogs").
+
+- In a sentence it takes a whole word, or its first four letters. Everyday words
+  ("and", "ikke", "is") pop nothing up, unless they are all that is in the field.
+- `:cat` shows more, from two letters. With a keyboard, the arrows and Enter pick one.
+- `:cat:` turns straight into the first match.
+- Settings > "Emoji while you type" switches it off, per device.
+- Searching in the emoji picker knows the Danish words too.
+
+The words come from emojibase-data (`scripts/emoji-tags.json`) and a list made by
+hand, `scripts/emoji-extra-words.json`. To add a word, or change which emoji
+comes first, edit that list and run `python3 scripts/emoji_words.py`. It writes
+`emoji-words.json` for the web and Android. `my_emoji.py` runs it too, so new
+pictures are found by their names; give one with no ordinary match its Danish
+word under `pictures`.
+
 They are built into the app, so adding new ones means updating the app.
 
 ## Adding or changing them

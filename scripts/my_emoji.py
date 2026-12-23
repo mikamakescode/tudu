@@ -40,6 +40,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from emoji_words import make_words
 from my_emoji_font import give_codes, list_text, make_fonts
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -213,6 +214,7 @@ def main() -> None:
     WEB_LIST.write_text(text)
     ANDROID_LIST.write_text(text)
     make_fonts(items)
+    make_words()
     print(f"{len(items)} emoji ready. Commit the changes and build a new release to use them.")
 
 

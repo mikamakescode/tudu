@@ -1,19 +1,26 @@
 package io.github.mikamakescode.tudu.ui
 
 import android.content.Context
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -27,6 +34,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntRect
 import io.github.mikamakescode.tudu.R
 
 /*
@@ -116,7 +124,27 @@ private fun painting(first: VisualTransformation): VisualTransformation {
     }
 }
 
-/** Material's outlined text field, showing the own emoji. Use it for anything a person writes. */
+/** Holds the cursor for a field whose text is a plain String, like Compose does for its own. */
+@Composable
+private fun fieldState(value: String, suggest: Suggest, onValueChange: (String) -> Unit): Pair<TextFieldValue, (TextFieldValue) -> Unit> {
+    val context = LocalContext.current
+    val inside = remember(value) { intoField(context, value).text }
+    var state by remember { mutableStateOf(TextFieldValue(inside)) }
+    var last by remember(inside) { mutableStateOf(inside) }
+    val shown = state.copy(text = inside)
+    SideEffect { if (shown.selection != state.selection || shown.composition != state.composition) state = shown }
+    return shown to { new: TextFieldValue ->
+        val next = suggest.onChange(shown, new)
+        state = next
+        if (next.text != last) {
+            last = next.text
+            onValueChange(outOfField(context, next.text).text)
+        }
+    }
+}
+
+/** Material's outlined text field, showing the own emoji and offering emoji for the
+ *  words you type ([suggest]). Use it for anything a person writes. */
 @Composable
 fun EmojiOutlinedField(
     value: String,
@@ -131,17 +159,23 @@ fun EmojiOutlinedField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     minLines: Int = 1,
     shape: Shape = OutlinedTextFieldDefaults.shape,
+    suggest: Boolean = true,
 ) {
-    val context = LocalContext.current
-    OutlinedTextField(
-        remember(value) { intoField(context, value).text }, { onValueChange(outOfField(context, it).text) }, modifier,
-        readOnly = readOnly, label = label, placeholder = placeholder, visualTransformation = painting(VisualTransformation.None),
-        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
-        singleLine = singleLine, maxLines = maxLines, minLines = minLines, shape = shape,
-    )
+    val offers = rememberSuggest(suggest && !readOnly, keyboardOptions)
+    val (shown, change) = fieldState(value, offers, onValueChange)
+    Box(modifier, propagateMinConstraints = true) {
+        OutlinedTextField(
+            shown, change, Modifier.onFocusChanged { offers.focused = it.isFocused },
+            readOnly = readOnly, label = label, placeholder = placeholder, visualTransformation = painting(VisualTransformation.None),
+            keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+            singleLine = singleLine, maxLines = maxLines, minLines = minLines, shape = shape,
+        )
+        SuggestPopup(offers, shown.text) { change(offers.pick(shown, it)) }
+    }
 }
 
-/** A bare text field, showing the own emoji. Use it for anything a person writes. */
+/** A bare text field, showing the own emoji and offering emoji for the words you
+ *  type ([suggest]). Use it for anything a person writes. */
 @Composable
 fun EmojiBasicField(
     value: String,
@@ -154,15 +188,12 @@ fun EmojiBasicField(
     singleLine: Boolean = false,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     cursorBrush: Brush,
+    suggest: Boolean = true,
     decorationBox: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
-    val context = LocalContext.current
-    BasicTextField(
-        remember(value) { intoField(context, value).text }, { onValueChange(outOfField(context, it).text) }, modifier,
-        readOnly = readOnly, textStyle = textStyle, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
-        singleLine = singleLine, maxLines = maxLines, visualTransformation = painting(VisualTransformation.None),
-        cursorBrush = cursorBrush, decorationBox = decorationBox,
-    )
+    val offers = rememberSuggest(suggest && !readOnly, keyboardOptions)
+    val (shown, change) = fieldState(value, offers, onValueChange)
+    BareField(shown, change, offers, modifier, readOnly, textStyle, keyboardOptions, keyboardActions, singleLine, maxLines, VisualTransformation.None, cursorBrush, decorationBox)
 }
 
 /** The same for a field that keeps track of its cursor. */
@@ -175,12 +206,46 @@ fun EmojiBasicField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     cursorBrush: Brush,
+    suggest: Boolean = true,
     decorationBox: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) {
     val context = LocalContext.current
+    val offers = rememberSuggest(suggest, keyboardOptions)
+    val shown = remember(value) { value.swapped(intoField(context, value.text)) }
+    val change = { new: TextFieldValue ->
+        val next = offers.onChange(shown, new)
+        onValueChange(next.swapped(outOfField(context, next.text)))
+    }
+    BareField(shown, change, offers, modifier, false, textStyle, keyboardOptions, KeyboardActions.Default, false, Int.MAX_VALUE, visualTransformation, cursorBrush, decorationBox)
+}
+
+@Composable
+private fun BareField(
+    shown: TextFieldValue, change: (TextFieldValue) -> Unit, offers: Suggest, modifier: Modifier, readOnly: Boolean, textStyle: TextStyle,
+    keyboardOptions: KeyboardOptions, keyboardActions: KeyboardActions, singleLine: Boolean, maxLines: Int,
+    first: VisualTransformation, cursorBrush: Brush, decorationBox: @Composable (@Composable () -> Unit) -> Unit,
+) {
+    val look = painting(first)
+    var lines by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // Where the word is drawn, so the emoji can go right under it in a long note.
+    val lineOf = { at: Int ->
+        lines?.let { l ->
+            val drawn = look.filter(AnnotatedString(shown.text)).offsetMapping.originalToTransformed(at).coerceIn(0, l.layoutInput.text.length)
+            val line = l.getLineForOffset(drawn)
+            IntRect(l.getHorizontalPosition(drawn, true).toInt(), l.getLineTop(line).toInt(), 0, l.getLineBottom(line).toInt())
+        }
+    }
     BasicTextField(
-        remember(value) { value.swapped(intoField(context, value.text)) }, { onValueChange(it.swapped(outOfField(context, it.text))) }, modifier,
-        textStyle = textStyle, keyboardOptions = keyboardOptions, visualTransformation = painting(visualTransformation),
-        cursorBrush = cursorBrush, decorationBox = decorationBox,
-    )
+        shown, change, modifier.onFocusChanged { offers.focused = it.isFocused },
+        readOnly = readOnly, textStyle = textStyle, keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+        singleLine = singleLine, maxLines = maxLines, visualTransformation = look, onTextLayout = { lines = it },
+        cursorBrush = cursorBrush,
+    ) { inner ->
+        decorationBox {
+            Box(propagateMinConstraints = true) {
+                inner()
+                SuggestPopup(offers, shown.text, lineOf) { change(offers.pick(shown, it)) }
+            }
+        }
+    }
 }
