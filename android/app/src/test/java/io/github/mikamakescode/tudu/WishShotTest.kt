@@ -125,6 +125,20 @@ class WishShotTest {
         shoot("list-not-prioritized", list = 1)
     }
 
+    @Test fun sharingFoldsAway() {
+        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Wishes, 0, wishList = 1) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Send the link").assertDoesNotExist()
+        compose.onNodeWithText("Shared with a link").assertExists()
+        compose.onNodeWithText("Sharing").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Send the link").assertExists()
+        compose.onRoot().captureRoboImage("build/screenshots/wishes/list-sharing.png")
+        compose.onNodeWithText("Sharing").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Send the link").assertDoesNotExist()
+    }
+
     @Test fun dragging() {
         compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Wishes, 0, wishList = 1) } }
         compose.waitForIdle()

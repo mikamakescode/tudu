@@ -4,7 +4,7 @@
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import WishForm from '../lib/WishForm.svelte'
   import { api, wishPictureUrl } from '../lib/api'
-  import { linkOf, wishes } from '../lib/wishes.svelte'
+  import { linkOf, sharedText, wishes } from '../lib/wishes.svelte'
   import { priceText, safeUrl, shopOf } from '../lib/wishText'
   import { shortDate } from '../lib/dates'
   import { plainText } from '../lib/myEmoji'
@@ -25,6 +25,8 @@
   const canShare = typeof navigator !== 'undefined' && !!navigator.share
 
   let picking = $state(false)
+  /** Sharing is something you do once, so it's folded away whenever the list is opened. */
+  let sharing = $state(false)
   let adding = $state(false)
   let editing = $state<number | null>(null)
   let deleting = $state<number | null>(null)
@@ -142,41 +144,49 @@
     <textarea class="hello" rows="2" value={w.note} maxlength="4000" aria-label="A note to your guests" placeholder="A note to whoever opens the list: your sizes, favourite colours, “no more mugs please”…" onchange={(e) => wishes.update(id, { note: e.currentTarget.value.trim() })}></textarea>
   </header>
 
-  {#if others.length}
-    <section class="share">
-      <h2>Share with people here</h2>
-      <div class="people">
-        {#each others as p (p.id)}
-          <button class="ghost small" class:on={w.people.some((x) => x.id === p.id)} aria-pressed={w.people.some((x) => x.id === p.id)} onclick={() => toggle(p)}>{p.username}</button>
-        {/each}
-      </div>
-      <p class="sub">They find the list in their own Wishes tab and can reserve a gift there. Tudu never tells you what is reserved.</p>
-    </section>
-  {/if}
-  <section class="share">
-    {#if w.link}
-      <h2>Send this link</h2>
-      <div class="link">
-        <input readonly value={link} aria-label="Link to the list" onfocus={(e) => e.currentTarget.select()} />
-        <button class="primary" onclick={copy}>Copy</button>
-        {#if canShare}<button class="ghost" onclick={send}>Send…</button>{/if}
-      </div>
-      <p class="sub">
-        Anyone with the link can see the list and reserve a gift, without an account. Tudu never tells you what is reserved. To keep the
-        surprise, don't open the link yourself.
-      </p>
-      {#if asking === 'unlink'}
-        <button class="danger small" onclick={() => { wishes.share(id, false); asking = '' }}>Stop sharing</button>
-        <button class="ghost small" onclick={() => (asking = '')}>Keep the link</button>
-      {:else}
-        <button class="ghost small" onclick={() => (asking = 'unlink')}>Stop sharing</button>
-      {/if}
-    {:else}
-      <h2>Share the list</h2>
-      <p class="sub">Make a link that people can open without an account. They can reserve a gift, and Tudu never tells you which.</p>
-      <button class="primary" onclick={() => wishes.share(id, true)}>Make a link</button>
+  <div class="sharing">
+    <button type="button" class="fold" aria-expanded={sharing} onclick={() => { sharing = !sharing; asking = '' }}>
+      <span class="arrow" class:open={sharing} aria-hidden="true">›</span>Sharing
+      <span class="who">{sharedText(w)}</span>
+    </button>
+    {#if sharing}
+    {#if others.length}
+      <section class="share">
+        <h2>Share with people here</h2>
+        <div class="people">
+          {#each others as p (p.id)}
+            <button class="ghost small" class:on={w.people.some((x) => x.id === p.id)} aria-pressed={w.people.some((x) => x.id === p.id)} onclick={() => toggle(p)}>{p.username}</button>
+          {/each}
+        </div>
+        <p class="sub">They find the list in their own Wishes tab and can reserve a gift there. Tudu never tells you what is reserved.</p>
+      </section>
     {/if}
-  </section>
+    <section class="share">
+      {#if w.link}
+        <h2>Send this link</h2>
+        <div class="link">
+          <input readonly value={link} aria-label="Link to the list" onfocus={(e) => e.currentTarget.select()} />
+          <button class="primary" onclick={copy}>Copy</button>
+          {#if canShare}<button class="ghost" onclick={send}>Send…</button>{/if}
+        </div>
+        <p class="sub">
+          Anyone with the link can see the list and reserve a gift, without an account. Tudu never tells you what is reserved. To keep the
+          surprise, don't open the link yourself.
+        </p>
+        {#if asking === 'unlink'}
+          <button class="danger small" onclick={() => { wishes.share(id, false); asking = '' }}>Stop sharing</button>
+          <button class="ghost small" onclick={() => (asking = '')}>Keep the link</button>
+        {:else}
+          <button class="ghost small" onclick={() => (asking = 'unlink')}>Stop sharing</button>
+        {/if}
+      {:else}
+        <h2>Share the list</h2>
+        <p class="sub">Make a link that people can open without an account. They can reserve a gift, and Tudu never tells you which.</p>
+        <button class="primary" onclick={() => wishes.share(id, true)}>Make a link</button>
+      {/if}
+    </section>
+    {/if}
+  </div>
 
   <section>
     <div class="section-head"><h2>{open.length === 1 ? '1 wish' : `${open.length} wishes`}</h2></div>
@@ -268,6 +278,40 @@
   .hello {
     max-width: 700px;
     display: block;
+  }
+  .fold {
+    all: unset;
+    cursor: pointer;
+    max-width: 100%;
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 22px;
+    color: var(--muted);
+    padding: 4px 0;
+  }
+  .fold:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .arrow {
+    display: inline-block;
+    width: 18px;
+    transition: transform 0.15s;
+  }
+  .arrow.open {
+    transform: rotate(90deg);
+  }
+  .who {
+    margin-left: 8px;
+    font-family: var(--font-body, inherit);
+    font-weight: 400;
+    font-size: 14px;
+  }
+  .sharing {
+    margin-bottom: 24px;
+  }
+  .sharing .share {
+    margin-top: 8px;
   }
   .share {
     max-width: 700px;

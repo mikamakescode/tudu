@@ -13,6 +13,8 @@ home. You write the list, send its link, and people reserve what they want to gi
   It uses the same private search as Plants (SearXNG, part of `docker-compose.yml`; see
   `TUDU_SEARCH_URL` in [plants.md](plants.md)). The search engines see the words you search for
   coming from your server. The small previews are loaded by your own browser or phone.
+- **Sharing** folds away: it shows in a few words who can see the list, and opens when you press it.
+  It's closed each time you open a list. The next two are inside it.
 - **Make a link** and send it. Whoever has it can open the list without an account. **Stop
   sharing** switches the link off; a new link gets another address. If your Tudu can't be reached
   from the internet, set up the [guest site](guest-site.md).

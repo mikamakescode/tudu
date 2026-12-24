@@ -39,7 +39,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -277,6 +279,8 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
     var error by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
+    // Sharing is something you do once, so it's folded away whenever the list is opened.
+    var showSharing by rememberSaveable(id) { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     var wish by remember { mutableStateOf<Wish?>(null) }
@@ -356,8 +360,22 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
             }
         }
         error?.let { e -> item("err") { Text(e, style = Type.small, color = paper.danger) } }
-        item("share") {
-            Column(Modifier.padding(top = 10.dp, end = 8.dp)) {
+        item("sharing") {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp)
+                    .clickable(onClickLabel = if (showSharing) "Close" else "Open") { showSharing = !showSharing }.padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    if (showSharing) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null, tint = paper.muted,
+                )
+                Text("Sharing", style = Type.hand, color = paper.muted, modifier = Modifier.padding(start = 4.dp, end = 10.dp))
+                Text(w.sharedText, style = Type.small, color = paper.muted, modifier = Modifier.weight(1f))
+            }
+        }
+        if (showSharing) item("share") {
+            Column(Modifier.padding(end = 8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PaperButton("Share with people here") { sharing = true }
                     if (address == null) PaperButton("Make a link to share") { run { Wishes.put(shareWishList(id, true)) } }
@@ -371,7 +389,6 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
                         }
                     }
                 }
-                if (w.people.isNotEmpty()) Text(w.sharedText, style = Type.small, color = paper.text, modifier = Modifier.padding(top = 6.dp))
                 Text(
                     if (address == null) "People can open the list without an account and reserve a gift. Tudu never tells you which."
                     else "Anyone with the link can reserve a gift. Tudu never tells you what is reserved. To keep the surprise, don't open the link yourself.",
