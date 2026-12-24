@@ -234,6 +234,50 @@ export interface Family {
   trophies: Trophy[]
 }
 
+export interface ChoreInput {
+  title?: string
+  /** Due again this many days after it was last done. */
+  every_days?: number
+  /** What a tick puts in your jar, 0 to 5. */
+  stars?: number
+  /** Move the next time to this day. */
+  due?: string
+}
+
+export interface Chore {
+  id: number
+  room_id: number
+  title: string
+  every_days: number
+  stars: number
+  due: string
+  /** The latest days it was done, newest first. */
+  done: string[]
+}
+
+export interface Room {
+  id: number
+  name: string
+  icon: string
+  /** The ready-made room it started from, such as "kitchen", or "". */
+  kind: string
+  chores: Chore[]
+}
+
+export interface Cleaning {
+  rooms: Room[]
+  /** Your own jar, the same as for habits. */
+  stars: number
+}
+
+/** A ready-made room with common chores. */
+export interface RoomIdea {
+  kind: string
+  name: string
+  icon: string
+  chores: { title: string; every_days: number; stars: number }[]
+}
+
 /** The nightly backups, newest first, and why the last try failed (empty when it went well). */
 export interface BackupStatus {
   backups: { name: string; made_at: string; size: number }[]

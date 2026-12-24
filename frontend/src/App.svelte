@@ -24,6 +24,8 @@
   import Calendar from './views/Calendar.svelte'
   import Plants from './views/Plants.svelte'
   import PlantView from './views/Plant.svelte'
+  import CleaningView from './views/Cleaning.svelte'
+  import { cleaning } from './lib/cleaning.svelte'
   import Prepare from './views/Prepare.svelte'
   import Goals from './views/Goals.svelte'
   import Habits from './views/Habits.svelte'
@@ -59,6 +61,7 @@
       calendar.refresh()
       tabs.refresh()
       if (tabs.on('goals')) habits.refresh()
+      if (tabs.on('cleaning')) cleaning.refresh()
       if (tabs.on('chat')) {
         chat.refresh()
         forum.refresh()
@@ -105,6 +108,9 @@
   })
   $effect(() => {
     if (store.loggedIn && tabs.on('goals') && !habits.loaded) habits.refresh()
+  })
+  $effect(() => {
+    if (store.loggedIn && tabs.on('cleaning') && !cleaning.loaded) cleaning.refresh()
   })
   $effect(() => {
     if (store.loggedIn && !gather.loaded) gather.refresh()
@@ -229,6 +235,8 @@
         <Plants />
       {:else if router.route.name === 'plant'}
         {#key router.route.id}<PlantView id={router.route.id} />{/key}
+      {:else if router.route.name === 'cleaning'}
+        <CleaningView />
       {:else if router.route.name === 'prepare'}
         <Prepare />
       {:else if router.route.name === 'goals'}

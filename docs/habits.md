@@ -17,6 +17,7 @@ hidden too.
   tick it afterwards.
 - **Stars.** Each ticked day puts a star in that person's jar; unticking takes it out again. Tap
   the jar for what went in and out. Deleting a habit keeps its stars.
+- **Chores too.** Ticking a chore in [Cleaning](cleaning.md) puts its stars in your own jar.
 - **Rewards.** Agree on something and its price, such as 20 stars for choosing the Friday film.
   With enough stars, *Use 20 stars* spends them. The reward stays, to be earned again.
 - **Trophies.** Each reward claimed puts a trophy on that person's shelf, with its month. Give it
