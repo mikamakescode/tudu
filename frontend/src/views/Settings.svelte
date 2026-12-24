@@ -18,6 +18,7 @@
   import ApiKeys from '../lib/settings/ApiKeys.svelte'
   import TabChoice from '../lib/settings/TabChoice.svelte'
   import { tabs } from '../lib/tabs.svelte'
+  import { workouts } from '../lib/workouts.svelte'
   import { emojiSuggest } from '../lib/suggestSetting.svelte'
   import { onMount } from 'svelte'
 
@@ -47,6 +48,7 @@
     await logout()
     calendar.reset()
     tabs.reset()
+    workouts.reset()
     store.loggedIn = false
     store.loaded = false
     store.tasks = []

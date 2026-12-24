@@ -13,6 +13,7 @@ export const TABS = [
   { key: 'projects', href: '#/projects', label: 'Projects' },
   { key: 'plants', href: '#/plants', label: 'Plants' },
   { key: 'goals', href: '#/goals', label: 'Goals' },
+  { key: 'workouts', href: '#/workouts', label: 'Workouts' },
   { key: 'journal', href: '#/journal', label: 'Journal' },
   { key: 'notes', href: '#/notes', label: 'Notes' },
   { key: 'gather', href: '#/gather', label: 'Gather' },

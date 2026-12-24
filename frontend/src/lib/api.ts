@@ -66,6 +66,11 @@ import type {
   WishPreview,
   PictureFound,
   TaskInput,
+  Workouts,
+  WorkoutFields,
+  WorkoutProgress,
+  RoutineFields,
+  SuggestAsk,
 } from './types'
 import { today } from './dates'
 import { fromServer, toServer } from './myEmoji'
@@ -314,6 +319,14 @@ export const api = {
   deleteReward: (id: number) => request<Family>('DELETE', `/rewards/${id}`),
   claimReward: (id: number) => request<Family>('POST', `/rewards/${id}/claim`),
   undoTrophy: (id: number) => request<Family>('POST', `/trophies/${id}/undo`),
+  workouts: () => request<Workouts>('GET', '/workouts'),
+  addRoutines: (list: RoutineFields[]) => request<Workouts>('POST', '/workouts/routines', list),
+  updateRoutine: (id: number, r: RoutineFields) => request<Workouts>('PUT', `/workouts/routines/${id}`, r),
+  deleteRoutine: (id: number) => request<Workouts>('DELETE', `/workouts/routines/${id}`),
+  writeWorkout: (uid: string, w: WorkoutFields) => request<Workouts>('PUT', `/workouts/log/${uid}`, w),
+  deleteWorkout: (uid: string) => request<Workouts>('DELETE', `/workouts/log/${uid}`),
+  workoutProgress: () => request<WorkoutProgress>('GET', '/workouts/progress'),
+  suggestWorkouts: (ask: SuggestAsk) => request<{ summary: string; routines: RoutineFields[] }>('POST', '/workouts/suggest', ask),
   goals: () => request<Goal[]>('GET', '/goals'),
   createGoal: (g: GoalInput & { title: string }) => request<Goal>('POST', '/goals', g),
   updateGoal: (id: number, g: GoalInput) => request<Goal>('PATCH', `/goals/${id}`, g),

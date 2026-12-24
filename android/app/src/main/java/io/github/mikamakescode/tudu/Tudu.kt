@@ -53,6 +53,7 @@ object Tudu {
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
         io.github.mikamakescode.tudu.data.Goals.init(context)
         io.github.mikamakescode.tudu.data.Habits.init(context)
+        io.github.mikamakescode.tudu.data.Workouts.init(context)
         io.github.mikamakescode.tudu.data.Gather.init(context)
         io.github.mikamakescode.tudu.data.Wishes.init(context)
         io.github.mikamakescode.tudu.data.Journal.init(context)
@@ -79,6 +80,20 @@ object Tudu {
         if (loggedIn) scope.launch { if (habits.flush(api) != null) SyncWork.whenOnline(context) }
     }
 
+    private var sendingWorkout: Job? = null
+
+    /** Write a workout as it is now. It is sent a moment later, or waits for a connection. */
+    fun writeWorkout(context: Context, w: io.github.mikamakescode.tudu.data.Workout) {
+        val workouts = io.github.mikamakescode.tudu.data.Workouts
+        workouts.write(w)
+        if (!loggedIn) return
+        sendingWorkout?.cancel()
+        sendingWorkout = scope.launch {
+            delay(600)
+            if (workouts.flush(api) != null) SyncWork.whenOnline(context)
+        }
+    }
+
     suspend fun syncNow(context: Context): Store.Result {
         if (!loggedIn) return Store.Result.LoggedOut
         val result = store.sync()
@@ -89,6 +104,7 @@ object Tudu {
             runCatching { io.github.mikamakescode.tudu.data.Notes.sync(api) }
             // Habits ticked offline, and everyone's stars.
             if (prefs.showsTab("goals")) runCatching { io.github.mikamakescode.tudu.data.Habits.sync(api) }
+            if (prefs.showsTab("workouts")) runCatching { io.github.mikamakescode.tudu.data.Workouts.sync(api) }
             // Gatherings, for the flags on their days in Today.
             runCatching { io.github.mikamakescode.tudu.data.Gather.refresh(api) }
             runCatching { prefs.syncTabs(api) }

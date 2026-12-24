@@ -1171,3 +1171,115 @@ export type NoteInput = Partial<Pick<Note, 'title' | 'body' | 'icon' | 'notebook
   /** One id for a run of saves that build on each other (see notes.svelte.ts). */
   writer?: string
 }
+
+// ---------- Workouts (see backend/app/workout_models.py) ----------
+
+export type WorkoutKind = 'strength' | 'run' | 'swim' | 'vr' | 'yoga' | 'video' | 'rebounder' | 'other'
+/** What a set is counted in: kilos and repetitions, repetitions alone, or seconds. */
+export type Measure = 'weight' | 'reps' | 'time'
+
+export interface RoutineExercise {
+  name: string
+  measure: Measure
+  sets: number
+  reps: number
+  /** The weight to begin with; after that, last time's are used. */
+  weight: number
+  seconds: number
+  note: string
+}
+
+export interface RoutineFields {
+  name: string
+  icon: string
+  kind: WorkoutKind
+  /** Weekdays, 0 = Monday, as in "024". Empty: no fixed day. */
+  days: string
+  /** What to aim for; 0 is nothing in particular. */
+  minutes: number
+  metres: number
+  link: string
+  note: string
+  exercises: RoutineExercise[]
+}
+
+export interface Routine extends RoutineFields {
+  id: number
+}
+
+export interface WorkoutSet {
+  reps: number
+  weight: number
+  seconds: number
+  done: boolean
+}
+
+export interface WorkoutExercise {
+  name: string
+  measure: Measure
+  note: string
+  sets: WorkoutSet[]
+}
+
+export interface WorkoutFields {
+  routine_id: number | null
+  /** The weekday it was planned for, also after it was moved to another day. */
+  planned_day: string | null
+  day: string
+  status: 'planned' | 'started' | 'done' | 'skipped'
+  name: string
+  icon: string
+  kind: WorkoutKind
+  seconds: number
+  metres: number
+  /** 1 easy, 2 just right, 3 hard; 0 not said. */
+  feeling: number
+  note: string
+  exercises: WorkoutExercise[]
+}
+
+export interface Workout extends WorkoutFields {
+  uid: string
+}
+
+export interface WorkoutPlanItem extends Pick<WorkoutFields, 'routine_id' | 'planned_day' | 'day' | 'status' | 'name' | 'icon' | 'kind'> {
+  uid: string
+  /** Its day went by, and the routine hasn't come round again. */
+  missed: boolean
+}
+
+export interface LastTime {
+  uid: string
+  day: string
+  seconds: number
+  metres: number
+  sets: WorkoutSet[]
+}
+
+export interface Workouts {
+  routines: Routine[]
+  plan: WorkoutPlanItem[]
+  workouts: Workout[]
+  /** The latest two times, by lower-case exercise name and by routine id. */
+  last_exercises: Record<string, LastTime[]>
+  last_routines: Record<string, LastTime[]>
+  ai: boolean
+}
+
+export interface WorkoutProgress {
+  exercises: { name: string; measure: Measure; points: { day: string; weight: number; reps: number; seconds: number }[] }[]
+  kinds: {
+    kind: WorkoutKind
+    count: number
+    seconds: number
+    metres: number
+    weeks: { monday: string; count: number; seconds: number; metres: number }[]
+  }[]
+}
+
+export interface SuggestAsk {
+  kinds: WorkoutKind[]
+  days: string
+  minutes: number
+  wishes: string
+}

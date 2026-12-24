@@ -358,6 +358,21 @@ class Api(private val server: () -> String, private val token: () -> String) {
         json.decodeFromString(if (id == null) call("POST", "/$kind", fields) else call("PATCH", "/$kind/$id", fields))
     suspend fun deleteInFamily(kind: String, id: Long): Family = json.decodeFromString(call("DELETE", "/$kind/$id"))
 
+    // ---------- Workouts ----------
+
+    suspend fun workouts(): WorkoutState = json.decodeFromString(call("GET", "/workouts"))
+    suspend fun writeWorkout(w: Workout): WorkoutState =
+        json.decodeFromString(call("PUT", "/workouts/log/${w.uid}", JsonObject((json.encodeToJsonElement(Workout.serializer(), w) as JsonObject) - "uid")))
+    suspend fun deleteWorkout(uid: String): WorkoutState = json.decodeFromString(call("DELETE", "/workouts/log/$uid"))
+    /** Add one routine, or a whole suggested week of them. */
+    suspend fun addRoutines(list: List<Routine>): WorkoutState =
+        json.decodeFromString(call("POST", "/workouts/routines", raw = json.encodeToString(list.map(::routineBody)).toByteArray() to "application/json"))
+    suspend fun updateRoutine(id: Long, r: Routine): WorkoutState = json.decodeFromString(call("PUT", "/workouts/routines/$id", routineBody(r)))
+    suspend fun deleteRoutine(id: Long): WorkoutState = json.decodeFromString(call("DELETE", "/workouts/routines/$id"))
+    suspend fun workoutProgress(): WorkoutProgress = json.decodeFromString(call("GET", "/workouts/progress"))
+    suspend fun suggestWorkouts(ask: JsonObject): WorkoutSuggestion = json.decodeFromString(call("POST", "/workouts/suggest", ask, slow = true))
+    private fun routineBody(r: Routine) = JsonObject((json.encodeToJsonElement(Routine.serializer(), r) as JsonObject) - "id")
+
     // ---------- Goals ----------
 
     suspend fun goals(): List<Goal> = json.decodeFromString(call("GET", "/goals"))
