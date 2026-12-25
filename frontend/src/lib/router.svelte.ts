@@ -10,6 +10,7 @@ export type Route =
   | { name: 'plant'; id: number }
   | { name: 'prepare' }
   | { name: 'cleaning' }
+  | { name: 'kitchen' }
   | { name: 'goals' }
   | { name: 'goal'; id: number }
   | { name: 'habits'; id?: number }
@@ -41,6 +42,8 @@ function parseHash(): Route {
       return parts[1] ? { name: 'plant', id: Number(parts[1]) } : { name: 'plants' }
     case 'cleaning':
       return { name: 'cleaning' }
+    case 'kitchen':
+      return { name: 'kitchen' }
     case 'prepare':
       return { name: 'prepare' }
     case 'goals':

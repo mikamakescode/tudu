@@ -1,5 +1,6 @@
 <script lang="ts">
   import { amount, enter, gather, money, rename } from '../gather.svelte'
+  import ToShopping from '../ToShopping.svelte'
   import { splitLines } from '../quickparse'
   import type { Gathering, GatheringSupply } from '../types'
 
@@ -8,6 +9,8 @@
   let title = $state('')
   const left = $derived(g.supplies.filter((s) => !s.done).length)
   const total = $derived(g.supplies.reduce((sum, s) => sum + (s.cost ?? 0), 0))
+  // What someone brings needn't be bought.
+  const toBuy = $derived(g.supplies.filter((s) => !s.done && !s.who).map((s) => ({ text: s.title, amount: '' })))
   const invite = $derived(g.parts.includes('invite'))
   const split = $derived(g.parts.includes('split') && g.sharers.length > 1)
 
@@ -66,6 +69,7 @@
       </li>
     {/each}
   </ul>
+  <div class="row"><ToShopping lines={toBuy} source={g.title} label={g.supplies.some((s) => s.who && !s.done) ? 'Put what nobody brings on the shopping list' : 'Put these on the shopping list'} /></div>
   <datalist id="gather-guests">{#each g.guests as x (x.id)}<option value={x.name}></option>{/each}</datalist>
 </section>
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
+  import ToShopping from '../lib/ToShopping.svelte'
   import { store } from '../lib/store.svelte'
   import type { PrepContact, PrepItem, PrepItemInput, Prepare } from '../lib/types'
 
@@ -67,6 +68,12 @@
     if (unit === 'g' && n >= 1000) return `${+(n / 1000).toFixed(1)} kg`
     if (unit === 'kr') return `${n.toLocaleString('da-DK')} kr`
     return `${+n.toFixed(1)} ${unit}`
+  }
+
+  /** What to buy: the same again when it's about to expire, otherwise what's short of the target. */
+  function toBuy(it: PrepItem) {
+    const short = it.status ? it.amount : it.target ? it.target - (it.amount ?? 0) : null
+    return { text: it.title, amount: short && short > 0 && it.unit !== 'kr' ? `${+short.toFixed(1)} ${it.unit}`.trim() : '' }
   }
 
   function dateLabel(d: string): string {
@@ -137,6 +144,7 @@
           </li>
         {/each}
       </ul>
+      <ToShopping lines={attention.map(toBuy)} source="SHTF" />
     </section>
   {/if}
 
@@ -212,6 +220,7 @@
                   <div class="acts">
                     {#if it.page}<span class="fine">Forberedt på kriser, page {it.page}</span>{/if}
                     <span class="spacer"></span>
+                    <ToShopping lines={[toBuy(it)]} source="SHTF" label="To the shopping list" />
                     {#if it.custom}
                       <button class="ghost small danger" onclick={() => run(api.deletePrepItem(it.id), true)}>Delete</button>
                     {:else}
