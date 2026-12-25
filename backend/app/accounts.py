@@ -18,6 +18,7 @@ from .forum_routes import forget_user as forget_forum_user
 from .gather_routes import forget_user_gatherings
 from .cleaning_routes import forget_user_cleaning
 from .habit_routes import forget_user_habits
+from .kitchen_routes import forget_user_kitchen
 from .workout_routes import forget_user_workouts
 from .note_routes import forget_user_notes
 from .db import get_session
@@ -207,6 +208,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     forget_user_gatherings(session, user.id)
     forget_user_cleaning(session, user.id)
     forget_user_habits(session, user.id)
+    forget_user_kitchen(session, user.id)
     forget_user_workouts(session, user.id)
     pictures = forget_extras(session, user_id=user.id)
     wish_pictures = forget_wishes(session, user.id)

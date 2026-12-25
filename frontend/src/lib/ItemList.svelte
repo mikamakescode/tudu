@@ -1,5 +1,6 @@
 <script lang="ts">
   import EmojiText from './EmojiText.svelte'
+  import ToShopping from './ToShopping.svelte'
   import { linkParts } from './links'
   import { splitLines } from './quickparse'
   import type { ListItem } from './types'
@@ -17,6 +18,7 @@
     onchange,
     onremove,
     ontask,
+    shopFor,
   }: {
     title: string
     kind: 'idea' | 'material'
@@ -27,6 +29,8 @@
     onchange: (id: number, changes: Partial<Pick<ListItem, 'text' | 'amount' | 'done'>>) => void
     onremove: (item: ListItem) => void
     ontask?: (item: ListItem) => void
+    /** What the materials are for: what's still missing can go on the shopping list. */
+    shopFor?: string
   } = $props()
 
   const material = $derived(kind === 'material')
@@ -119,6 +123,7 @@
     {#if material}<input class="amount" bind:value={amount} placeholder="Amount" aria-label="Amount" maxlength="60" />{/if}
     <button class="ghost small" disabled={!text.trim() || busy}>Add</button>
   </form>
+  {#if shopFor}<div class="shop"><ToShopping lines={items.filter((i) => !i.done).map(({ text, amount }) => ({ text, amount }))} source={shopFor} label="Put what's missing on the shopping list" /></div>{/if}
 </section>
 
 <style>
@@ -174,6 +179,9 @@
     max-width: 40%;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .shop {
+    margin-top: 8px;
   }
   .acts {
     display: flex;

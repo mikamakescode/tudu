@@ -1,4 +1,5 @@
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 import pytest
@@ -91,6 +92,14 @@ def test_stars_go_into_my_own_jar(c):
     c.patch(f"/api/cleaning/chores/{x['id']}", json={"stars": 0})
     assert tick(c, x["id"], day(0), False)["stars"] == 0
     assert tick(c, x["id"], day(0))["stars"] == 0
+
+
+def test_first_look_at_everything_at_once(c):
+    """Apps ask for habits and cleaning together, also the very first time."""
+    with ThreadPoolExecutor(8) as pool:
+        answers = list(pool.map(c.get, ["/api/habits", "/api/cleaning"] * 4))
+    assert [a.status_code for a in answers] == [200] * 8
+    assert len(c.get("/api/habits").json()["people"]) == 1
 
 
 def test_deleting_keeps_the_stars(c):

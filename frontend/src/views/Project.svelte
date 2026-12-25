@@ -167,6 +167,7 @@
       title="Materials"
       kind="material"
       items={materials}
+      shopFor={project.name}
       placeholder="Something you need"
       onadd={(text, amount) => extras.addItem(id, { kind: 'material', text, amount })}
       onchange={(i, c) => extras.updateItem(i, c)}
