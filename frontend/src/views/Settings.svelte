@@ -21,6 +21,8 @@
   import { kitchen } from '../lib/kitchen.svelte'
   import { cleaning } from '../lib/cleaning.svelte'
   import { tabs } from '../lib/tabs.svelte'
+  import { evening } from '../lib/evening.svelte'
+  import EveningSetup from '../lib/settings/EveningSetup.svelte'
   import { workouts } from '../lib/workouts.svelte'
   import { emojiSuggest } from '../lib/suggestSetting.svelte'
   import { onMount } from 'svelte'
@@ -51,6 +53,7 @@
     await logout()
     calendar.reset()
     tabs.reset()
+    evening.reset()
     workouts.reset()
     cleaning.reset()
     kitchen.reset()
@@ -178,6 +181,11 @@
   <h2>Tabs</h2>
   <p class="sub">Switch off the ones you don't use. Nothing in them is deleted, and they come back as you left them. Counts for all your devices.</p>
   <TabChoice />
+</section>
+
+<section class="block" id="evening" use:reveal>
+  <h2>Evening close</h2>
+  <EveningSetup />
 </section>
 
 {#if theme.hasHighlighter}

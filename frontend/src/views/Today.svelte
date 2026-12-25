@@ -12,6 +12,8 @@
   import ChoresToday from '../lib/ChoresToday.svelte'
   import HabitsToday from '../lib/HabitsToday.svelte'
   import WorkoutsToday from '../lib/WorkoutsToday.svelte'
+  import EveningCard from '../lib/EveningCard.svelte'
+  import TooMuch from '../lib/TooMuch.svelte'
   import { tabs } from '../lib/tabs.svelte'
 
   let { day }: { day?: string } = $props()
@@ -78,6 +80,9 @@
       </div>
     {/if}
   </header>
+
+  <TooMuch tasks={[...overdue, ...todays]} day={t} />
+  {#if isToday}<EveningCard />{/if}
 
   <Deadlines day={t} />
   {#if appointments.length}

@@ -270,7 +270,7 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
 }
 
 @Composable
-private fun MoodButton(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
+fun MoodButton(icon: String, label: String, selected: Boolean, onClick: () -> Unit) {
     val paper = LocalPaper.current
     Box(
         Modifier.size(42.dp).clip(CircleShape)

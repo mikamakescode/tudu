@@ -17,6 +17,8 @@
   import LabelView from './views/Label.svelte'
   import EventEditor from './lib/EventEditor.svelte'
   import Today from './views/Today.svelte'
+  import Evening from './views/Evening.svelte'
+  import { evening } from './lib/evening.svelte'
   import Week from './views/Week.svelte'
   import Projects from './views/Projects.svelte'
   import Project from './views/Project.svelte'
@@ -65,6 +67,7 @@
       store.refresh()
       calendar.refresh()
       tabs.refresh()
+      evening.refresh()
       if (tabs.on('goals')) habits.refresh()
       if (tabs.on('workouts')) workouts.refresh()
       if (tabs.on('cleaning')) cleaning.refresh()
@@ -108,7 +111,10 @@
     if (store.loggedIn && !calendar.checked) calendar.checkStatus()
   })
   $effect(() => {
-    if (store.loggedIn) tabs.refresh()
+    if (store.loggedIn) {
+      tabs.refresh()
+      evening.refresh()
+    }
   })
   $effect(() => {
     if (store.loggedIn && !goals.loaded) goals.refresh()
@@ -153,7 +159,9 @@
               ? 'wishes'
               : router.route.name === 'boards'
                 ? 'chat'
-                : router.route.name,
+                : router.route.name === 'evening'
+                  ? 'today'
+                  : router.route.name,
   )
   let more = $state(false)
   // Unread chat messages, and new replies in topics you take part in.
@@ -238,6 +246,8 @@
       {/if}
       {#if !store.loaded && !store.error}
         <p class="sub">Loading…</p>
+      {:else if router.route.name === 'evening'}
+        <Evening />
       {:else if router.route.name === 'week'}
         <Week start={router.route.start} />
       {:else if router.route.name === 'calendar'}

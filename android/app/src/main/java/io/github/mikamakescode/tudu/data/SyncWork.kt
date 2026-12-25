@@ -21,6 +21,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // New appointments made elsewhere get their reminders set too.
         Tudu.calendar.refresh()
         runCatching { Tudu.prefs.syncTabs(Tudu.api) }
+        runCatching { Evening.sync(Tudu.api) }
         // With the Forum tab switched off, nothing about it either.
         val forum = Tudu.prefs.showsTab("chat")
         // New chat messages: a note for each room someone wrote in.
@@ -39,7 +40,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 runCatching { Workouts.flush(Tudu.api) }
                 runCatching { Cleaning.flush(Tudu.api) }
                 runCatching { Kitchen.flush(Tudu.api) }
-                if (Journal.unsent.value.isEmpty() && Notes.unsent.value.isEmpty() && Habits.unsent.value.isEmpty() && Workouts.unsent.value.isEmpty() && Cleaning.unsent.value.isEmpty() && Kitchen.unsent.value.isEmpty) Result.success() else Result.retry()
+                if (Journal.unsent.value.isEmpty() && Notes.unsent.value.isEmpty() && Habits.unsent.value.isEmpty() && Workouts.unsent.value.isEmpty() && Cleaning.unsent.value.isEmpty() && Kitchen.unsent.value.isEmpty && Evening.unsent.isEmpty) Result.success() else Result.retry()
             }
             Store.Result.Offline -> Result.retry()
             Store.Result.LoggedOut -> Result.success()

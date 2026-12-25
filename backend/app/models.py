@@ -653,6 +653,11 @@ class User(SQLModel, table=True):
     caldav_calendars: str = ""
     # Tabs this person switched off, by key, separated by commas ("plants,prepare").
     hidden_tabs: str = ""
+    # The evening close: from when Today offers it ("HH:MM", "" for never), how many minutes of
+    # tasks make a full day, and the last day that was closed.
+    evening_from: str = Field(default="19:00", max_length=5)
+    full_day_min: int = 360
+    closed_day: date | None = None
 
     def hides(self, tab: str) -> bool:
         return tab in self.hidden_tabs.split(",")
@@ -689,6 +694,26 @@ class TabSettings(SQLModel):
     """The tabs a person switched off. The apps know which tabs there are; the server just remembers."""
 
     hidden: list[Annotated[str, StringConstraints(pattern=r"^[a-z]{1,30}$")]] = Field(default_factory=list, max_length=50)
+
+
+class Evening(SQLModel):
+    """The evening close, the same on all of a person's devices."""
+
+    evening_from: str
+    full_day_min: int
+    closed_day: date | None
+
+
+class EveningUpdate(SQLModel):
+    # "" for never.
+    evening_from: str | None = Field(default=None, max_length=5)
+    full_day_min: int | None = Field(default=None, ge=30, le=24 * 60)
+    closed_day: date | None = None
+
+    @field_validator("evening_from")
+    @classmethod
+    def _v_from(cls, v: str | None) -> str | None:
+        return v if v is None else _check_time(v) or ""
 
 
 class CalendarSettings(SQLModel):

@@ -58,6 +58,8 @@ import io.github.mikamakescode.tudu.navIcon
 import io.github.mikamakescode.tudu.pigeonIcon
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Evening
+import io.github.mikamakescode.tudu.data.EveningChange
 import io.github.mikamakescode.tudu.data.HIGHLIGHTERS
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
@@ -196,6 +198,40 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                 }
             }
         }
+        item("evening") {
+            val evening by Evening.state.collectAsState()
+            val note by Tudu.prefs.eveningNote.collectAsState()
+            fun change(c: EveningChange) = Tudu.changeEvening(context, c)
+            Group("Evening close") {
+                Text("A short look back at the day: tick what you did, move what's left, and see what tomorrow holds. Today offers it from:", style = Type.body, color = paper.text)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val from = evening.evening_from
+                    val usual = listOf("18:00", "19:00", "20:00", "21:00")
+                    PaperButton("Off", selected = from.isEmpty()) { change(EveningChange(evening_from = "")) }
+                    usual.forEach { t -> PaperButton(Dates.time(t)!!, selected = from == t) { change(EveningChange(evening_from = t)) } }
+                    val other = from.isNotEmpty() && from !in usual
+                    PaperButton(if (other) Dates.time(from) ?: from else "Other…", selected = other) {
+                        pickTime(context, runCatching { java.time.LocalTime.parse(from) }.getOrNull() ?: java.time.LocalTime.of(19, 0)) {
+                            change(EveningChange(evening_from = it.toString().take(5)))
+                        }
+                    }
+                }
+                if (evening.evening_from.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("A note on this phone at that time", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                    Switch(checked = note, onCheckedChange = { Tudu.prefs.setEveningNote(it) },
+                        colors = SwitchDefaults.colors(checkedTrackColor = paper.accent, checkedThumbColor = paper.onAccent))
+                }
+                Text("A full day of tasks is", style = Type.label, color = paper.text)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf(120, 240, 360, 480) + evening.full_day_min).distinct().sorted().forEach { m ->
+                        PaperButton(Dates.duration(m)!!, selected = evening.full_day_min == m) { change(EveningChange(full_day_min = m)) }
+                    }
+                }
+                Text("When a day's tasks take longer than that, TUDU says so. The time and the full day count for all your devices.", style = Type.small, color = paper.muted)
+                val open = LocalOpenEvening.current
+                OutlinedButton(onClick = open) { Text("Do the evening close now", color = paper.text) }
+            }
+        }
         item("emoji") {
             val suggest by Tudu.prefs.suggestEmoji.collectAsState()
             Group("Emoji while you type") {
@@ -272,6 +308,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         runCatching { io.github.mikamakescode.tudu.data.Habits.flush(Tudu.api) }
                         runCatching { io.github.mikamakescode.tudu.data.Workouts.flush(Tudu.api) }
                         runCatching { io.github.mikamakescode.tudu.data.Cleaning.flush(Tudu.api) }
+                        if (!Evening.unsent.isEmpty) runCatching { Evening.sync(Tudu.api) }
                         runCatching { io.github.mikamakescode.tudu.data.Kitchen.flush(Tudu.api) }
                         runCatching { Tudu.api.logout() }
                         Tudu.prefs.token = ""
@@ -282,6 +319,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         io.github.mikamakescode.tudu.data.Habits.clear()
                         io.github.mikamakescode.tudu.data.Workouts.clear()
                         io.github.mikamakescode.tudu.data.Cleaning.clear()
+                        Evening.clear()
                         io.github.mikamakescode.tudu.data.Kitchen.clear()
                         io.github.mikamakescode.tudu.data.Wishes.clear()
                         Tudu.store.clear()

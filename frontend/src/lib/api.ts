@@ -1,6 +1,7 @@
 import type {
   PetWarning,
   Account,
+  EveningState,
   BackupStatus,
   ApiKey,
   CalEvent,
@@ -431,6 +432,9 @@ export const api = {
   /** The tabs this person switched off. */
   tabs: () => request<{ hidden: string[] }>('GET', '/me/tabs'),
   saveTabs: (hidden: string[]) => request<{ hidden: string[] }>('PUT', '/me/tabs', { hidden }),
+  /** The evening close: from when it's offered, how much a full day holds, and the last day closed. */
+  evening: () => request<EveningState>('GET', '/me/evening'),
+  saveEvening: (e: Partial<EveningState>) => request<EveningState>('PATCH', '/me/evening', e),
   changePassword: (current_password: string, new_password: string) =>
     request<void>('POST', '/me/password', { current_password, new_password }),
   apiKeys: () => request<ApiKey[]>('GET', '/me/api-keys'),

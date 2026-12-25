@@ -1,5 +1,7 @@
 """Accounts: your own (name, password) and, for admins, everyone's."""
 
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import delete, func
 from sqlmodel import Session, col, select
@@ -31,6 +33,8 @@ from .models import (
     AuthToken,
     CalendarFeed,
     CalendarShare,
+    Evening,
+    EveningUpdate,
     Goal,
     GoalEntry,
     GoalEvent,
@@ -52,6 +56,7 @@ from .models import (
     UserCreate,
     UserRead,
     UserUpdate,
+    utcnow,
 )
 
 accounts = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
@@ -96,6 +101,33 @@ def put_tabs(body: TabSettings, user: User = Depends(require_auth), session: Ses
     session.add(user)
     session.commit()
     return TabSettings(hidden=hidden)
+
+
+@accounts.get("/me/evening", response_model=Evening)
+def get_evening(user: User = Depends(require_auth)):
+    return user
+
+
+@accounts.patch("/me/evening", response_model=Evening)
+def patch_evening(body: EveningUpdate, user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    """Change the evening close's settings, or close a day.
+
+    A phone that was offline can send an older day late: the latest closed day stays.
+    """
+    if body.evening_from is not None:
+        user.evening_from = body.evening_from
+    if body.full_day_min is not None:
+        user.full_day_min = body.full_day_min
+    if body.closed_day is not None:
+        # Somewhere on earth it can already be tomorrow, but no later than that.
+        if body.closed_day > utcnow().date() + timedelta(days=1):
+            raise HTTPException(422, "That day isn't here yet")
+        if user.closed_day is None or body.closed_day > user.closed_day:
+            user.closed_day = body.closed_day
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return user
 
 
 # ---------- Your API keys (for scripts and AI assistants) ----------

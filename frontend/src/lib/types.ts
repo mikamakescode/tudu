@@ -1379,3 +1379,12 @@ export interface SuggestAsk {
   minutes: number
   wishes: string
 }
+
+/** See lib/evening.svelte.ts. */
+export interface EveningState {
+  /** "HH:MM", or "" for never. */
+  evening_from: string
+  full_day_min: number
+  /** The last day that was closed. */
+  closed_day: string | null
+}

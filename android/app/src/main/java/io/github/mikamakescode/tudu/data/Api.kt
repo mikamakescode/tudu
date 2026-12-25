@@ -110,6 +110,9 @@ class Api(private val server: () -> String, private val token: () -> String) {
         call("PUT", "/me/tabs", json.encodeToJsonElement(HiddenTabs.serializer(), HiddenTabs(hidden.toList())) as JsonObject)
     }
 
+    suspend fun evening(): EveningState = json.decodeFromString(call("GET", "/me/evening"))
+    suspend fun saveEvening(changes: JsonObject): EveningState = json.decodeFromString(call("PATCH", "/me/evening", changes))
+
     suspend fun tasks(): List<Task> = json.decodeFromString(call("GET", "/tasks"))
     suspend fun projects(): List<Project> = json.decodeFromString(call("GET", "/projects"))
     suspend fun labels(): List<Label> = json.decodeFromString(call("GET", "/labels"))

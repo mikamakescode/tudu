@@ -163,3 +163,27 @@ def test_tabs_switched_off(client, monkeypatch):
         session.expire_all()
         push.send_to(session, me, {"title": "chat again", "body": "", "url": "#/chat/1"})
     assert sent == ["task", "chat again"]
+
+
+def test_evening_close(client):
+    from datetime import date, timedelta
+
+    today = date.today()
+    url = "/api/me/evening"
+    assert client.get(url).json() == {"evening_from": "19:00", "full_day_min": 360, "closed_day": None}
+    r = client.patch(url, json={"evening_from": "21:30", "full_day_min": 240})
+    assert r.json() == {"evening_from": "21:30", "full_day_min": 240, "closed_day": None}
+    # Closing a day leaves the settings alone.
+    r = client.patch(url, json={"closed_day": str(today)})
+    assert r.json() == {"evening_from": "21:30", "full_day_min": 240, "closed_day": str(today)}
+    # A phone that was offline sends an older day late.
+    r = client.patch(url, json={"closed_day": str(today - timedelta(days=2))})
+    assert r.json()["closed_day"] == str(today)
+    # "" turns the offer off.
+    assert client.patch(url, json={"evening_from": ""}).json()["evening_from"] == ""
+    for bad in ({"evening_from": "25:00"}, {"full_day_min": 5}, {"closed_day": str(today + timedelta(days=5))}):
+        assert client.patch(url, json=bad).status_code == 422
+    # Each person has their own.
+    client.post("/api/users", json={"username": "sam", "password": "sams-pass"})
+    sam = _login(client, "sam", "sams-pass")
+    assert client.get(url, headers=sam).json()["closed_day"] is None
