@@ -53,6 +53,7 @@ object Tudu {
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
         io.github.mikamakescode.tudu.data.Goals.init(context)
         io.github.mikamakescode.tudu.data.Habits.init(context)
+        io.github.mikamakescode.tudu.data.Cleaning.init(context)
         io.github.mikamakescode.tudu.data.Gather.init(context)
         io.github.mikamakescode.tudu.data.Wishes.init(context)
         io.github.mikamakescode.tudu.data.Journal.init(context)
@@ -79,6 +80,16 @@ object Tudu {
         if (loggedIn) scope.launch { if (habits.flush(api) != null) SyncWork.whenOnline(context) }
     }
 
+    /** Tick a chore, or untick it. Waits like a habit; its stars are in the same jar. */
+    fun tickChore(context: Context, chore: io.github.mikamakescode.tudu.data.Chore, day: java.time.LocalDate, on: Boolean) {
+        val cleaning = io.github.mikamakescode.tudu.data.Cleaning
+        cleaning.tick(chore.id, day, on)
+        if (loggedIn) scope.launch {
+            if (cleaning.flush(api) != null) SyncWork.whenOnline(context)
+            else if (chore.stars > 0 && prefs.showsTab("goals")) io.github.mikamakescode.tudu.data.Habits.sync(api)
+        }
+    }
+
     suspend fun syncNow(context: Context): Store.Result {
         if (!loggedIn) return Store.Result.LoggedOut
         val result = store.sync()
@@ -89,6 +100,7 @@ object Tudu {
             runCatching { io.github.mikamakescode.tudu.data.Notes.sync(api) }
             // Habits ticked offline, and everyone's stars.
             if (prefs.showsTab("goals")) runCatching { io.github.mikamakescode.tudu.data.Habits.sync(api) }
+            if (prefs.showsTab("cleaning")) runCatching { io.github.mikamakescode.tudu.data.Cleaning.sync(api) }
             // Gatherings, for the flags on their days in Today.
             runCatching { io.github.mikamakescode.tudu.data.Gather.refresh(api) }
             runCatching { prefs.syncTabs(api) }

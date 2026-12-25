@@ -473,7 +473,7 @@ private fun SaveDialog(
 
 /** An icon to tap and a name beside it. */
 @Composable
-private fun IconAndName(icon: String, fallback: String, onIcon: (String) -> Unit, name: String, label: String, onName: (String) -> Unit) {
+internal fun IconAndName(icon: String, fallback: String, onIcon: (String) -> Unit, name: String, label: String, onName: (String) -> Unit) {
     val paper = LocalPaper.current
     var picking by remember { mutableStateOf(false) }
     if (picking) EmojiPicker(icon, "Icon", onPick = { onIcon(it); picking = false }, onDismiss = { picking = false })
@@ -585,7 +585,7 @@ private fun JarDialog(p: Person, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 error?.let { Text(it, style = Type.small, color = paper.danger) }
-                if (lines?.isEmpty() == true) Text("Each day with a habit ticked puts a star in the jar.", style = Type.small, color = paper.muted)
+                if (lines?.isEmpty() == true) Text("Each habit or chore you tick puts a star in the jar.", style = Type.small, color = paper.muted)
                 lines?.forEach { s ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {

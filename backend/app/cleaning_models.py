@@ -1,0 +1,108 @@
+"""Tables and bodies for the cleaning schedule (see cleaning_routes.py)."""
+
+from datetime import date, datetime
+
+from sqlmodel import Field, SQLModel, UniqueConstraint
+
+from .models import utcnow
+
+MAX_DAYS = 730
+
+
+class RoomFields(SQLModel):
+    name: str = Field(min_length=1, max_length=60)
+    icon: str = Field(default="", max_length=32)
+    # Which of the ready-made rooms it started from ("kitchen"), for more ideas later. Empty: none.
+    kind: str = Field(default="", max_length=20)
+
+
+class Room(RoomFields, table=True):
+    __tablename__ = "cleaning_room"
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    sort_order: int = 0
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ChoreFields(SQLModel):
+    title: str = Field(min_length=1, max_length=120)
+    # Due again this many days after it was last done.
+    every_days: int = Field(default=7, ge=1, le=MAX_DAYS)
+    # What a tick puts in the jar.
+    stars: int = Field(default=1, ge=0, le=5)
+
+
+class Chore(ChoreFields, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    room_id: int = Field(index=True)
+    # A day picked by hand: the first time, or "not today". It counts for as long as the chore was
+    # last done on moved_after (None: never), so ticking puts it aside and unticking brings it back.
+    moved_to: date | None = None
+    moved_after: date | None = None
+    added_on: date
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ChoreDone(SQLModel, table=True):
+    __tablename__ = "chore_done"
+    __table_args__ = (UniqueConstraint("chore_id", "day"),)
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    chore_id: int = Field(index=True)
+    day: date
+
+
+class RoomCreate(RoomFields):
+    # Chores to start with. Their first days are spread out, so they don't all land on today.
+    chores: list[ChoreFields] = Field(default_factory=list, max_length=40)
+
+
+class RoomUpdate(SQLModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    icon: str | None = Field(default=None, max_length=32)
+
+
+class ChoreCreate(ChoreFields):
+    room_id: int
+    # The first time. Today when left out.
+    due: date | None = None
+
+
+class ChoreUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=120)
+    every_days: int | None = Field(default=None, ge=1, le=MAX_DAYS)
+    stars: int | None = Field(default=None, ge=0, le=5)
+    room_id: int | None = None
+    # Move the next time to this day. After that it follows its rhythm again.
+    due: date | None = None
+
+
+class ChoreDaySet(SQLModel):
+    done: bool
+
+
+# ---------- Answers ----------
+
+class ChoreRead(ChoreFields):
+    id: int
+    room_id: int
+    due: date
+    # The latest days it was done, newest first.
+    done: list[date]
+
+
+class RoomRead(RoomFields):
+    id: int
+    chores: list[ChoreRead]
+
+
+class Cleaning(SQLModel):
+    """Everything the apps show; each change answers with all of it again."""
+    rooms: list[RoomRead]
+    # The jar the stars go into: your own, the same as for habits.
+    stars: int
+
+
+class RoomIdea(RoomFields):
+    chores: list[ChoreFields]

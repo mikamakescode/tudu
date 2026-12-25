@@ -105,7 +105,7 @@
               <b>{s.amount > 0 ? `+${s.amount}` : `−${-s.amount}`}</b>
             </li>
           {:else}
-            <li>Each day with a habit ticked puts a star in the jar.</li>
+            <li>Each habit or chore you tick puts a star in the jar.</li>
           {/each}
         </ul>
       {/if}

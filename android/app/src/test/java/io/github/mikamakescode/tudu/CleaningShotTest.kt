@@ -1,0 +1,183 @@
+package io.github.mikamakescode.tudu
+
+import android.app.Application
+import android.os.Looper
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.mikamakescode.tudu.data.Api
+import io.github.mikamakescode.tudu.data.Chore
+import io.github.mikamakescode.tudu.data.Cleaning
+import io.github.mikamakescode.tudu.data.CleaningPlan
+import io.github.mikamakescode.tudu.data.Family
+import io.github.mikamakescode.tudu.data.Goals
+import io.github.mikamakescode.tudu.data.Habits
+import io.github.mikamakescode.tudu.data.Room
+import io.github.mikamakescode.tudu.data.Snapshot
+import io.github.mikamakescode.tudu.data.Task
+import io.github.mikamakescode.tudu.data.ThemeMode
+import io.github.mikamakescode.tudu.data.everyText
+import io.github.mikamakescode.tudu.data.json
+import io.github.mikamakescode.tudu.ui.TuduTheme
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Duration
+import java.time.LocalDate
+
+/** Cleaning: pictures (saved to app/build/screenshots/cleaning), and ticking without a connection. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = Application::class, sdk = [35], qualifiers = "w400dp-h1300dp-xhdpi")
+@OptIn(ExperimentalRoborazziApi::class)
+class CleaningShotTest {
+    @get:Rule val compose = createComposeRule()
+
+    private val today = LocalDate.now()
+    private fun day(n: Int) = today.plusDays(n.toLong()).toString()
+    private fun chore(id: Long, room: Long, title: String, every: Int, last: Int, stars: Int = 1) = Chore(id, room, title, every, stars, day(every - last), listOf(day(-last)))
+
+    private val plan = CleaningPlan(
+        listOf(
+            Room(1, "Bathroom", "🛁", "bathroom", listOf(chore(1, 1, "Clean the toilet", 7, 10, stars = 2), chore(2, 1, "Clean the sink and mirror", 7, 7), chore(3, 1, "Scrub the shower or bath", 14, 4))),
+            Room(2, "Living room", "🛋️", "living", listOf(chore(4, 2, "Vacuum", 7, 2), chore(5, 2, "Clean the windows", 90, 20))),
+            Room(3, "Cats", "🐈", "cats", listOf(chore(6, 3, "Scoop the litter box", 1, 0), chore(7, 3, "Change all the litter and wash the box", 14, 14))),
+        ),
+        stars = 16,
+    )
+
+    @Before fun seed() {
+        Tudu.init(ApplicationProvider.getApplicationContext(), fresh = true)
+        Habits.clear()
+        Cleaning.clear()
+        Tudu.prefs.server = "http://127.0.0.1:1"
+        // Nothing is sent, so Android's background work isn't needed here.
+        Tudu.prefs.token = ""
+        Tudu.store.seed(Snapshot(tasks = listOf(Task(1, "Buy cat food", due_date = today.toString())), lastSync = System.currentTimeMillis()))
+        Goals.set(emptyList())
+        Habits.set(Family())
+        Cleaning.set(plan)
+    }
+
+    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Light) {
+        Tudu.prefs.setTheme(mode)
+        compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0) } }
+        compose.waitForIdle()
+    }
+
+    private fun shoot(name: String) = compose.onRoot().captureRoboImage("build/screenshots/cleaning/$name.png")
+
+    /** A dialog with text fields never comes to rest here, so its clock is moved by hand, and only its picture is taken. */
+    private fun shootDialog(name: String) {
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(50)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        }
+        captureScreenRoboImage("build/screenshots/cleaning/$name.png")
+    }
+
+    @Test fun page() { show(Tab.Cleaning); shoot("cleaning") }
+    @Test fun pageDark() { show(Tab.Cleaning, ThemeMode.Dark); shoot("cleaning-dark") }
+
+    @Test fun tickInToday() {
+        show(Tab.Today)
+        compose.onNodeWithText("Cleaning · 1 of 4").assertExists()
+        compose.onNodeWithContentDescription("Clean the toilet").performClick()
+        compose.waitForIdle()
+        shoot("today")
+        compose.onNodeWithText("Cleaning · 2 of 4").assertExists()
+        val now = Cleaning.plan.value
+        assertEquals(18, now.stars)
+        assertEquals(day(7), now.rooms[0].chores[0].due)
+        // From Today to the tab.
+        compose.onNodeWithText("Cleaning · 2 of 4").performClick()
+        compose.onAllNodesWithText("+ Chore")[0].assertExists()
+    }
+
+    @Test fun changeChore() {
+        show(Tab.Cleaning)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText("Clean the toilet").performClick()
+        shootDialog("chore")
+    }
+
+    @Test fun newRoom() {
+        MockWebServer().use { server ->
+            val ideas = """[{"kind":"kitchen","name":"Kitchen","icon":"🍳","chores":[{"title":"Wipe the counters and table","every_days":1},{"title":"Take out the bins","every_days":3},{"title":"Wash the floor","every_days":7},{"title":"Clear out the fridge","every_days":14},{"title":"Clean the oven","every_days":90}]},{"kind":"bathroom","name":"Bathroom","icon":"🛁","chores":[]},{"kind":"bedroom","name":"Bedroom","icon":"🛏️","chores":[]}]"""
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest) = MockResponse().setBody(if (request.path!!.endsWith("ideas")) ideas else """{"rooms":[],"stars":0}""")
+            }
+            server.start()
+            Tudu.prefs.server = server.url("/").toString()
+            show(Tab.Cleaning)
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Kitchen", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            shoot("start")
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithText("Kitchen", substring = true).performClick()
+            shootDialog("new-room")
+        }
+    }
+
+    @Test fun roomsAndDays() {
+        val (bath, living, cats) = plan.rooms
+        assertEquals("2 to do, up to 3 days late", bath.text(today))
+        assertTrue(living.text(today).startsWith("Fresh, next "))
+        assertEquals("1 to do today", cats.text(today))
+        assertEquals(listOf("Every day", "Every 2 weeks", "Every 3 months", "Every year", "Every 10 days"), listOf(1, 14, 90, 365, 10).map(::everyText))
+        val toilet = bath.chores[0]
+        assertEquals("done 10 days ago", toilet.lastText(today))
+        // Late: in today only. Coming up: on its day. Done: on the day it was done.
+        assertTrue(toilet.isOn(today))
+        assertFalse(toilet.isOn(today.plusDays(1)))
+        assertFalse(toilet.isOn(today.minusDays(3)))
+        assertTrue(toilet.isOn(today.minusDays(10)))
+        assertTrue(living.chores[0].isOn(today.plusDays(5)))
+        // Unticking gives the earlier day back.
+        assertEquals(plan, plan.ticked(1, day(0), true).ticked(1, day(0), false))
+    }
+
+    @Test fun ticksWaitForAConnection() = runBlocking {
+        Cleaning.tick(1, today, true)
+        Cleaning.tick(2, today, true)
+        assertNotNull(Cleaning.flush(Api({ "http://127.0.0.1:1" }, { "t" })))
+        // An answer from before the ticks doesn't take them away, and neither does a restart.
+        Cleaning.set(plan)
+        Cleaning.init(ApplicationProvider.getApplicationContext())
+        assertEquals(2, Cleaning.unsent.value.size)
+        assertEquals(day(0), Cleaning.plan.value.rooms[0].chores[0].done[0])
+
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(json.encodeToString(CleaningPlan.serializer(), plan.ticked(1, day(0), true))))
+            // The second one is refused for good: it isn't tried for ever.
+            server.enqueue(MockResponse().setResponseCode(404).setBody("""{"detail":"Chore not found"}"""))
+            server.start()
+            assertNull(Cleaning.flush(Api({ server.url("/").toString() }, { "t" })))
+            val put = server.takeRequest()
+            assertEquals("PUT /api/cleaning/chores/1/days/$today", "${put.method} ${put.path}")
+            assertEquals("""{"done":true}""", put.body.readUtf8())
+        }
+        assertTrue(Cleaning.unsent.value.isEmpty())
+    }
+}
