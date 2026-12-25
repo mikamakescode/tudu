@@ -55,6 +55,7 @@ object Tudu {
         io.github.mikamakescode.tudu.data.Habits.init(context)
         io.github.mikamakescode.tudu.data.Workouts.init(context)
         io.github.mikamakescode.tudu.data.Cleaning.init(context)
+        io.github.mikamakescode.tudu.data.Kitchen.init(context)
         io.github.mikamakescode.tudu.data.Gather.init(context)
         io.github.mikamakescode.tudu.data.Wishes.init(context)
         io.github.mikamakescode.tudu.data.Journal.init(context)
@@ -105,6 +106,13 @@ object Tudu {
         }
     }
 
+    /** Tick something on the shopping list. Waits for a connection if there is none in the shop. */
+    fun tickShopItem(context: Context, id: String, on: Boolean) {
+        val kitchen = io.github.mikamakescode.tudu.data.Kitchen
+        kitchen.tick(id, on)
+        if (loggedIn) scope.launch { if (kitchen.flush(api) != null) SyncWork.whenOnline(context) }
+    }
+
     suspend fun syncNow(context: Context): Store.Result {
         if (!loggedIn) return Store.Result.LoggedOut
         val result = store.sync()
@@ -117,6 +125,7 @@ object Tudu {
             if (prefs.showsTab("goals")) runCatching { io.github.mikamakescode.tudu.data.Habits.sync(api) }
             if (prefs.showsTab("workouts")) runCatching { io.github.mikamakescode.tudu.data.Workouts.sync(api) }
             if (prefs.showsTab("cleaning")) runCatching { io.github.mikamakescode.tudu.data.Cleaning.sync(api) }
+            if (prefs.showsTab("kitchen")) runCatching { io.github.mikamakescode.tudu.data.Kitchen.sync(api) }
             // Gatherings, for the flags on their days in Today.
             runCatching { io.github.mikamakescode.tudu.data.Gather.refresh(api) }
             runCatching { prefs.syncTabs(api) }

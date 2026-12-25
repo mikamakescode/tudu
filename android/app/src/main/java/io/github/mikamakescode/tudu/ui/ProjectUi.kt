@@ -133,6 +133,7 @@ fun ProjectDate(project: Project, actions: Actions) {
 
 /** What the lower half of a project's page shows and does. */
 class ProjectExtrasUi(
+    val project: String,
     val materials: List<ProjectItem>,
     val ideas: List<ProjectItem>,
     val notes: List<Note>,
@@ -188,6 +189,7 @@ fun rememberProjectExtras(project: Project, data: Snapshot, actions: Actions): P
 
     val mine = data.items.filter { it.project_id == project.id }
     return ProjectExtrasUi(
+        project = project.name,
         // What's still missing first.
         materials = mine.filter { it.kind == "material" }.sortedBy { it.done },
         ideas = mine.filter { it.kind == "idea" },
@@ -239,6 +241,9 @@ fun LazyListScope.projectExtras(x: ProjectExtrasUi) {
     }
     items(x.materials, key = { "mat${it.id}" }) { ItemRow(it, x) }
     item("mat-add") { QuickAdd("Something you need, 2 m") { x.add("material", it) } }
+    if (x.materials.any { !it.done }) item("mat-shop") {
+        ToShopping(x.materials.filter { !it.done }.map { io.github.mikamakescode.tudu.data.ShopLine(it.text, it.amount) }, x.project, "What's missing to the shopping list", Modifier.padding(top = 10.dp))
+    }
 
     item("idea-head") { SectionHead("Ideas") }
     items(x.ideas, key = { "idea${it.id}" }) { ItemRow(it, x) }

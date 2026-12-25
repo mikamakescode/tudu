@@ -70,6 +70,12 @@ import java.util.Locale
 
 private val SOON = Color(0xFFD08A12)
 private val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+/** What to buy: the same again when it's about to expire, otherwise what's short of the target. */
+private fun toBuy(it: PrepItem): io.github.mikamakescode.tudu.data.ShopLine {
+    val short = if (it.status.isNotEmpty()) it.amount else it.target?.let { t -> t - (it.amount ?: 0.0) }
+    return io.github.mikamakescode.tudu.data.ShopLine(it.title, if (short != null && short > 0 && it.unit != "kr") "%.1f".format(java.util.Locale.ROOT, short).removeSuffix(".0") + " ${it.unit}" else "")
+}
+
 private fun dateLabel(d: String?) = Dates.parse(d)?.format(dateFmt) ?: ""
 
 @Composable
@@ -185,6 +191,7 @@ fun PrepareScreen(status: SyncStatus, outbox: Int, onSettings: () -> Unit) {
                         Tag((if (it.status == "expired") "Expired " else "Expires ") + dateLabel(it.expires), if (it.status == "expired") paper.danger else SOON)
                     }
                 }
+                ToShopping(attention.map(::toBuy), "SHTF", "These to the shopping list", Modifier.padding(top = 6.dp))
             }
         }
 
@@ -340,6 +347,7 @@ private fun PrepItemSheet(item: PrepItem, remindDays: Int, onDismiss: () -> Unit
             }
             EmojiOutlinedField(note, { v -> note = v }, label = { Text("Note") }, placeholder = { Text("Where it's kept, brand…") },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+            ToShopping(listOf(toBuy(item)), "SHTF", "To the shopping list", Modifier.padding(top = 14.dp))
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 item.page?.let { p -> Text("Forberedt på kriser, page $p", style = Type.small, color = paper.muted, modifier = Modifier.weight(1f)) } ?: Spacer(Modifier.weight(1f))
                 if (item.custom) PaperButton(text = "Delete", onClick = onDelete)
