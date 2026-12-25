@@ -15,6 +15,7 @@ import io.github.mikamakescode.tudu.data.CalendarRepo
 import io.github.mikamakescode.tudu.data.Prefs
 import io.github.mikamakescode.tudu.data.Store
 import io.github.mikamakescode.tudu.data.SyncWork
+import io.github.mikamakescode.tudu.reminders.EveningNotice
 import io.github.mikamakescode.tudu.reminders.Morning
 import io.github.mikamakescode.tudu.reminders.Reminders
 import io.github.mikamakescode.tudu.reminders.TimerNotice
@@ -55,6 +56,7 @@ object Tudu {
         io.github.mikamakescode.tudu.data.Habits.init(context)
         io.github.mikamakescode.tudu.data.Workouts.init(context)
         io.github.mikamakescode.tudu.data.Cleaning.init(context)
+        io.github.mikamakescode.tudu.data.Evening.init(context)
         io.github.mikamakescode.tudu.data.Gather.init(context)
         io.github.mikamakescode.tudu.data.Wishes.init(context)
         io.github.mikamakescode.tudu.data.Journal.init(context)
@@ -105,6 +107,13 @@ object Tudu {
         }
     }
 
+    /** Close a day, or change when it's offered. Waits like a habit. */
+    fun changeEvening(context: Context, change: io.github.mikamakescode.tudu.data.EveningChange) {
+        val evening = io.github.mikamakescode.tudu.data.Evening
+        evening.change(change)
+        if (loggedIn) scope.launch { if (evening.sync(api) != null) SyncWork.whenOnline(context) }
+    }
+
     suspend fun syncNow(context: Context): Store.Result {
         if (!loggedIn) return Store.Result.LoggedOut
         val result = store.sync()
@@ -120,6 +129,7 @@ object Tudu {
             // Gatherings, for the flags on their days in Today.
             runCatching { io.github.mikamakescode.tudu.data.Gather.refresh(api) }
             runCatching { prefs.syncTabs(api) }
+            runCatching { io.github.mikamakescode.tudu.data.Evening.sync(api) }
         }
         when (result) {
             is Store.Result.Later -> syncSoon(context, result.ms + 200)
@@ -151,6 +161,7 @@ class TuduApp : Application() {
         Reminders.createChannel(this)
         TimerNotice.createChannel(this)
         Morning.createChannel(this)
+        EveningNotice.createChannel(this)
         io.github.mikamakescode.tudu.reminders.ChatNotice.createChannel(this)
         io.github.mikamakescode.tudu.reminders.GuestNotice.createChannel(this)
         if (Tudu.loggedIn) SyncWork.schedulePeriodic(this)
@@ -194,6 +205,13 @@ class TuduApp : Application() {
             kotlinx.coroutines.flow.combine(Tudu.prefs.morning, Tudu.prefs.tokenFlow) { m, t -> m to t.isNotEmpty() }
                 .distinctUntilChanged()
                 .collect { Morning.schedule(this@TuduApp) }
+        }
+
+        // So does the one for the evening close.
+        Tudu.scope.launch {
+            kotlinx.coroutines.flow.combine(io.github.mikamakescode.tudu.data.Evening.state.map { it.evening_from }, Tudu.prefs.eveningNote, Tudu.prefs.tokenFlow) { from, on, t -> Triple(from, on, t.isNotEmpty()) }
+                .distinctUntilChanged()
+                .collect { EveningNotice.schedule(this@TuduApp) }
         }
 
         // Sync each time the app comes to the front.

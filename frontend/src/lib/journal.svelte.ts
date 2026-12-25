@@ -35,7 +35,8 @@ class Journal {
     return this.pages.find((p) => p.day === day)
   }
 
-  async refresh() {
+  /** Fetch every page. False when the server couldn't be reached. */
+  async refresh(): Promise<boolean> {
     try {
       const fresh = await api.journal()
       // Pages written here and not sent yet win over the server's copy.
@@ -50,10 +51,12 @@ class Journal {
       this.pages = sorted(fresh.filter((p) => p.mood.trim() || p.text.trim()))
       this.loaded = true
       if (Object.keys(unsaved).length) await this.flush()
+      return true
     } catch (e) {
       if (e instanceof AuthError) throw e
       // Offline: show what this device still has.
       this.loaded = true
+      return false
     }
   }
 

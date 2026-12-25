@@ -82,6 +82,9 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_BOARD = "forum_board"
         /** Open this event, from a note that a guest answered. */
         const val EXTRA_GATHERING = "gathering"
+        /** Open the evening close, from its note. */
+        const val EXTRA_EVENING = "evening"
+        val requestedEvening = kotlinx.coroutines.flow.MutableStateFlow(false)
         val requestedTab = kotlinx.coroutines.flow.MutableStateFlow<Tab?>(null)
     }
 
@@ -116,6 +119,7 @@ class MainActivity : ComponentActivity() {
             io.github.mikamakescode.tudu.data.Forum.requested.value = intent.getLongExtra(EXTRA_BOARD, 0L) to it
         }
         intent.getLongExtra(EXTRA_GATHERING, 0L).takeIf { it != 0L }?.let { io.github.mikamakescode.tudu.data.requestedGathering.value = it }
+        if (intent.getBooleanExtra(EXTRA_EVENING, false)) requestedEvening.value = true
         intent.getStringExtra(EXTRA_TAB)?.let { name -> Tab.entries.find { it.name == name } }?.let { requestedTab.value = it }
         // Text shared from another app: each line becomes a task under Someday.
         if (intent.action == Intent.ACTION_SEND && Tudu.loggedIn) {
@@ -214,6 +218,10 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         }
     }
     var projectId by rememberSaveable { mutableStateOf(startProject) }
+    // The evening close, inside Today.
+    var evening by rememberSaveable { mutableStateOf(false) }
+    // The page to open the Journal on, when it isn't today's.
+    var journalDay by rememberSaveable { mutableStateOf<String?>(null) }
     var plantId by rememberSaveable { mutableStateOf(startPlant) }
     // The Habits half of the Goals tab: null = goals, 0 = all habits, otherwise that habit unfolded.
     var habitId by rememberSaveable { mutableStateOf(startHabits) }
@@ -245,6 +253,14 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         }
     }
 
+    fun openEvening() {
+        tab = Tab.Today; evening = true; projectId = null; plantId = null; goalId = null; gatheringId = null; settings = false; chatOpen = false
+    }
+    val askedEvening by MainActivity.requestedEvening.collectAsState()
+    LaunchedEffect(askedEvening) {
+        if (askedEvening) { openEvening(); MainActivity.requestedEvening.value = false }
+    }
+
     fun delete(t: Task) {
         val gone = actions.delete(t.id)
         scope.launch {
@@ -261,7 +277,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         delete = ::delete,
     )
 
-    BackHandler(enabled = settings || chatOpen || projectId != null || plantId != null || goalId != null || gatheringId != null || (tab == Tab.Wishes && wishListId != null) || (tab == Tab.Notes && noteUid != null) || (tab == Tab.Workouts && workoutPage != null)) {
+    BackHandler(enabled = settings || chatOpen || projectId != null || plantId != null || goalId != null || gatheringId != null || (tab == Tab.Wishes && wishListId != null) || (tab == Tab.Notes && noteUid != null) || (tab == Tab.Workouts && workoutPage != null) || (tab == Tab.Today && evening)) {
         when {
             settings -> settings = false
             chatRoom != null -> chatRoom = null
@@ -272,6 +288,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
             gatheringId != null -> gatheringId = null
             tab == Tab.Wishes && wishListId != null && projectId == null -> wishListId = null
             tab == Tab.Workouts && workoutPage != null && projectId == null -> workoutPage = null
+            tab == Tab.Today && evening && projectId == null -> evening = false
             else -> projectId = null
         }
     }
@@ -285,6 +302,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         io.github.mikamakescode.tudu.ui.LocalOpenNote provides { uid -> tab = Tab.Notes; noteUid = uid; projectId = null },
         io.github.mikamakescode.tudu.ui.LocalOpenChat provides { chatOpen = true; chatRoom = null },
         io.github.mikamakescode.tudu.ui.LocalOpenGathering provides { id: Long -> tab = Tab.Gather; gatheringId = id },
+        io.github.mikamakescode.tudu.ui.LocalOpenEvening provides { openEvening() },
         io.github.mikamakescode.tudu.ui.LocalOpenCleaning provides { tab = Tab.Cleaning },
         io.github.mikamakescode.tudu.ui.LocalOpenHabit provides { id: Long -> tab = Tab.Goals; habitId = id },
         io.github.mikamakescode.tudu.ui.LocalOpenWorkout provides { page: String? -> tab = Tab.Workouts; workoutPage = page },
@@ -299,7 +317,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     current = tab.takeIf { projectId == null && (plantId == null || it == Tab.Plants) && (goalId == null || it == Tab.Goals) && (gatheringId == null || it == Tab.Gather) },
                     hidden = hiddenTabs,
                     badge = todayCount,
-                    onPick = { t -> if (tab == t && t == Tab.Notes) noteUid = null; wishListId = null; workoutPage = null; tab = t; projectId = null; plantId = null; goalId = null; gatheringId = null },
+                    onPick = { t -> if (tab == t && t == Tab.Notes) noteUid = null; wishListId = null; workoutPage = null; evening = false; journalDay = null; tab = t; projectId = null; plantId = null; goalId = null; gatheringId = null },
                     onChoose = { settings = true },
                 )
             }
@@ -316,6 +334,17 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     goalId != null -> GoalScreen(goalId!!, data, status, actions, h, onBack = { goalId = null })
                     gatheringId != null -> io.github.mikamakescode.tudu.ui.GatheringScreen(gatheringId!!, data, status, actions, h, onBack = { gatheringId = null })
                     project != null -> ProjectScreen(project, data, status, actions, h, onBack = { projectId = null }, onEdit = { editProject = project.id })
+                    tab == Tab.Today && evening -> io.github.mikamakescode.tudu.ui.EveningScreen(
+                        data, status, actions, h, onEvent,
+                        say = { said, undo ->
+                            scope.launch {
+                                snack.currentSnackbarData?.dismiss()
+                                if (snack.showSnackbar(said, actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undo()
+                            }
+                        },
+                        onClose = { evening = false },
+                        onJournal = { d -> evening = false; journalDay = d.toString(); tab = Tab.Journal },
+                    )
                     tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Week -> WeekScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) })
@@ -325,7 +354,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Goals && habitId != null -> io.github.mikamakescode.tudu.ui.HabitsScreen(habitId!!, status, data.outbox.size, onGoals = { habitId = null }) { settings = true }
                     tab == Tab.Goals -> GoalsScreen(data, status, onOpen = { goalId = it }, onHabits = { habitId = 0 }) { settings = true }
                     tab == Tab.Workouts -> io.github.mikamakescode.tudu.ui.WorkoutPages(workoutPage, status, data.outbox.size, onOpen = { workoutPage = it }) { settings = true }
-                    tab == Tab.Journal -> io.github.mikamakescode.tudu.ui.JournalScreen(data, status, onSettings = { settings = true })
+                    tab == Tab.Journal -> io.github.mikamakescode.tudu.ui.JournalScreen(data, status, onSettings = { settings = true }, startDay = journalDay?.let(java.time.LocalDate::parse))
                     tab == Tab.Notes -> io.github.mikamakescode.tudu.ui.NotesScreen(data, status, actions, noteUid, onOpen = { noteUid = it }, onSettings = { settings = true })
                     tab == Tab.Gather -> io.github.mikamakescode.tudu.ui.GatherScreen(data, status, onOpen = { gatheringId = it }) { settings = true }
                     tab == Tab.Wishes && wishListId != null -> io.github.mikamakescode.tudu.ui.WishListScreen(wishListId!!, status, data.outbox.size, onBack = { wishListId = null })

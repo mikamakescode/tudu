@@ -212,6 +212,14 @@ class Prefs(context: Context) {
         _morning.value = hhmm
     }
 
+    private val _eveningNote = MutableStateFlow(sp.getBoolean("eveningNote", true))
+    /** A note on this phone when it's time for the evening close. */
+    val eveningNote: StateFlow<Boolean> = _eveningNote.asStateFlow()
+    fun setEveningNote(v: Boolean) {
+        sp.edit().putBoolean("eveningNote", v).apply()
+        _eveningNote.value = v
+    }
+
     /** Request codes of the reminders set with Android, so old ones can be cancelled. */
     var scheduledReminders: Set<String>
         get() = sp.getStringSet("reminders", emptySet()) ?: emptySet()

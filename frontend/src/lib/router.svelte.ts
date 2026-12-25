@@ -1,5 +1,6 @@
 export type Route =
   | { name: 'today'; date?: string }
+  | { name: 'evening' }
   | { name: 'week'; start?: string }
   | { name: 'calendar'; view?: 'day' | 'week' | 'month' | 'year' | 'agenda'; date?: string }
   | { name: 'projects' }
@@ -27,6 +28,8 @@ export type Route =
 function parseHash(): Route {
   const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/')
   switch (parts[0]) {
+    case 'evening':
+      return { name: 'evening' }
     case 'week':
       return { name: 'week', start: parts[1] || undefined }
     case 'calendar':

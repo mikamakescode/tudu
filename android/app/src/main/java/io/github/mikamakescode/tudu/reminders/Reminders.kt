@@ -209,6 +209,7 @@ class BootReceiver : BroadcastReceiver() {
         Reminders.reschedule(context, Tudu.store.data.value.tasks)
         TimerNotice.update(context, Tudu.store.data.value.tasks)
         Morning.schedule(context)
+        EveningNotice.schedule(context)
         if (Tudu.loggedIn) SyncWork.schedulePeriodic(context)
     }
 }

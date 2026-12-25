@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Evening
 import io.github.mikamakescode.tudu.data.isOn
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Snapshot
@@ -219,6 +220,8 @@ private fun DayPage(
     val family by io.github.mikamakescode.tudu.data.Habits.family.collectAsState()
     val workouts by io.github.mikamakescode.tudu.data.Workouts.state.collectAsState()
     val hiddenTabs by Tudu.prefs.hiddenTabs.collectAsState()
+    val evening by Evening.state.collectAsState()
+    val now by rememberEveningTime()
     val events = if (showEvents) cal.events.filter { it.calendar_url !in hidden && it.on(day) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal })) else emptyList()
     val top = data.planned
     val overdue = if (isToday) sortTasks(top.filter { !it.done && Dates.parse(it.due_date)?.let { d -> d < today } == true }) else emptyList()
@@ -263,6 +266,8 @@ private fun DayPage(
                 }
             }
         }
+        if (day >= Evening.day() && planned > evening.full_day_min) item("much") { TooMuch(planned, evening.full_day_min) }
+        if (isToday && Evening.late(evening, now)) item("evening") { EveningCard(data, evening, now) }
         val gatherings = gathered.filter { it.isOn(day) }
         if (gatherings.isNotEmpty()) item("gatherings") { GatheringFlags(gatherings) }
         projectFlags(data, day, "pf")
