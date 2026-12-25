@@ -22,7 +22,7 @@ import httpx
 import icalendar
 import recurring_ical_events
 
-from .event_props import PropError, apply_extra, end_series_before, read_extra
+from .event_props import PropError, apply_extra, end_series_before, move_rule, move_until, read_extra
 
 NS = {
     "d": "DAV:",
@@ -673,8 +673,13 @@ class CalDAVClient:
             elif occurrence:
                 # Moving one repeat moves the whole series by the same amount.
                 shift = _parse_dt(data.start, data.all_day, data.timezone) - _parse_dt(occurrence, data.all_day, data.timezone, master)
+                old, when = icalendar.Event.from_ical(master.to_ical()), _occ(master, occurrence)
                 _apply(master, data, shift)
                 self._invite(master, data.attendees, data.optional_guests)
+                own = _changed_repeats(cal)
+                cal.subcomponents = [c for c in cal.subcomponents if not any(c is x for x in own)]
+                for c in self._carry(own, old, master, data, when):
+                    cal.add_component(c)
             else:
                 _apply(master, data, None)
                 self._invite(master, data.attendees, data.optional_guests)
@@ -710,11 +715,17 @@ class CalDAVClient:
         _apply(new, data, None)
         if data.attendees is not None:
             self._invite(new, data.attendees, data.optional_guests)
+        later = [c for c in _changed_repeats(cal) if _not_before(c["RECURRENCE-ID"].dt, when)]
+        later = self._carry(later, master, new, data, when)
         _cut(cal, master, when)
         out = icalendar.Calendar()
         out.add("prodid", "-//TUDU//EN")
         out.add("version", "2.0")
         out.add_component(new)
+        for c in later:
+            c.pop("UID", None)
+            c.add("uid", uid)
+            out.add_component(c)
         _add_timezones(out)
         new_href = target.url.rstrip("/") + "/" + quote(uid) + ".ics"
         r = await self._dav(
@@ -727,6 +738,98 @@ class CalDAVClient:
         except CalendarError:
             await self._dav(client, "DELETE", new_href)
             raise
+
+    def _carry(
+        self, own: list[icalendar.Event], old: icalendar.Event, new: icalendar.Event, data: "EventInput", when,
+    ) -> list[icalendar.Event]:
+        """Make the rest of a series follow a change to it: the days it repeats on, the skipped days,
+        and the repeats that were changed on their own before (own).
+
+        old is the series before the change and when the repeat it was made from. Those repeats keep
+        what is special about them, but get everything that was changed now. Returns the ones to keep.
+        """
+        old_start = old["DTSTART"].dt
+        now = _parse_dt(data.start, data.all_day, data.timezone)
+        if isinstance(now, datetime) and isinstance(old_start, datetime):
+            now = _in_zone_of(now, old_start)
+        was, picked = _day(when), _day(now)
+        same_kind = isinstance(old_start, datetime) == isinstance(new["DTSTART"].dt, datetime)
+        shift = now - when if same_kind else timedelta(days=(picked - was).days)
+        try:
+            if data.rrule is None:
+                move = move_rule(new, was, picked)
+                move_until(new, (picked - was).days, shift, getattr(old_start, "tzinfo", None))
+            else:  # a new pattern was picked: it already says which days
+                def move(d: date) -> date:
+                    return d + (picked - was)
+        except PropError as e:
+            raise CalendarError(str(e)) from e
+        start = new["DTSTART"].dt
+        length = new["DTEND"].dt - start
+        if data.rrule is None and _day(start) != picked:
+            # The first repeat of the series, which can be in another month than the one that was changed.
+            first = move(_day(old_start))
+            start = datetime.combine(first, start.timetz()) if isinstance(start, datetime) else first
+            _set_times(new, start, start + length)
+
+        def slot(value):
+            """Where the repeat that was planned at this moment is planned now."""
+            day = move(_day(_in_zone_of(value, old_start) if isinstance(value, datetime) else value))
+            return datetime.combine(day, start.timetz()) if isinstance(start, datetime) else day
+
+        skipped = [d.dt for prop in _as_list(new.get("EXDATE")) for d in prop.dts]
+        new.pop("EXDATE", None)
+        for d in skipped:
+            new.add("exdate", slot(d))
+        if new.get("RRULE") is None and new.get("RDATE") is None:
+            return []  # it no longer repeats
+
+        # What was changed now, compared to how the series was.
+        before = {**read_extra(old), "color": str(old.get("COLOR", "")).strip().lower()}
+        same = {
+            k: None for k in EXTRA_FIELDS
+            if getattr(data, k) is not None and (getattr(data, k) or None) == (before.get(k) or None)
+        }
+        change = replace(data, rrule=None, **same)
+        texts = {"SUMMARY": data.title, "LOCATION": data.location, "DESCRIPTION": data.description}
+        texts = {k: v.strip() for k, v in texts.items() if v.strip() != str(old.get(k, "")).strip()}
+        guests = _people(old)[1]
+        optional = {g["email"] for g in guests if g["optional"]}
+        invited = data.attendees is not None and (
+            {_address(a) for a in data.attendees} != {g["email"] for g in guests}
+            or (data.optional_guests is not None and {_address(a) for a in data.optional_guests} != optional)
+        )
+        old_length = _length(old)
+        out = []
+        for c in own:
+            rid = c["RECURRENCE-ID"].dt
+            if _same(rid, when):
+                continue  # the repeat that was open: the whole series now looks like it
+            planned = slot(rid)
+            c.pop("RECURRENCE-ID", None)
+            c.add("recurrence-id", planned)
+            if not same_kind:
+                _set_times(c, planned, planned + length)
+            else:
+                s = c["DTSTART"].dt
+                own_length = length if length != old_length else _length(c)
+                if isinstance(s, datetime) == isinstance(planned, datetime):
+                    # Moved by as much as its place in the series.
+                    s = _in_zone_of(s, old_start) + (planned - (_in_zone_of(rid, old_start) if isinstance(rid, datetime) else rid))
+                    _set_times(c, s, s + own_length)
+            for key, value in texts.items():
+                c.pop(key, None)
+                if value or key == "SUMMARY":
+                    c.add(key.lower(), value or "(no title)")
+            try:
+                apply_extra(c, change)
+            except PropError as e:
+                raise CalendarError(str(e)) from e
+            if invited:
+                self._invite(c, data.attendees, data.optional_guests)
+            _touch(c)
+            out.append(c)
+        return out
 
     async def _move(
         self, client: httpx.AsyncClient, href: str, etag: str, cal: icalendar.Calendar, target: Calendar
@@ -810,6 +913,13 @@ class EventInput:
     travel_after: int | None = None
     project_id: int | None = None
     attachments: list[dict] | None = None
+
+
+# The optional fields of an EventInput that apply_extra writes, apart from the repeat rule.
+EXTRA_FIELDS = (
+    "alarms", "status", "priority", "private", "color", "categories", "url", "meeting", "icon",
+    "travel_before", "travel_after", "project_id", "attachments",
+)
 
 
 def _as_list(value) -> list:
@@ -900,14 +1010,36 @@ def _apply(ev: icalendar.Event, data: EventInput, shift: timedelta | None) -> No
     # without one are wall-clock times in the time zone the person picked.
     if not data.all_day and old_start is not None and _has_offset(data.start):
         new_start, new_end = _in_zone_of(new_start, old_start), _in_zone_of(new_end, old_start)
-    for key in ("DTSTART", "DTEND", "DURATION"):
-        ev.pop(key, None)
-    ev.add("dtstart", new_start)
-    ev.add("dtend", new_end)
+    _set_times(ev, new_start, new_end)
     try:
         apply_extra(ev, data)
     except PropError as e:
         raise CalendarError(str(e)) from e
+
+
+def _set_times(ev: icalendar.Event, start, end) -> None:
+    for key in ("DTSTART", "DTEND", "DURATION"):
+        ev.pop(key, None)
+    ev.add("dtstart", start)
+    ev.add("dtend", end)
+
+
+def _length(ev: icalendar.Event) -> timedelta:
+    start = ev["DTSTART"].dt
+    if ev.get("DTEND") is not None:
+        return ev["DTEND"].dt - start
+    if ev.get("DURATION") is not None:
+        return ev["DURATION"].dt
+    return timedelta(0) if isinstance(start, datetime) else timedelta(days=1)
+
+
+def _day(value) -> date:
+    return value.date() if isinstance(value, datetime) else value
+
+
+def _changed_repeats(cal: icalendar.Calendar) -> list[icalendar.Event]:
+    """The repeats of a series that were changed on their own."""
+    return [c for c in cal.subcomponents if c.name == "VEVENT" and c.get("RECURRENCE-ID") is not None]
 
 
 def _has_offset(value: str) -> bool:

@@ -14,7 +14,7 @@
   import type { ParsedEvent } from './eventparse'
   import { planner } from './planner.svelte'
   import { timeOf } from './calendar.svelte'
-  import { buildRule, describe, parseRule, presets, WEEKDAYS, type Repeat } from './rrule'
+  import { buildRule, describe, parseRule, presets, wdOf, WEEKDAYS, type Repeat } from './rrule'
   import type { CalEvent, CalEventInput, EventAlarm, EventLink, EventStatus, Guest, RepeatScope } from './types'
 
   let dialog: HTMLDialogElement | undefined = $state()
@@ -53,6 +53,8 @@
   let guestInput = $state('')
   let taskTime = $state('')
   let repeat = $state<Repeat>(parseRule('', ''))
+  /** The day the opened appointment was on, before any change here. */
+  let openedOn = $state('')
   let alarms = $state<EventAlarm[]>([])
   let status = $state<EventStatus>('confirmed')
   let priority = $state(0)
@@ -179,6 +181,7 @@
       endDate = b.date
       endTime = b.time
     }
+    openedOn = startDate
     repeat = parseRule(e.rrule, startDate)
     alarms = (e.alarms ?? []).map((a) => ({ ...a }))
     status = e.status ?? 'confirmed'
@@ -255,9 +258,10 @@
   let lastStart = ''
   function startChanged() {
     const before = lastStart || `${startDate}T${startTime}`
+    // Measured before the end is touched, or a move to a later day would stretch the appointment.
+    const len = minutesBetween(before, `${endDate}T${endTime}`)
     if (endDate < startDate) endDate = startDate
     if (!allDay) {
-      const len = minutesBetween(before, `${endDate}T${endTime}`)
       if (len > 0 || `${endDate}T${endTime}` <= `${startDate}T${startTime}`) setLength(len > 0 ? len : 60)
     }
     lastStart = `${startDate}T${startTime}`
@@ -492,7 +496,8 @@
       location,
       description,
       timezone: zone,
-      rrule: buildRule(repeat, startDate),
+      // An untouched pattern isn't sent: the server moves it along when the day changes.
+      rrule: event?.recurring && samePattern ? undefined : buildRule(repeat, startDate),
       alarms: alarms.map((a) => ({ kind: a.kind, minutes: a.minutes, note: a.note ?? '' })),
       status,
       priority,
@@ -613,8 +618,8 @@
       error = 'The appointment must end after it starts.'
       return
     }
-    if (event?.recurring && scope === 'this' && buildRule(repeat, startDate) !== buildRule(parseRule(event.rrule, startDate), startDate)) {
-      error = 'A new repeat pattern can only apply to "this and later ones" or "all repeats".'
+    if (event?.recurring && scope === 'this' && !samePattern) {
+      error = 'A new repeat pattern can only apply to "this and the following" or "all repeats".'
       return
     }
     if (repeat.freq && repeat.ends === 'on' && repeat.until && repeat.until < startDate) {
@@ -691,10 +696,20 @@
     location.trim() ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(location.trim())}` : '',
   )
   const preset = $derived(presets(startDate || '2026-01-05'))
-  const repeatLabel = $derived(describe(repeat, startDate || '2026-01-05'))
+  /** The repeat pattern is still the one the appointment had when it was opened. */
+  const samePattern = $derived(
+    !!event && buildRule(repeat, startDate) === buildRule(parseRule(event.rrule, openedOn), startDate),
+  )
+  /** The pattern as it will be saved: a repeat moved to another day takes the weekdays of the others along. */
+  const shownRepeat = $derived.by((): Repeat => {
+    if (!event?.recurring || scope === 'this' || !samePattern || repeat.freq !== 'WEEKLY' || !startDate) return repeat
+    const by = WEEKDAYS.indexOf(wdOf(startDate)) - WEEKDAYS.indexOf(wdOf(openedOn)) + 7
+    return { ...repeat, days: repeat.days.map((d) => WEEKDAYS[(WEEKDAYS.indexOf(d) + by) % 7]) }
+  })
+  const repeatLabel = $derived(describe(shownRepeat, startDate || '2026-01-05'))
   /** Index of the quick repeat that matches, or -1 for a custom one. */
   const presetIndex = $derived(
-    preset.findIndex((p) => buildRule(p.rule, startDate) === buildRule(repeat, startDate)),
+    preset.findIndex((p) => buildRule(p.rule, startDate) === buildRule(shownRepeat, startDate)),
   )
   function pickPreset(v: string) {
     if (v === 'custom') {
@@ -705,7 +720,8 @@
     repeat = { ...preset[Number(v)].rule }
   }
   function toggleDay(d: (typeof WEEKDAYS)[number]) {
-    repeat = { ...repeat, days: repeat.days.includes(d) ? repeat.days.filter((x) => x !== d) : [...repeat.days, d] }
+    const days = shownRepeat.days
+    repeat = { ...repeat, days: days.includes(d) ? days.filter((x) => x !== d) : [...days, d] }
   }
   const summaryColor = $derived(
     COLORS.find(([n]) => n === color)?.[1] ??
@@ -928,7 +944,7 @@
             {#if repeat.freq === 'WEEKLY'}
               <div class="chips" role="group" aria-label="On these days">
                 {#each WEEKDAYS as d (d)}
-                  <button type="button" class="chip" aria-pressed={repeat.days.includes(d)} onclick={() => toggleDay(d)} disabled={readOnly}>{d[0]}{d[1].toLowerCase()}</button>
+                  <button type="button" class="chip" aria-pressed={shownRepeat.days.includes(d)} onclick={() => toggleDay(d)} disabled={readOnly}>{d[0]}{d[1].toLowerCase()}</button>
                 {/each}
               </div>
             {/if}
@@ -1141,7 +1157,9 @@
                     {event?.recurring
                       ? scope === 'this'
                         ? 'Only this repeat moves to the new calendar.'
-                        : 'Every repeat moves to the new calendar.'
+                        : scope === 'following'
+                          ? 'This and the following repeats move to the new calendar.'
+                          : 'Every repeat moves to the new calendar.'
                       : 'The appointment moves to the new calendar when you save.'}
                   </span>
                 {/if}
@@ -1171,7 +1189,7 @@
             <legend class="label">This appointment repeats. Change…</legend>
             <div class="row">
               <label class="check"><input type="radio" bind:group={scope} value="this" /> only this one</label>
-              <label class="check"><input type="radio" bind:group={scope} value="following" /> this and later ones</label>
+              <label class="check"><input type="radio" bind:group={scope} value="following" /> this and the following</label>
               <label class="check"><input type="radio" bind:group={scope} value="all" /> all repeats</label>
             </div>
           </fieldset>
@@ -1187,7 +1205,7 @@
               ? event.recurring && scope === 'all'
                 ? 'Delete every repeat?'
                 : event.recurring && scope === 'following'
-                  ? 'Delete this and later?'
+                  ? 'Delete this and the following?'
                   : 'Really delete?'
               : 'Delete'}
           </button>
