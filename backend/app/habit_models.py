@@ -117,7 +117,7 @@ class HabitDaySet(SQLModel):
 
 
 class Star(SQLModel, table=True):
-    """Stars coming in (+1 for a habit day) or spent (-20 for a reward). The jar is their sum."""
+    """Stars coming in (+1 for a habit day or a chore) or spent (-20 for a reward). The jar is their sum."""
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     person_id: int = Field(index=True)
@@ -126,6 +126,8 @@ class Star(SQLModel, table=True):
     text: str = Field(max_length=200)
     # The habit it was earned with, while that exists. Deleting a habit keeps its stars.
     habit_id: int | None = Field(default=None, index=True)
+    # The chore it was earned with (see cleaning_models.py), likewise.
+    chore_id: int | None = Field(default=None, index=True)
     trophy_id: int | None = Field(default=None, index=True)
     created_at: datetime = Field(default_factory=utcnow)
 

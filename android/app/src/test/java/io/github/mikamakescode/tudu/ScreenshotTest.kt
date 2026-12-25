@@ -183,7 +183,7 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals(listOf(Tab.Today, Tab.Week, Tab.Calendar, Tab.Projects), bar)
         org.junit.Assert.assertEquals(Tab.entries.drop(4), more)
         // Five or fewer need no More, and Today can't go.
-        val few = io.github.mikamakescode.tudu.ui.splitTabs(setOf("today", "week", "projects", "workouts", "plants", "prepare", "gather", "wishes"))
+        val few = io.github.mikamakescode.tudu.ui.splitTabs(setOf("today", "week", "projects", "plants", "cleaning", "workouts", "prepare", "gather", "wishes"))
         org.junit.Assert.assertEquals(listOf(Tab.Today, Tab.Calendar, Tab.Goals, Tab.Journal, Tab.Notes) to emptyList<Tab>(), few)
     }
 

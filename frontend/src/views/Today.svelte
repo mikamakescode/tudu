@@ -8,6 +8,7 @@
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
   import Someday from '../lib/Someday.svelte'
+  import ChoresToday from '../lib/ChoresToday.svelte'
   import HabitsToday from '../lib/HabitsToday.svelte'
   import WorkoutsToday from '../lib/WorkoutsToday.svelte'
   import { tabs } from '../lib/tabs.svelte'
@@ -106,6 +107,7 @@
     />
   </section>
 
+  {#if tabs.on('cleaning')}<ChoresToday day={t} />{/if}
   {#if tabs.on('goals')}<HabitsToday day={t} />{/if}
   {#if tabs.on('workouts')}<WorkoutsToday day={t} />{/if}
 

@@ -131,7 +131,7 @@ class MainActivity : ComponentActivity() {
  * frontend/src/lib/tabs.svelte.ts), used to remember which ones are switched off in Settings.
  */
 enum class Tab(val key: String) {
-    Today("today"), Week("week"), Calendar("calendar"), Projects("projects"), Plants("plants"),
+    Today("today"), Week("week"), Calendar("calendar"), Projects("projects"), Plants("plants"), Cleaning("cleaning"),
     Goals("goals"), Workouts("workouts"), Journal("journal"), Notes("notes"), Gather("gather"), Wishes("wishes"), Prepared("prepare");
 
     val title: String get() = if (this == Prepared) "SHTF" else name
@@ -147,6 +147,7 @@ fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
     Tab.Calendar -> if (dark) R.drawable.nav_calendar_dark else R.drawable.nav_calendar_light
     Tab.Projects -> if (dark) R.drawable.nav_projects_dark else R.drawable.nav_projects_light
     Tab.Plants -> if (dark) R.drawable.nav_plants_dark else R.drawable.nav_plants_light
+    Tab.Cleaning -> if (dark) R.drawable.nav_cleaning_dark else R.drawable.nav_cleaning_light
     Tab.Goals -> if (dark) R.drawable.nav_goals_dark else R.drawable.nav_goals_light
     Tab.Workouts -> if (dark) R.drawable.nav_workouts_dark else R.drawable.nav_workouts_light
     Tab.Journal -> if (dark) R.drawable.nav_journal_dark else R.drawable.nav_journal_light
@@ -284,6 +285,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         io.github.mikamakescode.tudu.ui.LocalOpenNote provides { uid -> tab = Tab.Notes; noteUid = uid; projectId = null },
         io.github.mikamakescode.tudu.ui.LocalOpenChat provides { chatOpen = true; chatRoom = null },
         io.github.mikamakescode.tudu.ui.LocalOpenGathering provides { id: Long -> tab = Tab.Gather; gatheringId = id },
+        io.github.mikamakescode.tudu.ui.LocalOpenCleaning provides { tab = Tab.Cleaning },
         io.github.mikamakescode.tudu.ui.LocalOpenHabit provides { id: Long -> tab = Tab.Goals; habitId = id },
         io.github.mikamakescode.tudu.ui.LocalOpenWorkout provides { page: String? -> tab = Tab.Workouts; workoutPage = page },
     ) {
@@ -319,6 +321,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) })
                     tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
                     tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
+                    tab == Tab.Cleaning -> io.github.mikamakescode.tudu.ui.CleaningScreen(status, data.outbox.size) { settings = true }
                     tab == Tab.Goals && habitId != null -> io.github.mikamakescode.tudu.ui.HabitsScreen(habitId!!, status, data.outbox.size, onGoals = { habitId = null }) { settings = true }
                     tab == Tab.Goals -> GoalsScreen(data, status, onOpen = { goalId = it }, onHabits = { habitId = 0 }) { settings = true }
                     tab == Tab.Workouts -> io.github.mikamakescode.tudu.ui.WorkoutPages(workoutPage, status, data.outbox.size, onOpen = { workoutPage = it }) { settings = true }

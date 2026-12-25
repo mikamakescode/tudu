@@ -13,6 +13,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Goals with steps or a number to reach, and a trophy shelf for the ones you've achieved ([how](docs/goals.md))
 - Habits for the whole family, with a target and a bad-day floor, stars, rewards and trophies ([how](docs/habits.md))
 - Workouts: strength, running, yoga, classes and more on the days you pick, with last time's weights beside each set, progress, and plans suggested by your own AI ([how](docs/workouts.md))
+- Cleaning: chores by room, each with its own rhythm counted from when you last did it, with ready-made chores to start from; due ones show up in Today and earn stars ([how](docs/cleaning.md))
 - Gather: plan parties, dinners and trips from templates that date themselves: invitations guests answer without an account, menu and cooking plan, budget and bookings, trips, packing lists and splitting the costs, each switched on or off per event ([how](docs/gather.md))
 - Wishes: wish lists you share with a link or with others on your TUDU; people reserve a gift, without needing an account, and you never find out what ([how](docs/wishes.md))
 - Notes: private Markdown pages with checklists you tick on the page, [[links]] between notes, #tags, notebooks and a + task button; share one to read or to write in together, with both people's changes kept ([how](docs/notes.md))

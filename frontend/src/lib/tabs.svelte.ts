@@ -12,6 +12,7 @@ export const TABS = [
   { key: 'calendar', href: '#/calendar', label: 'Calendar' },
   { key: 'projects', href: '#/projects', label: 'Projects' },
   { key: 'plants', href: '#/plants', label: 'Plants' },
+  { key: 'cleaning', href: '#/cleaning', label: 'Cleaning' },
   { key: 'goals', href: '#/goals', label: 'Goals' },
   { key: 'workouts', href: '#/workouts', label: 'Workouts' },
   { key: 'journal', href: '#/journal', label: 'Journal' },

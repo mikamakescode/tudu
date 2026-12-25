@@ -373,6 +373,17 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun suggestWorkouts(ask: JsonObject): WorkoutSuggestion = json.decodeFromString(call("POST", "/workouts/suggest", ask, slow = true))
     private fun routineBody(r: Routine) = JsonObject((json.encodeToJsonElement(Routine.serializer(), r) as JsonObject) - "id")
 
+    // ---------- Cleaning ----------
+
+    suspend fun cleaning(): CleaningPlan = json.decodeFromString(call("GET", "/cleaning"))
+    suspend fun roomIdeas(): List<RoomIdea> = json.decodeFromString(call("GET", "/cleaning/ideas"))
+    suspend fun setChoreDay(id: Long, day: String, done: Boolean): CleaningPlan =
+        json.decodeFromString(call("PUT", "/cleaning/chores/$id/days/$day", buildJsonObject { put("done", done) }))
+    /** Add ([id] null) or change something under "rooms" or "chores". */
+    suspend fun saveInCleaning(kind: String, id: Long?, fields: JsonObject): CleaningPlan =
+        json.decodeFromString(if (id == null) call("POST", "/cleaning/$kind", fields) else call("PATCH", "/cleaning/$kind/$id", fields))
+    suspend fun deleteInCleaning(kind: String, id: Long): CleaningPlan = json.decodeFromString(call("DELETE", "/cleaning/$kind/$id"))
+
     // ---------- Goals ----------
 
     suspend fun goals(): List<Goal> = json.decodeFromString(call("GET", "/goals"))
