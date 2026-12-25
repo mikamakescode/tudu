@@ -8,6 +8,7 @@ There are no streaks: "24 of 30 days" goes down a little after a missed day, nev
 """
 
 from datetime import date, timedelta
+from threading import Lock
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
@@ -93,11 +94,19 @@ def _counter(session: Session, habit: Habit, today: date) -> Counter:
 
 # ---------- Everything at once ----------
 
+_making_me = Lock()
+
+
 def _me(session: Session, user: User) -> None:
     """Everyone starts with themselves in the family."""
-    if session.exec(select(Person.id).where(Person.user_id == user.id, Person.is_me == True)).first() is None:  # noqa: E712
-        session.add(Person(user_id=user.id, name="Me", is_me=True))
-        session.commit()
+    mine = select(Person.id).where(Person.user_id == user.id, Person.is_me == True)  # noqa: E712
+    if session.exec(mine).first() is None:
+        # An app asks for habits and cleaning at the same moment; only one of them makes the person.
+        with _making_me:
+            session.rollback()
+            if session.exec(mine).first() is None:
+                session.add(Person(user_id=user.id, name="Me", is_me=True))
+                session.commit()
 
 
 def _family(session: Session, user: User, today: date) -> Family:
