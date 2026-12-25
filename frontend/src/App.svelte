@@ -30,6 +30,9 @@
   import Goals from './views/Goals.svelte'
   import Habits from './views/Habits.svelte'
   import { habits } from './lib/habits.svelte'
+  import Workouts from './views/Workouts.svelte'
+  import WorkoutView from './views/Workout.svelte'
+  import { workouts } from './lib/workouts.svelte'
   import GoalView from './views/Goal.svelte'
   import Journal from './views/Journal.svelte'
   import Notes from './views/Notes.svelte'
@@ -61,6 +64,7 @@
       calendar.refresh()
       tabs.refresh()
       if (tabs.on('goals')) habits.refresh()
+      if (tabs.on('workouts')) workouts.refresh()
       if (tabs.on('cleaning')) cleaning.refresh()
       if (tabs.on('chat')) {
         chat.refresh()
@@ -108,6 +112,9 @@
   })
   $effect(() => {
     if (store.loggedIn && tabs.on('goals') && !habits.loaded) habits.refresh()
+  })
+  $effect(() => {
+    if (store.loggedIn && tabs.on('workouts') && !workouts.loaded) workouts.refresh()
   })
   $effect(() => {
     if (store.loggedIn && tabs.on('cleaning') && !cleaning.loaded) cleaning.refresh()
@@ -245,6 +252,10 @@
         {#key router.route.id}<GoalView id={router.route.id} />{/key}
       {:else if router.route.name === 'habits'}
         <Habits open={router.route.id} />
+      {:else if router.route.name === 'workouts' && router.route.uid}
+        {#key router.route.uid}<WorkoutView uid={router.route.uid} />{/key}
+      {:else if router.route.name === 'workouts'}
+        <Workouts />
       {:else if router.route.name === 'gather'}
         <Gather />
       {:else if router.route.name === 'gathering'}

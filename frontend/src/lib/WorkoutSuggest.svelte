@@ -1,0 +1,159 @@
+<script lang="ts">
+  import { api } from './api'
+  import { store } from './store.svelte'
+  import { daysText, KIND_LIST, KINDS, routineText, setText, workouts } from './workouts.svelte'
+  import Emoji from './Emoji.svelte'
+  import NumberField from './NumberField.svelte'
+  import WeekdayPick from './WeekdayPick.svelte'
+  import type { RoutineFields, WorkoutKind } from './types'
+
+  /** Ask your own AI for a week of routines, and add the ones you like. */
+  let { onclose }: { onclose: () => void } = $props()
+
+  let kinds = $state<WorkoutKind[]>([])
+  let days = $state('024')
+  let minutes = $state(30)
+  let wishes = $state('')
+  let busy = $state(false)
+  let adding = $state(false)
+  let error = $state('')
+  let found = $state<{ summary: string; routines: RoutineFields[] } | null>(null)
+  let chosen = $state<boolean[]>([])
+  const count = $derived(chosen.filter(Boolean).length)
+
+  async function ask(e: SubmitEvent) {
+    e.preventDefault()
+    busy = true
+    error = ''
+    try {
+      found = await api.suggestWorkouts({ kinds, days, minutes: Math.max(5, minutes), wishes })
+      chosen = found.routines.map(() => true)
+    } catch (x) {
+      error = x instanceof Error ? x.message : String(x)
+    } finally {
+      busy = false
+    }
+  }
+  async function add() {
+    const list = $state.snapshot(found!.routines).filter((_, i) => chosen[i])
+    adding = true
+    const ok = await workouts.run(() => api.addRoutines(list))
+    adding = false
+    if (ok) {
+      store.say(`Added ${list.length} ${list.length === 1 ? 'routine' : 'routines'}`)
+      onclose()
+    }
+  }
+</script>
+
+{#if !workouts.data.ai}
+  <p>Suggestions come from your own AI server. Add TUDU_AI_URL to the server's .env file to use them.</p>
+  <button class="ghost" onclick={onclose}>Close</button>
+{:else if found}
+  <p>{found.summary}</p>
+  <ul>
+    {#each found.routines as r, i (i)}
+      <li>
+        <label><input type="checkbox" bind:checked={chosen[i]} /> <Emoji icon={KINDS[r.kind].icon} /> <strong>{r.name}</strong></label>
+        <small>{[daysText(r.days), routineText(r)].filter(Boolean).join(' · ')}</small>
+        {#if r.note}<p>{r.note}</p>{/if}
+        {#if r.exercises.length}
+          <ul class="ex">
+            {#each r.exercises as x, n (n)}<li>{x.name}: {x.sets > 1 ? `${x.sets} × ` : ''}{setText(x, x.measure)}{x.note ? `. ${x.note}` : ''}</li>{/each}
+          </ul>
+        {/if}
+        {#if r.link}<a href={r.link} target="_blank" rel="noopener noreferrer">Look for videos on YouTube</a>{/if}
+      </li>
+    {/each}
+  </ul>
+  <p class="sub">This comes from an AI, so use your own judgement. You can change everything after adding it, and the routines you already have stay.</p>
+  <div class="end">
+    <button class="ghost" onclick={() => (found = null)}>Ask again</button>
+    <button class="ghost" onclick={onclose}>Close</button>
+    <button class="primary" disabled={!count || adding} onclick={add}>Add {count === 1 ? 'this routine' : `these ${count}`}</button>
+  </div>
+{:else}
+  <form onsubmit={ask}>
+    <span class="q">What would you like to do?</span>
+    <div class="kinds" role="group" aria-label="Kinds of workout">
+      {#each KIND_LIST.filter((k) => k !== 'other') as k (k)}
+        <button type="button" class="ghost small" aria-pressed={kinds.includes(k)} onclick={() => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])}><Emoji icon={KINDS[k].icon} /> {KINDS[k].label}</button>
+      {/each}
+    </div>
+    <span class="q">On which days?</span>
+    <WeekdayPick {days} onchange={(d) => (days = d)} />
+    <label><span class="q">Minutes each time</span><span class="num"><NumberField value={minutes} max={240} label="Minutes each time" onchange={(v) => (minutes = v)} /></span></label>
+    <label><span class="q">Anything it should know?</span><textarea bind:value={wishes} rows="3" maxlength="2000" placeholder="I'm new to the rebounder. I have two dumbbells at home."></textarea></label>
+    {#if error}<p class="danger-text" role="alert">{error}</p>{/if}
+    <div class="end">
+      <button type="button" class="ghost" onclick={onclose}>Cancel</button>
+      <button class="primary" disabled={busy || !days}>{busy ? 'Thinking… this can take a minute or two' : 'Suggest a plan'}</button>
+    </div>
+  </form>
+{/if}
+
+<style>
+  form,
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  li label {
+    flex-direction: row;
+    align-items: center;
+  }
+  .q {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .kinds button[aria-pressed='true'] {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .num {
+    width: 90px;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  ul > li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--rule);
+    overflow-wrap: anywhere;
+  }
+  li p {
+    margin: 4px 0;
+  }
+  li > a {
+    display: block;
+    color: inherit;
+    font-size: 14px;
+  }
+  .ex {
+    font-size: 14px;
+    color: var(--muted);
+    margin: 4px 0;
+  }
+  .ex li {
+    padding: 2px 0;
+    border: 0;
+  }
+  small {
+    color: var(--muted);
+  }
+  .end {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 8px;
+  }
+</style>

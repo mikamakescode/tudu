@@ -10,6 +10,7 @@
   import Someday from '../lib/Someday.svelte'
   import ChoresToday from '../lib/ChoresToday.svelte'
   import HabitsToday from '../lib/HabitsToday.svelte'
+  import WorkoutsToday from '../lib/WorkoutsToday.svelte'
   import { tabs } from '../lib/tabs.svelte'
 
   let { day }: { day?: string } = $props()
@@ -108,6 +109,7 @@
 
   {#if tabs.on('cleaning')}<ChoresToday day={t} />{/if}
   {#if tabs.on('goals')}<HabitsToday day={t} />{/if}
+  {#if tabs.on('workouts')}<WorkoutsToday day={t} />{/if}
 
   {#if doneToday.length}
     <section>

@@ -36,8 +36,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 runCatching { Journal.flush(Tudu.api) }
                 runCatching { Notes.sync(Tudu.api) }
                 runCatching { Habits.flush(Tudu.api) }
+                runCatching { Workouts.flush(Tudu.api) }
                 runCatching { Cleaning.flush(Tudu.api) }
-                if (Journal.unsent.value.isEmpty() && Notes.unsent.value.isEmpty() && Habits.unsent.value.isEmpty() && Cleaning.unsent.value.isEmpty()) Result.success() else Result.retry()
+                if (Journal.unsent.value.isEmpty() && Notes.unsent.value.isEmpty() && Habits.unsent.value.isEmpty() && Workouts.unsent.value.isEmpty() && Cleaning.unsent.value.isEmpty()) Result.success() else Result.retry()
             }
             Store.Result.Offline -> Result.retry()
             Store.Result.LoggedOut -> Result.success()

@@ -19,6 +19,7 @@ from .cleaning_routes import cleaning_api
 from .goal_routes import goals_api
 from .chat_routes import chat_api
 from .habit_routes import habits_api
+from .workout_routes import workouts_api
 from .forum_routes import forum_api
 from .journal_routes import journal_api
 from .note_routes import notes_api
@@ -68,6 +69,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(plants_api)
     app.include_router(goals_api)
     app.include_router(habits_api)
+    app.include_router(workouts_api)
     app.include_router(cleaning_api)
     app.include_router(gather_api)
     app.include_router(wish_api)
