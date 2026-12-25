@@ -376,6 +376,20 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun suggestWorkouts(ask: JsonObject): WorkoutSuggestion = json.decodeFromString(call("POST", "/workouts/suggest", ask, slow = true))
     private fun routineBody(r: Routine) = JsonObject((json.encodeToJsonElement(Routine.serializer(), r) as JsonObject) - "id")
 
+    // ---------- Kitchen ----------
+
+    suspend fun kitchen(): KitchenState = json.decodeFromString(call("GET", "/kitchen"))
+    suspend fun addShopItems(add: ShopAdd): KitchenState =
+        json.decodeFromString(call("POST", "/kitchen/items", json.encodeToJsonElement(ShopAdd.serializer(), add) as JsonObject))
+    suspend fun tickShopItem(id: String, on: Boolean): KitchenState =
+        json.decodeFromString(call("PATCH", "/kitchen/items/$id", buildJsonObject { put("checked", on) }))
+    suspend fun changeShopItem(id: String, text: String): KitchenState =
+        json.decodeFromString(call("PATCH", "/kitchen/items/$id", buildJsonObject { put("text", text) }))
+    suspend fun deleteShopItem(id: String): KitchenState = json.decodeFromString(call("DELETE", "/kitchen/items/$id"))
+    suspend fun clearShopItems(): KitchenState = json.decodeFromString(call("POST", "/kitchen/items/clear-checked"))
+    suspend fun addMissing(start: String, days: Int, mealId: String?): KitchenState =
+        json.decodeFromString(call("POST", "/kitchen/missing", buildJsonObject { put("start", start); put("days", days); if (mealId != null) put("meal_id", mealId) }))
+
     // ---------- Cleaning ----------
 
     suspend fun cleaning(): CleaningPlan = json.decodeFromString(call("GET", "/cleaning"))

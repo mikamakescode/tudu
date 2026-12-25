@@ -23,6 +23,9 @@ import io.github.mikamakescode.tudu.data.EveningState
 import io.github.mikamakescode.tudu.data.Habits
 import io.github.mikamakescode.tudu.data.Journal
 import io.github.mikamakescode.tudu.data.JournalPage
+import io.github.mikamakescode.tudu.data.Kitchen
+import io.github.mikamakescode.tudu.data.KitchenState
+import io.github.mikamakescode.tudu.data.Meal
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Room
 import io.github.mikamakescode.tudu.data.Snapshot
@@ -52,7 +55,7 @@ import java.time.LocalDateTime
 /** The evening close: pictures (saved to app/build/screenshots/evening), and closing without a connection. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(application = Application::class, sdk = [35], qualifiers = "w400dp-h1100dp-xhdpi")
+@Config(application = Application::class, sdk = [35], qualifiers = "w400dp-h1300dp-xhdpi")
 @OptIn(ExperimentalRoborazziApi::class)
 class EveningShotTest {
     @get:Rule val compose = createComposeRule()
@@ -88,6 +91,7 @@ class EveningShotTest {
             ),
         )
         Cleaning.set(CleaningPlan(listOf(Room(1, "Kitchen", "🍳", "kitchen", listOf(Chore(1, 1, "Wipe the counters", 1, 1, day(0)))))))
+        Kitchen.set(KitchenState(connected = true, meals = listOf(Meal("m1", day(1), title = "Leek and potato soup", minutes = 35))))
         Journal.set(listOf(JournalPage(day(0), "", "Snow this morning.")))
     }
 
@@ -134,6 +138,7 @@ class EveningShotTest {
         press("Next")
         // 2 h + 4 h + 1 h 30 is more than the 6 h of a full day.
         compose.onNodeWithText("That's a lot for one day.", substring = true).assertExists()
+        compose.onNodeWithText("Leek and potato soup", substring = true).assertExists()
         shoot("3-tomorrow")
         press("Close and write in the Journal")
         compose.onNodeWithText("Snow this morning.").assertExists()

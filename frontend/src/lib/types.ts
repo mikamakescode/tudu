@@ -234,6 +234,58 @@ export interface Family {
   trophies: Trophy[]
 }
 
+/** A planned meal in PantryNanny. */
+export interface Meal {
+  id: string
+  day: string
+  /** breakfast, lunch, snack or dinner */
+  slot: string
+  title: string
+  /** Its recipe, if it has one. */
+  url: string
+  minutes: number | null
+  note: string
+  cooked: boolean
+  /** Ingredients that aren't in the house. */
+  missing: string[]
+}
+
+/** A line on the shopping list. */
+export interface KitchenItem {
+  id: string
+  name: string
+  amount: string
+  note: string
+  store: string
+  checked: boolean
+}
+
+export interface Kitchen {
+  connected: boolean
+  url: string
+  /** Why the lists are empty although it's connected. */
+  problem: string
+  meals: Meal[]
+  items: KitchenItem[]
+  /** After adding: what went on the list, and what was on it already. */
+  added: string[]
+  skipped: string[]
+}
+
+/** Something to buy: "2 l milk", or "milk" with the amount apart. */
+export interface ShopLine {
+  text: string
+  amount: string
+}
+
+export interface PantryConnection {
+  url: string
+  username: string
+  household: string
+  shared_by: string
+  people: { id: number; username: string; shared: boolean; own: boolean }[]
+}
+
 export interface ChoreInput {
   title?: string
   /** Due again this many days after it was last done. */

@@ -63,7 +63,7 @@ def _chores(session: Session, user: User) -> list[ChoreRead]:
 def _my_jar(session: Session, user: User) -> int:
     """The person whose jar the stars go into."""
     _me(session, user)
-    return session.exec(select(Person.id).where(Person.user_id == user.id, Person.is_me == True)).one()  # noqa: E712
+    return session.exec(select(Person.id).where(Person.user_id == user.id, Person.is_me == True).order_by(col(Person.id))).first()  # noqa: E712
 
 
 def _cleaning(session: Session, user: User) -> Cleaning:

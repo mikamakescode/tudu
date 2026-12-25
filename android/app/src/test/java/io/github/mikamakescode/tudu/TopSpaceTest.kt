@@ -95,6 +95,7 @@ class TopSpaceTest {
     @Test fun calendar() = check("calendar", Tab.Calendar)
     @Test fun projects() = check("projects", Tab.Projects)
     @Test fun project() = check("project", Tab.Projects, project = 1, first = "Back")
+    @Test fun kitchen() = check("kitchen", Tab.Kitchen)
     @Test fun plants() = check("plants", Tab.Plants)
     @Test fun cleaning() = check("cleaning", Tab.Cleaning)
     @Test fun goals() = check("goals", Tab.Goals)

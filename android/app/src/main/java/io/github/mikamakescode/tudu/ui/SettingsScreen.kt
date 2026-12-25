@@ -309,6 +309,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         runCatching { io.github.mikamakescode.tudu.data.Workouts.flush(Tudu.api) }
                         runCatching { io.github.mikamakescode.tudu.data.Cleaning.flush(Tudu.api) }
                         if (!Evening.unsent.isEmpty) runCatching { Evening.sync(Tudu.api) }
+                        runCatching { io.github.mikamakescode.tudu.data.Kitchen.flush(Tudu.api) }
                         runCatching { Tudu.api.logout() }
                         Tudu.prefs.token = ""
                         Tudu.prefs.setHiddenTabs(emptySet(), changed = false)
@@ -319,6 +320,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         io.github.mikamakescode.tudu.data.Workouts.clear()
                         io.github.mikamakescode.tudu.data.Cleaning.clear()
                         Evening.clear()
+                        io.github.mikamakescode.tudu.data.Kitchen.clear()
                         io.github.mikamakescode.tudu.data.Wishes.clear()
                         Tudu.store.clear()
                         io.github.mikamakescode.tudu.data.ProjectPictures.clear(context)

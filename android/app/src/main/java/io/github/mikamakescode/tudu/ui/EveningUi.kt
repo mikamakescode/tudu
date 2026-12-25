@@ -56,6 +56,7 @@ import io.github.mikamakescode.tudu.data.EveningChange
 import io.github.mikamakescode.tudu.data.EveningState
 import io.github.mikamakescode.tudu.data.Habits
 import io.github.mikamakescode.tudu.data.Journal
+import io.github.mikamakescode.tudu.data.Kitchen
 import io.github.mikamakescode.tudu.data.MOODS
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
@@ -147,6 +148,7 @@ fun EveningScreen(
 
     val hiddenTabs by Tudu.prefs.hiddenTabs.collectAsState()
     val cleaning by Cleaning.plan.collectAsState()
+    val kitchen by Kitchen.state.collectAsState()
     val family by Habits.family.collectAsState()
     val workouts by Workouts.state.collectAsState()
     val cal by Tudu.calendar.state.collectAsState()
@@ -290,6 +292,7 @@ fun EveningScreen(
                         style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
+                if ("kitchen" !in hiddenTabs) dinnerItems(kitchen, next)
                 if ("cleaning" !in hiddenTabs) choreItems(cleaning, next)
                 if ("workouts" !in hiddenTabs) workoutItems(workouts, next)
                 if (left.isNotEmpty()) item("still") {

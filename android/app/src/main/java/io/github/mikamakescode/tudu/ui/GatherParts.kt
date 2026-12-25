@@ -655,7 +655,7 @@ internal fun LazyListScope.menuPart(p: GatherEditor) {
             TimeField(time(g.serve_time), Dates.time(g.start_time)?.let { "Served at $it" } ?: "Served at…", "Served at", time(g.start_time) ?: LocalTime.of(18, 0)) {
                 p.change("serve_time" to it?.hhmm())
             }
-            if (g.has(GatheringPart.Supplies) && g.dishes.any { it.ingredients.isNotBlank() }) PaperButton("Ingredients to the shopping list") { p.act("POST", "shopping") }
+            if (g.has(GatheringPart.Supplies) && g.dishes.any { it.ingredients.isNotBlank() }) PaperButton("Ingredients to “To get and bring”") { p.act("POST", "shopping") }
         }
     }
     if (g.cooking.isNotEmpty()) heading("cookhead", "In the kitchen")
@@ -729,6 +729,11 @@ internal fun LazyListScope.suppliesPart(p: GatherEditor) {
             s.cost?.let { Text(g.money(it), style = Type.small, color = paper.muted) }
             Spacer(Modifier.width(8.dp))
         }
+    }
+    // What someone brings needn't be bought.
+    val buy = g.supplies.filter { !it.done && it.who.isBlank() }.map { io.github.mikamakescode.tudu.data.ShopLine(it.title) }
+    if (buy.isNotEmpty()) item("supplyshop") {
+        ToShopping(buy, g.title, if (buy.size < left) "What nobody brings to the shopping list" else "These to the shopping list", Modifier.padding(top = 10.dp))
     }
 }
 

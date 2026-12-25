@@ -17,6 +17,8 @@
   import Backups from '../lib/settings/Backups.svelte'
   import ApiKeys from '../lib/settings/ApiKeys.svelte'
   import TabChoice from '../lib/settings/TabChoice.svelte'
+  import PantrySetup from '../lib/PantrySetup.svelte'
+  import { kitchen } from '../lib/kitchen.svelte'
   import { cleaning } from '../lib/cleaning.svelte'
   import { tabs } from '../lib/tabs.svelte'
   import { evening } from '../lib/evening.svelte'
@@ -54,6 +56,7 @@
     evening.reset()
     workouts.reset()
     cleaning.reset()
+    kitchen.reset()
     store.loggedIn = false
     store.loaded = false
     store.tasks = []
@@ -104,6 +107,12 @@
     <p class="sub">Checking…</p>
   {/if}
   {#if push.message}<p class="sub msg">{push.message}</p>{/if}
+</section>
+
+<section class="block" id="pantrynanny" use:reveal>
+  <h2>PantryNanny</h2>
+  <p class="sub">Shows tonight's dinner in Today and the shopping list in the Kitchen tab.</p>
+  <PantrySetup />
 </section>
 
 {#if me?.is_admin}

@@ -8,7 +8,7 @@ in the Android app. On Android a note also reminds you at that time, unless the 
 2. **Left over.** Every task still open, late ones too. Tick it after all, or give it tomorrow, another day or Someday.
    *Move all to tomorrow* does the whole list. Moves can be undone. Tasks that repeat, plant care and SHTF reminders
    have no Someday, because they need a date.
-3. **Tomorrow.** Appointments, tasks, chores and workouts. Give tasks a rough time to see if it all fits.
+3. **Tomorrow.** Appointments, tasks, dinner, chores and workouts. Give tasks a rough time to see if it all fits.
 
 *Close the day* ends it, and *Close and write in the Journal* opens the day's page. A day closed on one device is closed
 on all of them. Nothing is moved unless you move it.

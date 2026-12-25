@@ -10,6 +10,7 @@
   import { minuteClock } from '../lib/tick.svelte'
   import ChoresToday from '../lib/ChoresToday.svelte'
   import Deadlines from '../lib/Deadlines.svelte'
+  import DinnerToday from '../lib/DinnerToday.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiText from '../lib/EmojiText.svelte'
   import EveningRow from '../lib/EveningRow.svelte'
@@ -147,6 +148,7 @@
         <p class="sub">No tasks yet.</p>
       {/if}
     </section>
+    {#if tabs.on('kitchen')}<DinnerToday day={next} />{/if}
     {#if tabs.on('cleaning')}<ChoresToday day={next} />{/if}
     {#if tabs.on('workouts')}<WorkoutsToday day={next} />{/if}
     {#if left.length}

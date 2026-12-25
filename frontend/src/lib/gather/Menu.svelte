@@ -76,7 +76,7 @@
     {#if notes.length}<p class="hint">Also check what guests wrote themselves: {notes.map((x) => `${x.name}: ${x.note}`).join('. ')}</p>{/if}
     <div class="row">
       {#if g.parts.includes('supplies')}
-        <button class="ghost small" disabled={!shopping} title={shopping ? '' : 'Write the ingredients on a dish first'} onclick={() => gather.act(g.id, 'POST', 'shopping')}>Put the ingredients on the shopping list</button>
+        <button class="ghost small" disabled={!shopping} title={shopping ? '' : 'Write the ingredients on a dish first'} onclick={() => gather.act(g.id, 'POST', 'shopping')}>Put the ingredients under To get and bring</button>
       {/if}
       <label>Served at <input type="time" value={g.serve_time ?? g.start_time ?? ''} onchange={(e) => gather.update(g.id, { serve_time: e.currentTarget.value || null })} /></label>
     </div>
