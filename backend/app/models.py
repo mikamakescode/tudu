@@ -642,6 +642,8 @@ class User(SQLModel, table=True):
     username: str = Field(max_length=60, unique=True)
     password_hash: str
     is_admin: bool = False
+    # A child's account: no search for Danish shops in Wishes. Never an admin.
+    is_child: bool = False
     # The first account, made from TUDU_PASSWORD. Until it sets its own calendar in
     # Settings, it uses the calendar from the server's .env file.
     is_owner: bool = False
@@ -670,6 +672,7 @@ class UserRead(SQLModel):
     id: int
     username: str
     is_admin: bool
+    is_child: bool
     is_owner: bool
     created_at: datetime
 
@@ -678,11 +681,13 @@ class UserCreate(SQLModel):
     username: str = Field(min_length=1, max_length=60, regex=USERNAME_PATTERN)
     password: str = Field(min_length=6, max_length=200)
     is_admin: bool = False
+    is_child: bool = False
 
 
 class UserUpdate(SQLModel):
     password: str | None = Field(default=None, min_length=6, max_length=200)
     is_admin: bool | None = None
+    is_child: bool | None = None
 
 
 class PasswordChange(SQLModel):

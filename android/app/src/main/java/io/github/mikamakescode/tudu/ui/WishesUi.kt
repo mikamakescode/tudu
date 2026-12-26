@@ -82,6 +82,7 @@ import io.github.mikamakescode.tudu.data.Api
 import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.PictureFound
+import io.github.mikamakescode.tudu.data.ShopFound
 import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.Task
@@ -620,6 +621,11 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
     var finding by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var shopping by remember { mutableStateOf(false) }
+    var shopHint by remember { mutableStateOf("") }
+    /** Children's accounts can't search for shops, and older servers don't know how. */
+    var canFindShops by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { canFindShops = runCatching { Tudu.api.me().is_child == false }.getOrDefault(false) }
     val kept = rememberWishPicture(wish)
 
     suspend fun use(jpeg: ByteArray?) {
@@ -686,6 +692,16 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
         }
     }
 
+    if (shopping) ShopSearchDialog(title, onDismiss = { shopping = false }) { s ->
+        // Its link and price replace what was there, the rest only fills gaps.
+        shopping = false
+        error = null
+        url = s.url
+        if (title.isBlank()) title = s.title.take(300)
+        s.price?.let { price = num(it); currency = s.currency.ifEmpty { currency } }
+        if (s.image_url.isNotEmpty() && photo == null && wish?.image.isNullOrEmpty()) found = s.image_url
+        shopHint = if (s.price != null) "Link and price are from ${s.site} now." else "The link goes to ${s.site} now. Check the price there."
+    }
     if (finding) PictureSearchDialog(title, onDismiss = { finding = false }) { jpeg, words ->
         finding = false
         if (title.isBlank()) title = words
@@ -702,6 +718,8 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                     if (url.trim() != wish?.url) PaperButton(if (looking) "Looking…" else "Fill in from the shop") { if (!looking) look() }
                     else PaperButton("Open the shop") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(wish.url))) } }
                 }
+                if (canFindShops) PaperButton("Find a Danish shop") { if (!looking) shopping = true }
+                if (shopHint.isNotEmpty()) Text(shopHint, style = Type.small, color = paper.muted)
                 Field(title, "What do you wish for?") { title = it.take(300) }
                 Field(note, "Size, colour, anything they should know", lines = 2) { note = it.take(2000) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -752,6 +770,72 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
         confirmButton = { TextButton(enabled = title.isNotBlank() && !busy && !looking, onClick = ::save) { Text(if (busy) "Saving…" else "Save") } },
         dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
     )
+}
+
+/** Search Danish shops for a wish, and pick one. */
+@Composable
+private fun ShopSearchDialog(query: String, onDismiss: () -> Unit, onPick: (ShopFound) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var words by remember { mutableStateOf(query.trim()) }
+    var found by remember { mutableStateOf<List<ShopFound>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var say by remember { mutableStateOf("") }
+
+    fun search() {
+        if (words.isBlank() || busy) return
+        busy = true
+        say = "Looking in Danish shops. This can take a little while."
+        found = emptyList()
+        scope.launch {
+            try {
+                found = Tudu.api.findShops(words.trim().take(300))
+                say = if (found.isEmpty()) "No Danish shop found. Try other words, or the Danish name." else "Tap the right one. Check that it's the same thing."
+            } catch (e: Exception) {
+                say = said(e)
+            }
+            busy = false
+        }
+    }
+
+    LaunchedEffect(Unit) { search() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Find a Danish shop") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field(words, "What are you looking for?") { words = it.take(300) }
+                PaperButton(if (busy) "Searching…" else "Search") { search() }
+                ShopResults(found, say, onPick = onPick)
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+internal fun ShopResults(found: List<ShopFound>, say: String, load: suspend (String) -> ByteArray? = { Tudu.api.webImage(it) }, onPick: (ShopFound) -> Unit) {
+    val paper = LocalPaper.current
+    val context = LocalContext.current
+    if (say.isNotEmpty()) Text(say, style = Type.small, color = paper.muted)
+    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+        found.forEach { s ->
+            Row(
+                Modifier.fillMaxWidth().clickable(onClickLabel = "Use this shop") { onPick(s) }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                var bitmap by remember(s.image_url) { mutableStateOf<ImageBitmap?>(null) }
+                LaunchedEffect(s.image_url) { if (s.image_url.startsWith("https://")) bitmap = decode(runCatching { load(s.image_url) }.getOrNull()) }
+                Picture(bitmap, 48)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(s.title, style = Type.small, color = paper.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(s.facts, style = Type.small, color = paper.muted)
+                }
+                TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) } }) { Text("Look") }
+            }
+        }
+    }
 }
 
 /** Search the web for a picture of a wish, and pick one. */

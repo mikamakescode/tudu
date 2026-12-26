@@ -35,7 +35,11 @@
 
   /** Everyone else with an account here. */
   let others = $state<ChatPerson[]>([])
-  Promise.all([api.me(), api.chatPeople()]).then(([me, all]) => (others = all.filter((p) => p.id !== me.id)), () => {})
+  /** Children's accounts can't search for Danish shops. */
+  let canFindShops = $state(false)
+  const account = api.me()
+  account.then((me) => (canFindShops = !me.is_child), () => {})
+  Promise.all([account, api.chatPeople()]).then(([me, all]) => (others = all.filter((p) => p.id !== me.id)), () => {})
 
   function toggle(p: ChatPerson) {
     const now = w!.people.map((x) => x.id)
@@ -86,7 +90,7 @@
 {#snippet item(x: Wish, at: number)}
   {@const movable = at >= 0 && !!w?.prioritized}
   {#if editing === x.id}
-    <li class="wide"><WishForm listId={id} wish={x} ranked={w?.prioritized} {currency} ondone={() => (editing = null)} /></li>
+    <li class="wide"><WishForm listId={id} wish={x} {canFindShops} ranked={w?.prioritized} {currency} ondone={() => (editing = null)} /></li>
   {:else}
     <li
       class="wish"
@@ -191,7 +195,7 @@
   <section>
     <div class="section-head"><h2>{open.length === 1 ? '1 wish' : `${open.length} wishes`}</h2></div>
     {#if adding}
-      <WishForm listId={id} ranked={w.prioritized} {currency} ondone={() => (adding = false)} />
+      <WishForm listId={id} {canFindShops} ranked={w.prioritized} {currency} ondone={() => (adding = false)} />
     {:else}
       <button class="primary" onclick={() => (adding = true)}>+ Add a wish</button>
     {/if}

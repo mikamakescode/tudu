@@ -30,6 +30,10 @@ val json = Json {
 @kotlinx.serialization.Serializable
 data class HiddenTabs(val hidden: List<String> = emptyList())
 
+/** This person's own account. [is_child] is null on a server from before there were children's accounts. */
+@kotlinx.serialization.Serializable
+data class Me(val id: Long, val username: String, val is_child: Boolean? = null)
+
 /** Talks to the TUDU server's JSON API, the same one the web app uses. */
 class Api(private val server: () -> String, private val token: () -> String) {
 
@@ -143,7 +147,7 @@ class Api(private val server: () -> String, private val token: () -> String) {
     // ---------- Chat ----------
 
     /** This person's own account. */
-    suspend fun me(): ChatPerson = json.decodeFromString(call("GET", "/me"))
+    suspend fun me(): Me = json.decodeFromString(call("GET", "/me"))
     suspend fun chatPeople(): List<ChatPerson> = json.decodeFromString(call("GET", "/chat/people"))
     suspend fun chatRooms(): List<ChatRoom> = json.decodeFromString(call("GET", "/chat/rooms"))
 
@@ -323,6 +327,7 @@ class Api(private val server: () -> String, private val token: () -> String) {
         call("POST", "/wishlists/$id/start-over")
     }
     suspend fun previewWish(url: String): WishPreview = json.decodeFromString(call("POST", "/wish-preview", buildJsonObject { put("url", url) }))
+    suspend fun findShops(query: String): List<ShopFound> = json.decodeFromString(call("POST", "/wish-shops", buildJsonObject { put("query", query) }))
     suspend fun findPictures(query: String): List<PictureFound> = json.decodeFromString(call("POST", "/wish-pictures", buildJsonObject { put("query", query) }))
 
     /** One of the found pictures, fetched by the server; null when the site won't let it. */

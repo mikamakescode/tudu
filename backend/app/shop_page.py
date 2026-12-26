@@ -35,6 +35,10 @@ class ShopError(Exception):
     """Couldn't read the page; the message is for the person."""
 
 
+class PageGone(ShopError):
+    """There is no page at that address (any more)."""
+
+
 async def _addresses(host: str) -> list[str]:
     try:
         found = await asyncio.get_running_loop().getaddrinfo(host, None, type=socket.SOCK_STREAM)
@@ -62,6 +66,8 @@ async def _get(url: str, accept: str, limit: int) -> tuple[str, str, bytes, str]
                     if r.is_redirect:
                         url = urljoin(url, r.headers.get("location", ""))
                         continue
+                    if r.status_code in (404, 410):
+                        raise PageGone("The shop didn't let Tudu read that page")
                     if r.status_code != 200:
                         raise ShopError("The shop didn't let Tudu read that page")
                     body = b""

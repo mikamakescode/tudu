@@ -186,5 +186,14 @@ class PictureFound(SQLModel):
     site: str = ""
 
 
+class ShopSearch(SQLModel):
+    query: str = Field(min_length=1, max_length=300)
+
+
+class ShopFound(PreviewRead):
+    """A page in a Danish shop that may sell the wish."""
+    site: str = ""
+
+
 class PictureFetch(SQLModel):
     url: str = Field(min_length=1, max_length=4000)

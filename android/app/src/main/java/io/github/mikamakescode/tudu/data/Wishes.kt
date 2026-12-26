@@ -116,6 +116,15 @@ data class Wish(
 @Serializable
 data class WishPreview(val url: String, val title: String = "", val price: Double? = null, val currency: String = "", val image_url: String = "")
 
+/** A page in a Danish shop that may sell the wish. */
+@Serializable
+data class ShopFound(
+    val url: String, val title: String = "", val price: Double? = null, val currency: String = "", val image_url: String = "", val site: String = "",
+) {
+    /** "499 DKK · shop.dk" */
+    val facts: String get() = listOfNotNull(price?.let { (num(it) + " " + currency).trim() }, site.ifEmpty { null }).joinToString(" · ")
+}
+
 /** A picture on the web that may show the wish. */
 @Serializable
 data class PictureFound(val image_url: String, val thumb_url: String, val title: String = "", val site: String = "")
