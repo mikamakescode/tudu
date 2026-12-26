@@ -252,7 +252,7 @@ private fun snowPaper(hl: Color) = picturePaper(
     bg = Color(0xFFF9ECD4), surface = Color(0xFFFFF9EE), surface2 = Color(0xFFE9EBEA),
     border = Color(0xFFD5D8D9), borderStrong = Color(0xFFA3B4C4), rule = Color(0xFFDFDFD6),
     text = Color(0xFF29394A), muted = Color(0xFF53616F), accent = Color(0xFF33608A),
-    side = Color(0xFFD3E0EC), sideText = Color(0xFF263F58), sideMuted = Color(0xFF456078),
+    side = Color(0xFF1D3450), sideText = Color(0xFFE6EFF8), sideMuted = Color(0xFFA9C0D8),
     pen = Color(0xFFA52C33), titleInk = Color(0xFF2F5478), hl = hl,
 )
 
