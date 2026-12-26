@@ -1,7 +1,7 @@
 import { api, AuthError } from './api'
-import { addDays } from './dates'
+import { addDays, today } from './dates'
 import { store } from './store.svelte'
-import type { CalEvent, CalEventInput, CalendarInfo, RepeatScope } from './types'
+import type { Answer, CalEvent, CalEventInput, CalendarInfo, RepeatScope } from './types'
 
 const SHOW_KEY = 'tudu-show-appointments'
 const HIDDEN_KEY = 'tudu-hidden-calendars'
@@ -118,6 +118,10 @@ class CalendarStore {
   /** The person's own email address, as their calendar server knows it. */
   email = $state('')
   error = $state('')
+  /** The other people with an account here, to share with. */
+  people = $state<{ id: number; username: string }[]>([])
+  /** Appointments people here invited this person to, still to answer. */
+  invitations = $state<CalEvent[]>([])
   /** Appointments per day, for the days loaded so far. */
   byDay = $state<Record<string, CalEvent[]>>({})
   loading = $state(false)
@@ -291,6 +295,8 @@ class CalendarStore {
     this.email = ''
     this.checked = false
     this.calendars = []
+    this.people = []
+    this.invitations = []
     this.error = ''
     this.byDay = {}
     this.ranges = []
@@ -305,11 +311,46 @@ class CalendarStore {
       this.calendars = s.calendars
       this.error = s.error
       this.checked = true
+      await Promise.all([this.loadPeople(), this.loadInvitations()])
     } catch (e) {
       if (e instanceof AuthError) return // not logged in yet: ask again after login
       this.error = e instanceof Error ? e.message : String(e)
       this.checked = true
     }
+  }
+
+  private async loadPeople() {
+    if (!this.own) return
+    try {
+      this.people = await api.calendarPeople()
+    } catch {
+      /* the rest works without */
+    }
+  }
+
+  private async loadInvitations() {
+    try {
+      this.invitations = await api.invitations(today())
+    } catch {
+      /* they come with the next refresh */
+    }
+  }
+
+  /** Say whether you're coming to an appointment someone here invited you to. */
+  answer(e: CalEvent, answer: Answer) {
+    return this.after(async () => {
+      await api.answerInvitation(e.share_id!, answer)
+      this.invitations = this.invitations.filter((x) => x.share_id !== e.share_id)
+    })
+  }
+
+  /** Take an appointment someone here invited you to off your calendar. */
+  leave(e: CalEvent) {
+    return this.after(async () => {
+      await api.leaveInvitation(e.share_id!)
+      this.byDay = {}
+      await this.checkStatus()
+    })
   }
 
   /** Load appointments for the days from start to end (inclusive). */
@@ -331,6 +372,14 @@ class CalendarStore {
       this.byDay = next
       this.error = ''
     } catch (e) {
+      // The only thing to see was an invitation, and that is gone now.
+      if (!this.own && !(e instanceof AuthError)) {
+        await this.checkStatus()
+        if (!this.configured) {
+          this.byDay = {}
+          return
+        }
+      }
       if (!(e instanceof AuthError)) this.error = e instanceof Error ? e.message : String(e)
     } finally {
       this.loading = false
@@ -339,6 +388,10 @@ class CalendarStore {
 
   /** Fetch the recently viewed days again, so changes made in Nextcloud show up. */
   async refresh() {
+    // A first invitation can also reach someone without a calendar of their own.
+    const before = this.invitations.length
+    await this.loadInvitations()
+    if (this.invitations.length > before && !this.calendars.some((c) => c.source === 'events')) await this.checkStatus()
     if (!this.configured) return
     for (const [a, b] of this.ranges) await this.load(a, b)
   }
@@ -355,8 +408,9 @@ class CalendarStore {
     }
   }
 
-  create(calendar_url: string, input: CalEventInput) {
-    return this.after(() => api.createEvent({ ...input, calendar_url }))
+  /** Add an appointment, and invite these accounts to it. */
+  create(calendar_url: string, input: CalEventInput, share_with: number[] = []) {
+    return this.after(() => api.createEvent({ ...input, calendar_url, share_with }))
   }
 
   /** Change an appointment. For a repeating one, scope says which repeats. */

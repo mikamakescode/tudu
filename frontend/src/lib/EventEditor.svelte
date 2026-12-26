@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { plainText } from './myEmoji'
   import EmojiPicker from './EmojiPicker.svelte'
   import EmojiInsert from './EmojiInsert.svelte'
@@ -10,6 +11,8 @@
   import { plans } from './plans.svelte'
   import type { FoundEvent, Plan, PlanItem } from './types'
   import SmartAdd from './SmartAdd.svelte'
+  import InviteAnswer from './InviteAnswer.svelte'
+  import { api } from './api'
   import PlantCareForm from './PlantCareForm.svelte'
   import type { ParsedEvent } from './eventparse'
   import { planner } from './planner.svelte'
@@ -51,6 +54,11 @@
   let calendarUrl = $state('')
   let guests = $state<Guest[]>([])
   let guestInput = $state('')
+  /** Accounts here that are invited, by id. */
+  let invited = $state<number[]>([])
+  const invitedBefore = $derived(event?.shared_with ?? [])
+  /** What the form said when it was opened, to see whether anything but the invited people changed. */
+  let opened = ''
   let taskTime = $state('')
   let repeat = $state<Repeat>(parseRule('', ''))
   /** The day the opened appointment was on, before any change here. */
@@ -153,6 +161,7 @@
     confirmDelete = false
     scope = 'this'
     guestInput = ''
+    invited = []
     catInput = ''
     linkInput = ''
     taskTime = ''
@@ -205,6 +214,8 @@
       reset()
       if ('event' in editing) {
         fill(editing.event)
+        invited = (editing.event.shared_with ?? []).map((p) => p.id)
+        opened = untrack(() => JSON.stringify([input(), calendarUrl]))
       } else if ('copy' in editing) {
         kind = 'event'
         fill(editing.copy, true)
@@ -573,12 +584,24 @@
     }
   }
 
+  function toggleInvited(id: number) {
+    invited = invited.includes(id) ? invited.filter((x) => x !== id) : [...invited, id]
+  }
+
   const ANSWER: Record<Guest['answer'], string> = {
     yes: 'going',
     no: 'not going',
     maybe: 'maybe',
     waiting: 'not answered',
   }
+
+  /** "sam, kim · 1 going" for the closed Guests section. */
+  const guestSummary = $derived.by(() => {
+    const names = calendar.people.filter((p) => invited.includes(p.id)).map((p) => p.username)
+    if (guests.length) names.push(`${guests.length} by email`)
+    const going = guests.filter((g) => g.answer === 'yes').length + invitedBefore.filter((p) => p.answer === 'yes' && invited.includes(p.id)).length
+    return names.length ? names.join(', ') + (going ? ` · ${going} going` : '') : 'none'
+  })
 
   const knownCategories = $derived.by(() => {
     const seen = new Set<string>()
@@ -627,9 +650,22 @@
       return
     }
     saving = true
-    const ok = event
-      ? await calendar.update(event, input(), event.recurring ? scope : 'all', calendarUrl)
-      : await calendar.create(calendarUrl, input())
+    let ok = true
+    if (!event) ok = await calendar.create(calendarUrl, input(), invited)
+    else {
+      if (invited.length !== invitedBefore.length || invited.some((id) => !invitedBefore.some((p) => p.id === id))) {
+        try {
+          await api.invitePeople(event.href, invited)
+        } catch (err) {
+          error = err instanceof Error ? err.message : String(err)
+          saving = false
+          return
+        }
+      }
+      // Only inviting people leaves the appointment itself alone.
+      if (JSON.stringify([input(), calendarUrl]) === opened) await calendar.refresh()
+      else ok = await calendar.update(event, input(), event.recurring ? scope : 'all', calendarUrl)
+    }
     saving = false
     if (ok && editing && 'fromTask' in editing && editing.fromTask) {
       // The task became this appointment.
@@ -800,11 +836,14 @@
         {/if}
         <p class="kicker" style:--cal={summaryColor}>
           {event ? (calendar.writable.find((c) => c.url === calendarUrl)?.name ?? event.calendar) : 'New appointment'}
-          {#if event?.owner}<span class="ro">· shared by {event.owner}</span>
+          {#if event?.owner}<span class="ro">· {event.share_id ? 'from' : 'shared by'} {event.owner}</span>
           {:else if event?.source === 'subscribed'}<span class="ro">· subscribed</span>
           {:else if readOnly}<span class="ro">· read-only calendar</span>{/if}
           {#if event?.private}<span class="ro">· private</span>{/if}
         </p>
+      {/if}
+      {#if event?.share_id}
+        <InviteAnswer {event} onleft={close} />
       {/if}
       <div class="title-row">
         {#if !isTask && (icon || !readOnly)}
@@ -925,6 +964,58 @@
         <textarea bind:value={description} rows="2" placeholder="Notes" disabled={readOnly}></textarea>
 
         <!-- Everything below is tucked away until it's wanted. -->
+        {#if !readOnly || guests.length}
+          <details class="more" bind:open={open.guests}>
+            <summary>Guests <span class="sum">{guestSummary}</span></summary>
+            <div class="inner">
+              {#if !readOnly && calendar.people.length}
+                <span class="label" id="invite-here">In Tudu</span>
+                <div class="chips" role="group" aria-labelledby="invite-here">
+                  {#each calendar.people as p (p.id)}
+                    {@const answer = invitedBefore.find((x) => x.id === p.id)?.answer}
+                    <button type="button" class="chip" aria-pressed={invited.includes(p.id)} onclick={() => toggleInvited(p.id)}>
+                      {p.username}{#if answer && invited.includes(p.id)}<span class="ans">· {ANSWER[answer]}</span>{/if}
+                    </button>
+                  {/each}
+                </div>
+                <span class="hint">It shows in their own calendar when you save, and they can answer there. They can't change it.{event?.recurring || repeat.freq ? ' They are invited to all its repeats.' : ''}</span>
+                {#if !guestsLocked || guests.length}<span class="label">By email</span>{/if}
+              {/if}
+              {#if theirInvite}
+                <span class="hint">Invited by {event?.organizer}. Only they can change who is invited.</span>
+              {/if}
+              {#if guests.length}
+                <ul class="guests">
+                  {#each guests as g (g.email)}
+                    <li class="guest" data-answer={g.answer}>
+                      <span class="who">{g.name || g.email}</span>
+                      {#if !guestsLocked}
+                        <label class="check opt"><input type="checkbox" bind:checked={g.optional} /> optional</label>
+                      {:else if g.optional}<span class="ans">optional</span>{/if}
+                      <span class="ans">{ANSWER[g.answer]}</span>
+                      {#if !guestsLocked}
+                        <button type="button" class="ghost x" aria-label="Don't invite {g.email}" onclick={() => (guests = guests.filter((x) => x.email !== g.email))}>×</button>
+                      {/if}
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if !guestsLocked}
+                <div class="row">
+                  <input class="grow" type="email" multiple bind:value={guestInput} onkeydown={guestKey} list="known-guests" placeholder="Invite by email" aria-label="Invite by email" autocomplete="email" />
+                  <button type="button" class="ghost small" onclick={addGuest} disabled={!guestInput.trim()}>Invite</button>
+                </div>
+                <datalist id="known-guests">
+                  {#each calendar.knownGuests as a (a)}<option value={a}></option>{/each}
+                </datalist>
+                {#if guests.some((g) => !event?.attendees?.some((a) => a.email === g.email))}
+                  <span class="hint">Nextcloud emails each new guest an invitation when you save, and tells them about changes and cancellations.</span>
+                {/if}
+              {/if}
+            </div>
+          </details>
+        {/if}
+
         <details class="more" bind:open={open.repeat}>
           <summary>Repeat <span class="sum">{repeatLabel}</span></summary>
           <div class="inner">
@@ -1100,48 +1191,9 @@
                 <datalist id="known-cats">{#each knownCategories as c (c)}<option value={c}></option>{/each}</datalist>
               {/if}
             </div>
-            <label class="check"><input type="checkbox" bind:checked={isPrivate} disabled={readOnly} /> Private: people you share this calendar with only see "Busy"</label>
+            <label class="check"><input type="checkbox" bind:checked={isPrivate} disabled={readOnly} /> Private: people you share this calendar with only see "Busy", unless you invite them</label>
           </div>
         </details>
-
-        {#if !guestsLocked || guests.length}
-          <details class="more" bind:open={open.guests}>
-            <summary>Guests <span class="sum">{guests.length ? `${guests.length} invited, ${guests.filter((g) => g.answer === 'yes').length} going` : 'none'}</span></summary>
-            <div class="inner">
-              {#if theirInvite}
-                <span class="hint">Invited by {event?.organizer}. Only they can change who is invited.</span>
-              {/if}
-              {#if guests.length}
-                <ul class="guests">
-                  {#each guests as g (g.email)}
-                    <li class="guest" data-answer={g.answer}>
-                      <span class="who">{g.name || g.email}</span>
-                      {#if !guestsLocked}
-                        <label class="check opt"><input type="checkbox" bind:checked={g.optional} /> optional</label>
-                      {:else if g.optional}<span class="ans">optional</span>{/if}
-                      <span class="ans">{ANSWER[g.answer]}</span>
-                      {#if !guestsLocked}
-                        <button type="button" class="ghost x" aria-label="Don't invite {g.email}" onclick={() => (guests = guests.filter((x) => x.email !== g.email))}>×</button>
-                      {/if}
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-              {#if !guestsLocked}
-                <div class="row">
-                  <input class="grow" type="email" multiple bind:value={guestInput} onkeydown={guestKey} list="known-guests" placeholder="Invite by email" aria-label="Invite by email" autocomplete="email" />
-                  <button type="button" class="ghost small" onclick={addGuest} disabled={!guestInput.trim()}>Invite</button>
-                </div>
-                <datalist id="known-guests">
-                  {#each calendar.knownGuests as a (a)}<option value={a}></option>{/each}
-                </datalist>
-                {#if guests.some((g) => !event?.attendees?.some((a) => a.email === g.email))}
-                  <span class="hint">Nextcloud emails each new guest an invitation when you save, and tells them about changes and cancellations.</span>
-                {/if}
-              {/if}
-            </div>
-          </details>
-        {/if}
 
         <details class="more" bind:open={open.where}>
           <summary>Calendar, project and time zone <span class="sum">{[calendar.writable.find((c) => c.url === calendarUrl)?.name, store.projects.find((p) => p.id === projectId)?.name, zone !== here && zone].filter(Boolean).join(', ')}</span></summary>

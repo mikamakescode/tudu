@@ -90,7 +90,7 @@ object Reminders {
         val hidden = Tudu.prefs.hiddenCalendars.value
         if (before >= 0 && Tudu.loggedIn) {
             events.asSequence()
-                .filter { !it.all_day && it.calendar_url !in hidden }
+                .filter { !it.all_day && it.calendar_url !in hidden && it.my_answer != "no" }
                 .map { it to it.startLocal.minusMinutes(before.toLong()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
                 .filter { it.second > now }
                 .sortedBy { it.second }

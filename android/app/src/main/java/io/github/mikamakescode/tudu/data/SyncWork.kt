@@ -20,6 +20,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (!Tudu.loggedIn) return Result.success()
         // New appointments made elsewhere get their reminders set too.
         Tudu.calendar.refresh()
+        // Invitations from people here, and their answers to yours.
+        if (Tudu.prefs.showsTab("calendar")) io.github.mikamakescode.tudu.reminders.InviteNotice.show(applicationContext, Tudu.calendar.state.value)
         runCatching { Tudu.prefs.syncTabs(Tudu.api) }
         runCatching { Evening.sync(Tudu.api) }
         // With the Forum tab switched off, nothing about it either.

@@ -19,12 +19,15 @@
   import { store } from '../lib/store.svelte'
   import { gather } from '../lib/gather.svelte'
   import TaskList from '../lib/TaskList.svelte'
-  import { dayOf } from '../lib/calendar.svelte'
+  import { dayOf, timeOf } from '../lib/calendar.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
   import EventList from '../lib/EventList.svelte'
   import Deadlines from '../lib/Deadlines.svelte'
   import CalGrid from '../lib/CalGrid.svelte'
   import YearGrid from '../lib/YearGrid.svelte'
+  import CalendarPeople from '../lib/CalendarPeople.svelte'
+  import InviteAnswer from '../lib/InviteAnswer.svelte'
+  import EmojiText from '../lib/EmojiText.svelte'
 
   let { view: viewParam, date }: { view?: CalView; date?: string } = $props()
 
@@ -154,6 +157,8 @@
 
   // Tasks can always be added; appointments need a calendar of one's own.
   const canAdd = true
+  let shareDialog: HTMLDialogElement | undefined = $state()
+  let sharing = $state(false)
   const newDay = $derived(
     view === 'week' || view === 'agenda' ? (period.days.includes(t) ? t : period.start) : view === 'day' ? anchor : selected,
   )
@@ -224,8 +229,39 @@
         New…
       </button>
     {/if}
+    {#if calendar.own}
+      <button class="ghost small" onclick={() => { sharing = true; shareDialog?.showModal() }}>Share</button>
+    {/if}
   </div>
 </header>
+
+<dialog bind:this={shareDialog} class="share" aria-labelledby="share-title" onclose={() => (sharing = false)} onclick={(e) => e.target === shareDialog && shareDialog.close()}>
+  {#if sharing}
+    <div class="share-in">
+      <h2 id="share-title">Share your calendars</h2>
+      <CalendarPeople />
+      <button class="primary" onclick={() => shareDialog?.close()}>Done</button>
+    </div>
+  {/if}
+</dialog>
+
+{#if calendar.invitations.length}
+  <section class="invites" aria-label="Invitations">
+    <h2>{calendar.invitations.length === 1 ? 'You are invited' : `${calendar.invitations.length} invitations`}</h2>
+    <ul>
+      {#each calendar.invitations as e (e.share_id)}
+        {@const d = dayOf(e.start, e.all_day)}
+        <li>
+          <button class="open" onclick={() => (calendar.editing = { event: e })}>
+            <strong><EmojiText text={e.title} /></strong>
+            <span>{weekdayName(d, 'long')} {shortDate(d)}{e.all_day ? '' : `, ${timeOf(e.start)}`} · from {e.owner}</span>
+          </button>
+          <InviteAnswer event={e} />
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
 
 {#if calendar.checked && !calendar.configured}
   <section class="setup">
@@ -380,6 +416,61 @@
 </article>
 
 <style>
+  .share {
+    width: min(520px, calc(100vw - 24px));
+    padding: 0;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .share-in {
+    padding: 18px;
+  }
+  .share h2,
+  .invites h2 {
+    margin: 0 0 6px;
+  }
+  .share-in > .primary {
+    display: block;
+    margin-left: auto;
+  }
+  .invites {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .invites ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .invites li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 16px;
+  }
+  .invites .open {
+    all: unset;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+  }
+  .invites .open:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .invites .open span {
+    color: var(--muted);
+  }
   .row {
     display: flex;
     justify-content: space-between;

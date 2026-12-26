@@ -1,7 +1,7 @@
 import asyncio
 import re
 from datetime import date, timedelta, timezone
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import icalendar
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -9,8 +9,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, delete, select
 
+from . import push
 from .auth import require_auth
 from .calendar import (
     CalDAVClient,
@@ -21,6 +22,7 @@ from .calendar import (
     feed_events,
     fetch_feed,
     sort_events,
+    title_of,
 )
 from .config import settings
 from .event_props import zone_ok
@@ -35,6 +37,7 @@ from .models import (
     CalendarShareCreate,
     CalendarShareRead,
     CalendarTrash,
+    EventShare,
     User,
     utcnow,
 )
@@ -157,6 +160,72 @@ def hide_private(e: dict) -> dict:
     return out
 
 
+# Appointments people here are invited to show up as a calendar of their own, so they can be hidden like one.
+SHARED_EVENTS = Calendar(name="Invitations", url="tudu:invitations", color="#7a6bb0", writable=False, source="events")
+
+
+def _same_place(href: str) -> str:
+    """An appointment's address in one spelling (servers differ in what they write as %40)."""
+    return unquote(href)
+
+
+def _event_shares(session: Session, *where) -> list[EventShare]:
+    """Shared appointments, leaving out the ones in their owner's bin (putting those back shares them again)."""
+    rows = session.exec(select(EventShare).where(*where).order_by(EventShare.id)).all()
+    owners = {r.owner_id for r in rows}
+    gone = set(session.exec(
+        select(CalendarTrash.user_id, CalendarTrash.href).where(col(CalendarTrash.user_id).in_(owners), CalendarTrash.scope == "all")
+    ).all()) if owners else set()
+    return [r for r in rows if (r.owner_id, r.href) not in gone]
+
+
+def _invited(session: Session, user: User) -> list[EventShare]:
+    return _event_shares(session, EventShare.with_user_id == user.id, EventShare.hidden == False)  # noqa: E712
+
+
+async def _events_shared_with(user: User, session: Session, start: date, end: date) -> list[dict]:
+    """The appointments other people here invited this person to, read from the owners' calendars."""
+    groups: dict[tuple[int, str], list[EventShare]] = {}
+    for share in _invited(session, user):
+        groups.setdefault((share.owner_id, share.calendar_url), []).append(share)
+
+    async def one(owner: User, calendar_url: str, shares: list[EventShare]) -> list[dict]:
+        client = client_for(owner)
+        if client is None:
+            return []
+        try:
+            events = await client.events_at(calendar_url, [s.href for s in shares], start, end)
+        except CalendarError:
+            return []  # the owner's calendar is unreachable: show the rest
+        by_place = {_same_place(s.href): s for s in shares}
+        return [
+            {
+                **e, "source": "shared", "owner": owner.username, "writable": False, "share_id": share.id, "my_answer": share.answer,
+                "calendar": SHARED_EVENTS.name, "calendar_url": SHARED_EVENTS.url, "color": SHARED_EVENTS.color,
+                "project_id": None,  # one of the owner's projects
+            }
+            for e in events
+            if (share := by_place.get(_same_place(e["href"]))) is not None
+        ]
+
+    owners = {owner_id: session.get(User, owner_id) for owner_id, _ in groups}
+    lists = await asyncio.gather(*(one(owners[o], url, shares) for (o, url), shares in groups.items() if owners[o]))
+    return [e for lst in lists for e in lst]
+
+
+def _merge_shared(events: list[dict], shared: list[dict]) -> list[dict]:
+    """Add appointments shared one by one to the rest, without showing any of them twice."""
+    by_id = {e["id"]: e for e in events}
+    # Someone also invited by email has the appointment in their own calendar already.
+    mine = {(e["uid"], e["start"]) for e in events if e["source"] == "own" and e["uid"]}
+    for e in shared:
+        if (e["uid"], e["start"]) not in mine:
+            # In a calendar shared with them as well: the invitation is the one they can answer,
+            # and shows all of a private appointment instead of "Busy".
+            by_id[e["id"]] = e
+    return list(by_id.values())
+
+
 def _need(cal: CalDAVClient | None) -> CalDAVClient:
     if cal is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No calendar is set up")
@@ -223,6 +292,8 @@ class EventBody(BaseModel):
 
 class NewEvent(EventBody):
     calendar_url: str
+    # Accounts here that can see it, by id.
+    share_with: list[int] = Field(default_factory=list, max_length=200)
 
 
 class EventRef(BaseModel):
@@ -260,6 +331,8 @@ async def status_(
     calendars += [_shared_info(owner, c) for _, owner, _, c in await _shared_with(user, session)]
     feeds = session.exec(select(CalendarFeed).where(CalendarFeed.user_id == user.id)).all()
     calendars += [_feed_calendar(f).info() for f in feeds]
+    if _invited(session, user):
+        calendars.append(SHARED_EVENTS.info())
     return {
         "configured": cal is not None or bool(calendars),
         "own": cal is not None,
@@ -281,11 +354,16 @@ async def list_events(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a range of at most a year")
     shared = await _shared_with(user, session)
     feeds = session.exec(select(CalendarFeed).where(CalendarFeed.user_id == user.id)).all()
-    if cal is None and not shared and not feeds:
+    if cal is None and not shared and not feeds and not _invited(session, user):
         _need(cal)
+    shared_by_me: dict[str, list[dict]] = {}
+    for share in session.exec(select(EventShare).where(EventShare.owner_id == user.id).order_by(EventShare.id)).all():
+        shared_by_me.setdefault(_same_place(share.href), []).append(_guest(session, share))
 
     async def own() -> list[dict]:
-        return await cal.events(start, end) if cal is not None else []
+        events = await cal.events(start, end) if cal is not None else []
+        # Copies: the client keeps its list for the next request.
+        return [{**e, "shared_with": shared_by_me[at]} if (at := _same_place(e["href"])) in shared_by_me else e for e in events]
 
     async def one_shared(owner: User, client: CalDAVClient, c: Calendar) -> list[dict]:
         try:
@@ -301,14 +379,15 @@ async def list_events(
             return []
 
     try:
-        lists = await asyncio.gather(
+        extra, *lists = await asyncio.gather(
+            _events_shared_with(user, session, start, end),
             own(),
             *(one_shared(owner, client, c) for _, owner, client, c in shared),
             *(one_feed(f) for f in feeds),
         )
     except CalendarError as e:
         raise _fail(e)
-    return sort_events(e for lst in lists for e in lst)
+    return sort_events(_merge_shared([e for lst in lists for e in lst], extra))
 
 
 # ---------- Sharing calendars with other TUDU users ----------
@@ -319,6 +398,23 @@ def people(user: User = Depends(require_auth), session: Session = Depends(get_se
     """The other people on this TUDU server, to share a calendar with."""
     others = session.exec(select(User).where(User.id != user.id).order_by(User.username)).all()
     return [{"id": u.id, "username": u.username} for u in others]
+
+
+def _person(session: Session, user_id: int) -> dict:
+    u = session.get(User, user_id)
+    return {"id": user_id, "username": u.username if u else ""}
+
+
+def _guest(session: Session, share: EventShare) -> dict:
+    return {**_person(session, share.with_user_id), "answer": share.answer}
+
+
+def _wanted(session: Session, user: User, user_ids: list[int]) -> set[int]:
+    """The accounts to share with, or 404 when one doesn't exist."""
+    wanted = set(user_ids) - {user.id}
+    if set(session.exec(select(User.id).where(col(User.id).in_(wanted)))) != wanted:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That person was not found")
+    return wanted
 
 
 def _share_read(share: CalendarShare, session: Session) -> CalendarShareRead:
@@ -366,6 +462,47 @@ async def add_share(
     return _share_read(share, session)
 
 
+class CalendarPeople(BaseModel):
+    calendar_url: str = Field(max_length=2000)
+    user_ids: list[int] = Field(max_length=200)
+
+
+@calendar_api.put("/shares", response_model=list[CalendarShareRead])
+async def set_calendar_people(
+    body: CalendarPeople,
+    user: User = Depends(require_auth),
+    session: Session = Depends(get_session),
+    cal: CalDAVClient | None = Depends(get_calendar),
+):
+    """Exactly who can see one of this person's calendars. Returns everything they share, like GET."""
+    wanted = _wanted(session, user, body.user_ids)
+    rows = session.exec(select(CalendarShare).where(
+        CalendarShare.owner_id == user.id, CalendarShare.calendar_url == body.calendar_url,
+    )).all()
+    new = wanted - {r.with_user_id for r in rows}
+    name = ""
+    if new:  # taking someone off also works while the calendar can't be reached
+        try:
+            cals = await _need(cal).calendars()
+        except CalendarError as e:
+            raise _fail(e)
+        mine = next((c for c in cals if c.url == body.calendar_url and c.source == "own"), None)
+        if mine is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Only your own calendars can be shared")
+        name = mine.name
+    for row in rows:
+        if row.with_user_id not in wanted:
+            session.delete(row)
+    for uid in new:
+        session.add(CalendarShare(owner_id=user.id, with_user_id=uid, calendar_url=body.calendar_url, calendar_name=name))
+    session.commit()
+    for uid in new:
+        push.send_to(session, uid, {
+            "title": name, "body": f"{user.username} shared a calendar with you.", "tag": f"calendar-{user.id}", "url": "#/calendar",
+        })
+    return list_shares(user, session)
+
+
 @calendar_api.delete("/shares/{share_id}", status_code=204)
 def remove_share(share_id: int, user: User = Depends(require_auth), session: Session = Depends(get_session)):
     """Stop sharing. Works for the owner, and for the person it is shared with (to remove it)."""
@@ -391,6 +528,123 @@ def leave_shared(body: SharedRef, user: User = Depends(require_auth), session: S
         session.delete(share)
     session.commit()
     return Response(status_code=204)
+
+
+# ---------- Inviting people here to an appointment ----------
+
+
+def _share_event(session: Session, user: User, href: str, calendar_url: str, title: str, wanted: set[int]) -> None:
+    """Make these the people invited to an appointment, and tell the new ones."""
+    rows = session.exec(select(EventShare).where(EventShare.owner_id == user.id, EventShare.href == href)).all()
+    new = wanted - {r.with_user_id for r in rows}
+    for row in rows:
+        if row.with_user_id not in wanted:
+            session.delete(row)
+    for uid in new:
+        session.add(EventShare(owner_id=user.id, with_user_id=uid, calendar_url=calendar_url, href=href, title=title[:500]))
+    session.commit()
+    for uid in new:
+        push.send_to(session, uid, {
+            "title": title or "Appointment", "body": f"{user.username} invited you to this.",
+            "tag": f"event-invite-{user.id}", "url": "#/calendar",
+        })
+
+
+class EventPeople(BaseModel):
+    href: str = Field(max_length=2000)
+    user_ids: list[int] = Field(max_length=200)
+
+
+@calendar_api.put("/event-shares")
+async def set_event_people(
+    body: EventPeople,
+    user: User = Depends(require_auth),
+    session: Session = Depends(get_session),
+    cal: CalDAVClient | None = Depends(get_calendar),
+):
+    """Exactly who here is invited to one of this person's appointments (with all its repeats). Returns those people."""
+    wanted = _wanted(session, user, body.user_ids)
+    now = set(session.exec(select(EventShare.with_user_id).where(EventShare.owner_id == user.id, EventShare.href == body.href)))
+    title = calendar_url = ""
+    if wanted - now:  # taking someone off also works while the calendar can't be reached
+        try:
+            ics, calendar_url = await _need(cal).snapshot(body.href)
+        except CalendarError as e:
+            raise _fail(e)
+        if not ics:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "That appointment no longer exists")
+        title = title_of(ics)
+    _share_event(session, user, body.href, calendar_url, title, wanted)
+    rows = session.exec(select(EventShare).where(EventShare.owner_id == user.id, EventShare.href == body.href).order_by(EventShare.id))
+    return [_guest(session, s) for s in rows.all()]
+
+
+@calendar_api.get("/invitations")
+async def invitations(today: date, user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    """What this person was invited to here and hasn't answered yet: the next time each takes place, within a year."""
+    events = await _events_shared_with(user, session, today, today + timedelta(days=370))
+    first: dict[int, dict] = {}
+    for e in sort_events(events):
+        if e["my_answer"] == "waiting" and e.get("status") != "cancelled":
+            first.setdefault(e["share_id"], e)
+    return list(first.values())
+
+
+def _my_invitation(session: Session, user: User, share_id: int) -> EventShare:
+    share = session.get(EventShare, share_id)
+    if share is None or share.with_user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You are no longer invited to this")
+    return share
+
+
+def _answer(session: Session, user: User, share: EventShare, answer: str) -> None:
+    """Save the answer, and tell the person who invited them when it is a new one."""
+    told = share.answer == answer
+    share.answer = answer
+    session.add(share)
+    session.commit()
+    if not told:
+        said = {"yes": "is going", "no": "is not going", "maybe": "may be going"}[answer]
+        push.send_to(session, share.owner_id, {
+            "title": share.title or "Appointment", "body": f"{user.username} {said}.",
+            "tag": f"event-answer-{share.id}", "url": "#/calendar",
+        })
+
+
+class Answer(BaseModel):
+    answer: Literal["yes", "no", "maybe"]
+
+
+@calendar_api.put("/event-shares/{share_id}/answer", status_code=204)
+def answer_event(share_id: int, body: Answer, user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    """Say whether this person is coming to an appointment they were invited to (all its repeats)."""
+    _answer(session, user, _my_invitation(session, user, share_id), body.answer)
+    return Response(status_code=204)
+
+
+@calendar_api.delete("/event-shares/{share_id}", status_code=204)
+def leave_event(share_id: int, user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    """Take an appointment off one's own calendar. To the person who made it, that is a no."""
+    share = _my_invitation(session, user, share_id)
+    share.hidden = True
+    _answer(session, user, share, "no")
+    return Response(status_code=204)
+
+
+def _follow_shares(session: Session, user: User, href: str, moved: tuple[str, bool] | None, target: str | None, title: str | None) -> None:
+    """Keep the same people invited after a change gave it (or part of it) a new address."""
+    for s in session.exec(select(EventShare).where(EventShare.owner_id == user.id, EventShare.href == href)).all():
+        if moved is None:
+            s.title = title if title is not None else s.title
+        elif moved[1]:
+            session.add(EventShare(
+                owner_id=s.owner_id, with_user_id=s.with_user_id, calendar_url=target or s.calendar_url,
+                href=moved[0], title=title or s.title, answer=s.answer, hidden=s.hidden,
+            ))
+        else:
+            s.href, s.calendar_url, s.title = moved[0], target or s.calendar_url, title or s.title
+        session.add(s)
+    session.commit()
 
 
 # ---------- Subscribed calendar addresses ----------
@@ -439,20 +693,35 @@ def remove_feed(feed_id: int, user: User = Depends(require_auth), session: Sessi
 
 
 @calendar_api.post("/events", status_code=204)
-async def create_event(body: NewEvent, cal: CalDAVClient | None = Depends(get_calendar)):
+async def create_event(
+    body: NewEvent,
+    user: User = Depends(require_auth),
+    session: Session = Depends(get_session),
+    cal: CalDAVClient | None = Depends(get_calendar),
+):
+    wanted = _wanted(session, user, body.share_with)
     try:
-        await _need(cal).create(body.calendar_url, body.input())
+        href = await _need(cal).create(body.calendar_url, body.input())
     except CalendarError as e:
         raise _fail(e)
+    if wanted:
+        _share_event(session, user, href, body.calendar_url, body.title.strip(), wanted)
     return Response(status_code=204)
 
 
 @calendar_api.post("/events/update", status_code=204)
-async def update_event(body: EventChange, cal: CalDAVClient | None = Depends(get_calendar)):
+async def update_event(
+    body: EventChange,
+    user: User = Depends(require_auth),
+    session: Session = Depends(get_session),
+    cal: CalDAVClient | None = Depends(get_calendar),
+):
     try:
-        await _need(cal).update(body.href, body.etag, body.input(), body.occurrence, body.only_this, body.calendar_url, body.following)
+        moved = await _need(cal).update(body.href, body.etag, body.input(), body.occurrence, body.only_this, body.calendar_url, body.following)
     except CalendarError as e:
         raise _fail(e)
+    # One changed repeat doesn't rename the series.
+    _follow_shares(session, user, body.href, moved, body.calendar_url, None if body.only_this and moved is None else body.title.strip())
     return Response(status_code=204)
 
 
@@ -462,6 +731,13 @@ class DeleteRef(EventRef):
 
 
 TRASH_DAYS = 30
+
+
+def _forget(session: Session, row: CalendarTrash) -> None:
+    """Empty one thing out of the bin. An appointment that is gone for good isn't shared any more."""
+    if row.scope == "all":
+        session.exec(delete(EventShare).where(EventShare.owner_id == row.user_id, EventShare.href == row.href))
+    session.delete(row)
 
 
 @calendar_api.post("/events/delete", status_code=204)
@@ -490,7 +766,7 @@ async def delete_event(
 def _prune(session: Session, user: User) -> None:
     old = utcnow() - timedelta(days=TRASH_DAYS)
     for row in session.exec(select(CalendarTrash).where(CalendarTrash.user_id == user.id, CalendarTrash.deleted_at < old)):
-        session.delete(row)
+        _forget(session, row)
     session.commit()
 
 
@@ -532,7 +808,7 @@ def forget_trash(trash_id: int, user: User = Depends(require_auth), session: Ses
     row = session.get(CalendarTrash, trash_id)
     if row is None or row.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
-    session.delete(row)
+    _forget(session, row)
     session.commit()
     return Response(status_code=204)
 

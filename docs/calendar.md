@@ -93,11 +93,28 @@ For this to work:
 
 Invitations someone else sent you show their guest list, but only the sender can change it.
 
+People with an account on your TUDU don't need an email address: see the next section.
+
+## Invite people on your TUDU
+
+Open an appointment (or make a new one) and tap people under **Guests → In TUDU** (**Guests in Tudu** on
+Android). When you save, it shows in their own calendar. They see all of that appointment, also when it is
+private, but nothing else in your calendar, and they can't change it. A repeating appointment is shared
+with all its repeats.
+
+They answer **Going**, **Maybe** or **Not going**, at the top of their Calendar or in the appointment, and
+you see the answers under Guests. **Take it off my calendar** counts as not going. Browsers with
+notifications turned on get a message about invitations and answers straight away; the Android app looks
+for them about every 15 minutes.
+
+The people you invite don't need a calendar of their own.
+
 ## Share your calendars with other people on your TUDU
 
-In **Settings → Calendar → Share your calendars**, pick one of your calendars and a person. They see it
-in their TUDU calendar (web and Android), read only. **Stop sharing** takes it away again, and the other
-person can **Remove** it from their own list.
+Press **Share** in the Calendar (also in **Settings → Calendar → Share your calendars** on the web) and tap
+the people who may see each calendar. They see it in their TUDU calendar (web and Android), read only. Tap
+a person again to stop sharing. They can also **Remove** it themselves, in Settings on the web. Private
+appointments show to them as "Busy", unless they are invited.
 
 This works even if the other person has no Nextcloud of their own. Calendars someone shared with you
 inside Nextcloud show up by themselves too, as part of your own calendars.

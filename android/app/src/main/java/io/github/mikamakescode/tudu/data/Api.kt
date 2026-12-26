@@ -541,6 +541,29 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun events(start: LocalDate, end: LocalDate): List<CalEvent> =
         json.decodeFromString(call("GET", "/calendar/events?start=$start&end=$end"))
 
+    suspend fun calendarPeople(): List<ChatPerson> = json.decodeFromString(call("GET", "/calendar/people"))
+    suspend fun calendarShares(): List<CalendarShare> = json.decodeFromString(call("GET", "/calendar/shares"))
+    suspend fun invitations(today: LocalDate): List<CalEvent> = json.decodeFromString(call("GET", "/calendar/invitations?today=$today"))
+
+    private fun kotlinx.serialization.json.JsonObjectBuilder.putIds(name: String, ids: List<Long>) =
+        put(name, kotlinx.serialization.json.buildJsonArray { ids.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+
+    /** Exactly who can see a calendar. */
+    suspend fun shareCalendar(url: String, people: List<Long>): List<CalendarShare> =
+        json.decodeFromString(call("PUT", "/calendar/shares", buildJsonObject { put("calendar_url", url); putIds("user_ids", people) }))
+
+    suspend fun invitePeople(href: String, people: List<Long>) {
+        call("PUT", "/calendar/event-shares", buildJsonObject { put("href", href); putIds("user_ids", people) })
+    }
+
+    suspend fun answerInvitation(id: Long, answer: String) {
+        call("PUT", "/calendar/event-shares/$id/answer", buildJsonObject { put("answer", answer) })
+    }
+
+    suspend fun leaveInvitation(id: Long) {
+        call("DELETE", "/calendar/event-shares/$id")
+    }
+
     private fun eventBody(input: EventInput, extra: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) = buildJsonObject {
         put("title", input.title)
         put("start", input.start)
@@ -555,8 +578,11 @@ class Api(private val server: () -> String, private val token: () -> String) {
         extra()
     }
 
-    suspend fun createEvent(calendarUrl: String, input: EventInput) {
-        call("POST", "/calendar/events", eventBody(input) { put("calendar_url", calendarUrl) })
+    suspend fun createEvent(calendarUrl: String, input: EventInput, invited: List<Long> = emptyList()) {
+        call("POST", "/calendar/events", eventBody(input) {
+            put("calendar_url", calendarUrl)
+            if (invited.isNotEmpty()) putIds("share_with", invited)
+        })
     }
 
     /** Which appointment, and for a repeating one which of its repeats. */

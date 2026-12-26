@@ -122,8 +122,9 @@ export interface CalendarInfo {
   url: string
   color: string
   writable: boolean
-  /** own: the person's calendar. shared: another TUDU user's. subscribed: a calendar address. */
-  source?: 'own' | 'shared' | 'subscribed'
+  /** own: the person's calendar. shared: another TUDU user's. subscribed: a calendar address.
+   *  events: the appointments people here invited them to. */
+  source?: 'own' | 'shared' | 'subscribed' | 'events'
   /** Who shared it. */
   owner?: string
 }
@@ -134,6 +135,15 @@ export interface CalendarShare {
   calendar_name: string
   with_user_id: number
   with_username: string
+}
+
+export type Answer = 'yes' | 'no' | 'maybe'
+
+/** Someone with an account here who is invited to an appointment. */
+export interface Invited {
+  id: number
+  username: string
+  answer: Answer | 'waiting'
 }
 
 export interface CalendarFeed {
@@ -376,6 +386,11 @@ export interface CalendarStatus {
 
 /** An appointment from the calendar server. Times are ISO strings; all-day ends are exclusive dates. */
 export interface CalEvent {
+  /** People with an account here who are invited to it (one's own appointments). */
+  shared_with?: Invited[]
+  /** Set when someone here invited this person to it: which invitation, and their answer. */
+  share_id?: number
+  my_answer?: Answer | 'waiting'
   id: string
   href: string
   etag: string
