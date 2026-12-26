@@ -54,7 +54,7 @@ fun splitTabs(hidden: Set<String>): Pair<List<Tab>, List<Tab>> {
 
 @Composable
 private fun TabPicture(t: Tab, width: Dp, modifier: Modifier = Modifier) {
-    Image(painterResource(navIcon(t, LocalPaper.current.dark)), null, modifier.size(width = width, height = width * 13 / 12))
+    Image(painterResource(navIcon(t, LocalPaper.current)), null, modifier.size(width = width, height = width * 13 / 12))
 }
 
 /** One place in the bar. The open tab sits a little larger in a highlighter ring; the others are a touch quieter. */

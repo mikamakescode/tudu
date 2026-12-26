@@ -196,6 +196,30 @@ class ScreenshotTest {
     @Test fun weekBlack() = shoot("week-black", ThemeMode.Black, tab = Tab.Week)
     @Test fun calendarBlack() = shoot("calendar-black", ThemeMode.Black, tab = Tab.Calendar)
 
+    @Test fun todaySteampunk() = shoot("today-steampunk", ThemeMode.Steampunk)
+    @Test fun weekSteampunk() = shoot("week-steampunk", ThemeMode.Steampunk, tab = Tab.Week)
+
+    /** Looks with tab pictures of their own: every tab has one, and only Goose keeps the usual pigeon. */
+    @Test fun iconPacks() {
+        val keys = Tab.entries.map { it.key }.toSet()
+        io.github.mikamakescode.tudu.ui.ICON_PACKS.forEach { (look, icons) ->
+            org.junit.Assert.assertEquals("$look", if (look == ThemeMode.Goose) keys else keys + "chat", icons.keys)
+        }
+    }
+
+    private fun moreSheet(look: ThemeMode) {
+        Tudu.prefs.setTheme(look)
+        compose.setContent { TuduTheme(look, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
+        compose.waitForIdle()
+        compose.onNodeWithText("More").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("$dir/more-${look.name.lowercase()}.png")
+    }
+    @Test fun moreSteampunk() = moreSheet(ThemeMode.Steampunk)
+    @Test fun moreCat() = moreSheet(ThemeMode.Cat)
+    @Test fun moreGoose() = moreSheet(ThemeMode.Goose)
+    @Test fun moreSummer() = moreSheet(ThemeMode.Summer)
+
     @Test fun todayAnalogue() = shoot("today-analogue", ThemeMode.Analogue)
     @Test fun weekAnalogue() = shoot("week-analogue", ThemeMode.Analogue, tab = Tab.Week)
     @Test fun calendarAnalogue() = shoot("calendar-analogue", ThemeMode.Analogue, tab = Tab.Calendar)

@@ -100,7 +100,12 @@ fun ChatButton() {
     val unread = rooms.sumOf { if (it.muted) 0 else it.unread } + news.size
     IconButton(onClick = open, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Pigeon Post, $unread unread" else "Pigeon Post" }) {
         BadgedBox(badge = { if (unread > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$unread") } }) {
-            Image(painterResource(pigeonIcon(paper.dark)), null, Modifier.size(width = 30.dp, height = 32.5.dp))
+            // Over a picture, the pigeon gets a bit of paper behind it.
+            val behind = if (paper.picture) paper.surface.copy(alpha = 0.78f) else Color.Transparent
+            Image(
+                painterResource(pigeonIcon(paper)), null,
+                Modifier.background(behind, RoundedCornerShape(12.dp)).padding(horizontal = 5.dp, vertical = 3.75.dp).size(width = 30.dp, height = 32.5.dp),
+            )
         }
     }
 }

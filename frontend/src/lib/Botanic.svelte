@@ -45,6 +45,12 @@
     --glass: var(--surface);
   }
 
+  :global(:root[data-look='steampunk']) .botanic {
+    --leaf: var(--accent);
+    --plum: var(--accent);
+    --glass: var(--surface);
+  }
+
   /* Frosted paper panels, so text stays easy to read over the drawings. */
   .botanic :global(.panel),
   .botanic :global(section) {
@@ -105,8 +111,15 @@
   :global(:root[data-theme='dark']) .cat {
     fill: #05070a;
   }
-  :global(:root[data-look='black']) .cat {
+  :global(:root:is([data-look='black'], [data-look='steampunk'])) .cat {
     fill: #2b2b2b;
+  }
+  :global(:root[data-look='steampunk']) .cat .eye,
+  :global(:root[data-look='steampunk']) .moon {
+    fill: var(--accent);
+  }
+  :global(:root[data-look='steampunk']) .stars {
+    color: var(--accent);
   }
   :global(:root[data-look='black']) .cat .eye,
   :global(:root[data-look='black']) .moon {

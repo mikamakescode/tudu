@@ -12,6 +12,7 @@ enum class ThemeMode(val label: String, val hint: String) {
     Light("Light", "Dotted planner paper"),
     Dark("Dark", "The planner at night"),
     Black("Black", "All black with grey, no pictures behind the page"),
+    Steampunk("Steampunk", "All black with brass details and brass tab pictures"),
     Analogue("Analogue", "An old leather diary on yellowed paper"),
     Botanical("Botanical", "Ferns and wildflowers on parchment; dark leaves when your phone is dark"),
     Goose("Goose", "Geese in hats and bows, gingham, buttons and fruit. Always light"),
@@ -24,8 +25,8 @@ enum class ThemeMode(val label: String, val hint: String) {
     Fall("Fall", "Hedgehogs, pumpkins and red leaves. Always light"),
     ;
 
-    /** Analogue and Black have their own marks, so the highlighter colour isn't used there. */
-    val hasHighlighter get() = this != Analogue && this != Black
+    /** Analogue, Black and Steampunk have their own marks, so the highlighter colour isn't used there. */
+    val hasHighlighter get() = this != Analogue && this != Black && this != Steampunk
 }
 
 /** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */

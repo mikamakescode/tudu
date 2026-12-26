@@ -15,8 +15,8 @@
       try {
         var m = localStorage.getItem('tudu-theme') || 'auto'
         var pictured = ['goose', 'cat', 'christmas', 'snow', 'spring', 'summer', 'beach', 'fall'].indexOf(m) >= 0
-        if (m === 'botanical' || m === 'black' || pictured) document.documentElement.dataset.look = m
-        if (m === 'black') m = 'dark'
+        if (m === 'botanical' || m === 'black' || m === 'steampunk' || pictured) document.documentElement.dataset.look = m
+        if (m === 'black' || m === 'steampunk') m = 'dark'
         if (pictured) m = 'light'
         if (m === 'auto' || m === 'botanical') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = m

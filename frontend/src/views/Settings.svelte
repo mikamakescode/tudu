@@ -430,6 +430,8 @@
   .preview.auto span:last-child { background: linear-gradient(135deg, #f6f2e9 50%, #12161f 50%); }
   .preview.black span:first-child { background: #000; box-shadow: inset -1px 0 #333; }
   .preview.black span:last-child { background: #000; }
+  .preview.steampunk span:first-child { background: #000; box-shadow: inset -2px 0 #d4a24a; }
+  .preview.steampunk span:last-child { background: linear-gradient(#d4a24a 0 0) 8px 9px / 45% 2px no-repeat, #000; }
   .preview.analogue span:first-child { background: #4a2b18; box-shadow: inset -2px 0 #d8b66c; }
   .preview.analogue span:last-child {
     background: repeating-linear-gradient(transparent 0 9px, rgb(95 110 140 / 0.25) 9px 10px),
