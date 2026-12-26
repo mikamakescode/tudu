@@ -786,6 +786,19 @@ class DavObject(SQLModel, table=True):
     last_day: date | None = None
 
 
+class EventGuest(SQLModel, table=True):
+    """Someone invited to an appointment by email, who has a link of their own to answer (see event_guests.py)."""
+
+    __table_args__ = (UniqueConstraint("user_id", "uid", "email"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    # Whose appointment it is, and which one: its UID stays the same when it moves to another calendar.
+    user_id: int = Field(foreign_key="user.id", index=True)
+    uid: str = Field(max_length=1000)
+    email: str = Field(max_length=200)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class DavGone(SQLModel, table=True):
     """An appointment that was deleted, so that apps which still have it find out."""
 

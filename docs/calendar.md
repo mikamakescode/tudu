@@ -127,8 +127,19 @@ the day adds a task straight away.
 ## Invite people
 
 In the appointment editor, type an email address under **Guests** and press **Invite** (or Enter).
-When you save, the guests get an email with the appointment, which Gmail, Outlook and Apple Mail show with
-buttons to answer. They also hear about changes and cancellations. Their answers come to you by email; they
+When you save, the guests get an email with the appointment. They also hear about changes and cancellations.
+
+With a [guest site](guest-site.md), the email has a link to a page where the guest taps **I'm coming**,
+**Maybe** or **I can't come**, without an account. The answer shows next to their name under **Guests**, and in
+your calendar apps too, and browsers with notifications turned on get a message. Each guest has a link of their
+own, which shows the appointment's title, time, place and notes, but not who else is invited. It works until 30
+days after the appointment, and stops at once when you take the guest off the list or delete the appointment.
+An answer to a repeating appointment is for all its repeats.
+
+Without an email account to send from, or to use another app: open the saved appointment on the web and press
+**Copy link** next to a guest, and send it yourself.
+
+Gmail, Outlook and Apple Mail also show buttons of their own to answer. Those send you an email instead, and
 don't show in TUDU.
 
 TUDU needs an email account to send from. Put it in `.env`, next to `docker-compose.yml`, and start TUDU again:

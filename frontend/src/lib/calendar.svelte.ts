@@ -124,6 +124,8 @@ class CalendarStore {
   email = $state('')
   /** Who emails the guests of an appointment: Tudu, the connected server (Nextcloud), or nobody. */
   guestMail = $state<'tudu' | 'server' | ''>('server')
+  /** Guests can answer on a page of their own. */
+  guestLinks = $state(false)
   error = $state('')
   /** The other people with an account here, to share with. */
   people = $state<{ id: number; username: string }[]>([])
@@ -327,6 +329,7 @@ class CalendarStore {
       this.own = s.own ?? s.configured
       this.email = s.email ?? ''
       this.guestMail = s.guest_mail ?? 'server'
+      this.guestLinks = s.guest_links ?? false
       this.calendars = s.calendars
       this.error = s.error
       this.checked = true

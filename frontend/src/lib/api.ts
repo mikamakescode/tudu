@@ -482,6 +482,8 @@ export const api = {
   removeCalendarPassword: (id: string) => request<void>('DELETE', `/calendar/passwords/${id}`),
   guestMail: () => request<GuestMail>('GET', '/calendar/mail'),
   saveGuestMail: (email: string) => request<GuestMail>('PUT', '/calendar/mail', { email }),
+  /** A guest's own link to a page where they say whether they are coming. */
+  guestLink: (href: string, email: string) => request<{ url: string }>('POST', '/calendar/guest-link', { href, email }),
   testGuestMail: () => request<void>('POST', '/calendar/mail/test'),
   calendarStatus: () => request<CalendarStatus>('GET', '/calendar'),
   events: (start: string, end: string) =>

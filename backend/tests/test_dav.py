@@ -11,9 +11,13 @@ import httpx
 import icalendar
 import pytest
 import uvicorn
+from fastapi.testclient import TestClient
+from sqlmodel import Session
 
-from app import calendar_routes, invite_mail
+from app import calendar_routes, db, invite_mail
 from app.config import settings
+from app.models import PublicLink
+from app.open_routes import open_app
 from tests.test_calendar import PASSWORD, USER, WEEKLY, put_ics, server  # noqa: F401  (fixture)
 
 D, C, CS = "{DAV:}", "{urn:ietf:params:xml:ns:caldav}", "{http://calendarserver.org/ns/}"
@@ -598,3 +602,68 @@ def test_email_problems_are_told(client, monkeypatch):
     assert len(events(client, start=day, end=day)) == 1  # saved all the same
     assert client.post("/api/calendar/mail/test").status_code == 502
     invite_mail.last_error.clear()
+
+
+def test_guests_answer_on_their_own_page(client, outbox, monkeypatch):
+    told_me = []
+    monkeypatch.setattr("app.push.send_to", lambda _session, _user, note: told_me.append(note["body"]))
+    monkeypatch.setattr(settings, "guest_url", "https://guests.example.org")
+    day = (date.today() + timedelta(days=30)).isoformat()
+    guests = {"attendees": ["bo@example.com", "kim@example.com"]}
+    add(client, "Dinner", start=f"{day}T18:00", end=f"{day}T20:00", location="Home", description="Bring a hat", **guests)
+    _, m = outbox()
+    text = next(p for p in m.walk() if p.get_content_type() == "text/plain").get_content()
+    token = text.split("https://guests.example.org/open/")[1].split()[0]
+    find = lambda: next(iter(events(client, start=day, end=day)), None)  # noqa: E731
+    e = find()
+    link = lambda email, **k: client.post("/api/calendar/guest-link", json={"href": e["href"], "email": email}, **k)  # noqa: E731
+    assert link("kim@example.com").json()["url"].endswith(token) and not link("bo@example.com").json()["url"].endswith(token)
+    _, sam = person(client, "sam")
+    assert link("lee@example.com").status_code == 404 and link("kim@example.com", headers=sam).status_code == 404
+
+    guest = TestClient(open_app())
+    page = lambda: guest.get(f"/api/open/{token}")  # noqa: E731
+    say = lambda answer: guest.post(f"/api/open/{token}/coming", json={"answer": answer}).status_code  # noqa: E731
+    seen = page().json()
+    assert seen["kind"] == "event" and "bo@" not in str(seen) and "m@example" not in str(seen)
+    data = seen["data"]
+    assert (data["title"], data["place"], data["text"], data["answer"], data["repeats"], data["host"]) == ("Dinner", "Home", "Bring a hat", "", False, "")
+    assert "18:00 to 20:00 (Europe/Copenhagen)" in data["when"]
+    assert say("never") == 422 and say("yes") == 200 and say("yes") == 200 and say("no") == 200
+    assert told_me == ["kim@example.com is going.", "kim@example.com is not going."]
+    assert {a["email"]: a["answer"] for a in find()["attendees"]} == {"bo@example.com": "waiting", "kim@example.com": "no"}
+    assert page().json()["data"]["answer"] == "no" and outbox()[0] == []
+
+    # The answer stays when the owner changes the appointment, and the link works in another calendar too.
+    other = client.post("/api/calendar/calendars", json={"name": "Other"}).json()["url"]
+    e = find()
+    change = {"href": e["href"], "etag": e["etag"], "title": "Supper", "start": f"{day}T18:00", "end": f"{day}T20:00", "calendar_url": other}
+    assert client.post("/api/calendar/events/update", json={**change, **guests}).status_code == 204
+    assert page().json()["data"]["title"] == "Supper" and page().json()["data"]["answer"] == "no"
+    e = find()
+    client.post("/api/calendar/events/update", json={**change, "href": e["href"], "etag": e["etag"], "status": "cancelled"})
+    assert page().json()["data"]["cancelled"] and say("yes") == 409
+    # Off the list: the link is dead.
+    e = find()
+    client.post("/api/calendar/events/update", json={**change, "href": e["href"], "etag": e["etag"], "attendees": ["bo@example.com"]})
+    assert page().status_code == 404 and say("yes") == 404
+
+
+def test_guest_links_stop_after_the_appointment(client):
+    client.put("/api/calendar/mail", json={"email": "m@example.org"})
+    guest = TestClient(open_app())
+
+    def link(title, days, **extra):
+        day = (date.today() - timedelta(days=days)).isoformat()
+        add(client, title, start=f"{day}T18:00", end=f"{day}T20:00", attendees=["bo@example.com"], **extra)
+        e = next(e for e in events(client, start=day, end=day) if e["title"] == title)
+        return client.post("/api/calendar/guest-link", json={"href": e["href"], "email": "bo@example.com"}).json()["url"].rsplit("/", 1)[1]
+
+    page = lambda token: guest.get(f"/api/open/{token}")  # noqa: E731
+    weekly, lately, long_ago = link("Choir", 50, rrule="FREQ=WEEKLY"), link("Lunch", 5), link("Party", 50)
+    assert page(lately).json()["data"]["over"] and guest.post(f"/api/open/{lately}/coming", json={"answer": "yes"}).status_code == 409
+    assert page(long_ago).status_code == 404
+    assert page(weekly).json()["data"]["repeats"] and guest.post(f"/api/open/{weekly}/coming", json={"answer": "maybe"}).status_code == 200
+    link("Another", 1)  # making a link clears out the dead ones
+    with Session(db.engine) as s:
+        assert s.get(PublicLink, long_ago) is None and s.get(PublicLink, lately) is not None

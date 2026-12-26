@@ -50,9 +50,10 @@
     <h3>Inviting people by email</h3>
     <p class="sub">
       {#if mail.sends}
-        Guests you add to an appointment by email get an invitation from Tudu. Their answers come to your address.
+        Guests you add to an appointment by email get an invitation from Tudu.
+        {#if mail.answers}It has a link to a page where they answer, and you see the answers under Guests.{:else}Their answers come to your address.{/if}
       {:else}
-        This Tudu can't send email yet, so guests added by email don't hear about it. The one who runs the server can add an
+        This Tudu can't send email yet, so guests added by email don't hear about it. You can open the appointment and copy each guest's link to send it yourself. The one who runs the server can add an
         email account to send from (<a href="https://github.com/mikamakescode/tudu/blob/main/docs/calendar.md#invite-people" target="_blank" rel="noopener">how</a>). Inviting people who have an account in Tudu works without.
       {/if}
     </p>

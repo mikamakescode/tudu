@@ -39,10 +39,15 @@ object InviteNotice {
     fun notes(s: CalendarState): List<Note> =
         s.invitations.map(::invitation) +
             s.events.distinctBy { it.href }.flatMap { e ->
-                e.shared_with.filter { it.answer != "waiting" }.map { p ->
-                    val said = when (p.answer) { "yes" -> "is going"; "no" -> "is not going"; else -> "may be going" }
-                    Note("out${e.href}#${p.id}#${p.answer}", e.title, "${p.username} $said")
+                fun note(id: Any, name: String, answer: String): Note? {
+                    val said = when (answer) { "waiting" -> return null; "yes" -> "is going"; "no" -> "is not going"; else -> "may be going" }
+                    return Note("out${e.href}#$id#$answer", e.title, "$name $said")
                 }
+                e.shared_with.mapNotNull { note(it.id, it.username, it.answer) } +
+                    // Guests by email, for appointments this person made.
+                    if (e.source == "own" && e.organizer.isNotEmpty() && e.organizer.equals(s.status.email, true))
+                        e.attendees.mapNotNull { note(it.email, it.name.ifBlank { it.email }, it.answer) }
+                    else emptyList()
             }
 
     /** The ones that weren't told before. The first time, answers from before this version stay quiet. */

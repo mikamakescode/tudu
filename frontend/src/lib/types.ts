@@ -396,6 +396,8 @@ export interface GuestMail {
   email: string
   /** Whether this server can send email. */
   sends: boolean
+  /** Whether the emails have a link to a page where guests answer. */
+  answers?: boolean
   /** What went wrong the last time. */
   error: string
 }
@@ -408,6 +410,8 @@ export interface CalendarStatus {
   email?: string
   /** Who emails the guests of an appointment: Tudu, the connected server, or nobody. */
   guest_mail?: 'tudu' | 'server' | ''
+  /** Guests can answer on a page of their own. */
+  guest_links?: boolean
   calendars: CalendarInfo[]
   error: string
 }

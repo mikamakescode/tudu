@@ -13,6 +13,7 @@
   import SmartAdd from './SmartAdd.svelte'
   import InviteAnswer from './InviteAnswer.svelte'
   import { api } from './api'
+  import { openUrl } from './openLink'
   import PlantCareForm from './PlantCareForm.svelte'
   import type { ParsedEvent } from './eventparse'
   import { planner } from './planner.svelte'
@@ -162,7 +163,7 @@
     slots = null
     confirmDelete = false
     scope = 'this'
-    guestInput = ''
+    guestInput = copied = ''
     invited = []
     catInput = ''
     linkInput = ''
@@ -554,6 +555,20 @@
     guestInput = ''
     error = ''
     return true
+  }
+
+  /** Whose link was just copied. */
+  let copied = $state('')
+  async function copyLink(email: string) {
+    if (!event) return
+    try {
+      const { url } = await api.guestLink(event.href, email)
+      await navigator.clipboard.writeText(openUrl(url))
+      copied = email
+      error = ''
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err)
+    }
   }
 
   function guestKey(e: KeyboardEvent) {
@@ -1000,6 +1015,9 @@
                         <label class="check opt"><input type="checkbox" bind:checked={g.optional} /> optional</label>
                       {:else if g.optional}<span class="ans">optional</span>{/if}
                       <span class="ans">{ANSWER[g.answer]}</span>
+                      {#if !guestsLocked && calendar.guestLinks && event?.attendees?.some((a) => a.email === g.email)}
+                        <button type="button" class="ghost small" title="A page where {g.email} can answer, to send them yourself" onclick={() => copyLink(g.email)}>{copied === g.email ? 'Copied' : 'Copy link'}</button>
+                      {/if}
                       {#if !guestsLocked}
                         <button type="button" class="ghost x" aria-label="Don't invite {g.email}" onclick={() => (guests = guests.filter((x) => x.email !== g.email))}>×</button>
                       {/if}

@@ -390,6 +390,8 @@ async def status_(
         "own": True,
         "email": cal.email,
         "guest_mail": "server" if not cal.local else "tudu" if settings.smtp_host else "",
+        # Guests can answer on a page of their own (event_guests.py).
+        "guest_links": cal.local,
         "calendars": calendars,
         "error": error,
     }

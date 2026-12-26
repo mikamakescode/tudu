@@ -85,6 +85,7 @@ import io.github.mikamakescode.tudu.data.Guest
 import io.github.mikamakescode.tudu.data.RepeatScope
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -236,7 +237,7 @@ private fun ShareCalendarsDialog(cal: CalendarState, onDone: () -> Unit) {
         if (busy) return
         busy = true
         error = null
-        scope.launch {
+        scope.launch(Dispatchers.Main) {
             try {
                 shares = block()
             } catch (e: java.io.IOException) {
