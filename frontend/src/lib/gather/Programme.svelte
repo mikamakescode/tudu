@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enter, gather, MOMENT_KINDS, momentIcon, rename, tasksOf } from '../gather.svelte'
   import { addDays, daysBetween, parse, timeLabel } from '../dates'
+  import { doneLast } from '../order'
   import Length from './Length.svelte'
   import WholeDay from './WholeDay.svelte'
   import type { Gathering, GatheringMoment, MomentKind } from '../types'
@@ -157,7 +158,7 @@
   </form>
   {#each programme as [d, list] (d)}
     {#if d}<h3>{dayName(d)}{#if stay(d)}<small> 🛏️ {stay(d)!.title}</small>{/if}</h3>{/if}
-    <ul class="lines">{#each list as m (m.id)}{@render line(m)}{/each}</ul>
+    <ul class="lines">{#each doneLast(list, (m) => m.done) as m (m.id)}{@render line(m)}{/each}</ul>
   {/each}
   {#if trip}
     <h3>Ideas for the trip</h3>

@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import { habits, isOn, rateText } from './habits.svelte'
   import { addDays, today } from './dates'
+  import { doneLast } from './order'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
   import HabitTick from './HabitTick.svelte'
@@ -35,8 +37,8 @@
         </h3>
       {/if}
       <ul>
-        {#each g.list as h (h.id)}
-          <li>
+        {#each doneLast(g.list, (h) => !!h.recent[day]) as h (h.id)}
+          <li animate:flip={{ duration: 250 }}>
             <a class="name" href="#/habits/{h.id}">
               {#if h.icon}<Emoji icon={h.icon} />{/if}
               <EmojiText text={h.title} />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { doneLast } from '../lib/order'
   import { flip } from 'svelte/animate'
   import { api } from '../lib/api'
   import { canUntick, cleaning, daysLate, dueText, everyText, lastText, roomState, sharedWith } from '../lib/cleaning.svelte'
@@ -37,7 +38,7 @@
 
   const t = $derived(today())
   const due = $derived(cleaning.chores.filter((c) => c.due <= t).length)
-  const sorted = (r: Room) => [...r.chores].sort((a, b) => a.due.localeCompare(b.due) || a.id - b.id)
+  const sorted = (r: Room) => doneLast([...r.chores].sort((a, b) => a.due.localeCompare(b.due) || a.id - b.id), (c) => c.done.includes(t))
 
   function edit(r: Room) {
     editing = r.id

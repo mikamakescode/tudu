@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
+  import { doneLast } from '../lib/order'
   import ToShopping from '../lib/ToShopping.svelte'
   import { store } from '../lib/store.svelte'
   import type { PrepContact, PrepItem, PrepItemInput, Prepare } from '../lib/types'
@@ -150,7 +152,7 @@
 
   <div class="sections">
     {#each data.sections.filter((s) => s.applies) as s (s.key)}
-      {@const visible = s.items.filter((i) => !i.hidden || showHidden[s.key])}
+      {@const visible = doneLast(s.items.filter((i) => !i.hidden || showHidden[s.key]), (i) => i.have)}
       {@const hidden = s.items.filter((i) => i.hidden).length}
       {@const done = s.items.filter((i) => i.have && !i.hidden).length}
       <section class="card section">
@@ -161,7 +163,7 @@
         {#if s.intro}<p class="intro">{s.intro}</p>{/if}
         <ul class="items">
           {#each visible as it (it.id)}
-            <li id="prep-{it.id}" class:have={it.have} class:hidden={it.hidden} class:open={open === it.id}>
+            <li id="prep-{it.id}" class:have={it.have} class:hidden={it.hidden} class:open={open === it.id} animate:flip={{ duration: 250 }}>
               <div class="line">
                 <input type="checkbox" checked={it.have} aria-label="Have it: {it.title}"
                   onchange={() => update(it, { have: !it.have })} />

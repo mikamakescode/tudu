@@ -198,7 +198,7 @@ fun PrepareScreen(status: SyncStatus, outbox: Int, onSettings: () -> Unit) {
         d.sections.filter { it.applies }.forEach { s ->
             item("s" + s.key) {
                 val hidden = s.items.count { it.hidden }
-                val shown = s.items.filter { !it.hidden || s.key in showHidden }
+                val shown = s.items.filter { !it.hidden || s.key in showHidden }.sortedBy { it.have }
                 Column(Modifier.card()) {
                     CardTitle("${s.icon}  ${s.title}", "${s.items.count { it.have && !it.hidden }}/${s.items.size - hidden}")
                     if (s.intro.isNotEmpty()) Text(s.intro, style = Type.small, color = paper.muted, modifier = Modifier.padding(bottom = 4.dp))

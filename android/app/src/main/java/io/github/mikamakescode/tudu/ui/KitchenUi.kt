@@ -178,7 +178,7 @@ fun KitchenScreen(status: SyncStatus, pending: Int, onSettings: () -> Unit) {
                 Text("Waiting for a connection", style = Type.small, color = paper.muted)
             }
         }
-        items(kitchen.items.sortedBy { it.checked }, key = { "shop${it.id}" }) { i -> ShopRow(i) { editing = i } }
+        items(kitchen.items.sortedBy { it.checked }, key = { tickKey("shop", it.id, it.checked) }) { i -> ShopRow(i) { editing = i } }
         val ticked = kitchen.items.count { it.checked }
         if (kitchen.items.isEmpty()) item("shop-none") { Text("Nothing to buy.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 10.dp)) }
         if (ticked > 0) item("shop-clear") {

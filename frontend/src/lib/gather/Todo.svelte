@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import QuickAdd from '../QuickAdd.svelte'
   import TaskList from '../TaskList.svelte'
   import { gather, tasksOf } from '../gather.svelte'
   import { shortDate } from '../dates'
+  import { doneLast } from '../order'
   import type { Gathering } from '../types'
 
   let { g }: { g: Gathering } = $props()
@@ -39,8 +41,8 @@
     {#if g.others_tasks.length}
       <h3>The others</h3>
       <ul class="lines">
-        {#each g.others_tasks as t (t.id)}
-          <li class:faded={t.done} class:crossed={t.done}>
+        {#each doneLast(g.others_tasks, (t) => t.done) as t (t.id)}
+          <li class:faded={t.done} class:crossed={t.done} animate:flip={{ duration: 250 }}>
             <input type="checkbox" checked={t.done} aria-label="Done: {t.title}" onchange={(e) => gather.act(g.id, 'PATCH', `tasks/${t.id}`, { done: e.currentTarget.checked })} />
             <span class="what">{t.title}</span>
             {#if t.due_date}<span class="tag">{shortDate(t.due_date)}</span>{/if}

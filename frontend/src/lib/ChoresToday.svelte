@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import { canUntick, cleaning, daysLate, dueText } from './cleaning.svelte'
   import { today } from './dates'
+  import { doneLast } from './order'
   import ChoreTick from './ChoreTick.svelte'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
@@ -23,8 +25,8 @@
       <h2><a href="#/cleaning">Cleaning</a> · {day > today() ? list.length : `${done} of ${list.length}`}</h2>
     </div>
     <ul>
-      {#each list as { room, chore, done } (chore.id)}
-        <li>
+      {#each doneLast(list, (x) => x.done) as { room, chore, done } (chore.id)}
+        <li animate:flip={{ duration: 250 }}>
           {#if day <= today()}<ChoreTick {chore} {day} locked={!canUntick(room, chore, day)} />{/if}
           <span class="name" class:done>
             <EmojiText text={chore.title} />

@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import { gather, tasksOf } from '../gather.svelte'
   import { shortDuration, timeLabel } from '../dates'
+  import { doneLast } from '../order'
   import { store } from '../store.svelte'
   import type { Gathering } from '../types'
 
@@ -31,13 +33,13 @@
       g.cooking.forEach((s, i) => {
         if (s.time && !s.days_before) out.push({ key: `k${i}`, time: s.time, minutes: null, text: s.text, from: 'Cooking' })
       })
-    return out.sort((a, b) => a.time.localeCompare(b.time))
+    return doneLast(out.sort((a, b) => a.time.localeCompare(b.time)), (r) => !!r.done)
   })
 </script>
 
 <ul class="lines">
   {#each rows as r (r.key)}
-    <li class:faded={r.done} class:crossed={r.done}>
+    <li class:faded={r.done} class:crossed={r.done} animate:flip={{ duration: 250 }}>
       {#if r.tick}<input type="checkbox" checked={r.done} aria-label="Done: {r.text}" onchange={(e) => r.tick!(e.currentTarget.checked)} />{:else}<span class="dot" aria-hidden="true">🍳</span>{/if}
       <span class="time">{timeLabel(r.time)}</span>
       <span class="what">{r.text}{#if r.who}<small>&nbsp; {r.who}</small>{/if}</span>

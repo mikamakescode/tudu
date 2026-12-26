@@ -152,6 +152,29 @@ fun renameLinks(text: String, from: String, to: String): String = WIKI.replace(t
     }
 }
 
+/**
+ * Ticked boxes go below the open ones beside them, and take along what is
+ * indented under them. A line without a box ends the run. [ticked] is null for
+ * such a line. Only the page shows it so; the text keeps its order.
+ */
+fun <T> ticksLast(items: List<T>, depth: (T) -> Int, ticked: (T) -> Boolean?): List<T> {
+    val out = mutableListOf<T>()
+    val below = mutableListOf<T>()
+    var i = 0
+    while (i < items.size) {
+        val it = items[i]
+        var end = i + 1
+        while (end < items.size && depth(items[end]) > depth(it)) end++
+        val on = ticked(it)
+        if (on == null) { out += below; below.clear() }
+        val to = if (on == true) below else out
+        to += it
+        to += ticksLast(items.subList(i + 1, end), depth, ticked)
+        i = end
+    }
+    return out + below
+}
+
 /** Tick or untick the checklist item on [line]. */
 fun toggleCheck(text: String, line: Int): String {
     val lines = text.split("\n").toMutableList()

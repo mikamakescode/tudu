@@ -302,6 +302,29 @@ export function inline(raw: string, opts: RenderOptions | boolean = {}): string 
 
 type Item = { line: number; depth: number; html: string; check?: boolean; done?: boolean; mark?: string }
 
+/**
+ * Ticked boxes go below the open ones beside them, and take along what is
+ * indented under them. Only the page shows it so; the text keeps its order.
+ */
+function ticksLast(items: Item[]): Item[] {
+  const out: Item[] = []
+  let ticked: Item[] = []
+  for (let i = 0; i < items.length; ) {
+    const it = items[i]
+    let end = i + 1
+    while (end < items.length && items[end].depth > it.depth) end++
+    // A line without a box ends the run of boxes.
+    if (!it.check) {
+      out.push(...ticked)
+      ticked = []
+    }
+    const to = it.done && it.mark !== '/' ? ticked : out
+    to.push(it, ...ticksLast(items.slice(i + 1, end)))
+    i = end
+  }
+  return [...out, ...ticked]
+}
+
 const CALLOUT_ICONS: Record<string, string> = {
   note: '✎', info: 'ℹ', tip: '💡', hint: '💡', important: '❗', success: '✓', check: '✓', done: '✓',
   question: '?', help: '?', faq: '?', warning: '⚠', caution: '⚠', attention: '⚠', failure: '✗', fail: '✗',
@@ -430,7 +453,7 @@ export function render(text: string, opts: RenderOptions | boolean = {}): string
       }
       const tag = ordered ? 'ol' : 'ul'
       out.push(`<${tag} data-line="${items[0].line}">`)
-      for (const it of items) {
+      for (const it of ticksLast(items)) {
         const pad = Math.min(Math.floor(it.depth / 2), 6)
         const style = pad ? ` style="margin-left:${pad * 1.4}em"` : ''
         const state = it.mark === '-' ? ' cancelled' : it.mark === '/' ? ' half' : ''

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
+  import { doneLast } from './order'
   import { untrack } from 'svelte'
   import { plainText } from './myEmoji'
   import EmojiPicker from './EmojiPicker.svelte'
@@ -82,7 +84,7 @@
   let checkInput = $state('')
   let checkBefore = $state(0)
   /** The appointment's checklist: tasks linked to it, the same tasks shown in Today and Week. */
-  const checklist = $derived(event ? store.tasksFor(event.uid) : [])
+  const checklist = $derived(event ? doneLast(store.tasksFor(event.uid), (t) => t.done) : [])
   const eventDay = $derived(event ? dayOf(event.start, event.all_day) : startDate)
   async function addCheck() {
     const t = checkInput.trim()
@@ -1134,7 +1136,7 @@
                 </div>
                 <ul class="guests">
                   {#each checklist as c (c.id)}
-                    <li class="guest">
+                    <li class="guest" animate:flip={{ duration: 250 }}>
                       <label class="check who"><input type="checkbox" checked={c.done} onchange={(e) => store.updateTask(c.id, { done: e.currentTarget.checked })} /> <span class:struck={c.done}>{c.title}</span></label>
                       <span class="ans">{c.due_date === eventDay ? 'on the day' : c.due_date ? new Date(`${c.due_date}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}</span>
                       <button type="button" class="ghost x" aria-label="Remove {c.title}" onclick={() => store.deleteTask(c.id)}>×</button>

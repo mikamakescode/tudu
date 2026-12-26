@@ -99,7 +99,8 @@ fun LazyListScope.workoutItems(state: WorkoutState, day: LocalDate) {
         val open = LocalOpenWorkout.current
         SectionHead("Workouts" + if (list.isEmpty()) "" else " · ${list.count { it.status == DONE }} of ${list.size}", Modifier.clickable { open(null) })
     }
-    items(list, key = { "w${it.uid}" }) { p ->
+    val (done, open) = list.partition { it.status == DONE }
+    fun rows(rows: List<WorkoutPlace>, key: String) = items(rows, key = { key + it.uid }) { p ->
         val context = LocalContext.current
         val routine = state.routine(p.routine_id)
         val about = if (p.status == DONE) state.workouts.find { it.uid == p.uid }?.doneText.orEmpty() else routine?.about.orEmpty()
@@ -113,7 +114,9 @@ fun LazyListScope.workoutItems(state: WorkoutState, day: LocalDate) {
             else PaperButton(if (p.status == STARTED) "Continue" else "Open", selected = true) { open(p.uid) }
         }
     }
+    rows(open, "w")
     items(missed, key = { "wm${it.uid}" }) { MissedRow(it) }
+    rows(done, "w-done-")
 }
 
 /** A workout with its buttons, which move to a line of their own when there's no room. */

@@ -320,7 +320,7 @@ internal fun LazyListScope.todoPart(p: GatherEditor, showDone: Boolean, onShowDo
     if (g.members.size < 2) return
     val people = g.members.map { it.user_id to if (it.me) "You" else it.username }
     if (g.others_tasks.isNotEmpty()) heading("othershead", "The others")
-    items(g.others_tasks, key = { "ot" + it.id }) { t ->
+    items(g.others_tasks.sortedBy { it.done }, key = { tickKey("ot", it.id, it.done) }) { t ->
         val paper = LocalPaper.current
         Line(onClick = {}) {
             TickBox(t.done, 0) { p.act("PATCH", "tasks/${t.id}", "done" to !t.done, tasks = true) }
@@ -367,7 +367,7 @@ internal fun LazyListScope.listsPart(p: GatherEditor) {
                 )
             }
         }
-        items(l.checks, key = { "ch" + it.id }) { c ->
+        items(l.checks.sortedBy { it.done }, key = { tickKey("ch", it.id, it.done) }) { c ->
             val paper = LocalPaper.current
             Line(onClick = { p.show { e, close -> CheckDialog(e, l, c, close) } }) {
                 TickBox(c.done, 0) { p.put("checks", c.id, "done" to !c.done) }
@@ -639,7 +639,7 @@ internal fun LazyListScope.programmePart(p: GatherEditor) {
             val stay = planned.find { it.kind == "stay" && (it.day ?: g.start_date.orEmpty()) < key && (it.end_day ?: "") > key }
             heading("day$key", "${Dates.dayName(d)}, ${day(d)}" + (stay?.let { " · 🛏️ ${it.title}" } ?: ""))
         }
-        items(list, key = { "mo" + it.id }) { MomentLine(p, it) }
+        items(list.sortedBy { it.done }, key = { tickKey("mo", it.id, it.done) }) { MomentLine(p, it) }
     }
     if (!trip) return
     heading("ideahead", "Ideas for the trip")
@@ -827,7 +827,7 @@ internal fun LazyListScope.suppliesPart(p: GatherEditor) {
     val tally = listOfNotNull("$left left".takeIf { g.supplies.isNotEmpty() }, g.money(total).takeIf { total > 0 })
     item("supplyhead") { SectionHead((listOf("To get and bring") + tally).joinToString(" · ")) }
     item("supplyadd") { QuickAdd("Food, drinks, decorations…") { p.put("supplies", 0, "title" to it.trim().take(300)) } }
-    items(g.supplies, key = { "su" + it.id }) { s ->
+    items(g.supplies.sortedBy { it.done }, key = { tickKey("su", it.id, it.done) }) { s ->
         val paper = LocalPaper.current
         Line(onClick = { p.show { e, close -> SupplyDialog(e, s, close) } }) {
             TickBox(s.done, 0) { p.put("supplies", s.id, "done" to !s.done) }
@@ -890,7 +890,7 @@ internal fun LazyListScope.packingPart(p: GatherEditor) {
     val left = g.packing.count { !it.done }
     item("packhead") { SectionHead("Packing list" + if (g.packing.isEmpty()) "" else if (left > 0) " · $left left" else " · All packed") }
     item("packadd") { QuickAdd("Add something to pack") { p.put("packing", 0, "title" to it.trim().take(200)) } }
-    items(g.packing, key = { "pa" + it.id }) { x ->
+    items(g.packing.sortedBy { it.done }, key = { tickKey("pa", it.id, it.done) }) { x ->
         val paper = LocalPaper.current
         Line(onClick = { p.show { e, close -> PackDialog(e, x, close) } }) {
             TickBox(x.done, 0) { p.put("packing", x.id, "done" to !x.done) }

@@ -239,7 +239,7 @@ fun LazyListScope.projectExtras(x: ProjectExtrasUi) {
     item("mat-head") {
         SectionHead(if (x.materials.isEmpty()) "Materials" else "Materials · ${x.materials.count { it.done }} of ${x.materials.size} ready")
     }
-    items(x.materials, key = { "mat${it.id}" }) { ItemRow(it, x) }
+    items(x.materials, key = { tickKey("mat", it.id, it.done) }) { ItemRow(it, x) }
     item("mat-add") { QuickAdd("Something you need, 2 m") { x.add("material", it) } }
     if (x.materials.any { !it.done }) item("mat-shop") {
         ToShopping(x.materials.filter { !it.done }.map { io.github.mikamakescode.tudu.data.ShopLine(it.text, it.amount) }, x.project, "What's missing to the shopping list", Modifier.padding(top = 10.dp))

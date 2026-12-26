@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import { amount, enter, gather, money, rename } from '../gather.svelte'
   import ToShopping from '../ToShopping.svelte'
+  import { doneLast } from '../order'
   import { splitLines } from '../quickparse'
   import type { Gathering, GatheringSupply } from '../types'
 
@@ -48,8 +50,8 @@
   </form>
   {#if invite && g.supplies.length}<p class="hint">Tick 🙋 for what guests can pick to bring on the invitation.</p>{/if}
   <ul class="lines">
-    {#each g.supplies as s (s.id)}
-      <li class="supply" class:faded={s.done} class:crossed={s.done}>
+    {#each doneLast(g.supplies, (s) => s.done) as s (s.id)}
+      <li class="supply" class:faded={s.done} class:crossed={s.done} animate:flip={{ duration: 250 }}>
         <input type="checkbox" checked={s.done} aria-label="Got {s.title}" onchange={(e) => set(s, { done: e.currentTarget.checked })} />
         <input class="plain what" value={s.title} aria-label="What" maxlength="300" onkeydown={enter} onchange={(e) => rename(e, s.title, (title) => set(s, { title }))} />
         <span class="rest">

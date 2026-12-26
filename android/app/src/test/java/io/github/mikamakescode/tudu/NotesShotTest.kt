@@ -30,6 +30,8 @@ import io.github.mikamakescode.tudu.ui.parseCanvas
 import io.github.mikamakescode.tudu.data.plainLine
 import io.github.mikamakescode.tudu.data.tagsOf
 import io.github.mikamakescode.tudu.data.toJson
+import io.github.mikamakescode.tudu.data.CHECK_LINE
+import io.github.mikamakescode.tudu.data.ticksLast
 import io.github.mikamakescode.tudu.data.toggleCheck
 import io.github.mikamakescode.tudu.ui.TuduTheme
 import org.junit.Assert.assertEquals
@@ -139,6 +141,15 @@ class NotesShotTest {
         assertTrue(Notes.unsent.value["herbs"]!!.toJson().containsKey("hidden"))
         Notes.clear()
         assertTrue(Notes.list.value.isEmpty() && Notes.unsent.value.isEmpty())
+    }
+
+    @Test fun ticksGoToTheBottom() {
+        fun shown(vararg lines: String) = ticksLast(lines.toList(), { l -> l.takeWhile { it == ' ' }.length }) { CHECK_LINE.find(it)?.let { m -> m.groupValues[2] !in " /" } }
+        assertEquals(listOf("- [ ] b", "- [ ] d", "- [x] a", "  - [ ] a1", "- [-] c"), shown("- [x] a", "  - [ ] a1", "- [ ] b", "- [-] c", "- [ ] d"))
+        // Under one item the same, and started ("/") is not done.
+        assertEquals(listOf("- [ ] a", "  - [/] a2", "  - [x] a1", "- [ ] b"), shown("- [ ] a", "  - [x] a1", "  - [/] a2", "- [ ] b"))
+        // A plain line stays where it is.
+        assertEquals(listOf("- [x] a", "- b", "- [ ] c"), shown("- [x] a", "- b", "- [ ] c"))
     }
 
     @Test fun markdown() {
