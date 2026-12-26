@@ -172,7 +172,10 @@ def test_picture_search(client, monkeypatch):
         {"image_url": "https://shop.example/two.png", "thumb_url": "https://shop.example/two.png", "title": "Lamp", "site": "shop.example"},
     ]
     assert asked[0].path == "/search"
-    assert dict(asked[0].params) == {"q": "desk lamp", "format": "json", "categories": "images", "safesearch": "2"}
+    assert dict(asked[0].params) == {"q": "desk lamp", "format": "json", "categories": "images", "safesearch": "2", "pageno": "1"}
+    client.post("/api/wish-pictures", json={"query": "desk lamp", "page": 2})
+    assert asked[1].params["pageno"] == "2"
+    assert client.post("/api/wish-pictures", json={"query": "desk lamp", "page": 0}).status_code == 422
 
 
 def test_picture_search_that_fails(client, monkeypatch):

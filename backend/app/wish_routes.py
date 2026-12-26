@@ -266,7 +266,7 @@ async def preview_wish(body: PreviewRequest):
 async def find_pictures(body: PictureSearch):
     """Pictures on the web to choose from, so nobody has to go and find one."""
     try:
-        return await picture_search.search(body.query)
+        return await picture_search.search(body.query, body.page)
     except picture_search.SearchError as e:
         raise HTTPException(503, str(e)) from None
 

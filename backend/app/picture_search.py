@@ -14,7 +14,8 @@ from .wish_models import PictureFound
 # Tests swap this for an httpx.MockTransport.
 transport: httpx.AsyncBaseTransport | None = None
 
-MOST = 30
+# The apps show these a few at a time, and then ask for the next page.
+MOST = 90
 NO_ENGINES = "The search engines didn't answer. Try again in a moment."
 # General search engines know products and honour safe search. The others (Pinterest,
 # Wikimedia Commons...) are only used when none of these found anything.
@@ -62,8 +63,8 @@ async def ask(what: str, **params: Any) -> tuple[list[dict[str, Any]], bool]:
         raise SearchError(f"The {what.lower()} search didn't answer. Try again in a moment.") from None
 
 
-async def search(query: str) -> list[PictureFound]:
-    results, unanswered = await ask("Picture", q=query, categories="images")
+async def search(query: str, page: int = 1) -> list[PictureFound]:
+    results, unanswered = await ask("Picture", q=query, categories="images", pageno=page)
     general = [x for x in results if str(x.get("engine") or "").startswith(_GENERAL)]
     found: dict[str, PictureFound] = {}
     for x in general or results:

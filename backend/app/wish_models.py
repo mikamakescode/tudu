@@ -175,6 +175,8 @@ class PreviewRead(SQLModel):
 
 class PictureSearch(SQLModel):
     query: str = Field(min_length=1, max_length=300)
+    # The next page has other pictures for the same words.
+    page: int = Field(default=1, ge=1, le=20)
 
 
 class PictureFound(SQLModel):

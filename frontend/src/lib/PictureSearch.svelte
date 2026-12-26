@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { api } from './api'
   import { fromServer, plainText } from './myEmoji'
   import type { PictureFound } from './types'
@@ -9,11 +9,19 @@
 
   let words = $state(untrack(() => plainText(fromServer(query.trim()))))
   let found = $state<PictureFound[]>([])
+  /** How many of them are shown; more come at the press of a button, then from the next page. */
+  const STEP = 24
+  let shown = $state(STEP)
+  let page = 1
+  /** The words the pictures are for: the field may have been changed since. */
+  let searched = $state('')
+  let ended = $state(false)
   let busy = $state(false)
   /** The one being copied. */
   let taking = $state('')
   let say = $state('')
   let box: HTMLInputElement
+  let grid = $state<HTMLElement>()
   let asked = 0
 
   onMount(() => {
@@ -28,11 +36,53 @@
     busy = true
     say = ''
     found = []
+    shown = STEP
+    page = 1
+    searched = q
+    ended = false
     try {
       const r = await api.findPictures(q)
       if (mine !== asked) return
       found = r
       if (!r.length) say = 'No pictures found. Try other words.'
+    } catch (e) {
+      if (mine !== asked) return
+      say = (e as Error).message
+    }
+    busy = false
+  }
+
+  /** The new ones land below what is in view, so go there. */
+  async function showFrom(at: number) {
+    await tick()
+    const first = grid?.children[at] as HTMLElement | undefined
+    if (grid && first) grid.scrollTo({ top: grid.scrollTop + first.getBoundingClientRect().top - grid.getBoundingClientRect().top, behavior: 'smooth' })
+  }
+
+  async function more() {
+    if (busy) return
+    say = ''
+    const before = Math.min(shown, found.length)
+    if (found.length > shown) {
+      shown += STEP
+      showFrom(before)
+      return
+    }
+    const mine = ++asked
+    busy = true
+    try {
+      const r = await api.findPictures(searched, page + 1)
+      if (mine !== asked) return
+      const have = new Set(found.map((p) => p.image_url))
+      const fresh = r.filter((p) => !have.has(p.image_url))
+      page++
+      found = [...found, ...fresh]
+      shown = before + STEP
+      showFrom(before)
+      if (!fresh.length) {
+        ended = true
+        say = "That's all for these words. Try other words above."
+      }
     } catch (e) {
       if (mine !== asked) return
       say = (e as Error).message
@@ -73,15 +123,16 @@
     <button type="button" class="primary small" onclick={search} disabled={busy || !words.trim()}>Search</button>
     <button type="button" class="ghost small" onclick={onclose}>Close</button>
   </div>
-  <p class="say" role="status">{busy ? 'Searching…' : taking ? 'Copying the picture…' : say || (found.length ? 'Pick the one that fits.' : '')}</p>
+  <p class="say" role="status">{busy ? 'Searching…' : taking ? 'Copying the picture…' : say || (found.length ? 'Pick the one that fits, or search again with other words.' : '')}</p>
   {#if found.length}
-    <div class="grid">
-      {#each found as p (p.image_url)}
+    <div class="grid" bind:this={grid}>
+      {#each found.slice(0, shown) as p (p.image_url)}
         <button type="button" class:taking={taking === p.image_url} disabled={!!taking} title={[p.title, p.site].filter(Boolean).join(' · ')} onclick={() => take(p)}>
           <img src={p.thumb_url} alt={p.title || 'Picture'} loading="lazy" referrerpolicy="no-referrer" onerror={() => (found = found.filter((x) => x !== p))} />
         </button>
       {/each}
     </div>
+    {#if !ended}<button type="button" class="ghost small more" onclick={more} disabled={busy || !!taking}>More pictures</button>{/if}
   {/if}
 </div>
 
@@ -106,6 +157,9 @@
     margin: 0;
     font-size: 13px;
     color: var(--muted);
+  }
+  .more {
+    align-self: center;
   }
   .grid {
     display: grid;

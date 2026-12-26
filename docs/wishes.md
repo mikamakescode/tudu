@@ -10,6 +10,8 @@ home. You write the list, send its link, and people reserve what they want to gi
   press Ctrl+V (⌘V) while adding or changing a wish, or press **Paste picture**. Tudu keeps its own
   copy. The button needs https in a browser; Ctrl+V doesn't.
 - **Find a picture** searches the web with the name of the wish, and you pick the one that fits.
+  Not there? **More pictures** shows others for the same words, or change the words and search
+  again. The search stays open to go back to, so a wrong pick is easily swapped with **Find another**.
   It uses the same private search as Plants (SearXNG, part of `docker-compose.yml`; see
   `TUDU_SEARCH_URL` in [plants.md](plants.md)). The search engines see the words you search for
   coming from your server. The small previews are loaded by your own browser or phone.
@@ -68,7 +70,7 @@ bought it already.
   `GET/PUT/DELETE .../picture`. Changes answer with the whole list.
 - `POST /api/wish-preview` with `{"url": ...}` reads a shop's page. It won't fetch addresses on a
   private network.
-- `POST /api/wish-pictures` with `{"query": ...}` finds pictures on the web;
+- `POST /api/wish-pictures` with `{"query": ...}` finds pictures on the web, more with `"page": 2`;
   `POST /api/wish-pictures/fetch` with `{"url": ...}` answers with one of them.
 - `POST /api/wish-shops` with `{"query": ..., "place": "dk"}` finds shops in a country, `"any"` or
   `"mine"` (all saved shops); `"shop_id"` instead searches one saved shop. `GET` answers with the
