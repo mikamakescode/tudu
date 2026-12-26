@@ -33,7 +33,9 @@ status, colour, tags, links), so other calendar apps keep it and mostly understa
 
 Repeat daily, weekly (on chosen days), monthly (same date, the 2nd Tuesday, the last Friday) or yearly,
 every N, until a date or for a number of times. When you change or delete a repeating appointment, choose
-**this one**, **this and following** or **all**. Deleted appointments go to **Recently deleted**
+**this one**, **this and the following** or **all**, on the web and in the app. Moving a repeat to another day
+moves the others by as much ("every Tuesday" becomes "every Wednesday"). Repeats you changed on their own
+earlier get the new change too, and keep the rest of what is special about them. Deleted appointments go to **Recently deleted**
 (Settings → Calendar) for 30 days, and Undo brings one back straight away.
 
 ## Reminders and notifications

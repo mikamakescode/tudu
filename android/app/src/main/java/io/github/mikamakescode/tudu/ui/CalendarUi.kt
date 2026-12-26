@@ -78,6 +78,7 @@ import io.github.mikamakescode.tudu.data.CalendarState
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.EventInput
 import io.github.mikamakescode.tudu.data.Guest
+import io.github.mikamakescode.tudu.data.RepeatScope
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
 import kotlinx.coroutines.launch
@@ -412,7 +413,7 @@ fun EventEditor(
     var notes by remember { mutableStateOf(existing?.description ?: "") }
     val defaultCal = cal.writable.find { it.name.equals("personal", true) } ?: cal.writable.firstOrNull()
     var calendarUrl by remember { mutableStateOf(existing?.calendar_url ?: defaultCal?.url ?: "") }
-    var onlyThis by remember { mutableStateOf(true) }
+    var repeats by remember { mutableStateOf(RepeatScope.THIS) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -458,7 +459,7 @@ fun EventEditor(
         if (guestText.isNotBlank() && !addGuest()) return
         if (!allDay && !endDate.atTime(endTime).isAfter(startDate.atTime(startTime))) { error = "The appointment must end after it starts."; return }
         run {
-            if (existing != null) Tudu.calendar.update(existing, input(), existing.recurring && onlyThis, calendarUrl)
+            if (existing != null) Tudu.calendar.update(existing, input(), repeats, calendarUrl)
             else Tudu.calendar.create(calendarUrl, input())
         }
     }
@@ -535,7 +536,8 @@ fun EventEditor(
                         Text(
                             when {
                                 !existing.recurring -> "It moves to the new calendar when you save."
-                                onlyThis -> "Only this repeat moves to the new calendar."
+                                repeats == RepeatScope.THIS -> "Only this repeat moves to the new calendar."
+                                repeats == RepeatScope.FOLLOWING -> "This and the following repeats move to the new calendar."
                                 else -> "Every repeat moves to the new calendar."
                             },
                             style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp),
@@ -642,9 +644,10 @@ fun EventEditor(
             }
             if (existing?.recurring == true && !readOnly) {
                 EvField("This appointment repeats") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallChip("Only this one", onlyThis) { onlyThis = true }
-                        SmallChip("All of them", !onlyThis) { onlyThis = false }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SmallChip("Only this one", repeats == RepeatScope.THIS) { repeats = RepeatScope.THIS }
+                        SmallChip("This and the following", repeats == RepeatScope.FOLLOWING) { repeats = RepeatScope.FOLLOWING }
+                        SmallChip("All of them", repeats == RepeatScope.ALL) { repeats = RepeatScope.ALL }
                     }
                 }
             }
@@ -653,7 +656,7 @@ fun EventEditor(
                 HorizontalDivider(Modifier.padding(top = 20.dp), color = paper.border)
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     if (existing != null) {
-                        TextButton(onClick = { run { Tudu.calendar.delete(existing, existing.recurring && onlyThis) } }, enabled = !busy) {
+                        TextButton(onClick = { run { Tudu.calendar.delete(existing, repeats) } }, enabled = !busy) {
                             Icon(Icons.Outlined.DeleteOutline, null, tint = paper.danger)
                             Spacer(Modifier.width(6.dp))
                             Text("Delete", color = paper.danger, style = Type.label)

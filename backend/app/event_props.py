@@ -21,7 +21,9 @@ time, the project it belongs to). Other apps keep X- properties untouched.
 from __future__ import annotations
 
 import re
-from datetime import datetime, time as dtime, timedelta, timezone
+from calendar import monthrange
+from collections.abc import Callable
+from datetime import date, datetime, time as dtime, timedelta, timezone
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -154,6 +156,99 @@ def end_series_before(ev: icalendar.Event, when) -> None:
         rule["UNTIL"] = [when - timedelta(days=1)]
     ev.pop("RRULE", None)
     ev.add("rrule", rule)
+
+
+_NO_MOVE = "TUDU can't move this repeat pattern to another day. Change the pattern in your calendar app instead."
+
+
+def _month_index(d: date) -> int:
+    return d.year * 12 + d.month - 1
+
+
+def _nth_weekday(month: int, weekday: int, n: int) -> date:
+    """The nth such weekday of a month (see _month_index), or the last one when n is -1."""
+    year, m = divmod(month, 12)
+    first = date(year, m + 1, 1)
+    days = monthrange(year, m + 1)[1]
+    day = 1 + (weekday - first.weekday()) % 7
+    return date(year, m + 1, day + 7 * ((days - day) // 7 if n == -1 else n - 1))
+
+
+def move_rule(ev: icalendar.Event, was: date, now: date) -> Callable[[date], date]:
+    """Move a repeat rule along when one of its repeats goes from one day to another.
+
+    "Every Tuesday" with a repeat dragged to Wednesday becomes "every Wednesday"; without this the
+    rule would keep putting the repeats on Tuesdays. Returns where each of the old days ends up.
+    """
+    n = (now - was).days
+
+    def by_days(d: date) -> date:
+        return d + timedelta(days=n)
+
+    text = rrule_text(ev)
+    if not n or not text:
+        return by_days
+    rule = dict(part.split("=", 1) for part in text.upper().split(";") if "=" in part)
+    byday = [d for d in rule.get("BYDAY", "").split(",") if d]
+    monthday = [d for d in rule.get("BYMONTHDAY", "").split(",") if d]
+    months = [m for m in rule.get("BYMONTH", "").split(",") if m]
+    move = by_days
+    if rule.get("BYWEEKNO") or rule.get("BYYEARDAY") or (byday and monthday) or (len(months) > 1 and now.month != was.month):
+        raise PropError(_NO_MOVE)
+
+    def turned(d: str) -> str:
+        return WEEKDAYS[(WEEKDAYS.index(d) + n) % 7]
+
+    if monthday:
+        if len(monthday) > 1 or rule["FREQ"] not in ("MONTHLY", "YEARLY"):
+            raise PropError(_NO_MOVE)
+        rule["BYMONTHDAY"] = str(now.day)
+    elif byday and not rule.get("BYSETPOS") and all(d in WEEKDAYS for d in byday):
+        rule["BYDAY"] = ",".join(turned(d) for d in byday)
+        if int(rule.get("INTERVAL", 1)) > 1:
+            # "Every other week" depends on which day a week starts.
+            rule["WKST"] = turned(rule.get("WKST", "MO"))
+    elif byday:
+        # The second Tuesday, or the last one: written as 2TU, or as TU with BYSETPOS=2.
+        found = re.fullmatch(r"([+-]?\d+)?([A-Z]{2})", byday[0])
+        position = rule.get("BYSETPOS") or (found and found[1])
+        if len(byday) > 1 or not found or not position or "," in position or (rule["FREQ"] != "MONTHLY" and not months):
+            raise PropError(_NO_MOVE)
+        is_last = (now + timedelta(days=7)).month != now.month
+        nth = (now.day - 1) // 7 + 1
+        nth = -1 if nth == 5 or (int(position) < 0 and is_last) else nth
+        weekday, later = now.weekday(), _month_index(now) - _month_index(was)
+        if rule.get("BYSETPOS"):
+            rule["BYDAY"], rule["BYSETPOS"] = WEEKDAYS[weekday], str(nth)
+        else:
+            rule["BYDAY"] = f"{nth}{WEEKDAYS[weekday]}"
+
+        def move(d: date) -> date:
+            return _nth_weekday(_month_index(d) + later, weekday, nth)
+
+    if months and now.month != was.month:
+        rule["BYMONTH"] = str(now.month)
+    ev.pop("RRULE", None)
+    ev.add("rrule", icalendar.vRecur.from_ical(";".join(f"{k}={v}" for k, v in rule.items())))
+    return move
+
+
+def move_until(ev: icalendar.Event, days: int, shift: timedelta, tz) -> None:
+    """Move the end of a repeat along with its times, so the last repeat isn't lost."""
+    rule = ev.get("RRULE")
+    until = (rule.get("UNTIL") or [None])[0] if rule is not None else None
+    if until is None:
+        return
+    rule = icalendar.vRecur(dict(rule))
+    if isinstance(until, datetime):
+        local = until.astimezone(tz or timezone.utc) if until.tzinfo else until
+        # "Until the end of that day" stays the end of a day.
+        until = local + (timedelta(days=days) if local.time() >= dtime(23, 59) else shift)
+    else:
+        until += timedelta(days=days)
+    rule["UNTIL"] = [until]
+    ev.pop("RRULE", None)
+    ev.add("rrule", _fit_until(rule, ev["DTSTART"].dt))
 
 
 def rrule_text(ev) -> str:
@@ -411,6 +506,6 @@ def zone_ok(name: str) -> bool:
 
 __all__ = [
     "PropError", "COLORS", "STATUSES", "check_rrule", "set_rrule", "end_series_before",
-    "apply_extra", "read_extra", "read_alarms", "check_alarms", "color_hex", "zone_ok",
+    "move_rule", "move_until", "apply_extra", "read_extra", "read_alarms", "check_alarms", "color_hex", "zone_ok",
 ]
 

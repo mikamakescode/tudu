@@ -537,17 +537,24 @@ class Api(private val server: () -> String, private val token: () -> String) {
         call("POST", "/calendar/events", eventBody(input) { put("calendar_url", calendarUrl) })
     }
 
-    suspend fun updateEvent(e: CalEvent, input: EventInput, onlyThis: Boolean, calendarUrl: String? = null) {
+    /** Which appointment, and for a repeating one which of its repeats. */
+    private fun kotlinx.serialization.json.JsonObjectBuilder.which(e: CalEvent, repeats: RepeatScope) {
+        put("href", e.href); put("etag", e.etag); put("occurrence", e.occurrence)
+        put("only_this", e.recurring && repeats == RepeatScope.THIS)
+        put("following", e.recurring && repeats == RepeatScope.FOLLOWING)
+    }
+
+    suspend fun updateEvent(e: CalEvent, input: EventInput, repeats: RepeatScope, calendarUrl: String? = null) {
         call("POST", "/calendar/events/update", eventBody(input) {
-            put("href", e.href); put("etag", e.etag); put("occurrence", e.occurrence); put("only_this", onlyThis)
+            which(e, repeats)
             // Another calendar's address moves the appointment there.
             if (calendarUrl != null && calendarUrl != e.calendar_url) put("calendar_url", calendarUrl)
         })
     }
 
-    suspend fun deleteEvent(e: CalEvent, onlyThis: Boolean) {
+    suspend fun deleteEvent(e: CalEvent, repeats: RepeatScope) {
         call("POST", "/calendar/events/delete", buildJsonObject {
-            put("href", e.href); put("etag", e.etag); put("occurrence", e.occurrence); put("only_this", onlyThis)
+            which(e, repeats)
         })
     }
 

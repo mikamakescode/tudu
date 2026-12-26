@@ -1,7 +1,7 @@
 """Richer appointments: repeat rules, reminders, status, colours, links, travel time, time zones,
 "this and following" changes, and private appointments in shared calendars."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import httpx
 import pytest
@@ -283,3 +283,129 @@ def test_assistant_can_add_a_full_appointment(server, monkeypatch):
     assert evs[0]["alarms"][0]["minutes"] == 30 and evs[0]["rrule"].startswith("FREQ=WEEKLY")
     with pytest.raises(mcp.ToolError):
         run(mcp.create_calendar_event(None, None, {"title": "x", "start": "2027-01-04T18:00", "end": "2027-01-04T19:00", "rrule": "FREQ=SOMETIMES"}))
+
+
+ZONE = ";TZID=Europe/Copenhagen:"
+
+
+def _series(uid, rule, extra="", start=ZONE + "20261201T090000", end=ZONE + "20261201T100000", own=""):
+    return "\n".join(filter(None, [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//test//EN", "BEGIN:VEVENT", f"UID:{uid}",
+        "DTSTAMP:20261101T000000Z", f"DTSTART{start}", f"DTEND{end}", f"RRULE:{rule}", "SUMMARY:Yoga",
+        extra, "END:VEVENT", own, "END:VCALENDAR", "",
+    ]))
+
+
+def _own(uid, planned, start, end, title):
+    """One repeat that was changed on its own."""
+    return "\n".join([
+        "BEGIN:VEVENT", f"UID:{uid}", "DTSTAMP:20261101T000000Z", f"RECURRENCE-ID{ZONE}{planned}",
+        f"DTSTART{ZONE}{start}", f"DTEND{ZONE}{end}", f"SUMMARY:{title}", "LOCATION:Gym", "END:VEVENT",
+    ])
+
+
+def _change(cal, e, start, end, title="Yoga", **more):
+    """What the phone app sends."""
+    following = more.pop("following", False)
+    run(cal.update(e["href"], e["etag"], EventInput(
+        title=title, start=start, end=end, all_day=e["all_day"], location=more.pop("location", ""),
+        timezone="Europe/Copenhagen", attendees=[], **more,
+    ), e["occurrence"], following=following))
+
+
+@pytest.mark.parametrize("rule, days, start, expect", [
+    ("FREQ=WEEKLY;BYDAY=TU", 1, 1, ["12-02", "12-09", "12-16", "12-23", "12-30"]),
+    ("FREQ=WEEKLY;BYDAY=TU,TH", 1, 2, ["12-02", "12-04", "12-09", "12-11", "12-16"]),
+    ("FREQ=WEEKLY;BYDAY=TU", -2, 1, ["11-29", "12-06", "12-13", "12-20", "12-27"]),
+    ("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU", 1, 1, ["12-02", "12-07", "12-16", "12-21", "12-30"]),
+    # The first Tuesday (1 December, 5 January): one day later is the first Wednesday (2 December, 6 January).
+    ("FREQ=MONTHLY;BYDAY=1TU", 1, 1, ["12-02", "01-06", "02-03", "03-03"]),
+    ("FREQ=MONTHLY;BYDAY=TU;BYSETPOS=1", 1, 1, ["12-02", "01-06", "02-03", "03-03"]),
+    ("FREQ=MONTHLY;BYMONTHDAY=1", 4, 1, ["12-05", "01-05", "02-05", "03-05"]),
+    ("FREQ=WEEKLY", 1, 1, ["12-02", "12-09", "12-16"]),
+])
+def test_all_moves_every_repeat_to_the_new_day(server, rule, days, start, expect):
+    put_ics(server, "s", _series("s", rule))
+    cal, _ = _cal(server)
+    e = run(cal.events(date(2026, 11, 20), date(2027, 3, 31)))[start]
+    day = date.fromisoformat(e["start"][:10]) + timedelta(days=days)
+    _change(cal, e, f"{day}T09:00:00+01:00", f"{day}T10:00:00+01:00")
+    events = run(cal.events(date(2026, 11, 20), date(2027, 3, 31)))
+    assert [x["start"][5:10] for x in events][:len(expect)] == expect
+    assert {x["start"][11:16] for x in events} <= {"09:00"}
+
+
+def test_a_pattern_that_cannot_move_says_so(server):
+    put_ics(server, "s", _series("s", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1"))
+    cal, _ = _cal(server)
+    e = run(cal.events(date(2026, 12, 1), date(2026, 12, 31)))[0]
+    with pytest.raises(CalendarError, match="can't move this repeat pattern"):
+        _change(cal, e, "2026-12-02T09:00:00+01:00", "2026-12-02T10:00:00+01:00")
+    # Changing something else is fine.
+    _change(cal, e, e["start"], e["end"], title="Pilates")
+    assert {x["title"] for x in run(cal.events(date(2026, 12, 1), date(2027, 2, 28)))} == {"Pilates"}
+
+
+@pytest.mark.parametrize("following", [False, True])
+def test_repeats_changed_on_their_own_follow_a_change_to_all(server, following):
+    # 15 December has its own title, place and time; 22 December was deleted.
+    put_ics(server, "s", _series(
+        "s", "FREQ=WEEKLY;BYDAY=TU;UNTIL=20270105T080000Z", f"EXDATE{ZONE}20261222T090000",
+        own=_own("s", "20261215T090000", "20261216T120000", "20261216T130000", "Yoga outside"),
+    ))
+    cal, _ = _cal(server)
+    e = run(cal.events(date(2026, 12, 1), date(2027, 1, 31)))[1]
+    assert e["start"].startswith("2026-12-08")
+    _change(cal, e, "2026-12-09T10:00:00+01:00", "2026-12-09T11:30:00+01:00", following=following)
+    events = run(cal.events(date(2026, 12, 1), date(2027, 1, 31)))
+    first = ("12-01T09:00", "12-01T10:00", "Yoga", "") if following else ("12-02T10:00", "12-02T11:30", "Yoga", "")
+    assert [(x["start"][5:16], x["end"][5:16], x["title"], x["location"]) for x in events] == [
+        first,
+        ("12-09T10:00", "12-09T11:30", "Yoga", ""),
+        ("12-17T13:00", "12-17T14:30", "Yoga outside", "Gym"),
+        # Still no 22/23 December, and the last one is not lost.
+        ("12-30T10:00", "12-30T11:30", "Yoga", ""),
+        ("01-06T10:00", "01-06T11:30", "Yoga", ""),
+    ]
+
+    # A new title reaches the changed one too, which keeps its own place.
+    e = events[1]
+    _change(cal, e, e["start"], e["end"], title="Pilates", following=following)
+    events = run(cal.events(date(2026, 12, 9), date(2027, 1, 31)))
+    assert [(x["title"], x["location"]) for x in events] == [("Pilates", ""), ("Pilates", "Gym"), ("Pilates", ""), ("Pilates", "")]
+
+
+def test_all_from_a_changed_repeat_makes_every_one_like_it(server):
+    put_ics(server, "s", _series(
+        "s", "FREQ=WEEKLY;BYDAY=TU", own=_own("s", "20261208T090000", "20261208T090000", "20261208T100000", "Changed once"),
+    ))
+    cal, _ = _cal(server)
+    e = run(cal.events(date(2026, 12, 1), date(2026, 12, 31)))[1]
+    _change(cal, e, e["start"], e["end"], title="Changed for all", location="Gym")
+    events = run(cal.events(date(2026, 12, 1), date(2026, 12, 31)))
+    assert [(x["title"], x["location"]) for x in events] == [("Changed for all", "Gym")] * 5
+
+
+def test_all_day_series_moves_and_can_get_a_time(server):
+    put_ics(server, "s", _series(
+        "s", "FREQ=WEEKLY;BYDAY=TU;UNTIL=20261231", "EXDATE;VALUE=DATE:20261215",
+        start=";VALUE=DATE:20261201", end=";VALUE=DATE:20261202",
+    ))
+    cal, _ = _cal(server)
+    e = run(cal.events(date(2026, 12, 1), date(2026, 12, 31)))[1]
+    _change(cal, e, "2026-12-07", "2026-12-08")
+    events = run(cal.events(date(2026, 11, 20), date(2026, 12, 31)))
+    assert [x["start"] for x in events] == ["2026-11-30", "2026-12-07", "2026-12-21", "2026-12-28"]
+    _change(cal, {**events[1], "all_day": False}, "2026-12-07T18:00:00+01:00", "2026-12-07T19:00:00+01:00")
+    events = run(cal.events(date(2026, 11, 20), date(2026, 12, 31)))
+    assert [x["start"][5:16] for x in events] == ["11-30T18:00", "12-07T18:00", "12-21T18:00", "12-28T18:00"]
+
+
+def test_no_longer_repeating_drops_the_changed_repeats(server):
+    put_ics(server, "s", _series(
+        "s", "FREQ=WEEKLY;BYDAY=TU", own=_own("s", "20261208T090000", "20261208T090000", "20261208T100000", "Changed once"),
+    ))
+    cal, _ = _cal(server)
+    e = run(cal.events(date(2026, 12, 1), date(2026, 12, 31)))[0]
+    _change(cal, e, e["start"], e["end"], rrule="")
+    assert [x["start"][:10] for x in run(cal.events(date(2026, 12, 1), date(2026, 12, 31)))] == ["2026-12-01"]

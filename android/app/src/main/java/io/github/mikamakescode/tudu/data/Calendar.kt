@@ -109,6 +109,9 @@ data class CalEvent(
     }
 }
 
+/** Which repeats of a repeating appointment a change is for. */
+enum class RepeatScope { THIS, FOLLOWING, ALL }
+
 /** What the appointment editor sends. */
 data class EventInput(
     val title: String,
@@ -252,7 +255,7 @@ class CalendarRepo(private val file: File, private val api: Api) {
     }
 
     suspend fun create(calendarUrl: String, input: EventInput) = change { api.createEvent(calendarUrl, input) }
-    suspend fun update(e: CalEvent, input: EventInput, onlyThis: Boolean, calendarUrl: String? = null) =
-        change { api.updateEvent(e, input, onlyThis, calendarUrl) }
-    suspend fun delete(e: CalEvent, onlyThis: Boolean) = change { api.deleteEvent(e, onlyThis) }
+    suspend fun update(e: CalEvent, input: EventInput, repeats: RepeatScope, calendarUrl: String? = null) =
+        change { api.updateEvent(e, input, repeats, calendarUrl) }
+    suspend fun delete(e: CalEvent, repeats: RepeatScope) = change { api.deleteEvent(e, repeats) }
 }
