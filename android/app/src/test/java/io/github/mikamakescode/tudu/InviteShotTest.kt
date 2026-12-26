@@ -75,7 +75,7 @@ class InviteShotTest {
                 val path = request.path!!.removePrefix("/api")
                 if (request.method != "GET") sent += "${request.method} $path ${request.body.readUtf8()}".trim()
                 return when {
-                    path == "/calendar/shares" -> MockResponse().setBody("""[{"id":1,"calendar_url":"${family.url}","calendar_name":"Family","with_user_id":2,"with_username":"freja"}]""")
+                    path == "/calendar/shares" -> MockResponse().setBody("""[{"id":1,"calendar_url":"${family.url}","calendar_name":"Family","with_user_id":2,"with_username":"freja","can_edit":true}]""")
                     path == "/calendar" -> MockResponse().setBody("""{"configured":false,"own":false,"email":"","calendars":[],"error":""}""")
                     request.method == "GET" -> MockResponse().setBody("[]")
                     else -> MockResponse().setResponseCode(204)
@@ -105,7 +105,10 @@ class InviteShotTest {
         shoot("share-calendars")
         compose.onAllNodesWithText("oscar")[1].performClick()
         waitSent(1)
-        assertEquals("""PUT /calendar/shares {"calendar_url":"${family.url}","user_ids":[2,3]}""", sent[0])
+        assertEquals("""PUT /calendar/shares {"calendar_url":"${family.url}","user_ids":[2,3],"editor_ids":[2]}""", sent[0])
+        compose.onNodeWithText("freja can add and change").performClick()
+        waitSent(2)
+        assertEquals("""PUT /calendar/shares {"calendar_url":"${family.url}","user_ids":[2],"editor_ids":[]}""", sent[1])
     }
 
     @Test fun invite() {
@@ -120,6 +123,22 @@ class InviteShotTest {
         compose.waitForIdle()
         // Only the people changed, so the appointment itself isn't written again.
         assertEquals(listOf("""PUT /calendar/event-shares {"href":"${zoo.href}","user_ids":[2,3]}"""), sent.toList())
+    }
+
+    /** Someone else's calendar that this person may change: everything but who is invited. */
+    @Test fun changeSomeoneElses() {
+        val hers = family.copy(source = "shared", owner = "m")
+        val s = mine.copy(status = mine.status.copy(calendars = listOf(personal, hers)))
+        val e = zoo.copy(source = "shared", owner = "m", shared_with = emptyList())
+        Tudu.calendar.seed(s)
+        editor(e, s)
+        compose.onNodeWithText("Shared by m.").assertIsDisplayed()
+        compose.onNodeWithText("Guests in Tudu").assertDoesNotExist()
+        compose.onNodeWithText("Guests").assertDoesNotExist()
+        shoot("change-shared")
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        waitSent(1)
+        assertTrue(sent[0], sent[0].startsWith("POST /calendar/events/update") && "attendees" !in sent[0])
     }
 
     @Test fun answerInTheCalendar() {

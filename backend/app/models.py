@@ -799,19 +799,22 @@ class DavGone(SQLModel, table=True):
 
 
 class CalendarShare(SQLModel, table=True):
-    """One of a person's calendars, shown (read only) to another TUDU user."""
+    """One of a person's calendars, shown to another TUDU user, who can also change it with can_edit."""
 
     id: int | None = Field(default=None, primary_key=True)
     owner_id: int = Field(foreign_key="user.id", index=True)
     with_user_id: int = Field(foreign_key="user.id", index=True)
     calendar_url: str = Field(max_length=2000)
     calendar_name: str = Field(default="", max_length=200)
+    # Add, change and delete appointments. The calendar itself, its guests and reminders stay the owner's.
+    can_edit: bool = Field(default=False)
     created_at: datetime = Field(default_factory=utcnow)
 
 
 class CalendarShareCreate(SQLModel):
     calendar_url: str = Field(max_length=2000)
     with_user_id: int
+    can_edit: bool = False
 
 
 class CalendarShareRead(SQLModel):
@@ -820,6 +823,7 @@ class CalendarShareRead(SQLModel):
     calendar_name: str
     with_user_id: int
     with_username: str
+    can_edit: bool
 
 
 class EventShare(SQLModel, table=True):

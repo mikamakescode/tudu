@@ -548,9 +548,9 @@ class Api(private val server: () -> String, private val token: () -> String) {
     private fun kotlinx.serialization.json.JsonObjectBuilder.putIds(name: String, ids: List<Long>) =
         put(name, kotlinx.serialization.json.buildJsonArray { ids.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
 
-    /** Exactly who can see a calendar. */
-    suspend fun shareCalendar(url: String, people: List<Long>): List<CalendarShare> =
-        json.decodeFromString(call("PUT", "/calendar/shares", buildJsonObject { put("calendar_url", url); putIds("user_ids", people) }))
+    /** Exactly who can see a calendar, and which of them can also change it. */
+    suspend fun shareCalendar(url: String, people: List<Long>, editors: List<Long>): List<CalendarShare> =
+        json.decodeFromString(call("PUT", "/calendar/shares", buildJsonObject { put("calendar_url", url); putIds("user_ids", people); putIds("editor_ids", editors) }))
 
     suspend fun invitePeople(href: String, people: List<Long>) {
         call("PUT", "/calendar/event-shares", buildJsonObject { put("href", href); putIds("user_ids", people) })

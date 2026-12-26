@@ -104,6 +104,11 @@ function scopeOf(e: CalEvent, scope: RepeatScope) {
   }
 }
 
+/** A calendar's name in a list, saying whose it is when it's someone else's. */
+export function calendarName(c: CalendarInfo): string {
+  return c.owner ? `${c.name} (${c.owner})` : c.name
+}
+
 /** The colour to draw an appointment in: its own, or its calendar's. */
 export function colorOf(e: CalEvent): string {
   return e.event_color || e.color
@@ -176,6 +181,11 @@ class CalendarStore {
 
   get writable(): CalendarInfo[] {
     return this.calendars.filter((c) => c.writable)
+  }
+
+  /** The calendars an appointment can be moved to: those of the same person. Leave it out for a new one. */
+  choices(e: CalEvent | null): CalendarInfo[] {
+    return e ? this.writable.filter((c) => (c.owner ?? '') === (e.owner ?? '')) : this.writable
   }
 
   /** Appointments picked for a bulk change (by id), when selecting is on. */
@@ -468,7 +478,9 @@ class CalendarStore {
     const ok = await this.after(() =>
       api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, scope), title: e.title, start: e.start }),
     )
-    if (ok)
+    // In someone else's calendar it goes in their bin, which only they can empty or undo from.
+    if (ok && e.owner) store.say(`Deleted “${e.title.slice(0, 40)}”. ${e.owner} can still get it back from the bin.`)
+    else if (ok)
       store.say(`Deleted “${e.title.slice(0, 40)}”`, async () => {
         const bin = await api.trash()
         const hit = bin.find((x) => x.title === e.title && x.calendar_url === e.calendar_url)

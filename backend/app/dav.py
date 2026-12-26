@@ -6,7 +6,7 @@ nothing but the calendars). TUDU's own Calendar goes through the same door from 
 
 What it speaks: RFC 4918 (WebDAV), RFC 4791 (CalDAV), RFC 6578 (asking only for what changed)
 and RFC 5689 (making calendars). Besides a person's own calendars, their folder has the calendars
-shared with them and the appointments they were invited to, both read only.
+shared with them (to look at, or also to change) and the appointments they were invited to (read only).
 """
 
 from __future__ import annotations
@@ -131,12 +131,12 @@ class CalendarFolder(Folder):
     def __init__(self, cal: DavCalendar, share: CalendarShare | None = None, owner_name: str = "") -> None:
         name = f"{cal.name} ({owner_name})" if share else cal.name
         super().__init__(f"shared-{share.id}" if share else cal.slug, name, cal.color, cal.user_id)
-        self.cal, self.writable = cal, share is None
+        self.cal, self.mine, self.writable = cal, share is None, share is None or share.can_edit
         self.description, self.timezone = cal.description, cal.timezone
         self.position = 1000 + share.id if share else cal.position
 
     def _item(self, obj: DavObject) -> Item:
-        return Item(obj.name, obj.etag, obj.ics if self.writable else _for_others(obj.ics), obj.first_day)
+        return Item(obj.name, obj.etag, obj.ics if self.mine else _for_others(obj.ics), obj.first_day)
 
     def items(self, session: Session, start: date | None = None, end: date | None = None) -> list[Item]:
         return [self._item(o) for o in store.objects(session, self.cal, start, end)]
@@ -188,6 +188,11 @@ _BUSY = {
 }
 
 
+def is_private(ics: str) -> bool:
+    """Whether the people a calendar is shared with only see this appointment as busy."""
+    return any(str(ev.get("CLASS", "PUBLIC")).upper() != "PUBLIC" for ev in icalendar.Calendar.from_ical(ics).walk("VEVENT"))
+
+
 def _for_others(ics: str) -> str:
     """An appointment as the people a calendar is shared with see it: without the owner's reminders,
     and private ones only as busy."""
@@ -203,6 +208,33 @@ def _for_others(ics: str) -> str:
                 del ev[key]
             ev.add("summary", "Busy")
     return cal.to_ical().decode()
+
+
+# Stays as the owner has it when someone else changes an appointment in their calendar, like the reminders.
+_OWNERS = ("ORGANIZER", "ATTENDEE", "CLASS", "X-TUDU-PROJECT")
+
+
+def _keep_owners(ics: str, old: str) -> str:
+    """What someone else sent for an appointment in the owner's calendar ("" for old: a new one), with the
+    guests, the reminders and the privacy that the owner gave it. Phones add reminders of their own accord,
+    and those would go off at the owner's."""
+    def moment(ev: icalendar.Event) -> str:
+        rid = ev.get("RECURRENCE-ID")
+        when = rid.dt if rid is not None else ""
+        return str(when.astimezone(timezone.utc) if isinstance(when, datetime) and when.tzinfo else when)
+
+    cal = icalendar.Calendar.from_ical(ics)
+    sent = cal.to_ical()
+    before = {moment(ev): ev for ev in icalendar.Calendar.from_ical(old).walk("VEVENT")} if old else {}
+    for ev in cal.walk("VEVENT"):
+        was = before.get(moment(ev)) or before.get("")
+        for key in _OWNERS:
+            ev.pop(key, None)
+            if was is not None and was.get(key) is not None:
+                ev[key] = was[key]
+        ev.subcomponents = list(was.subcomponents) if was is not None else []
+    kept = cal.to_ical()
+    return ics if kept == sent else kept.decode()  # word for word where nothing had to be put right
 
 
 def folders(session: Session, user: User, internal: bool) -> list[Folder]:
@@ -245,10 +277,21 @@ class Dav:
         return found
 
     def own(self, slug: str) -> CalendarFolder:
+        """A calendar to change the name or colour of, or to delete."""
         f = self.folder(slug)
-        if not f.writable:
+        if not isinstance(f, CalendarFolder) or not f.mine:
             raise DavProblem(403, "need-privileges")
         return f
+
+    def open(self, slug: str, name: str) -> tuple[CalendarFolder, DavObject | None]:
+        """A calendar to change this appointment in, and the appointment as it is now."""
+        f = self.folder(slug)
+        if not isinstance(f, CalendarFolder) or not f.writable:
+            raise DavProblem(403, "need-privileges")
+        obj = store.find_object(self.session, f.cal, name)
+        if obj is not None and not f.mine and is_private(obj.ics):
+            raise DavProblem(403, "need-privileges")
+        return f, obj
 
     # ----- Properties -----
 
@@ -282,7 +325,9 @@ class Dav:
         stamp = f.stamp(self.session)
         rights = ["read", "read-current-user-privilege-set"]
         if f.writable:
-            rights += ["write", "write-content", "write-properties", "bind", "unbind"]
+            rights += ["write", "write-content", "bind", "unbind"]
+            if f.mine:
+                rights.append("write-properties")
         reports = [_q(C, "calendar-query"), _q(C, "calendar-multiget")]
         if isinstance(f, CalendarFolder):
             reports.append(_q(D, "sync-collection"))
@@ -516,17 +561,21 @@ class Dav:
 
     def put(self, parts: list[str], headers: dict[str, str], body: bytes) -> Reply:
         slug, name = self._place(parts)
-        f = self.own(slug)
         if not name:
+            self.own(slug)
             raise DavProblem(405)
-        old = store.find_object(self.session, f.cal, name)
+        f, old = self.open(slug, name)
         self._check(headers, old.etag if old else None)
         self.before = old.ics if old else ""
         try:
             text = body.decode("utf-8")
         except UnicodeDecodeError as e:
             raise DavProblem(403, "valid-calendar-data") from e
-        obj = store.put_object(self.session, f.cal, name, text)
+        keep = text
+        if not f.mine:
+            store.read(text)  # refuse what can't be read before changing anything in it
+            keep = _keep_owners(text, self.before)
+        obj = store.put_object(self.session, f.cal, name, keep)
         self.after = obj.ics
         etag, kept = obj.etag, obj.ics == text
         self.session.commit()
@@ -537,18 +586,17 @@ class Dav:
         slug, name = self._place(parts)
         if not slug:
             raise DavProblem(403)
-        f = self.own(slug)
         if not name:
-            store.delete_calendar(self.session, f.cal)
+            store.delete_calendar(self.session, self.own(slug).cal)
             self.session.commit()
             return 204, {}, b""
-        obj = store.find_object(self.session, f.cal, name)
+        f, obj = self.open(slug, name)
         if obj is None:
             raise DavProblem(404)
         self._check(headers, obj.etag)
         self.before = obj.ics
         if not self.internal:  # deleted on a phone: TUDU's bin keeps it for 30 days, like its own
-            self.session.add(_binned(self.user.id, f.cal, obj))
+            self.session.add(_binned(f.cal.user_id, f.cal, obj))
         store.delete_object(self.session, f.cal, obj)
         self.session.commit()
         return 204, {}, b""

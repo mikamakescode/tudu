@@ -135,6 +135,8 @@ export interface CalendarShare {
   calendar_name: string
   with_user_id: number
   with_username: string
+  /** Can also add, change and delete appointments in it. */
+  can_edit?: boolean
 }
 
 export type Answer = 'yes' | 'no' | 'maybe'

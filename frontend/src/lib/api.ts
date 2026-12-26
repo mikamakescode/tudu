@@ -521,8 +521,8 @@ export const api = {
   calendarPeople: () => request<{ id: number; username: string }[]>('GET', '/calendar/people'),
   calendarShares: () => request<CalendarShare[]>('GET', '/calendar/shares'),
   /** Exactly who can see a calendar. */
-  shareCalendar: (calendar_url: string, user_ids: number[]) =>
-    request<CalendarShare[]>('PUT', '/calendar/shares', { calendar_url, user_ids }),
+  shareCalendar: (calendar_url: string, user_ids: number[], editor_ids: number[]) =>
+    request<CalendarShare[]>('PUT', '/calendar/shares', { calendar_url, user_ids, editor_ids }),
   /** Exactly who here is invited to an appointment. */
   invitePeople: (href: string, user_ids: number[]) => request<Invited[]>('PUT', '/calendar/event-shares', { href, user_ids }),
   invitations: (today: string) => request<CalEvent[]>('GET', `/calendar/invitations?today=${today}`),

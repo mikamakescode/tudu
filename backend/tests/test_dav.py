@@ -141,6 +141,78 @@ def test_sharing_between_people(client):
     assert phone("PROPFIND", "").status_code == 401
 
 
+def test_changing_a_shared_calendar(client, outbox):
+    """Someone allowed to change a calendar does so in TUDU: guests, reminders and secrets stay the owner's."""
+    sam_id, sam = person(client, "sam")
+    kim_id, kim = person(client, "kim")
+    url, trips = home(client), client.post("/api/calendar/calendars", json={"name": "Trips"}).json()["url"]
+    share = lambda **k: client.put("/api/calendar/shares", json={"calendar_url": url, "user_ids": [sam_id, kim_id], **k}).json()  # noqa: E731
+    assert [s["can_edit"] for s in share()] == [False, False]
+    assert [s["can_edit"] for s in share(editor_ids=[sam_id])] == [True, False]
+    assert [s["can_edit"] for s in share()] == [True, False]  # an older app, that doesn't know about it
+    seen = lambda who: {c["owner"]: c["writable"] for c in client.get("/api/calendar", headers=who).json()["calendars"]}  # noqa: E731
+    assert seen(sam) == {"": True, "admin": True} and seen(kim) == {"": True, "admin": False}
+
+    new = {"calendar_url": url, "title": "Football", "start": "2026-12-15T10:00", "end": "2026-12-15T11:00", "timezone": "Europe/Copenhagen"}
+    post = lambda path, who, **body: client.post(f"/api/calendar/events{path}", headers=who, json=body).status_code  # noqa: E731
+    assert post("", kim, **new) == 502
+    assert post("", sam, **new, attendees=["bo@example.com"]) == 403 and post("", sam, **new, share_with=[kim_id]) == 403
+    assert post("", sam, **new, alarms=[{"minutes": 5}], private=True, project_id=1) == 204
+    [mine], [theirs] = events(client), events(client, sam)
+    assert (mine["title"], mine["alarms"], mine["private"], mine["project_id"]) == ("Football", [], False, None)
+    assert (theirs["owner"], theirs["writable"], events(client, kim)[0]["writable"]) == ("admin", True, False)
+
+    # The owner's own things survive a change by Sam, and the guests hear of it in the owner's name.
+    client.post("/api/calendar/events/delete", json={"href": mine["href"], "title": "Football"})
+    far = {"start": "2099-12-15T10:00", "end": "2099-12-15T11:00"}
+    add(client, "Dinner", **far, attendees=["bo@example.com"], alarms=[{"minutes": 30}], share_with=[kim_id])
+    outbox()
+    in_2099 = {"start": "2099-12-01", "end": "2099-12-31"}
+    [e] = events(client, sam, **in_2099)
+    change = {"href": e["href"], "etag": e["etag"], "timezone": "Europe/Copenhagen", **far, "title": "Late dinner"}
+    assert post("/update", kim, **change) == 502
+    assert post("/update", sam, **change, attendees=[], alarms=[], private=True) == 204
+    assert outbox()[0] == [("bo@example.com", "Changed: Late dinner")]
+    [e] = events(client, **in_2099)
+    assert (e["title"], [a["email"] for a in e["attendees"]], e["alarms"][0]["minutes"], e["private"]) == ("Late dinner", ["bo@example.com"], 30, False)
+    assert [p["username"] for p in e["shared_with"]] == ["kim"]
+    # Not to another person's calendar, nor to the owner's other ones.
+    change["etag"] = e["etag"]
+    assert post("/update", sam, **change, calendar_url=home(client, sam)) == 422
+    assert post("/update", sam, **change, calendar_url=trips) == 422
+    # Deleting puts it in the owner's bin.
+    assert post("/delete", kim, href=e["href"]) == 502
+    assert post("/delete", sam, href=e["href"], title=e["title"]) == 204
+    assert outbox()[0] == [("bo@example.com", "Cancelled: Late dinner")]
+    assert "Late dinner" in {t["title"] for t in client.get("/api/calendar/trash").json()}
+    assert client.get("/api/calendar/trash", headers=sam).json() == []
+
+    # A private appointment is only "Busy", and a clever address doesn't lead elsewhere.
+    add(client, "Doctor", private=True)
+    [busy] = events(client, sam)
+    assert (busy["title"], busy["writable"]) == ("Busy", False)
+    assert post("/update", sam, **{**change, "href": busy["href"], "etag": ""}) == 403 and post("/delete", sam, href=busy["href"]) == 403
+    add(client, "Secret trip", calendar_url=trips)
+    secret = next(e["href"] for e in events(client) if e["title"] == "Secret trip")
+    slug, name = secret.rsplit("/", 2)[1:]
+    for href in (secret, f"{url}../{slug}/{name}", f"{url}..%2F{slug}%2F{name}", f"{url}%2e%2e/{slug}/{name}"):
+        assert post("/delete", sam, href=href) in (403, 502), href
+    assert {e["title"] for e in events(client)} == {"Doctor", "Secret trip"}
+    # The calendar itself stays the owner's.
+    assert client.post("/api/calendar/calendars/delete", headers=sam, json={"url": url}).status_code == 502
+    # Back to only looking.
+    share(editor_ids=[])
+    assert seen(sam)["admin"] is False and post("", sam, **new) == 502
+
+
+def test_an_invitation_in_a_calendar_to_change(client):
+    sam_id, sam = person(client, "sam")
+    add(client, "Zoo", share_with=[sam_id])
+    client.put("/api/calendar/shares", json={"calendar_url": home(client), "user_ids": [sam_id], "editor_ids": [sam_id]})
+    [e] = events(client, sam)
+    assert (e["writable"], e["my_answer"], e["calendar_url"]) == (True, "waiting", home(client))
+
+
 # ---------- Phones ----------
 
 
@@ -318,6 +390,48 @@ def test_shared_calendars_on_the_phone(client):
     assert len(phone.sync(where, token)[0]) == 1
     client.put("/api/calendar/shares", json={"calendar_url": home(client), "user_ids": []})
     assert phone("PROPFIND", where).status_code == 404
+
+
+def test_changing_a_shared_calendar_on_the_phone(client):
+    sam_id, sam = person(client, "sam")
+    client.put("/api/calendar/mail", json={"email": "m@example.org"})
+    add(client, "Doctor", private=True)
+    add(client, "Dinner", alarms=[{"minutes": 30}], attendees=["bo@example.com"], rrule="FREQ=DAILY;COUNT=3")
+    [share] = client.put("/api/calendar/shares", json={"calendar_url": home(client), "user_ids": [sam_id], "editor_ids": [sam_id]}).json()
+    phone, where = Phone(client, sam), f"shared-{share['id']}/"
+    root = phone.xml("PROPFIND", where, '<propfind xmlns="DAV:"><prop><current-user-privilege-set/></prop></propfind>', Depth="0")
+    assert root.find(f".//{D}write-content") is not None and root.find(f".//{D}write-properties") is None
+
+    alarm = "BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:x\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\n"
+    r = phone("PUT", where + "f.ics", ics(uid="f", title="Football", extra="CLASS:PRIVATE\r\nATTENDEE:mailto:kim@example.com\r\n" + alarm))
+    assert r.status_code == 201 and "etag" not in r.headers  # so the phone fetches what was kept
+    ours = {e["title"]: e for e in events(client)}
+    assert (ours["Football"]["private"], ours["Football"]["alarms"], ours["Football"]["attendees"]) == (False, [], [])
+    assert phone("PUT", where + "g.ics", ics(uid="g")).headers["etag"]
+    assert phone("PUT", where + "bad.ics", "nonsense").status_code == 403
+
+    texts = {where + k: v for k, v in query(phone, where, "20261201T000000Z", "20270101T000000Z").items()}
+    dinner, busy = (next(k for k, v in texts.items() if word in v) for word in ("Dinner", "Busy"))
+    assert "VALARM" not in texts[dinner]
+    text = texts[dinner].replace("SUMMARY:Dinner", "SUMMARY:Supper")
+    # The phone changes one of the days too, with a reminder of its own.
+    only = text[text.index("BEGIN:VEVENT"):text.index("END:VEVENT")]
+    lines = [x for x in only.splitlines() if not x.startswith(("RRULE", "ATTENDEE", "ORGANIZER", " "))]
+    start = next(x for x in lines if x.startswith("DTSTART"))
+    lines = [x.replace("20261215", "20261216").replace("Supper", "Late supper") for x in lines]
+    one = "\r\n".join([*lines, start.replace("DTSTART", "RECURRENCE-ID").replace("20261215", "20261216")]) + "\r\n" + alarm + "END:VEVENT\r\n"
+    assert phone("PUT", dinner, text.replace("END:VCALENDAR", one + "END:VCALENDAR"), If_Match=phone("GET", dinner).headers["etag"]).status_code == 204
+    days = [e for e in events(client) if "upper" in e["title"]]
+    assert [e["title"] for e in days] == ["Supper", "Late supper", "Supper"]
+    assert all([a["minutes"] for a in e["alarms"]] == [30] and [a["email"] for a in e["attendees"]] == ["bo@example.com"] for e in days)
+
+    for path in (busy, where):
+        assert phone("DELETE", path).status_code == 403
+    assert phone("PUT", busy, ics(uid="z")).status_code == 403
+    assert phone("PROPPATCH", where, '<propertyupdate xmlns="DAV:"><set><prop><displayname>Mine</displayname></prop></set></propertyupdate>').status_code == 403
+    assert phone("DELETE", dinner).status_code == 204
+    assert [t["title"] for t in client.get("/api/calendar/trash").json()] == ["Supper"]
+    assert "Doctor" in {e["title"] for e in events(client)}
 
 
 @pytest.fixture
