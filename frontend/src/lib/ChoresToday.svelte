@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cleaning, daysLate, dueText } from './cleaning.svelte'
+  import { canUntick, cleaning, daysLate, dueText } from './cleaning.svelte'
   import { today } from './dates'
   import ChoreTick from './ChoreTick.svelte'
   import Emoji from './Emoji.svelte'
@@ -25,10 +25,10 @@
     <ul>
       {#each list as { room, chore, done } (chore.id)}
         <li>
-          {#if day <= today()}<ChoreTick {chore} {day} />{/if}
+          {#if day <= today()}<ChoreTick {chore} {day} locked={!canUntick(room, chore, day)} />{/if}
           <span class="name" class:done>
             <EmojiText text={chore.title} />
-            <small><Emoji icon={room.icon || '🧹'} /> <EmojiText text={room.name} />{#if isToday && !done && daysLate(chore)}{' · '}<b>{dueText(chore)}</b>{/if}</small>
+            <small><Emoji icon={room.icon || '🧹'} /> <EmojiText text={room.name} />{#if room.owner}{' · '}shared by {room.owner}{/if}{#if chore.done_by[day]}{' · '}done by {chore.done_by[day]}{/if}{#if isToday && !done && daysLate(chore)}{' · '}<b>{dueText(chore)}</b>{/if}</small>
           </span>
           {#if isToday && !done}
             <button class="ghost small" title="Move it to tomorrow" aria-label="{chore.title}: not today" onclick={() => cleaning.putOff(chore)}>Not today</button>

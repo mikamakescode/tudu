@@ -417,6 +417,10 @@ class Api(private val server: () -> String, private val token: () -> String) {
     /** Add ([id] null) or change something under "rooms" or "chores". */
     suspend fun saveInCleaning(kind: String, id: Long?, fields: JsonObject): CleaningPlan =
         json.decodeFromString(if (id == null) call("POST", "/cleaning/$kind", fields) else call("PATCH", "/cleaning/$kind/$id", fields))
+    /** Share something under "rooms" or "chores" with exactly these accounts. */
+    suspend fun shareInCleaning(kind: String, id: Long, userIds: List<Long>): CleaningPlan =
+        json.decodeFromString(call("PUT", "/cleaning/$kind/$id/people", buildJsonObject { put("user_ids", kotlinx.serialization.json.JsonArray(userIds.map { kotlinx.serialization.json.JsonPrimitive(it) })) }))
+    suspend fun leaveRoom(id: Long): CleaningPlan = json.decodeFromString(call("DELETE", "/cleaning/rooms/$id/people/me"))
     suspend fun deleteInCleaning(kind: String, id: Long): CleaningPlan = json.decodeFromString(call("DELETE", "/cleaning/$kind/$id"))
 
     // ---------- Goals ----------

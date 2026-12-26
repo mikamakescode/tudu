@@ -16,7 +16,7 @@
   let picking = $state(false)
   let saving = $state(false)
 
-  const left = $derived(ideas.filter((i) => !cleaning.data.rooms.some((r) => r.kind === i.kind)))
+  const left = $derived(ideas.filter((i) => !cleaning.data.rooms.some((r) => !r.owner && r.kind === i.kind)))
   const again = $derived(ideas.filter((i) => !left.includes(i)))
   const chosen = $derived(list.filter((c) => c.on))
 

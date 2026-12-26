@@ -1,12 +1,13 @@
 <script lang="ts">
   import { api } from './api'
-  import { cleaning } from './cleaning.svelte'
+  import { canUntick, cleaning, sharedWith } from './cleaning.svelte'
   import { shortDate, today, addDays } from './dates'
   import { plainText } from './myEmoji'
   import EveryInput from './EveryInput.svelte'
+  import PeoplePick from './PeoplePick.svelte'
   import type { Chore, Room, RoomIdea } from './types'
 
-  /** Adding a chore to a room, or changing one. */
+  /** Adding a chore to a room, or changing one. In someone else's room, only its days can be changed. */
   let { room, chore, idea, onclose }: { room: Room; chore?: Chore; idea?: RoomIdea; onclose: () => void } = $props()
 
   // svelte-ignore state_referenced_locally
@@ -20,12 +21,21 @@
   /** A new rhythm needs a new row of inputs when an idea is picked. */
   let picked = $state(0)
 
+  const theirs = $derived(!!room.owner)
+  /** Who doesn't share it already through the room. */
+  const others = $derived(cleaning.others.filter((p) => !room.people.some((x) => x.id === p.id)))
   const ideas = $derived(from ? [] : (idea?.chores ?? []).filter((i) => !room.chores.some((c) => c.title === i.title)))
 
   async function save(e: SubmitEvent) {
     e.preventDefault()
     if (!title.trim() || saving) return
     saving = true
+    if (from && theirs) {
+      const ok = !due || due === from.due || (await cleaning.run(() => api.updateChore(from.id, { due })))
+      saving = false
+      if (ok) onclose()
+      return
+    }
     const fields = { title: title.trim(), every_days: every, stars }
     const ok = await cleaning.run(() =>
       from
@@ -61,30 +71,41 @@
       {/each}
     </div>
   {/if}
+  {#if !theirs}
   <!-- svelte-ignore a11y_autofocus -->
   <input bind:value={title} placeholder="What needs cleaning?" aria-label="Chore" maxlength="120" required autofocus={!from} />
+  {/if}
   <div class="row">
-    {#key picked}<EveryInput bind:days={every} name="Chore" />{/key}
+    {#if !theirs}{#key picked}<EveryInput bind:days={every} name="Chore" />{/key}{/if}
     <label>{from ? 'next' : 'first'} <input type="date" bind:value={due} /></label>
-    <label title="What a tick puts in your jar">
+    {#if !theirs}
+    <label title="What a tick puts in the jar of whoever does it">
       ⭐
       <select bind:value={stars} aria-label="Stars">
         {#each [0, 1, 2, 3, 4, 5] as n (n)}<option value={n}>{n === 0 ? 'no stars' : n === 1 ? '1 star' : `${n} stars`}</option>{/each}
       </select>
     </label>
+    {/if}
   </div>
   {#if chore}
     <div class="row history">
       <span>{chore.done.length ? 'Done' : 'Not done yet.'}</span>
       {#each chore.done as day (day)}
-        <button type="button" class="ghost pill" title="Not done that day? Take it away" aria-label="Take away {shortDate(day)}" onclick={() => dropDay(day)}>{shortDate(day)} ×</button>
+        <button type="button" class="ghost pill" title="Not done that day? Take it away" aria-label="Take away {shortDate(day)}" disabled={!canUntick(room, chore, day)} onclick={() => dropDay(day)}>{shortDate(day)}{chore.done_by[day] ? ` ${chore.done_by[day]}` : ''} ×</button>
       {/each}
       <label>Forgot to tick it? <input type="date" bind:value={doneOn} min={addDays(today(), -365)} max={today()} aria-label="Done on" /></label>
       {#if doneOn}<button type="button" class="small" onclick={addDay}>Done that day</button>{/if}
     </div>
   {/if}
+  {#if chore && !theirs && others.length}
+    <div class="row history">
+      <span>{room.people.length ? 'Share this chore with more people' : 'Share only this chore with'}</span>
+      <PeoplePick people={others} picked={chore.people.filter((p) => others.some((x) => x.id === p.id))} onpick={(ids) => cleaning.run(() => api.shareChore(chore.id, ids))} />
+    </div>
+  {/if}
+  {#if chore && !theirs && room.people.length}<p>{sharedWith(room.people)}, like the whole room.</p>{/if}
   <div class="end">
-    {#if from}<button type="button" class="ghost danger" onclick={remove}>Delete…</button>{/if}
+    {#if from && !theirs}<button type="button" class="ghost danger" onclick={remove}>Delete…</button>{/if}
     <button type="button" class="ghost" onclick={onclose}>Cancel</button>
     <button class="primary" disabled={saving || !title.trim()}>{from ? 'Save' : 'Add chore'}</button>
   </div>
@@ -120,6 +141,11 @@
     width: auto;
     padding: 6px 8px;
     color: var(--text);
+  }
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
   }
   .history {
     font-size: 14px;

@@ -305,6 +305,10 @@ export interface Chore {
   due: string
   /** The latest days it was done, newest first. */
   done: string[]
+  /** Who did it on those days, when that wasn't you. */
+  done_by: Record<string, string>
+  /** Accounts it is shared with by itself. Those the whole room is shared with are on the room. */
+  people: ChatPerson[]
 }
 
 export interface Room {
@@ -313,6 +317,10 @@ export interface Room {
   icon: string
   /** The ready-made room it started from, such as "kitchen", or "". */
   kind: string
+  /** Whose room it is, when it's shared with you. "" for your own. */
+  owner: string
+  /** Accounts your own room is shared with. */
+  people: ChatPerson[]
   chores: Chore[]
 }
 
