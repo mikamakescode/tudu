@@ -82,6 +82,7 @@ import io.github.mikamakescode.tudu.data.CalendarState
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.EventInput
 import io.github.mikamakescode.tudu.data.Guest
+import io.github.mikamakescode.tudu.data.Repeat
 import io.github.mikamakescode.tudu.data.RepeatScope
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
@@ -99,7 +100,7 @@ import java.util.Locale
 sealed interface EventEdit {
     data class Existing(val event: CalEvent) : EventEdit
     /** Something new on a day: an appointment, or a task when [task] is set. */
-    data class New(val day: LocalDate, val task: Boolean = false) : EventEdit
+    data class New(val day: LocalDate, val task: Boolean = false, val time: LocalTime? = null) : EventEdit
 }
 
 fun eventTime(e: CalEvent, day: LocalDate? = null): String {
@@ -119,7 +120,7 @@ fun eventTime(e: CalEvent, day: LocalDate? = null): String {
 @Composable
 fun EventRow(e: CalEvent, day: LocalDate?, onOpen: () -> Unit) {
     val paper = LocalPaper.current
-    val color = parseColor(e.color, paper.prio[1])
+    val color = eventColor(e, paper.prio[1])
     val (first, last) = e.days()
     val startT = Dates.time(e.startLocal.toLocalTime().toString().take(5))!!
     val endT = Dates.time(e.endLocal.toLocalTime().toString().take(5))!!
@@ -146,6 +147,10 @@ fun EventRow(e: CalEvent, day: LocalDate?, onOpen: () -> Unit) {
         }
         Column(Modifier.weight(1f).padding(end = 12.dp, top = 7.dp, bottom = 7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (e.icon.isNotEmpty()) {
+                    EmojiIcon(e.icon, Type.body.fontSize, style = Type.body)
+                    Spacer(Modifier.width(5.dp))
+                }
                 EmojiText(e.title.ifBlank { "(no title)" }, style = Type.body, color = paper.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (e.recurring) {
                     Spacer(Modifier.width(6.dp))
@@ -158,6 +163,8 @@ fun EventRow(e: CalEvent, day: LocalDate?, onOpen: () -> Unit) {
                 else -> null
             }
             if (people != null) Text(people, style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val notes = listOfNotNull(when (e.status) { "tentative" -> "Maybe"; "cancelled" -> "Cancelled"; "done" -> "Done"; else -> null }) + e.categories.map { "#$it" }
+            if (notes.isNotEmpty()) Text(notes.joinToString("  "), style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (e.location.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.LocationOn, null, tint = paper.muted, modifier = Modifier.size(13.dp))
@@ -298,6 +305,8 @@ fun CalendarScreen(
     onEvent: (EventEdit) -> Unit,
     onSettings: () -> Unit,
     onQuickAdd: (String, LocalDate) -> Unit = { _, _ -> },
+    /** Say something at the bottom of the screen, with Undo when there's something to undo. */
+    say: (String, (() -> Unit)?) -> Unit = { _, _ -> },
 ) {
     val paper = LocalPaper.current
     val today = Dates.today()
@@ -307,14 +316,55 @@ fun CalendarScreen(
     var monthText by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }
     val month = YearMonth.parse(monthText)
 
-    var agenda by rememberSaveable { mutableStateOf(false) }
+    var view by rememberSaveable { mutableStateOf(Tudu.prefs.calendarView) }
+    fun show(v: String) { view = v; Tudu.prefs.calendarView = v }
+    val agenda = view == "agenda"
+    val scope = rememberCoroutineScope()
     var sharing by remember { mutableStateOf(false) }
     if (sharing) ShareCalendarsDialog(cal) { sharing = false }
-    LaunchedEffect(monthText) { Tudu.calendar.ensure(month.atDay(15)) }
+    // In Day the month follows the day.
+    fun pick(d: LocalDate) { dayText = d.toString(); monthText = YearMonth.from(d).toString() }
+    LaunchedEffect(monthText, view == "day", if (view == "day") Dates.weekStart(day) else null) { Tudu.calendar.ensure(if (view == "day") day else month.atDay(15)) }
 
     val visible = cal.events.filter { it.calendar_url !in hidden }
     val dayEvents = visible.filter { it.on(day) }.sortedWith(compareBy({ !it.all_day }, { it.startLocal }))
     val dayTasks = sortTasks(data.planned.filter { it.due_date == day.toString() })
+
+    val modes: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("day" to "Day", "month" to "Month", "agenda" to "Agenda").forEach { (v, label) -> ViewButton(label, view == v) { show(v) } }
+            Spacer(Modifier.weight(1f))
+            if (cal.status.own) PaperButton(icon = Icons.Outlined.Share, contentDescription = "Share your calendars") { sharing = true }
+            PaperButton(icon = Icons.Outlined.Add, contentDescription = "New") { onEvent(EventEdit.New(day)) }
+        }
+    }
+
+    if (view == "day" && cal.status.configured) {
+        DayView(
+            day, data, visible, h, onDay = ::pick, onEvent = onEvent,
+            onMove = { e, start, end ->
+                val error = Tudu.calendar.reschedule(e, start, end)
+                if (error != null) say(error, null)
+                else say("Moved “${e.title.take(40)}”" + if (e.recurring) ", only this one" else "") {
+                    scope.launch { Tudu.calendar.undoReschedule(e, start)?.let { say(it, null) } }
+                }
+            },
+        ) {
+            TopButtons(left = {
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Day before") { pick(day.minusDays(1)) }
+                PaperButton("Today", selected = day == today) { pick(today) }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day") { pick(day.plusDays(1)) }
+            }, onSettings = onSettings)
+            Box(Modifier.padding(top = 8.dp, bottom = 10.dp)) { TitleLine(Dates.dayName(day), Dates.monthDay(day)) }
+            if (cal.invitations.isNotEmpty()) Text(
+                if (cal.invitations.size == 1) "You have an invitation to answer" else "You have ${cal.invitations.size} invitations to answer",
+                style = Type.label, color = paper.pen, modifier = Modifier.clickable { show("month") }.padding(bottom = 10.dp),
+            )
+            modes()
+            if (cal.error != null) Text(cal.error, style = Type.small, color = paper.danger, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        return
+    }
 
     Page(status, data.outbox.size) {
         item("top") {
@@ -352,15 +402,7 @@ fun CalendarScreen(
             }
             return@Page
         }
-        item("mode") {
-            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PaperButton("Month", selected = !agenda) { agenda = false }
-                PaperButton("Agenda", selected = agenda) { agenda = true }
-                Spacer(Modifier.weight(1f))
-                if (cal.status.own) PaperButton(icon = Icons.Outlined.Share, contentDescription = "Share your calendars") { sharing = true }
-                PaperButton("New", icon = Icons.Outlined.Add) { onEvent(EventEdit.New(day)) }
-            }
-        }
+        item("mode") { modes() }
         if (agenda) {
             // Everything coming up, day by day, from the first day of the shown month (or today).
             val from = maxOf(month.atDay(1), if (YearMonth.from(today) == month) today else month.atDay(1))
@@ -415,6 +457,18 @@ fun CalendarScreen(
     }
 }
 
+/** Day, Month or Agenda: a little narrower than a [PaperButton], so all of them fit beside each other. */
+@Composable
+private fun ViewButton(text: String, selected: Boolean, onClick: () -> Unit) {
+    val paper = LocalPaper.current
+    Box(
+        Modifier.height(44.dp).clip(RoundedCornerShape(8.dp)).background(if (selected) paper.hlSoft else Color.Transparent)
+            .border(BorderStroke(1.5.dp, if (selected) paper.text else paper.borderStrong), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick).padding(horizontal = 11.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, style = Type.label.copy(fontSize = Type.body.fontSize), color = paper.text, maxLines = 1) }
+}
+
 @Composable
 private fun MonthGrid(
     month: YearMonth, selected: LocalDate, today: LocalDate, events: List<CalEvent>, data: Snapshot,
@@ -442,7 +496,7 @@ private fun MonthGrid(
                 for (i in 0..6) {
                     val d = first.plusDays((w * 7 + i).toLong())
                     val inMonth = YearMonth.from(d) == month
-                    val dots = events.filter { it.on(d) }.map { parseColor(it.color, paper.prio[1]) }.distinct().take(3)
+                    val dots = events.filter { it.on(d) }.map { eventColor(it, paper.prio[1]) }.distinct().take(3)
                     val tasks = data.planned.count { !it.done && it.due_date == d.toString() }
                     val isSel = d == selected
                     Box(
@@ -518,7 +572,7 @@ fun EventEditor(
     val readOnly = existing != null && !existing.writable
     // New things can be a task or an appointment; appointments need a calendar of one's own.
     var asTask by remember { mutableStateOf(existing == null && ((edit as EventEdit.New).task || cal.writable.isEmpty())) }
-    var taskTime by remember { mutableStateOf<LocalTime?>(null) }
+    var taskTime by remember { mutableStateOf((edit as? EventEdit.New)?.time) }
     /** Note watering or other plant care, also for an earlier day. */
     var plantCare by remember { mutableStateOf(false) }
     var guests by remember { mutableStateOf(existing?.attendees ?: emptyList()) }
@@ -531,7 +585,7 @@ fun EventEditor(
         !existing.organizer.equals(cal.status.email, ignoreCase = true)
 
     val startInit = existing?.startLocal ?: (edit as EventEdit.New).day.atTime(
-        LocalTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0).let { if (it.hour == 0) LocalTime.of(9, 0) else it },
+        edit.time ?: LocalTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0).let { if (it.hour == 0) LocalTime.of(9, 0) else it },
     )
     val endInit = existing?.endLocal?.let { if (existing.all_day) it.minusDays(1) else it } ?: startInit.plusHours(1)
 
@@ -551,6 +605,9 @@ fun EventEditor(
     var repeats by remember { mutableStateOf(RepeatScope.THIS) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val form = remember { EventForm(existing, startInit.toLocalDate()) }
+    var pickingIcon by remember { mutableStateOf(false) }
+    val defaultRemind by Tudu.prefs.eventRemind.collectAsState()
 
     fun input(): EventInput = EventInput(
         title = title.trim(),
@@ -560,6 +617,8 @@ fun EventEditor(
         location = location.trim(),
         description = notes,
         attendees = if (keeper.isEmpty()) guests.map { it.email } else null,
+        timezone = existing?.zone,
+        extra = form.extra(startDate),
     )
 
     /** What the form said when it was opened, to see whether anything but the invited people changed. */
@@ -595,6 +654,15 @@ fun EventEditor(
             return
         }
         if (guestText.isNotBlank() && !addGuest()) return
+        form.addTags()
+        if (existing?.recurring == true && repeats == RepeatScope.THIS && !form.samePattern) {
+            error = "Choose “This and the following” or “All of them” above to change how it repeats."
+            return
+        }
+        if (form.repeat.freq != Repeat.Freq.NONE && form.repeat.ends == Repeat.Ends.ON && form.repeat.until?.isBefore(startDate) == true) {
+            error = "The repeat must end after the first time."
+            return
+        }
         if (!allDay && !endDate.atTime(endTime).isAfter(startDate.atTime(startTime))) { error = "The appointment must end after it starts."; return }
         run {
             if (existing == null) return@run Tudu.calendar.create(calendarUrl, input(), if (keeper.isEmpty()) invited else emptyList())
@@ -627,7 +695,16 @@ fun EventEditor(
                 PlantCareForm((edit as EventEdit.New).day) { said -> onSaid(said); onDismiss() }
                 return@Column
             }
+            if (pickingIcon) EmojiPicker(form.icon, "Icon", onPick = { form.icon = it; pickingIcon = false }, onDismiss = { pickingIcon = false })
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!asTask && (form.icon.isNotEmpty() || !readOnly)) {
+                    Box(
+                        Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).border(BorderStroke(1.dp, paper.border), RoundedCornerShape(8.dp))
+                            .clickable(enabled = !readOnly, onClickLabel = "Choose an icon") { pickingIcon = true },
+                        contentAlignment = Alignment.Center,
+                    ) { if (form.icon.isEmpty()) Icon(Icons.Outlined.Add, "Icon", tint = paper.muted, modifier = Modifier.size(18.dp)) else EmojiIcon(form.icon, 20.sp) }
+                    Spacer(Modifier.width(10.dp))
+                }
                 EmojiBasicField(
                     value = title,
                     onValueChange = { title = it.replace("\n", " ") },
@@ -729,6 +806,8 @@ fun EventEditor(
                     if (!allDay) SmallChip(Dates.time(endTime.toString().take(5))!!) { if (!readOnly) pickTime(context, endTime) { endTime = it } }
                 }
             }
+            RepeatFold(form, startDate, existing?.recurring == true && repeats == RepeatScope.THIS, readOnly)
+            if (keeper.isEmpty()) ReminderFold(form, allDay, defaultRemind, readOnly)
             EvField("Where") {
                 EmojiBasicField(
                     value = location, onValueChange = { location = it }, readOnly = readOnly, singleLine = true,
@@ -744,6 +823,13 @@ fun EventEditor(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(12.dp).height(80.dp),
                 )
             }
+            LookFold(form, cal.status.calendars.find { it.url == calendarUrl }?.color ?: existing?.color ?: "", cal.knownTags, readOnly, mine = keeper.isEmpty())
+            if (!allDay) TravelFold(form, readOnly)
+            LinksFold(form, readOnly)
+            if (keeper.isNotEmpty()) Text(
+                "This is $keeper's calendar. Only $keeper can invite people, set reminders or make it private.",
+                style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 12.dp),
+            )
             if (!readOnly && keeper.isEmpty() && cal.people.isNotEmpty()) {
                 EvField("Guests in Tudu") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -755,7 +841,7 @@ fun EventEditor(
                     }
                     Text(
                         "It shows in their own calendar when you save, and they can answer there. They can't change it." +
-                            if (existing?.recurring == true) " They are invited to all its repeats." else "",
+                            if (existing?.recurring == true || form.repeat.freq != Repeat.Freq.NONE) " They are invited to all its repeats." else "",
                         style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp),
                     )
                 }

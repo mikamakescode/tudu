@@ -185,7 +185,7 @@ class TuduApp : Application() {
                 .collect { Reminders.reschedule(this@TuduApp, Tudu.store.data.value.tasks) }
         }
         Tudu.scope.launch {
-            kotlinx.coroutines.flow.combine(Tudu.calendar.state.map { it.events }, Tudu.prefs.eventRemind, Tudu.prefs.hiddenCalendars) { e, r, h -> Triple(e, r, h) }
+            kotlinx.coroutines.flow.combine(Tudu.calendar.state.map { it.upcoming }, Tudu.prefs.eventRemind, Tudu.prefs.hiddenCalendars) { e, r, h -> Triple(e, r, h) }
                 .distinctUntilChanged()
                 .debounce(500)
                 .collect { Reminders.reschedule(this@TuduApp, Tudu.store.data.value.tasks) }

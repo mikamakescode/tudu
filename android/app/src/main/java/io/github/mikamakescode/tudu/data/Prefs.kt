@@ -197,12 +197,17 @@ class Prefs(context: Context) {
     }
 
     private val _eventRemind = MutableStateFlow(sp.getInt("eventRemind", 15))
-    /** Minutes before an appointment to remind; -1 means no reminders. */
+    /** Minutes before an appointment without reminders of its own to remind; -1 means not at all. */
     val eventRemind: StateFlow<Int> = _eventRemind.asStateFlow()
     fun setEventRemind(min: Int) {
         sp.edit().putInt("eventRemind", min).apply()
         _eventRemind.value = min
     }
+
+    /** How the Calendar tab was last shown: "day", "month" or "agenda". */
+    var calendarView: String
+        get() = sp.getString("calendarView", "month") ?: "month"
+        set(v) = sp.edit().putString("calendarView", v).apply()
 
     private val _morning = MutableStateFlow(sp.getString("morning", "07:30") ?: "07:30")
     /** Time of the morning summary ("07:30"), or "" for none. */

@@ -571,9 +571,23 @@ class Api(private val server: () -> String, private val token: () -> String) {
         put("all_day", input.allDay)
         put("location", input.location)
         put("description", input.description)
-        put("timezone", java.time.ZoneId.systemDefault().id)
+        put("timezone", input.timezone ?: java.time.ZoneId.systemDefault().id)
         input.attendees?.let { list ->
             put("attendees", kotlinx.serialization.json.buildJsonArray { list.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+        }
+        input.extra?.let { x ->
+            x.rrule?.let { put("rrule", it) }
+            put("alarms", json.encodeToJsonElement(kotlinx.serialization.builtins.ListSerializer(EventAlarm.serializer()), x.alarms))
+            put("status", x.status)
+            put("priority", x.priority)
+            put("private", x.isPrivate)
+            put("color", x.color)
+            put("categories", kotlinx.serialization.json.buildJsonArray { x.categories.forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) } })
+            put("icon", x.icon)
+            put("travel_before", x.travelBefore)
+            put("travel_after", x.travelAfter)
+            put("url", x.url)
+            put("meeting", x.meeting)
         }
         extra()
     }

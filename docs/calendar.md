@@ -19,6 +19,10 @@ status, colour, tags, links), so other calendar apps keep it and mostly understa
 - **Select several** to move, re-tag, change status or delete many at once.
 - Week and Agenda show **Where the time goes**: hours per calendar and per tag.
 
+The Android app has **Day**, **Month** and **Agenda** in its Calendar, and Week as a tab of its own. In Day, swipe
+for the day before or after, tap an empty time to add, and hold an appointment to drag it (or its bottom edge).
+Search, filter and selecting several are on the web only.
+
 ## Adding an appointment
 
 - **Type it** at the top of the editor: "Lunch with Bo tomorrow 12:30 at Café Noir",
@@ -31,6 +35,9 @@ status, colour, tags, links), so other calendar apps keep it and mostly understa
 - The editor shows the basics first; **Repeat**, **Reminders**, **Checklist**, **Travel time**,
   **Links and files**, **Colour, tags and status**, **Guests** and **Calendar, project and time zone** open
   when you need them. It warns about clashes and suggests free times.
+- **In the Android app** you fill in the form yourself. It has an icon, repeats, reminders, colour, tags, status,
+  priority, travel time, a meeting link and a web page. Attached files, checklists, projects, time zones, plans and
+  free times are on the web; whatever an appointment has of those stays when you change it on the phone.
 
 ## Repeats and changes
 
@@ -45,8 +52,12 @@ earlier get the new change too, and keep the rest of what is special about them.
 
 Each appointment can have several reminders: a plain reminder, **time to get ready**, and **time to leave**
 (which counts the travel time). With notifications turned on in Settings → Notifications, TUDU sends
-them as notifications with **Snooze 10 min** and **Dismiss**. You can also get a **morning agenda** and a
+them as notifications in the browser with **Snooze 10 min** and **Dismiss**. You can also get a **morning agenda** and a
 **week ahead** message on Mondays. Reminders set in another calendar app arrive too.
+
+The Android app sets the same reminders in the phone itself, so they ring without a connection too, with **In 10 min**
+to snooze. Appointments without reminders of their own use **Remind me before appointments** in the app's Settings.
+It picks up changes made elsewhere about every 15 minutes, and knows about the coming five weeks or so.
 
 ## Checklists, tasks and projects
 

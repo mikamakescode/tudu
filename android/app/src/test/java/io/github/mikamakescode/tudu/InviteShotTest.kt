@@ -142,6 +142,7 @@ class InviteShotTest {
         compose.onNodeWithText("Shared by m.").assertIsDisplayed()
         compose.onNodeWithText("Guests in Tudu").assertDoesNotExist()
         compose.onNodeWithText("Guests").assertDoesNotExist()
+        compose.onNodeWithText("Reminders").assertDoesNotExist()
         shoot("change-shared")
         compose.onNodeWithText("Save").performScrollTo().performClick()
         waitSent(1)
