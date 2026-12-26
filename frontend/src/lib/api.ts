@@ -52,6 +52,10 @@ import type {
   GoalEvent,
   GoalInput,
   Gathering,
+  EventDraft,
+  HelperAnswer,
+  HelperMessage,
+  Proposal,
   GatheringInput,
   GatheringParts,
   GatheringTemplate,
@@ -371,6 +375,12 @@ export const api = {
   deleteGathering: (id: number, keepTasks = false) => request<void>('DELETE', `/gatherings/${id}${keepTasks ? '?keep_tasks=true' : ''}`),
   gatheringTemplates: () => request<GatheringTemplate[]>('GET', '/gatherings/templates'),
   deleteGatheringTemplate: (key: string) => request<void>('DELETE', `/gatherings/templates/${key}`),
+  gatherHelper: () => request<{ ready: boolean }>('GET', '/gather-helper'),
+  /** Ask your own AI about an event. Saves nothing. */
+  askGatherHelper: (ask: { messages: HelperMessage[]; gathering_id?: number; event?: EventDraft; draft?: boolean; plan?: Proposal[] }) =>
+    request<HelperAnswer>('POST', '/gather-helper', ask),
+  applyToGathering: (id: number, proposals: Proposal[]) =>
+    request<{ gathering: Gathering; undo: Proposal[] }>('POST', `/gatherings/${id}/apply`, { proposals }),
   /** Anything else you can do to a gathering; answers with the whole of it. */
   gatheringAction: (id: number, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
     request<Gathering>(method, `/gatherings/${id}/${path}`, body),

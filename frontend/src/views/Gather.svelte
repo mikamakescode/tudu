@@ -4,6 +4,8 @@
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import PlanEditor from '../lib/gather/PlanEditor.svelte'
   import { countdown, gather, GATHER, guestLine, iconOf, isPast, tasksOf, whenText } from '../lib/gather.svelte'
+  import { helper } from '../lib/gather/helper.svelte'
+  import Start from '../lib/gather/Start.svelte'
   import { go } from '../lib/router.svelte'
   import { parse } from '../lib/dates'
   import type { Gathering, GatheringTemplate, PlanTask } from '../lib/types'
@@ -25,6 +27,7 @@
 
   gather.refresh()
   gather.loadTemplates()
+  helper.load()
 
   const past = $derived(
     gather.list.filter((g) => g.status === 'cancelled' || isPast(g)).sort((a, b) => (b.start_date ?? '').localeCompare(a.start_date ?? '')),
@@ -62,7 +65,7 @@
       icon,
       kind: chosen?.kind ?? 'other',
       template,
-      parts: chosen?.parts ?? ['todo', 'guests', 'supplies', 'programme', 'notes'],
+      parts: chosen?.parts ?? ['todo', 'lists', 'guests', 'supplies', 'programme', 'notes'],
       start_date: start || null,
       end_date: start && end && end !== start ? end : null,
       start_time: time || null,
@@ -83,7 +86,11 @@
   <p class="sub">Parties, dinners and trips: who's coming, what to get, and how the day goes.</p>
 </header>
 
-{#if !adding}
+{#if !adding && helper.ready}
+  <Start onmyself={() => (adding = true)} />
+{:else if !adding && helper.ready === undefined}
+  <!-- We'll know in a moment whether there is a helper to ask. -->
+{:else if !adding}
   <button class="primary" onclick={() => (adding = true)}>+ Plan something</button>
 {:else}
   <form class="new card" onsubmit={create}>

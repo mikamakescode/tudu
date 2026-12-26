@@ -1,7 +1,7 @@
 import re
 from datetime import date, datetime, timezone
 
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from pydantic import BeforeValidator, StringConstraints, field_serializer, field_validator
 from sqlalchemy import UniqueConstraint
@@ -1060,7 +1060,7 @@ GATHERING_KINDS = ("party", "dinner", "trip", "celebration", "meetup", "other")
 GATHERING_STATUSES = ("planning", "cancelled")
 GUEST_REPLIES = ("", "invited", "yes", "maybe", "no")
 # What a gathering can have, each switched on or off for itself.
-GATHERING_PARTS = ("todo", "guests", "invite", "supplies", "budget", "menu", "programme", "trip", "packing", "split", "notes")
+GATHERING_PARTS = ("todo", "lists", "guests", "invite", "supplies", "budget", "menu", "programme", "trip", "packing", "split", "notes")
 VOTES = ("yes", "maybe", "no")
 COURSES = ("", "snack", "starter", "main", "side", "dessert", "drink")
 MOMENT_KINDS = ("", "flight", "train", "bus", "ferry", "car", "stay", "place", "food")
@@ -1135,9 +1135,8 @@ class Gathering(GatheringFields, table=True):
     id: int | None = Field(default=None, primary_key=True)
     user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
     status: str = Field(default="planning", max_length=10)
-    # Which parts are switched on, "todo,guests,...". The default is what every gathering
-    # had before there were switches.
-    parts: str = Field(default="todo,guests,supplies,budget,programme,notes", max_length=200)
+    # Which parts are switched on, "todo,guests,...".
+    parts: str = Field(default="todo,lists,guests,supplies,budget,programme,notes", max_length=200)
     # People who share the costs, as a JSON list of names.
     sharers: str = Field(default="[]", max_length=10000)
     created_at: datetime = Field(default_factory=utcnow)
@@ -1148,6 +1147,31 @@ class PlanTask(SQLModel):
     title: str = Field(min_length=1, max_length=500)
     # Days from the first day: -14 is two weeks before, 1 the day after. Empty = no day.
     days: int | None = Field(default=None, ge=-1500, le=400)
+    # The time of day, and how long it takes.
+    time: str | None = Field(default=None, max_length=5)
+    minutes: int | None = Field(default=None, ge=1, le=24 * 60)
+
+    @field_validator("time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+
+class Proposal(SQLModel):
+    """One change to a plan, which the helper suggested and the person can take or leave (see gather_helper.py)."""
+    op: Literal["add", "change", "remove"] = "add"
+    # "event" for the gathering itself, "tasks", or one of its lists ("moments", "checks"...).
+    part: str = Field(max_length=20)
+    id: int | None = None
+    # The name of the checklist a line goes on.
+    list: str = Field(default="", max_length=100)
+    # Days from the first day, for lines in the programme.
+    day: int | None = Field(default=None, ge=0, le=400)
+    fields: dict[str, Any] = {}
+    # What the person reads: the line itself, and when, how long, who; for a change also what it was.
+    text: str = Field(default="", max_length=500)
+    detail: str = Field(default="", max_length=1000)
+    before: str = Field(default="", max_length=1000)
 
 
 class GatheringCreate(GatheringFields):
@@ -1158,6 +1182,8 @@ class GatheringCreate(GatheringFields):
     parts: Parts | None = None
     # A template to copy the rest from (menu, programme, packing list...), but not its tasks.
     template: str = Field(default="", max_length=40)
+    # What the person kept of the helper's plan.
+    proposals: list[Proposal] = Field(default=[], max_length=300)
 
 
 class GatheringUpdate(SQLModel):
@@ -1263,6 +1289,8 @@ class GuestRead(GuestFields):
 class SupplyFields(SQLModel):
     """Something to buy or bring: food, drinks, decorations, a tent."""
     title: str = Field(min_length=1, max_length=300)
+    # How much, in their own words: "2 kg", "3 bottles".
+    amount: str = Field(default="", max_length=60)
     # Who brings it; empty = you.
     who: str = Field(default="", max_length=200)
     cost: float | None = Field(default=None, ge=0, le=1e12)
@@ -1281,6 +1309,7 @@ class GatheringSupply(SupplyFields, _Part, table=True):
 
 class SupplyUpdate(SQLModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
+    amount: str | None = Field(default=None, max_length=60)
     who: str | None = Field(default=None, max_length=200)
     cost: float | None = Field(default=None, ge=0, le=1e12)
     done: bool | None = None
@@ -1305,6 +1334,10 @@ class MomentFields(SQLModel):
     # When you land, or check out.
     end_day: date | None = None
     end_time: str | None = Field(default=None, max_length=5)
+    # How long it takes. Kept in step with end_time, for what starts at a time and ends the same day.
+    minutes: int | None = Field(default=None, ge=1, le=24 * 60)
+    # Who sees to it.
+    who: str = Field(default="", max_length=200)
     place: str = Field(default="", max_length=300)
     # Booking number and link.
     ref: str = Field(default="", max_length=100)
@@ -1324,7 +1357,7 @@ class MomentFields(SQLModel):
 
 
 class GatheringMoment(MomentFields, _Part, table=True):
-    pass
+    done: bool = False
 
 
 class MomentUpdate(SQLModel):
@@ -1335,6 +1368,9 @@ class MomentUpdate(SQLModel):
     kind: str | None = None
     end_day: date | None = None
     end_time: str | None = None
+    minutes: int | None = Field(default=None, ge=1, le=24 * 60)
+    who: str | None = Field(default=None, max_length=200)
+    done: bool | None = None
     place: str | None = Field(default=None, max_length=300)
     ref: str | None = Field(default=None, max_length=100)
     url: str | None = Field(default=None, max_length=1000)
@@ -1353,6 +1389,74 @@ class MomentUpdate(SQLModel):
 
 class MomentRead(MomentFields):
     id: int
+    done: bool = False
+
+
+class MomentShift(SQLModel):
+    """Running late (or early): this line and what comes after it that day move along."""
+    minutes: int = Field(ge=-12 * 60, le=12 * 60)
+
+
+class ChecklistFields(SQLModel):
+    """A checklist of the person's own: "The morning of", "Ask the venue"."""
+    title: str = Field(min_length=1, max_length=100)
+
+
+class GatheringChecklist(ChecklistFields, _Part, table=True):
+    pass
+
+
+class ChecklistUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+class CheckFields(SQLModel):
+    """A line on a checklist, with a time and a length if it needs them."""
+    title: str = Field(min_length=1, max_length=300)
+    list_id: int
+    time: str | None = Field(default=None, max_length=5)
+    minutes: int | None = Field(default=None, ge=1, le=24 * 60)
+    who: str = Field(default="", max_length=200)
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+
+class GatheringCheck(CheckFields, _Part, table=True):
+    list_id: int = Field(index=True)
+    done: bool = False
+    # The order on the list; new lines come last.
+    position: float = 0
+
+
+class CheckUpdate(SQLModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    list_id: int | None = None
+    time: str | None = None
+    minutes: int | None = Field(default=None, ge=1, le=24 * 60)
+    who: str | None = Field(default=None, max_length=200)
+    note: str | None = Field(default=None, max_length=500)
+    done: bool | None = None
+    position: float | None = None
+
+    @field_validator("time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+
+class CheckRead(CheckFields):
+    id: int
+    done: bool
+    position: float
+
+
+class ChecklistRead(ChecklistFields):
+    id: int
+    checks: list[CheckRead] = []
 
 
 class CostFields(SQLModel):
@@ -1634,6 +1738,7 @@ class GatheringRead(GatheringFields):
     guests: list[GuestRead] = []
     supplies: list[SupplyRead] = []
     moments: list[MomentRead] = []
+    lists: list[ChecklistRead] = []
     costs: list[CostRead] = []
     dishes: list[DishRead] = []
     packing: list[PackingRead] = []

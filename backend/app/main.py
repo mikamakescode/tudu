@@ -14,6 +14,7 @@ from .calendar_routes import calendar_api
 from .templates import templates_api
 from .event_push import notify_api, snooze_api
 from .mcp import mcp
+from .gather_helper import helper_api
 from .gather_routes import gather_api
 from .cleaning_routes import cleaning_api
 from .goal_routes import goals_api
@@ -74,6 +75,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(cleaning_api)
     app.include_router(kitchen_api)
     app.include_router(gather_api)
+    app.include_router(helper_api)
     app.include_router(wish_api)
     app.include_router(shared_wish_api)
     app.include_router(chat_api)

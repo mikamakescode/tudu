@@ -4,7 +4,7 @@ import { fmt } from './goals.svelte'
 import { store } from './store.svelte'
 import { openUrl } from './openLink'
 import { TABS } from './tabs.svelte'
-import type { Course, Gathering, GatheringInput, GatheringKind, GatheringPart, GatheringParts, GatheringTemplate, GuestReply, MomentKind } from './types'
+import type { Course, Gathering, Proposal, GatheringInput, GatheringKind, GatheringPart, GatheringParts, GatheringTemplate, GuestReply, MomentKind } from './types'
 
 /** What the tab is called. Rename it in tabs.svelte.ts (and Tab.title in the Android app). */
 export const GATHER = TABS.find((t) => t.key === 'gather')!.label
@@ -21,10 +21,11 @@ export const KINDS: { key: GatheringKind; label: string; icon: string }[] = [
 /** What can be switched on and off for each event, in the order it is shown. */
 export const PARTS: { key: GatheringPart; label: string; hint: string }[] = [
   { key: 'todo', label: 'To do', hint: 'Tasks that move along if the day does' },
+  { key: 'lists', label: 'Checklists', hint: 'Your own lists to tick off, with times and lengths' },
   { key: 'guests', label: 'Guests', hint: "Who's coming, and what they don't eat" },
   { key: 'invite', label: 'Invitation', hint: 'A page guests answer on, without an account' },
   { key: 'trip', label: 'Travel and places', hint: 'Bookings, hotels and places to see' },
-  { key: 'programme', label: 'Programme', hint: 'What happens when' },
+  { key: 'programme', label: 'Programme', hint: 'What happens when, how long it takes, and who does it' },
   { key: 'menu', label: 'Menu', hint: 'Dishes, diets and a cooking plan' },
   { key: 'supplies', label: 'To get and bring', hint: 'A shopping list, and who brings what' },
   { key: 'packing', label: 'Packing list', hint: 'With lists to use again' },
@@ -169,6 +170,20 @@ class Gather {
     }))
   }
 
+  /** Carry out what the helper suggested, with a way back. */
+  async apply(id: number, proposals: Proposal[], undoing = false) {
+    const undo = await this.run(async () => {
+      const done = await api.applyToGathering(id, proposals)
+      this.put(done.gathering)
+      return done.undo
+    })
+    if (!undo) return false
+    await store.refresh()
+    if (undoing) store.say('Put back as it was')
+    else store.say(`Changed the plan in ${proposals.length} ${proposals.length === 1 ? 'place' : 'places'}`, undo.length ? () => this.apply(id, undo, true) : undefined)
+    return true
+  }
+
   templates = $state<GatheringTemplate[]>([])
 
   loadTemplates() {
@@ -249,6 +264,18 @@ export function guestLine(g: Gathering): string {
 }
 
 export const money = (g: Gathering, n: number) => `${fmt(n)}${g.currency ? ` ${g.currency}` : ''}`
+
+/** How much of everything that can be ticked off before the event is done. */
+export function progress(g: Gathering) {
+  const on = (part: GatheringPart) => g.parts.includes(part)
+  const all: { done: boolean }[] = [
+    ...(on('todo') ? [...tasksOf(g), ...g.others_tasks] : []),
+    ...(on('lists') ? g.lists.flatMap((l) => l.checks) : []),
+    ...(on('supplies') ? g.supplies : []),
+    ...(on('packing') ? g.packing : []),
+  ]
+  return { all: all.length, done: all.filter((x) => x.done).length }
+}
 
 export const tasksOf = (g: Gathering) => store.top.filter((t) => t.gathering_id === g.id)
 

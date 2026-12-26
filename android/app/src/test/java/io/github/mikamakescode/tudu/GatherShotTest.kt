@@ -13,6 +13,17 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.mikamakescode.tudu.data.EventDraft
+import io.github.mikamakescode.tudu.data.GatheringCheck
+import io.github.mikamakescode.tudu.data.GatheringChecklist
+import io.github.mikamakescode.tudu.data.GatheringMoment
+import io.github.mikamakescode.tudu.data.HelperAnswer
+import io.github.mikamakescode.tudu.data.HelperMessage
+import io.github.mikamakescode.tudu.data.Proposal
+import io.github.mikamakescode.tudu.data.progress
+import io.github.mikamakescode.tudu.data.readLength
+import io.github.mikamakescode.tudu.ui.HelperTalk
+import org.junit.After
 import io.github.mikamakescode.tudu.data.Gather
 import io.github.mikamakescode.tudu.data.Gathering
 import io.github.mikamakescode.tudu.data.GatheringGuest
@@ -64,6 +75,36 @@ class GatherShotTest {
     private val trip = planned.first { it.id == 2L }
     private val undecided = planned.first { it.id == 3L }.copy(start_date = null, start_time = null)
     private val list = planned.filter { it.id != 3L } + undecided + Gathering(4, "Christmas lunch", kind = "dinner", start_date = "2020-12-12")
+
+    private fun check(id: Long, title: String, time: String? = null, minutes: Int? = null, who: String = "", done: Boolean = false) = GatheringCheck(id, title, 1, done, time, minutes, who)
+    private val party = birthday.copy(
+        lists = listOf(
+            GatheringChecklist(1, "Setting up", listOf(check(1, "Move the furniture", "11:30", 20, "Lars", done = true), check(2, "Hang up balloons and flags", "12:00", 30), check(3, "Set the table for 16", "12:30", 20))),
+            GatheringChecklist(2, "Before they go home", listOf(check(4, "Hand out party bags", "16:50"), check(5, "Look for lost mittens"))),
+        ),
+        moments = listOf(
+            GatheringMoment(1, "Children arrive, presents", time = "14:00", end_time = "14:20", minutes = 20, done = true),
+            GatheringMoment(2, "Treasure hunt", time = "14:20", end_time = "15:00", minutes = 40, who = "Lars"), GatheringMoment(3, "Cake and singing", time = "15:00"),
+        ),
+    )
+    private fun line(part: String, text: String, detail: String, list: String = "", op: String = "add", before: String = "") = Proposal(op, part, 1, list, null, text = text, detail = detail, before = before)
+    private val draft = HelperAnswer(
+        say = "The party runs from two to five, with games first and cake at three.", parts = listOf("todo", "lists", "programme"),
+        event = EventDraft("Ida turns 8", "🎂", "party", "2027-02-06", "", "14:00", "17:00", "", "At home"),
+        proposals = listOf(
+            line("tasks", "Send the invitations", "3 weeks before · 30 min"), line("tasks", "Order the cake", "2 weeks before · 20 min"),
+            line("checks", "Hang up balloons", "12:00 · 30 min", "Setting up"), line("moments", "Treasure hunt", "14:20 · 40 min · Lars"),
+        ),
+    )
+    private val advice = HelperAnswer(
+        say = "The timing nearly holds, but the children need ten quiet minutes after the cake.", choices = listOf("What if it rains?"),
+        proposals = listOf(
+            line("moments", "Treasure hunt", "14:30 · 35 min", op = "change", before = "14:20 · 40 min"), line("moments", "Quiet drawing corner", "15:30 · 10 min"),
+            line("checks", "Look for lost mittens", "", "Before they go home", op = "remove"),
+        ),
+    )
+
+    @After fun forget() = HelperTalk.clear()
 
     @Before fun seed() {
         Tudu.init(ApplicationProvider.getApplicationContext(), fresh = true)
@@ -121,6 +162,47 @@ class GatherShotTest {
     @Test fun new() = shoot("new", tap = listOf("Plan something"))
     @Test fun guest() = shoot("guest", gathering = 1, scrollTo = 8, tap = listOf("Anna and Per"))
     @Test fun todayFlag() = shoot("today", Tab.Today)
+
+    @Test fun checklists() { Gather.set(listOf(party)); shoot("checklists", gathering = 1, scrollTo = 8) }
+    @Test fun programme() { Gather.set(listOf(party.copy(parts = listOf("programme", "supplies")))); shoot("programme", mode = ThemeMode.Dark, gathering = 1) }
+    @Test fun check() { Gather.set(listOf(party.copy(parts = listOf("lists")))); shoot("check", gathering = 1, tap = listOf("Hang up balloons")) }
+    @Test fun moment() { Gather.set(listOf(party.copy(parts = listOf("programme")))); shoot("moment", gathering = 1, tap = listOf("Treasure hunt")) }
+    @Test fun helperAsks() {
+        HelperTalk.ready = true
+        HelperTalk.start.apply {
+            messages = messages + HelperMessage(true, "My daughter Ida turns 8 and wants a party")
+            assertFalse(take(HelperAnswer("How lovely! When is it?", listOf("Saturday 6 February", "I don't know yet")), false))
+        }
+        shoot("helper-asks")
+    }
+    @Test fun helperStart() { HelperTalk.ready = true; shoot("helper-start", mode = ThemeMode.Dark) }
+    @Test fun helperDraft() { drafted(); shoot("helper-draft") }
+    @Test fun helperDraft2() { drafted(); shoot("helper-draft-2", scrollTo = 4) }
+    @Test fun helperAdvice() {
+        HelperTalk.ready = true
+        Gather.set(listOf(party))
+        HelperTalk.about(1).apply {
+            messages = listOf(HelperMessage(true, "Does the timing hold?"))
+            take(advice, false)
+            // Taking something away is never the default.
+            assertEquals(listOf("Treasure hunt", "Quiet drawing corner"), chosen.map { it.text })
+        }
+        shoot("helper-advice", gathering = 1, scrollTo = 3)
+    }
+
+    private fun drafted() {
+        HelperTalk.ready = true
+        HelperTalk.start.apply {
+            messages = messages + HelperMessage(true, "My daughter Ida turns 8 and wants a party")
+            assertTrue(take(HelperAnswer("Thank you, that's all I need.", enough = true), false))
+            take(draft, true)
+        }
+    }
+
+    @Test fun lengths() {
+        assertEquals(listOf(45, 45, 90, 90, 60, null, null, null), listOf("45", "45 min", "1h30", "1 h 30 min", "1 hour", "a while", "0", "").map { readLength(it) })
+        assertEquals(2 to 9, party.copy(parts = listOf("todo", "lists")).progress(Tudu.store.data.value.tasks))
+    }
 
     @Test fun words() {
         assertEquals("In 25 days", birthday.countdown())

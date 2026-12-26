@@ -23,7 +23,7 @@ function time(word: string): string | undefined {
   }
 }
 
-function duration(word: string): number | undefined {
+export function duration(word: string): number | undefined {
   let m = /^(\d{1,2})h(?:(\d{1,2})m?)?$/i.exec(word)
   if (m) return +m[1] * 60 + +(m[2] ?? 0) || undefined
   m = /^(\d{1,3})(?:m|min|mins)$/i.exec(word)

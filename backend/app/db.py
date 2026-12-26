@@ -89,6 +89,11 @@ def _data_upgrades(engine: Engine) -> None:
             if "project" in inspect(conn).get_table_names():
                 conn.execute(text("UPDATE project SET name = 'SHTF' WHERE kind = 'prepare' AND name = 'Preparedness'"))
             conn.exec_driver_sql("PRAGMA user_version = 2")
+        if version < 3:
+            # Events have checklists of their own now: switched on for the ones that were there before.
+            if "gathering" in inspect(conn).get_table_names():
+                conn.execute(text("UPDATE gathering SET parts = parts || ',lists' WHERE parts != '' AND parts NOT LIKE '%lists%'"))
+            conn.exec_driver_sql("PRAGMA user_version = 3")
 
 
 def _default_sql(col) -> str | None:

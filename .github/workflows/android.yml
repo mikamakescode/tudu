@@ -23,6 +23,12 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
+      # The tests download a whole Android (100+ MB) from Maven Central, which now and then answers 429.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/app/build.gradle.kts') }}
+          restore-keys: robolectric-
 
       - name: Version from the release tag
         if: github.event_name == 'release'
