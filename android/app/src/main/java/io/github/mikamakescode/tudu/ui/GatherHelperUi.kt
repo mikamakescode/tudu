@@ -315,7 +315,7 @@ internal fun LazyListScope.startPart(talk: HelperTalk, saving: Boolean, onMyself
     item("draftend") {
         val paper = LocalPaper.current
         Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("An AI made this draft, so read it through. Untick what you don't want; you can change everything afterwards.", style = Type.small, color = paper.muted)
+            Text("An AI made this draft, so read it through, and check allergies yourself. Untick what you don't want; you can change everything afterwards.", style = Type.small, color = paper.muted)
             val ok = !saving && talk.busy == HelperTalk.Busy.No && talk.event.title.isNotBlank()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 PaperButton(if (saving) "Saving…" else "Start planning with ${talk.chosen.size.let { if (it == 1) "this one" else "these $it" }}", selected = ok) { if (ok) onCreate() }

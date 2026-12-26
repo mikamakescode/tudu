@@ -66,7 +66,7 @@
         <label class="grow"><span>Where</span><input bind:value={talk.event.place} maxlength="300" /></label>
       </div>
       <div class="plan"><Proposals {talk} /></div>
-      <p class="sub">An AI made this draft, so read it through. Untick what you don't want; you can change everything afterwards.</p>
+      <p class="sub">An AI made this draft, so read it through, and check allergies yourself. Untick what you don't want; you can change everything afterwards.</p>
       <div class="end">
         <button type="button" class="ghost" onclick={() => talk.restart()}>Start over</button>
         <button class="primary" disabled={saving || !!talk.busy || !e.title.trim()}>{saving ? 'Saving…' : `Start planning with ${count === 1 ? 'this one' : `these ${count}`}`}</button>

@@ -7,6 +7,7 @@ gather_helper.py has the endpoints and carries out what was picked.
 """
 
 import json
+import re
 from datetime import date, timedelta
 from typing import Any
 
@@ -83,7 +84,7 @@ RULES = """- tasks are what must be done before (or after) the event. "days" cou
 - supplies are to buy or bring, with an amount that fits the number of people. Drinks go here, not under dishes. packing is only for trips.
 - Respect every diet and allergy: a dish must be fine for the guests, or there must be another for those who can't eat it. List everything it contains, and each ingredient once.
 - Get each thing one way: a cake is either ordered or baked, never both, and the tasks, dishes and supplies must agree on it.
-- Setting up and cooking are finished at least 15 minutes before the guests arrive.
+- Setting up is finished at least 15 minutes before the guests arrive. Don't plan cooking times in the checklists: the app works those out from the dishes and when the food is served.
 - Never make up names of real places, shops or people, prices, phone numbers or links. Give an estimate only if the person mentioned an amount.
 - Use "who" only for people the person mentioned.
 - Be practical and specific to THIS event, not generic. Short titles, starting with a verb for tasks.
@@ -168,7 +169,48 @@ def _field(name: str, v: Any) -> Any:
 
 def fields_of(part: str, raw: dict[str, Any]) -> dict[str, Any]:
     out = {k: _field(k, raw[k]) for k in FIELDS[part] if k in raw}
-    return {k: v for k, v in out.items() if v is not None}
+    out = {k: v for k, v in out.items() if v is not None}
+    if part == "dishes" and "ingredients" in out and (found := contained(out)):
+        out["contains"] = found
+    return out
+
+
+# A model forgets that there is gluten in croutons, so the ingredients are read as well, in English
+# and Danish. This only ever adds to what the model said, and it can't know every ingredient.
+_VEGAN = r"\b(?:vegan|vegansk|plant-based|plantebaseret)e?\b[\w -]*"
+_MEATLESS = rf"{_VEGAN}|\b(?:vegetarian|vegetarisk|veggie)e?\b[\w -]*"
+# What only looks like it. Each takes away its own kind and no other: bread without milk still has gluten.
+_NOT = {
+    c: re.compile(words, re.I) for c, words in {
+        "gluten": r"\bgluten[- ]?(?:free|fri\w*)\b[\w -]*|\b(?:rice|corn|almond|potato|coconut|chickpea) ?(?:flour|noodles)\b|\b(?:ris|majs|mandel|kartoffel|kikærte|kokos)(?:mel|nudler)\b|\b(?:kara|cara)mel\b",
+        "milk": rf"{_VEGAN}|\b(?:dairy|milk|mælke?)[- ]?(?:free|fri\w*)\b[\w -]*|\b(?:peanut|cocoa|almond) butter\b|\bbutter(?:nut|beans?)\b|\b(?:coconut|oat|rice|soy|almond) (?:milk|cream|yog\w+)|\b(?:kokos|havre|ris|soja|mandel)(?:mælk|fløde)\b|\b(?:kakao|jordnødde|peanut)smør\b|\bcream of tartar\b",
+        "egg": rf"{_VEGAN}|\b(?:egg|ægge?)[- ]?(?:free|fri\w*)\b[\w -]*",
+        "nuts": r"\b(?:nut|nødde)[- ]?(?:free|fri\w*)\b|\bmuskatnød\b|\bkokosnød\w*",
+        "fish": _VEGAN, "shellfish": _VEGAN, "meat": _MEATLESS, "pork": _MEATLESS,
+        "soy": r"\b(?:soy|soja)[- ]?(?:free|fri\w*)\b", "alcohol": r"\b(?:alcohol|alkohol)[- ]?(?:free|fri\w*)\b[\w -]*|\bwine vinegar\b",
+    }.items()
+}
+_SIGNS = {
+    c: re.compile(rf"\b(?:{words})\b", re.I) for c, words in {
+        "gluten": r"flour|toast|panko|filo|dumplings?|\w*bread\w*|croutons?|pasta|spaghetti|lasagn\w+|penne|fusilli|macaroni|noodles?|couscous|bulgur|wheat|barley|rye|semolina|biscuits?|crackers?|pastry|baguettes?|buns?|tortillas?|\w*brød\w*|\w*mel|boller|rasp|hvede\w*|rug|byg|nudler|kiks|butterdej",
+        "milk": r"milk|butter\w*|buttercream|creamy?|creme|cheeses?|mozzarella|parmesan|cheddar|feta|ricotta|mascarpone|halloumi|brie|yog\w+|crème|mælk|\w+mælk|\w*fløde\w*|\w*smør\w*|\w*ost|skyr",
+        "egg": r"eggs?|mayo\w*|meringues?|æg\w*|marengs",
+        "nuts": r"nuts?|\w*almonds?|hazelnuts?|walnuts?|peanuts?|cashews?|pecans?|pistachios?|marzipan|nutella|praline|pesto|\w*nødd?\w*|mandel\w*|mandler|marcipan|nougat",
+        "fish": r"fish|salmon|cod|tuna|anchov\w+|herring|mackerel|trout|worcestershire|fisk\w*|laks|torsk|tun|ansjos\w*|sild|makrel",
+        "shellfish": r"shrimps?|prawns?|crabs?|lobsters?|mussels?|oysters?|scallops?|rejer?|krabbe\w*|hummer|muslinger|østers",
+        "soy": r"soy\w*|tofu|edamame|miso|tempeh|soja\w*",
+        "sesame": r"sesame|tahini?|hummus|humus|sesam\w*",
+        "meat": r"meat\w*|beef|chicken|pork|lamb|turkey|duck|veal|bacon|ham|sausages?|salami|chorizo|pepperoni|gelatine?|\w*kød\w*|kylling\w*|flæsk\w*|kalkun|lam|skinke|pølser?|husblas",
+        "pork": r"pork|bacon|ham|salami|chorizo|pepperoni|prosciutto|pancetta|flæsk\w*|svine\w*|skinke",
+        "alcohol": r"wine|beer|rum|brandy|cognac|vodka|liqueur|sherry|champagne|prosecco|\w*vin|øl|rom|snaps|likør",
+    }.items()
+}
+
+
+def contained(dish: dict[str, Any]) -> list[str]:
+    """What a dish contains: what the model said, and what its ingredients give away."""
+    text = "\n".join([dish.get("title") or "", dish.get("ingredients") or ""])
+    return [c for c in CONTAINS if c in (dish.get("contains") or []) or _SIGNS[c].search(_NOT[c].sub(" ", text) if c in _NOT else text)]
 
 
 def _length(minutes: int) -> str:

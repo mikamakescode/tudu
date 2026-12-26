@@ -46,6 +46,9 @@ alone what is done, what guests offered to bring and what has a booking number. 
 the plan with the guests' names, diets and your notes about them, but no phone numbers, booking
 numbers, links, or messages from guests. The conversation isn't stored on the server.
 
+The AI can miss what a dish contains, so Tudu also reads the ingredients of the dishes it suggests (in
+English and Danish) and adds what it recognises. It doesn't know every ingredient: check allergies yourself.
+
 Under **What it has** (on Android, some of it in the ⋮ menu) you can also **plan it together** with
 others on your Tudu, who then see and change the plan and can be given tasks, and **save it as a
 template** without the guests and prices.

@@ -346,3 +346,21 @@ def test_overlaps_are_worked_out():
     assert late.text().endswith("P1 Dinner starts 15 min before P2 Drinks ends")
     assert view((0, "Drinks", "18:00", 60), (0, "Dinner", "19:00", 90)).clock()[1:] == ["Nothing in the programme overlaps."]
     assert view((0, "Drinks", None, 60)).clock() == []
+
+
+@pytest.mark.parametrize("ingredients, contains", [
+    ("romaine\ncroutons\nparmesan\nanchovies", ["gluten", "milk", "fish"]),
+    ("500 g hvedemel\n3 æg\n2 dl fløde\n100 g hasselnødder", ["gluten", "milk", "egg", "nuts"]),
+    ("400 ml coconut milk\nrice noodles\nbutternut squash\n1 eggplant\nnutmeg\nsalt and pepper", []),
+    ("gluten-free flour\nvegan butter\nnøddefri chokolade", []),
+    ("dairy-free bread\nvegan sausage rolls\nalmond milk", ["gluten", "nuts"]),
+    ("200 g bacon\n1 dl red wine", ["meat", "pork", "alcohol"]),
+])
+def test_ingredients_give_away_what_is_in_it(ingredients, contains):
+    assert gather_ai.fields_of("dishes", {"title": "Dish", "contains": [], "ingredients": ingredients.split("\n")}).get("contains", []) == contains
+
+
+def test_what_the_ai_says_is_in_it_stays():
+    assert gather_ai.fields_of("dishes", {"title": "Dish", "contains": ["soy"], "ingredients": ["1 egg"]})["contains"] == ["egg", "soy"]
+    # A change that doesn't touch the ingredients leaves the rest alone.
+    assert gather_ai.fields_of("dishes", {"title": "Cheese cake"}) == {"title": "Cheese cake"}
