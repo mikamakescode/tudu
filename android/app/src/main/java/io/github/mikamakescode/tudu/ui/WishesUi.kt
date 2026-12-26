@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -92,6 +93,7 @@ import io.github.mikamakescode.tudu.data.Wish
 import io.github.mikamakescode.tudu.data.WishList
 import io.github.mikamakescode.tudu.data.Wishes
 import io.github.mikamakescode.tudu.data.num
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -621,6 +623,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
     var noPicture by remember { mutableStateOf(false) }
     var looking by remember { mutableStateOf(false) }
     var finding by remember { mutableStateOf(false) }
+    val pictures = remember { PictureFinder() }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var shopping by remember { mutableStateOf(false) }
@@ -704,7 +707,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
         if (s.image_url.isNotEmpty() && photo == null && wish?.image.isNullOrEmpty()) found = s.image_url
         shopHint = if (s.price != null) "Link and price are from ${s.site} now." else "The link goes to ${s.site} now. Check the price there."
     }
-    if (finding) PictureSearchDialog(title, onDismiss = { finding = false }) { jpeg, words ->
+    if (finding) PictureSearchDialog(pictures.also { it.start(title) }, onDismiss = { finding = false }) { jpeg, words ->
         finding = false
         if (title.isBlank()) title = words
         scope.launch { use(jpeg) }
@@ -741,7 +744,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                     val shown = photoShown ?: kept.takeIf { !noPicture }
                     if (shown != null) Picture(shown, 64)
                     PaperButton(if (shown != null) "Change" else "Add a picture") { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                    PaperButton("Find a picture") { finding = true }
+                    PaperButton(if (shown != null && pictures.searched.isNotEmpty()) "Find another" else "Find a picture") { finding = true }
                     PaperButton("Paste picture") { paste() }
                     if (shown != null) TextButton(onClick = { photo = null; photoShown = null; noPicture = true }) { Text("Remove") }
                 }
@@ -902,30 +905,68 @@ internal fun ShopResults(
     }
 }
 
-/** Search the web for a picture of a wish, and pick one. */
-@Composable
-private fun PictureSearchDialog(query: String, onDismiss: () -> Unit, onPick: (ByteArray, String) -> Unit) {
-    val scope = rememberCoroutineScope()
-    var words by remember { mutableStateOf(query.trim()) }
-    var found by remember { mutableStateOf<List<PictureFound>>(emptyList()) }
-    var busy by remember { mutableStateOf(false) }
-    var copying by remember { mutableStateOf(false) }
-    var say by remember { mutableStateOf("") }
+/** A search for pictures. It outlives its dialog, so a wrong pick is easily swapped for another. */
+internal class PictureFinder(private val find: suspend (String, Int) -> List<PictureFound> = { words, page -> Tudu.api.findPictures(words, page) }) {
+    var words by mutableStateOf("")
+    /** The words the pictures are for: the field may have been changed since. */
+    var searched by mutableStateOf("")
+        private set
+    var found by mutableStateOf<List<PictureFound>>(emptyList())
+        private set
+    var say by mutableStateOf("")
+    var busy by mutableStateOf(false)
+        private set
+    /** Whether there may be more for the same words. */
+    var more by mutableStateOf(false)
+        private set
+    private var page = 1
 
-    fun search() {
-        if (words.isBlank() || busy || copying) return
+    fun start(title: String) {
+        if (searched.isEmpty() && words.isEmpty()) words = title.trim()
+    }
+
+    suspend fun search() = ask {
+        searched = words.trim().take(300)
+        found = emptyList()
+        more = false
+        page = 1
+        found = find(searched, 1).distinctBy { it.image_url }
+        more = found.isNotEmpty()
+        if (found.isEmpty()) "No pictures found. Try other words." else "Tap the one that fits, or search again with other words."
+    }
+
+    suspend fun next() = ask {
+        val before = found.size
+        found = (found + find(searched, page + 1)).distinctBy { it.image_url }
+        page++
+        more = found.size > before
+        if (more) "" else "That's all for these words. Try other words above."
+    }
+
+    private suspend fun ask(what: suspend () -> String) {
+        if (busy) return
         busy = true
         say = ""
-        found = emptyList()
-        scope.launch {
-            try {
-                found = Tudu.api.findPictures(words.trim().take(300))
-                say = if (found.isEmpty()) "No pictures found. Try other words." else "Tap the one that fits."
-            } catch (e: Exception) {
-                say = said(e)
-            }
+        try {
+            say = what()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            say = said(e)
+        } finally {
             busy = false
         }
+    }
+}
+
+/** Search the web for a picture of a wish, and pick one. */
+@Composable
+private fun PictureSearchDialog(finder: PictureFinder, onDismiss: () -> Unit, onPick: (ByteArray, String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var copying by remember { mutableStateOf(false) }
+
+    fun search() {
+        if (finder.words.isNotBlank() && !copying) scope.launch { finder.search() }
     }
 
     fun take(p: PictureFound) {
@@ -939,19 +980,22 @@ private fun PictureSearchDialog(query: String, onDismiss: () -> Unit, onPick: (B
             }
             copying = false
             val picture = jpeg?.let { withContext(Dispatchers.Default) { runCatching { PlantsRepo.shrink(it, 1280) }.getOrNull() } }
-            if (picture != null) onPick(picture, words.trim()) else say = "That site didn't let Tudu copy the picture. Pick another one."
+            if (picture != null) onPick(picture, finder.searched) else finder.say = "That site didn't let Tudu copy the picture. Pick another one."
         }
     }
 
-    LaunchedEffect(Unit) { search() }
+    LaunchedEffect(Unit) { if (finder.found.isEmpty()) search() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Find a picture") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(words, "What should be in the picture?") { words = it.take(300) }
-                PaperButton(if (busy) "Searching…" else "Search") { search() }
-                PictureGrid(found, if (copying) "Copying the picture…" else say, onPick = ::take)
+                Field(finder.words, "What should be in the picture?") { finder.words = it.take(300) }
+                PaperButton(if (finder.busy) "Searching…" else "Search") { search() }
+                PictureGrid(
+                    finder.found, if (copying) "Copying the picture…" else finder.say,
+                    onMore = if (finder.more) ({ if (!copying) scope.launch { finder.next() } }) else null, onPick = ::take,
+                )
             }
         },
         confirmButton = {},
@@ -960,7 +1004,9 @@ private fun PictureSearchDialog(query: String, onDismiss: () -> Unit, onPick: (B
 }
 
 @Composable
-internal fun PictureGrid(found: List<PictureFound>, say: String, load: suspend (String) -> ByteArray? = { Tudu.api.webImage(it) }, onPick: (PictureFound) -> Unit) {
+internal fun PictureGrid(
+    found: List<PictureFound>, say: String, load: suspend (String) -> ByteArray? = { Tudu.api.webImage(it) }, onMore: (() -> Unit)? = null, onPick: (PictureFound) -> Unit,
+) {
     val paper = LocalPaper.current
     val shape = RoundedCornerShape(8.dp)
     if (say.isNotEmpty()) Text(say, style = Type.small, color = paper.muted)
@@ -976,5 +1022,7 @@ internal fun PictureGrid(found: List<PictureFound>, say: String, load: suspend (
                     .clickable(onClickLabel = "Use this picture") { onPick(p) },
             ) { bitmap?.let { Image(it, p.title.ifEmpty { "Picture" }, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize()) } }
         }
+        // After the last picture, where someone looks who hasn't found the right one.
+        if (onMore != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }) { Box(contentAlignment = Alignment.Center) { PaperButton("More pictures") { onMore() } } }
     }
 }

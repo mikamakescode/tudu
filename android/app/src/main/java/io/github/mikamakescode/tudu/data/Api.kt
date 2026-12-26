@@ -341,7 +341,7 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun shopChoices(): ShopChoices = json.decodeFromString(call("GET", "/wish-shops"))
     suspend fun saveShop(url: String): ShopChoices = json.decodeFromString(call("POST", "/wish-shops/saved", buildJsonObject { put("url", url) }))
     suspend fun forgetShop(id: Long): ShopChoices = json.decodeFromString(call("DELETE", "/wish-shops/saved/$id"))
-    suspend fun findPictures(query: String): List<PictureFound> = json.decodeFromString(call("POST", "/wish-pictures", buildJsonObject { put("query", query) }))
+    suspend fun findPictures(query: String, page: Int = 1): List<PictureFound> = json.decodeFromString(call("POST", "/wish-pictures", buildJsonObject { put("query", query); put("page", page) }))
 
     /** One of the found pictures, fetched by the server; null when the site won't let it. */
     suspend fun fetchPicture(url: String): ByteArray? = withContext(Dispatchers.IO) {

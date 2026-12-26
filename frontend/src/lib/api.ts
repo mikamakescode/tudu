@@ -406,7 +406,7 @@ export const api = {
     request<SharedWishList>('POST', `/shared-wishlists/${listId}/reserve`, { wish_id, count }),
   startWishListOver: (id: number) => request<void>('POST', `/wishlists/${id}/start-over`),
   previewWish: (url: string) => request<WishPreview>('POST', '/wish-preview', { url }),
-  findPictures: (query: string) => request<PictureFound[]>('POST', '/wish-pictures', { query }),
+  findPictures: (query: string, page = 1) => request<PictureFound[]>('POST', '/wish-pictures', { query, page }),
   findShops: (query: string, where: { place: string } | { shop_id: number }) => request<ShopFound[]>('POST', '/wish-shops', { query, ...where }),
   shopChoices: () => request<ShopChoices>('GET', '/wish-shops'),
   saveShop: (url: string) => request<ShopChoices>('POST', '/wish-shops/saved', { url }),
