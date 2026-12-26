@@ -4,6 +4,10 @@ from datetime import date, timedelta
 
 import pytest
 
+from app import push
+
+from .test_accounts import _login
+
 TODAY = date(2026, 12, 23)
 
 
@@ -149,3 +153,128 @@ def test_private_to_the_account_and_gone_with_it(c):
     assert c.patch(f"/api/cleaning/chores/{x['id']}", json={"room_id": hers["id"]}).status_code == 404
     assert c.delete(f"/api/users/{made.json()['id']}").status_code == 204
     assert len(c.get("/api/cleaning").json()["rooms"]) == 1
+
+
+# ---------- Sharing ----------
+
+@pytest.fixture
+def sent(monkeypatch):
+    out = []
+    monkeypatch.setattr(push, "send_to", lambda session, user_id, payload: out.append((user_id, payload["title"])))
+    return out
+
+
+@pytest.fixture
+def anna(c, sent):
+    uid = c.post("/api/users", json={"username": "anna", "password": "password1"}).json()["id"]
+    return uid, _login(c, "anna", "password1")
+
+
+@pytest.fixture
+def bob(c, sent):
+    uid = c.post("/api/users", json={"username": "bob", "password": "password1"}).json()["id"]
+    return uid, _login(c, "bob", "password1")
+
+
+def share(c, kind, row_id, *who):
+    r = c.put(f"/api/cleaning/{kind}/{row_id}/people", json={"user_ids": [w[0] for w in who]})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def seen(c, who):
+    return c.get("/api/cleaning", headers=who[1]).json()
+
+
+def test_sharing_a_room(c, anna, bob, sent):
+    x = chore(c)
+    r = share(c, "rooms", x["room_id"], anna)["rooms"][0]
+    assert ([p["username"] for p in r["people"]], r["owner"]) == (["anna"], "")
+    assert sent == [(anna[0], "Bathroom")]
+    theirs = seen(c, anna)["rooms"][0]
+    assert (theirs["owner"], theirs["people"], [y["title"] for y in theirs["chores"]]) == ("admin", [], ["Clean the toilet"])
+    assert seen(c, bob)["rooms"] == []
+    # Chores added later are shared too, and sharing again doesn't notify again.
+    c.post("/api/cleaning/chores", json={"room_id": x["room_id"], "title": "Mop"})
+    share(c, "rooms", x["room_id"], anna, bob)
+    assert len(seen(c, anna)["rooms"][0]["chores"]) == 2
+    assert sent == [(anna[0], "Bathroom"), (bob[0], "Bathroom")]
+    share(c, "rooms", x["room_id"])
+    assert seen(c, anna)["rooms"] == seen(c, bob)["rooms"] == []
+    assert c.put(f"/api/cleaning/rooms/{x['room_id']}/people", json={"user_ids": [999]}).status_code == 404
+
+
+def test_sharing_one_chore_shows_only_that_one(c, anna):
+    x = chore(c)
+    c.post("/api/cleaning/chores", json={"room_id": x["room_id"], "title": "Secret"})
+    r = share(c, "chores", x["id"], anna)["rooms"][0]
+    assert [len(y["people"]) for y in r["chores"]] == [1, 0]
+    assert [y["title"] for y in seen(c, anna)["rooms"][0]["chores"]] == ["Clean the toilet"]
+
+
+def test_whoever_does_it_gets_the_stars(c, anna, bob):
+    x = chore(c, stars=2)
+    share(c, "rooms", x["room_id"], anna, bob)
+    url = f"/api/cleaning/chores/{x['id']}/days/{day(0)}"
+    hers = c.put(url, json={"done": True}, headers=anna[1]).json()
+    assert (hers["stars"], only(hers)["due"], only(hers)["done_by"]) == (2, day(7), {})
+    # Done for everyone, once.
+    mine = tick(c, x["id"], day(0))
+    assert (mine["stars"], only(mine)["due"], only(mine)["done_by"]) == (0, day(7), {day(0): "anna"})
+    # Someone else can't take her stars, but the owner can put a mistake right.
+    assert c.put(url, json={"done": False}, headers=bob[1]).status_code == 409
+    assert seen(c, anna)["stars"] == 2
+    assert only(tick(c, x["id"], day(0), False))["due"] == day(0)
+    assert seen(c, anna)["stars"] == 0
+
+
+def test_only_the_owner_changes_it(c, anna):
+    x = chore(c)
+    share(c, "rooms", x["room_id"], anna)
+    url = f"/api/cleaning/chores/{x['id']}"
+    assert c.patch(url, json={"stars": 5}, headers=anna[1]).status_code == 403
+    assert c.patch(url, json={"due": day(1), "title": "Hers"}, headers=anna[1]).status_code == 403
+    assert c.delete(url, headers=anna[1]).status_code == 404
+    assert c.put(f"{url}/people", json={"user_ids": []}, headers=anna[1]).status_code == 404
+    room_url = f"/api/cleaning/rooms/{x['room_id']}"
+    assert c.patch(room_url, json={"name": "Hers"}, headers=anna[1]).status_code == 404
+    assert c.delete(room_url, headers=anna[1]).status_code == 404
+    assert c.post("/api/cleaning/chores", json={"room_id": x["room_id"], "title": "Hers"}, headers=anna[1]).status_code == 404
+    # "Not today" moves it for both.
+    assert c.patch(url, json={"due": day(1)}, headers=anna[1]).status_code == 200
+    assert only(c.get("/api/cleaning").json())["due"] == day(1)
+
+
+def test_leaving(c, anna):
+    x = chore(c)
+    share(c, "rooms", x["room_id"], anna)
+    share(c, "chores", x["id"], anna)
+    url = f"/api/cleaning/rooms/{x['room_id']}/people/me"
+    assert c.delete(url, headers=anna[1]).json()["rooms"] == []
+    r = c.get("/api/cleaning").json()["rooms"][0]
+    assert r["people"] == r["chores"][0]["people"] == []
+
+
+def test_deleting_shared_things(c, anna, bob):
+    x = chore(c)
+    share(c, "rooms", x["room_id"], anna)
+    share(c, "chores", x["id"], bob)
+    url = f"/api/cleaning/chores/{x['id']}/days/{day(0)}"
+    c.put(url, json={"done": True}, headers=anna[1])
+    # Her account is gone: the toilet is still clean.
+    assert c.delete(f"/api/users/{anna[0]}").status_code == 204
+    left = c.get("/api/cleaning").json()
+    assert (only(left)["due"], left["rooms"][0]["people"]) == (day(7), [])
+    tick(c, x["id"], day(0), False)
+    c.put(url, json={"done": True}, headers=bob[1])
+    assert c.delete(f"/api/cleaning/rooms/{x['room_id']}").status_code == 200
+    assert seen(c, bob) == {"rooms": [], "stars": 1}
+
+
+def test_an_owner_who_leaves_takes_the_rooms_along(c, anna):
+    r = c.post("/api/cleaning/rooms", json={"name": "Den", "chores": [{"title": "Dust"}]}, headers=anna[1]).json()["rooms"][0]
+    me = c.get("/api/me").json()["id"]
+    assert c.put(f"/api/cleaning/rooms/{r['id']}/people", json={"user_ids": [me]}, headers=anna[1]).status_code == 200
+    assert tick(c, r["chores"][0]["id"], day(0))["stars"] == 1
+    assert c.delete(f"/api/users/{anna[0]}").status_code == 204
+    assert c.get("/api/cleaning").json() == {"rooms": [], "stars": 1}

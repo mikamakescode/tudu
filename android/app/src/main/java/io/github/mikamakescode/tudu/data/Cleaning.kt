@@ -24,6 +24,10 @@ data class Chore(
     val due: String,
     /** The latest days it was done, newest first. */
     val done: List<String> = emptyList(),
+    /** Who did it on those days, when that wasn't you. */
+    val done_by: Map<String, String> = emptyMap(),
+    /** Accounts it is shared with by itself. Those the whole room is shared with are on the room. */
+    val people: List<ChatPerson> = emptyList(),
 ) {
     fun daysLate(today: LocalDate = Dates.today()): Int = maxOf(0L, today.toEpochDay() - (Dates.parse(due) ?: today).toEpochDay()).toInt()
 
@@ -38,7 +42,7 @@ data class Chore(
             in Long.MIN_VALUE..0L -> "done today"
             1L -> "done yesterday"
             else -> "done $n days ago"
-        }
+        } + (done_by[done.first()]?.let { " by $it" } ?: "")
     }
 
     /** Whether it belongs on this day's page: due (late ones wait in today), or done then. */
@@ -50,6 +54,12 @@ data class Chore(
 private fun nextText(d: LocalDate, today: LocalDate) =
     if (d > today.plusDays(6) && d < today.plusMonths(10)) Dates.shortMonthDay(d) else Dates.relative(d, today)
 
+/** "Shared with Anna and Bob", or null when it isn't. */
+fun sharedWith(people: List<ChatPerson>): String? {
+    val names = people.map { it.username }
+    return if (names.isEmpty()) null else "Shared with " + (names.dropLast(1).joinToString(", ") + " and ").takeIf { names.size > 1 }.orEmpty() + names.last()
+}
+
 /** 14 -> "Every 2 weeks" */
 fun everyText(days: Int): String {
     val (size, name) = listOf(365 to "year", 30 to "month", 7 to "week", 1 to "day").first { days % it.first == 0 }
@@ -58,7 +68,16 @@ fun everyText(days: Int): String {
 }
 
 @Serializable
-data class Room(val id: Long, val name: String, val icon: String = "", val kind: String = "", val chores: List<Chore> = emptyList()) {
+data class Room(
+    val id: Long, val name: String, val icon: String = "", val kind: String = "", val chores: List<Chore> = emptyList(),
+    /** Whose room it is, when it's shared with you. "" for your own. */
+    val owner: String = "",
+    /** Accounts your own room is shared with. */
+    val people: List<ChatPerson> = emptyList(),
+) {
+    /** Whoever ticked a shared chore keeps it; only they and the owner can take it away. */
+    fun canUntick(c: Chore, day: String): Boolean = owner.isEmpty() || day !in c.done_by
+
     /** 1 just after cleaning, down to 0 when everything is due again. */
     fun fresh(today: LocalDate = Dates.today()): Float =
         if (chores.isEmpty()) 0f
@@ -89,10 +108,11 @@ data class CleaningPlan(val rooms: List<Room> = emptyList(), val stars: Int = 0)
         // An unticked chore may have been moved by hand before; the server knows.
         val due = if (done.firstOrNull() == c.done.firstOrNull()) c.due
             else Dates.parse(done.firstOrNull())?.plusDays(c.every_days.toLong())?.toString() ?: day
-        val new = c.copy(done = done, due = due)
+        val new = c.copy(done = done, due = due, done_by = c.done_by - day)
         return copy(
             rooms = rooms.map { r -> if (r.id == c.room_id) r.copy(chores = r.chores.map { if (it.id == choreId) new else it }) else r },
-            stars = stars + if (on) c.stars else -c.stars,
+            // Someone else's tick put the stars in their jar.
+            stars = stars + if (on) c.stars else if (day in c.done_by) 0 else -c.stars,
         )
     }
 }

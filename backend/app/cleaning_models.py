@@ -4,7 +4,7 @@ from datetime import date, datetime
 
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
-from .models import utcnow
+from .models import ChatPerson, utcnow
 
 MAX_DAYS = 730
 
@@ -48,9 +48,28 @@ class ChoreDone(SQLModel, table=True):
     __tablename__ = "chore_done"
     __table_args__ = (UniqueConstraint("chore_id", "day"),)
     id: int | None = Field(default=None, primary_key=True)
+    # Who did it, which in a shared chore needn't be its owner. They got the stars.
     user_id: int = Field(foreign_key="user.id", index=True)
     chore_id: int = Field(index=True)
     day: date
+
+
+class RoomShare(SQLModel, table=True):
+    """Someone with an account here who shares all chores in a room, also those added later."""
+    __tablename__ = "cleaning_room_share"
+    room_id: int = Field(primary_key=True)
+    user_id: int = Field(primary_key=True, foreign_key="user.id", index=True)
+
+
+class ChoreShare(SQLModel, table=True):
+    """Someone with an account here who shares this one chore."""
+    __tablename__ = "chore_share"
+    chore_id: int = Field(primary_key=True)
+    user_id: int = Field(primary_key=True, foreign_key="user.id", index=True)
+
+
+class SharePeople(SQLModel):
+    user_ids: list[int] = Field(max_length=200)
 
 
 class RoomCreate(RoomFields):
@@ -90,10 +109,18 @@ class ChoreRead(ChoreFields):
     due: date
     # The latest days it was done, newest first.
     done: list[date]
+    # Who did it on those days, when that wasn't you.
+    done_by: dict[date, str] = {}
+    # Accounts it is shared with by itself. Those the whole room is shared with are on the room.
+    people: list[ChatPerson] = []
 
 
 class RoomRead(RoomFields):
     id: int
+    # Whose room it is, when someone shares it (or some of its chores) with you. Empty: your own.
+    owner: str = ""
+    # Accounts it is shared with. Only its owner sees them.
+    people: list[ChatPerson] = []
     chores: list[ChoreRead]
 
 

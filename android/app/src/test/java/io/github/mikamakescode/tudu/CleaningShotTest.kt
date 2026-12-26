@@ -13,6 +13,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.mikamakescode.tudu.data.Api
+import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.Chore
 import io.github.mikamakescode.tudu.data.Cleaning
 import io.github.mikamakescode.tudu.data.CleaningPlan
@@ -25,6 +26,7 @@ import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.data.everyText
 import io.github.mikamakescode.tudu.data.json
+import io.github.mikamakescode.tudu.data.sharedWith
 import io.github.mikamakescode.tudu.ui.TuduTheme
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
@@ -121,6 +123,72 @@ class CleaningShotTest {
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Clean the toilet").performClick()
         shootDialog("chore")
+    }
+
+    /** Your bathroom shared with Anna, and Bob's kitchen shared with you. */
+    private val shared = CleaningPlan(
+        listOf(
+            plan.rooms[0].let { r -> r.copy(people = listOf(ChatPerson(2, "anna")), chores = r.chores.mapIndexed { i, c -> if (i == 2) c.copy(done_by = mapOf(c.done[0] to "anna")) else c }) },
+            plan.rooms[1].let { r -> r.copy(chores = r.chores.mapIndexed { i, c -> if (i == 0) c.copy(people = listOf(ChatPerson(2, "anna"), ChatPerson(3, "bob"))) else c }) },
+            Room(9, "Kitchen", "🍳", "kitchen", listOf(chore(20, 9, "Wipe the counters", 1, 0).copy(done_by = mapOf(day(0) to "bob")), chore(21, 9, "Take out the bins", 3, 3)), owner = "bob"),
+        ),
+        stars = 16,
+    )
+
+    @Test fun sharing() {
+        MockWebServer().use { server ->
+            val sent = java.util.concurrent.LinkedBlockingQueue<String>()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val path = request.path!!.substringBefore("?")
+                    if (request.method != "GET") sent.add("${request.method} $path ${request.body.readUtf8()}")
+                    return MockResponse().setBody(when {
+                        path.endsWith("/me") && request.method == "GET" -> """{"id":1,"username":"m"}"""
+                        path.endsWith("/chat/people") -> """[{"id":1,"username":"m"},{"id":2,"username":"anna"},{"id":3,"username":"bob"}]"""
+                        path.endsWith("/ideas") -> "[]"
+                        else -> json.encodeToString(CleaningPlan.serializer(), shared)
+                    })
+                }
+            }
+            server.start()
+            Tudu.prefs.server = server.url("/").toString()
+            Cleaning.set(shared)
+            show(Tab.Cleaning)
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Share").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Shared with anna").assertExists()
+            compose.onNodeWithText("bob shares this with you").assertExists()
+            shoot("shared")
+            compose.onAllNodesWithText("Share")[0].performClick()
+            compose.waitForIdle()
+            captureScreenRoboImage("build/screenshots/cleaning/share-room.png")
+            compose.onNodeWithText("bob").performClick()
+            compose.onNodeWithText("Save").performClick()
+            assertEquals("""PUT /api/cleaning/rooms/1/people {"user_ids":[2,3]}""", sent.poll(10, java.util.concurrent.TimeUnit.SECONDS))
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() }
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithText("Vacuum").performClick()
+            shootDialog("share-chore")
+        }
+    }
+
+    @Test fun sharedInToday() {
+        Cleaning.set(shared)
+        show(Tab.Today)
+        compose.onNodeWithText(" · done by bob").assertExists()
+        // Bob's tick is his: tapping it does nothing.
+        compose.onNodeWithContentDescription("Wipe the counters, done").performClick()
+        compose.waitForIdle()
+        assertTrue(Cleaning.unsent.value.isEmpty())
+        shoot("today-shared")
+    }
+
+    @Test fun someoneElsesStars() {
+        // The owner can untick what Anna did; the stars leave her jar, not mine.
+        val now = shared.ticked(3, day(-4), false)
+        assertEquals(16, now.stars)
+        assertTrue(now.rooms[0].chores[2].done_by.isEmpty())
+        assertEquals("done 4 days ago by anna", shared.rooms[0].chores[2].lastText(today))
+        assertEquals("Shared with anna and bob", sharedWith(shared.rooms[1].chores[0].people))
     }
 
     @Test fun newRoom() {

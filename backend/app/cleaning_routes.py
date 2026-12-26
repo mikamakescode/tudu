@@ -3,6 +3,9 @@
 A chore is due a number of days after it was last done, not on fixed dates. A missed week
 therefore never piles up: it stays one chore, a little late, and starts over once it's done.
 Each tick puts the chore's stars in your own jar, the one from Habits.
+
+A room, or a single chore, can be shared with other accounts. They tick it like their own, and
+the stars go to whoever did it. Only the owner changes, deletes or shares it.
 """
 
 from collections import Counter
@@ -10,8 +13,10 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, delete, select, update
 
+from . import push
 from .auth import require_auth
 from .cleaning_ideas import IDEAS
 from .cleaning_models import (
@@ -20,19 +25,22 @@ from .cleaning_models import (
     ChoreDaySet,
     ChoreDone,
     ChoreRead,
+    ChoreShare,
     ChoreUpdate,
     Cleaning,
     Room,
     RoomCreate,
     RoomIdea,
     RoomRead,
+    RoomShare,
     RoomUpdate,
+    SharePeople,
 )
 from .db import get_session
 from .habit_models import Person, Star
 from .habit_routes import Context as HabitContext
 from .habit_routes import _me
-from .models import User
+from .models import ChatPerson, User
 
 cleaning_api = APIRouter(prefix="/api/cleaning", dependencies=[Depends(require_auth)])
 
@@ -47,16 +55,42 @@ def due_day(chore: Chore, last: date | None) -> date:
     return last + timedelta(days=chore.every_days) if last else chore.added_on
 
 
-def _chores(session: Session, user: User) -> list[ChoreRead]:
-    done: dict[int, list[date]] = {}
-    for chore_id, day in session.exec(
-        select(ChoreDone.chore_id, ChoreDone.day).where(ChoreDone.user_id == user.id).order_by(col(ChoreDone.day).desc())
+def _visible(user: User):
+    """Your own chores, and those shared with you."""
+    return (
+        (Chore.user_id == user.id)
+        | col(Chore.room_id).in_(select(RoomShare.room_id).where(RoomShare.user_id == user.id))
+        | col(Chore.id).in_(select(ChoreShare.chore_id).where(ChoreShare.user_id == user.id))
+    )
+
+
+def _shared_with(session: Session, share, key, owned) -> dict[int, list[ChatPerson]]:
+    """The accounts each of your own rooms or chores is shared with."""
+    found: dict[int, list[ChatPerson]] = {}
+    for row_id, user_id, name in session.exec(
+        select(key, User.id, User.username).where(share.user_id == User.id, col(key).in_(owned)).order_by(col(User.username))
     ).all():
-        done.setdefault(chore_id, []).append(day)
+        found.setdefault(row_id, []).append(ChatPerson(id=user_id, username=name))
+    return found
+
+
+def _chores(session: Session, user: User) -> list[ChoreRead]:
+    done: dict[int, dict[date, str]] = {}
+    for chore_id, day, by, name in session.exec(
+        select(ChoreDone.chore_id, ChoreDone.day, User.id, User.username)
+        .where(ChoreDone.user_id == User.id, col(ChoreDone.chore_id).in_(select(Chore.id).where(_visible(user))))
+        .order_by(col(ChoreDone.day).desc())
+    ).all():
+        done.setdefault(chore_id, {})[day] = "" if by == user.id else name
+    people = _shared_with(session, ChoreShare, ChoreShare.chore_id, select(Chore.id).where(Chore.user_id == user.id))
     chores = []
-    for c in session.exec(select(Chore).where(Chore.user_id == user.id).order_by(col(Chore.id))).all():
-        days = done.get(c.id, [])
-        chores.append(ChoreRead(**c.model_dump(), due=due_day(c, days[0] if days else None), done=days[:HISTORY]))
+    for c in session.exec(select(Chore).where(_visible(user)).order_by(col(Chore.id))).all():
+        by = done.get(c.id, {})
+        days = list(by)
+        chores.append(ChoreRead(
+            **c.model_dump(), due=due_day(c, days[0] if days else None), done=days[:HISTORY],
+            done_by={d: by[d] for d in days[:HISTORY] if by[d]}, people=people.get(c.id, []),
+        ))
     return chores
 
 
@@ -69,10 +103,26 @@ def _my_jar(session: Session, user: User) -> int:
 def _cleaning(session: Session, user: User) -> Cleaning:
     jar = _my_jar(session, user)
     chores = _chores(session, user)
-    rooms = session.exec(select(Room).where(Room.user_id == user.id).order_by(col(Room.sort_order), col(Room.id))).all()
+    people = _shared_with(session, RoomShare, RoomShare.room_id, select(Room.id).where(Room.user_id == user.id))
+    shared = select(RoomShare.room_id).where(RoomShare.user_id == user.id)
+    # Your own rooms first, then those of others.
+    rooms = session.exec(
+        select(Room, User.username)
+        .where(
+            Room.user_id == User.id,
+            (Room.user_id == user.id) | col(Room.id).in_(shared) | col(Room.id).in_({c.room_id for c in chores}),
+        )
+        .order_by(col(Room.user_id) != user.id, col(User.username), col(Room.sort_order), col(Room.id))
+    ).all()
     stars = session.exec(select(func.sum(Star.amount)).where(Star.person_id == jar)).one()
     return Cleaning(
-        rooms=[RoomRead(**r.model_dump(), chores=[c for c in chores if c.room_id == r.id]) for r in rooms],
+        rooms=[
+            RoomRead(
+                **r.model_dump(), owner="" if r.user_id == user.id else name, people=people.get(r.id, []),
+                chores=[c for c in chores if c.room_id == r.id],
+            )
+            for r, name in rooms
+        ],
         stars=int(stars or 0),
     )
 
@@ -81,6 +131,28 @@ class Context(HabitContext):
     def saved(self) -> Cleaning:
         self.session.commit()
         return _cleaning(self.session, self.user)
+
+    def chore(self, chore_id: int) -> Chore:
+        """One of your own chores, or one shared with you."""
+        chore = self.session.exec(select(Chore).where(Chore.id == chore_id, _visible(self.user))).first()
+        if chore is None:
+            raise HTTPException(404, "Chore not found")
+        return chore
+
+    def share(self, share, key, row_id: int, wanted: set[int]) -> set[int]:
+        """Share a room or chore with exactly these accounts. Returns the new ones."""
+        wanted = wanted - {self.user.id}
+        if set(self.session.exec(select(User.id).where(col(User.id).in_(wanted)))) != wanted:
+            raise HTTPException(404, "There's no such account")
+        now = set(self.session.exec(select(share.user_id).where(key == row_id)))
+        self.session.exec(delete(share).where(key == row_id, col(share.user_id).in_(now - wanted)))
+        for uid in wanted - now:
+            self.session.add(share(**{key.key: row_id, "user_id": uid}))
+        return wanted - now
+
+    def tell(self, new: set[int], title: str, body: str) -> None:
+        for uid in new:
+            push.send_to(self.session, uid, {"title": title, "body": body, "tag": "cleaning-shared", "url": "#/cleaning"})
 
 
 @cleaning_api.get("", response_model=Cleaning)
@@ -124,6 +196,7 @@ def _forget_chores(session: Session, chore_ids) -> None:
     """Deletes chores and their days. The stars they earned stay in the jar."""
     session.exec(update(Star).where(col(Star.chore_id).in_(chore_ids)).values(chore_id=None))
     session.exec(delete(ChoreDone).where(col(ChoreDone.chore_id).in_(chore_ids)))
+    session.exec(delete(ChoreShare).where(col(ChoreShare.chore_id).in_(chore_ids)))
     session.exec(delete(Chore).where(col(Chore.id).in_(chore_ids)))
 
 
@@ -132,7 +205,27 @@ def delete_room(room_id: int, c: Context = Depends()):
     """Deletes the room with its chores."""
     room = c.get(Room, room_id, "Room")
     _forget_chores(c.session, c.session.exec(select(Chore.id).where(Chore.room_id == room.id)).all())
+    c.session.exec(delete(RoomShare).where(RoomShare.room_id == room.id))
     c.session.delete(room)
+    return c.saved()
+
+
+@cleaning_api.put("/rooms/{room_id}/people", response_model=Cleaning)
+def share_room(room_id: int, body: SharePeople, c: Context = Depends()):
+    """Which accounts here share all chores in the room, also those added later."""
+    room = c.get(Room, room_id, "Room")
+    new = c.share(RoomShare, RoomShare.room_id, room.id, set(body.user_ids))
+    answer = c.saved()
+    c.tell(new, room.name, f"{c.user.username} shares the cleaning of this room with you.")
+    return answer
+
+
+@cleaning_api.delete("/rooms/{room_id}/people/me", response_model=Cleaning)
+def leave_room(room_id: int, c: Context = Depends()):
+    """Stop sharing someone else's room, and any single chores in it."""
+    theirs = select(Chore.id).where(Chore.room_id == room_id)
+    c.session.exec(delete(RoomShare).where(RoomShare.room_id == room_id, RoomShare.user_id == c.user.id))
+    c.session.exec(delete(ChoreShare).where(ChoreShare.user_id == c.user.id, col(ChoreShare.chore_id).in_(theirs)))
     return c.saved()
 
 
@@ -147,8 +240,11 @@ def add_chore(body: ChoreCreate, c: Context = Depends()):
 
 @cleaning_api.patch("/chores/{chore_id}", response_model=Cleaning)
 def update_chore(chore_id: int, body: ChoreUpdate, c: Context = Depends()):
-    chore = c.get(Chore, chore_id, "Chore")
+    """Change a chore. Someone it is shared with can only move its next time."""
+    chore = c.chore(chore_id)
     changes = body.model_dump(exclude_none=True)
+    if chore.user_id != c.user.id and changes.keys() - {"due"}:
+        raise HTTPException(403, "Only the owner can change this chore")
     if "room_id" in changes:
         c.get(Room, changes["room_id"], "Room")
     due = changes.pop("due", None)
@@ -166,10 +262,23 @@ def delete_chore(chore_id: int, c: Context = Depends()):
     return c.saved()
 
 
+@cleaning_api.put("/chores/{chore_id}/people", response_model=Cleaning)
+def share_chore(chore_id: int, body: SharePeople, c: Context = Depends()):
+    """Which accounts here share this one chore."""
+    chore = c.get(Chore, chore_id, "Chore")
+    new = c.share(ChoreShare, ChoreShare.chore_id, chore.id, set(body.user_ids))
+    answer = c.saved()
+    c.tell(new, chore.title, f"{c.user.username} shares this chore with you.")
+    return answer
+
+
 @cleaning_api.put("/chores/{chore_id}/days/{day}", response_model=Cleaning)
 def set_day(chore_id: int, day: date, body: ChoreDaySet, c: Context = Depends()):
-    """Tick a chore as done on a day, or untick it. Sending the same again changes nothing."""
-    chore = c.get(Chore, chore_id, "Chore")
+    """Tick a chore as done on a day, or untick it. Sending the same again changes nothing.
+
+    A shared chore is done once a day: the first to tick it gets the stars.
+    """
+    chore = c.chore(chore_id)
     if day > c.today:
         raise HTTPException(422, "That day hasn't come yet")
     if day < c.today - timedelta(days=366):
@@ -183,12 +292,25 @@ def set_day(chore_id: int, day: date, body: ChoreDaySet, c: Context = Depends())
                 user_id=c.user.id, person_id=jar, amount=chore.stars, day=day,
                 text=chore.title, chore_id=chore.id,
             ))
+        try:
+            c.session.flush()
+        except IntegrityError:
+            # Someone it is shared with ticked it at the very same moment.
+            c.session.rollback()
     elif not body.done and row is not None:
+        if c.user.id not in (row.user_id, chore.user_id):
+            raise HTTPException(409, "Someone else did this one, so only they or the owner can take it away")
         c.session.delete(row)
         c.session.exec(delete(Star).where(col(Star.chore_id) == chore.id, col(Star.day) == day))
     return c.saved()
 
 
 def forget_user_cleaning(session: Session, user_id: int) -> None:
-    for model in (ChoreDone, Chore, Room):
-        session.exec(delete(model).where(col(model.user_id) == user_id))
+    rooms = session.exec(select(Room.id).where(Room.user_id == user_id)).all()
+    session.exec(delete(RoomShare).where(col(RoomShare.room_id).in_(rooms) | (RoomShare.user_id == user_id)))
+    session.exec(delete(ChoreShare).where(ChoreShare.user_id == user_id))
+    _forget_chores(session, session.exec(select(Chore.id).where(Chore.user_id == user_id)).all())
+    # What they did in other people's rooms stays done.
+    owner = select(Chore.user_id).where(Chore.id == ChoreDone.chore_id).scalar_subquery()
+    session.exec(update(ChoreDone).where(col(ChoreDone.user_id) == user_id).values(user_id=owner))
+    session.exec(delete(Room).where(col(Room.user_id) == user_id))

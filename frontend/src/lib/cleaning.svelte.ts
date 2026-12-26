@@ -3,13 +3,15 @@ import { habits } from './habits.svelte'
 import { store } from './store.svelte'
 import { tabs } from './tabs.svelte'
 import { addDays, daysBetween, relativeLabel, today } from './dates'
-import type { Chore, Cleaning, Room } from './types'
+import type { ChatPerson, Chore, Cleaning, Room } from './types'
 
 /** The cleaning schedule: rooms with their chores. */
 class CleaningPlan {
   data = $state<Cleaning>({ rooms: [], stars: 0 })
   loaded = $state(false)
   chores = $derived(this.data.rooms.flatMap((r) => r.chores))
+  /** Everyone else with an account here, to share with. */
+  others = $state<ChatPerson[]>([])
   /** Ticks on their way to the server, so an answer to an earlier one doesn't undo them on screen. */
   private pending = new Map<string, boolean>()
   /** One request at a time, so an older answer can't replace a newer one. */
@@ -37,6 +39,15 @@ class CleaningPlan {
     }
   }
 
+  async loadOthers() {
+    try {
+      const [me, all] = await Promise.all([api.me(), api.chatPeople()])
+      this.others = all.filter((p) => p.id !== me.id)
+    } catch {
+      /* Then there's just nobody to pick. */
+    }
+  }
+
   /** Make a change; every answer brings all rooms back. */
   async run(change: () => Promise<Cleaning>): Promise<boolean> {
     try {
@@ -56,7 +67,9 @@ class CleaningPlan {
     c.done = done ? [...c.done, day].sort().reverse() : c.done.filter((d) => d !== day)
     // An unticked chore may have been moved by hand before; the server knows.
     if (c.done[0] !== before) c.due = c.done[0] ? addDays(c.done[0], c.every_days) : day
-    this.data.stars += done ? c.stars : -c.stars
+    // Someone else's tick put the stars in their jar.
+    if (done || !c.done_by[day]) this.data.stars += done ? c.stars : -c.stars
+    if (!done) delete c.done_by[day]
   }
 
   async tick(c: Chore, day: string, done: boolean) {
@@ -79,6 +92,7 @@ class CleaningPlan {
   /** After logging out: the next person has their own rooms. */
   reset() {
     this.data = { rooms: [], stars: 0 }
+    this.others = []
     this.loaded = false
   }
 
@@ -111,8 +125,18 @@ export function dueText(c: Chore): string {
 export function lastText(c: Chore): string {
   if (!c.done.length) return 'not done yet'
   const n = daysBetween(c.done[0], today())
-  return n <= 0 ? 'done today' : n === 1 ? 'done yesterday' : `done ${n} days ago`
+  const by = c.done_by[c.done[0]] ? ` by ${c.done_by[c.done[0]]}` : ''
+  return (n <= 0 ? 'done today' : n === 1 ? 'done yesterday' : `done ${n} days ago`) + by
 }
+
+/** "Shared with Anna and Bob", or "" when it isn't. */
+export function sharedWith(people: ChatPerson[]): string {
+  const names = people.map((p) => p.username)
+  return names.length ? `Shared with ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ` : ''}${names.at(-1)}` : ''
+}
+
+/** Whoever ticked a shared chore keeps it; only they and the owner can take it away. */
+export const canUntick = (r: Room, c: Chore, day: string) => !(r.owner && c.done_by[day])
 
 /** 1 just after cleaning, down to 0 on the day it's due again. */
 const chorePart = (c: Chore) => Math.min(1, Math.max(0, daysBetween(today(), c.due) / c.every_days))

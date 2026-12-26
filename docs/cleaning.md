@@ -1,8 +1,8 @@
 # Cleaning
 
 The **Cleaning** tab (web and Android, the pail) holds your chores, room by room. Due chores also
-show on **Today**, where they can be ticked. The schedule belongs to your account only. Switch the
-tab off in Settings and it leaves Today too.
+show on **Today**, where they can be ticked. The schedule is yours alone
+unless you share a room or a chore. Switch the tab off in Settings and it leaves Today too.
 
 - **Rooms to start from.** Kitchen, bathroom, cats and more come with common chores. Take away what
   you don't need and change how often. *Something else* starts an empty room.
@@ -19,6 +19,19 @@ tab off in Settings and it leaves Today too.
   from [Habits](habits.md), where they are spent on rewards. Unticking takes them out again.
   Deleting a chore or a room keeps the stars it earned.
 
+## Sharing
+
+Nothing is shared until you choose to, and only with people who have an account on your Tudu.
+
+- **A room**: press *Share* under it and pick who. They share all its chores, also those you add later.
+- **A single chore**: open it and pick who. They don't see the rest of the room.
+- Shared chores show in their own Cleaning tab and Today. They get a notification, if they have those on.
+- **Done by one is done for everyone**, and the stars go to whoever did it. Tudu shows who that was.
+  Only they, or the owner, can take the tick away.
+- They can tick and move a chore's next time (*Not today* counts for everyone). Only the owner can
+  change, add, delete and share.
+- Either side can stop. Stars already earned stay.
+
 On Android, chores can be ticked without a connection; the ticks are sent when there is one.
 Adding, changing and *Not today* need the server.
 
@@ -31,3 +44,8 @@ stars in your jar, and so does every change below.
 with), `PATCH/DELETE /api/cleaning/rooms/{id}`, `POST /api/cleaning/chores`,
 `PATCH/DELETE /api/cleaning/chores/{id}` (`due` moves the next time),
 `PUT /api/cleaning/chores/{id}/days/{YYYY-MM-DD}` with `{"done": true | false}`.
+
+Sharing: `PUT /api/cleaning/rooms/{id}/people` and `PUT /api/cleaning/chores/{id}/people` with
+`{"user_ids": [2, 3]}` (everyone it is shared with; empty stops it), and
+`DELETE /api/cleaning/rooms/{id}/people/me` to leave someone else's room. A room shared with you has
+`owner` set, and `done_by` on a chore names who did it on the days that wasn't you.

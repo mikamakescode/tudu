@@ -2,11 +2,11 @@
   import { cleaning } from './cleaning.svelte'
   import type { Chore } from './types'
 
-  let { chore, day }: { chore: Chore; day: string } = $props()
+  let { chore, day, locked = false }: { chore: Chore; day: string; locked?: boolean } = $props()
   const done = $derived(chore.done.includes(day))
 </script>
 
-<button type="button" role="checkbox" aria-checked={done} aria-label={chore.title} title={done ? 'Not done after all' : 'Done'} onclick={() => cleaning.tick(chore, day, !done)}>
+<button type="button" role="checkbox" aria-checked={done} aria-label={chore.title} title={locked ? `${chore.done_by[day]} did this` : done ? 'Not done after all' : 'Done'} disabled={locked} onclick={() => cleaning.tick(chore, day, !done)}>
   <span aria-hidden="true">✓</span>
 </button>
 
