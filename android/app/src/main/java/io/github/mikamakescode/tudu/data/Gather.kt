@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -33,6 +34,7 @@ data class Gathering(
     val guests: List<GatheringGuest> = emptyList(),
     val supplies: List<GatheringSupply> = emptyList(),
     val moments: List<GatheringMoment> = emptyList(),
+    val lists: List<GatheringChecklist> = emptyList(),
     /** When the food is on the table; empty = when it starts. */
     val serve_time: String? = null,
     /** Who is inviting, as guests see it. Empty = the user name. */
@@ -45,7 +47,7 @@ data class Gathering(
     val show_guests: Boolean = false,
     val show_programme: Boolean = false,
     /** What this event has, switched on or off for itself (see [GatheringPart]). */
-    val parts: List<String> = listOf("todo", "guests", "supplies", "programme", "notes"),
+    val parts: List<String> = listOf("todo", "lists", "guests", "supplies", "programme", "notes"),
     /** Names of the people who share the costs. */
     val sharers: List<String> = emptyList(),
     /** False when someone else made it and you plan along. */
@@ -100,6 +102,8 @@ data class GatheringGuest(
 data class GatheringSupply(
     val id: Long,
     val title: String,
+    /** How much, in your own words. */
+    val amount: String = "",
     /** Who brings it; empty = you. */
     val who: String = "",
     val cost: Double? = null,
@@ -128,7 +132,80 @@ data class GatheringMoment(
     val url: String = "",
     /** Something you might do; not in the programme yet. */
     val idea: Boolean = false,
+    /** How long it takes. The server keeps it in step with [end_time]. */
+    val minutes: Int? = null,
+    /** Who sees to it. */
+    val who: String = "",
+    val done: Boolean = false,
 )
+
+/** A checklist of your own, such as "The morning of". */
+@Serializable
+data class GatheringChecklist(val id: Long, val title: String, val checks: List<GatheringCheck> = emptyList())
+
+@Serializable
+data class GatheringCheck(
+    val id: Long,
+    val title: String,
+    val list_id: Long = 0,
+    val done: Boolean = false,
+    val time: String? = null,
+    val minutes: Int? = null,
+    val who: String = "",
+    val note: String = "",
+    /** The order on the list. */
+    val position: Double = 0.0,
+)
+
+/** A change to a plan that the helper suggests. */
+@Serializable
+data class Proposal(
+    /** "add", "change" or "remove" */
+    val op: String = "add",
+    /** "event", "tasks", "checks", "moments"... */
+    val part: String,
+    val id: Long? = null,
+    /** The name of the checklist it goes on. */
+    val list: String = "",
+    val day: Int? = null,
+    val fields: JsonObject = JsonObject(emptyMap()),
+    val text: String = "",
+    val detail: String = "",
+    val before: String = "",
+)
+
+/** What the helper knows about an event that isn't made yet; "" = not known. */
+@Serializable
+data class EventDraft(
+    val title: String = "",
+    val icon: String = "",
+    val kind: String = "",
+    val start_date: String = "",
+    val end_date: String = "",
+    val start_time: String = "",
+    val end_time: String = "",
+    val serve_time: String = "",
+    val place: String = "",
+)
+
+@Serializable
+data class HelperMessage(val me: Boolean, val text: String)
+
+@Serializable
+data class HelperAnswer(
+    val say: String = "",
+    val choices: List<String> = emptyList(),
+    val enough: Boolean = false,
+    val event: EventDraft = EventDraft(),
+    val parts: List<String> = emptyList(),
+    val proposals: List<Proposal> = emptyList(),
+)
+
+@Serializable
+data class HelperState(val ready: Boolean = false)
+
+@Serializable
+data class AppliedProposals(val gathering: Gathering, val undo: List<Proposal> = emptyList())
 
 /** A bigger cost, often something you book: the venue, the caterer. */
 @Serializable
@@ -213,7 +290,7 @@ data class OthersTask(val id: Long, val title: String, val done: Boolean = false
 
 /** A task in a template. [days] counts from the first day: -14 is two weeks before. */
 @Serializable
-data class PlanTask(val title: String, val days: Int? = null)
+data class PlanTask(val title: String, val days: Int? = null, val time: String? = null, val minutes: Int? = null)
 
 /** Something to start from: a whole plan, or a packing list. */
 @Serializable
@@ -233,10 +310,11 @@ data class GatheringTemplate(
 /** What can be switched on and off for each event, in the order it is shown. */
 enum class GatheringPart(val key: String, val label: String, val hint: String) {
     Todo("todo", "To do", "Tasks that move along if the day does"),
+    Lists("lists", "Checklists", "Your own lists to tick off, with times and lengths"),
     Guests("guests", "Guests", "Who's coming, and what they don't eat"),
     Invite("invite", "Invitation", "A page guests answer on, without an account"),
     Trip("trip", "Travel and places", "Bookings, hotels and places to see"),
-    Programme("programme", "Programme", "What happens when"),
+    Programme("programme", "Programme", "What happens when, how long it takes, and who does it"),
     Menu("menu", "Menu", "Dishes, diets and a cooking plan"),
     Supplies("supplies", "To get and bring", "A shopping list, and who brings what"),
     Packing("packing", "Packing list", "With lists to use again"),
@@ -319,6 +397,21 @@ fun Gathering.guestLine(): String {
     fun n(reply: String) = guests.filter { it.reply == reply }.sumOf { it.people }
     return listOf(n("yes") to "coming", n("maybe") to "maybe", n("invited") to "to answer", n("") to "to invite", n("no") to "can't come")
         .filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" }
+}
+
+/** "45", "45m", "1h30" or "1 h 30 min" as minutes; null when it isn't a length. */
+fun readLength(text: String): Int? {
+    val t = text.lowercase().replace(Regex("\\s+"), "").replace(Regex("(?<=m)in(utes)?$|(?<=h)ours?$"), "")
+    return (t.toIntOrNull() ?: parseDuration(t))?.takeIf { it in 1..1440 }
+}
+
+/** How much of everything that can be ticked off is done, with the person's own tasks: done and all. */
+fun Gathering.progress(tasks: List<Task>): Pair<Int, Int> {
+    val all = (if (has(GatheringPart.Todo)) tasks.filter { it.parent_id == null && it.gathering_id == id }.map { it.done } + others_tasks.map { it.done } else emptyList()) +
+        (if (has(GatheringPart.Lists)) lists.flatMap { l -> l.checks.map { it.done } } else emptyList()) +
+        (if (has(GatheringPart.Supplies)) supplies.map { it.done } else emptyList()) +
+        (if (has(GatheringPart.Packing)) packing.map { it.done } else emptyList())
+    return all.count { it } to all.size
 }
 
 /** What this person has paid so far. */

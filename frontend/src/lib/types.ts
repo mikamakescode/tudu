@@ -784,7 +784,7 @@ export interface GoalEvent {
 
 export type GatheringKind = 'party' | 'dinner' | 'trip' | 'celebration' | 'meetup' | 'other'
 /** What a gathering can have, each switched on or off for itself. */
-export type GatheringPart = 'todo' | 'guests' | 'invite' | 'supplies' | 'budget' | 'menu' | 'programme' | 'trip' | 'packing' | 'split' | 'notes'
+export type GatheringPart = 'todo' | 'lists' | 'guests' | 'invite' | 'supplies' | 'budget' | 'menu' | 'programme' | 'trip' | 'packing' | 'split' | 'notes'
 /** '' = not invited yet */
 export type GuestReply = '' | 'invited' | 'yes' | 'maybe' | 'no'
 export type Vote = 'yes' | 'maybe' | 'no'
@@ -810,6 +810,8 @@ export interface GatheringGuest {
 export interface GatheringSupply {
   id: number
   title: string
+  /** How much, in your own words. */
+  amount: string
   /** Who brings it; empty = you. */
   who: string
   cost: number | null
@@ -842,6 +844,73 @@ export interface GatheringMoment {
   url: string
   /** Something you might do; not in the programme yet. */
   idea: boolean
+  /** How long it takes. The server keeps it in step with end_time. */
+  minutes: number | null
+  /** Who sees to it. */
+  who: string
+  done: boolean
+}
+
+/** A checklist of the person's own, such as "The morning of". */
+export interface GatheringChecklist {
+  id: number
+  title: string
+  checks: GatheringCheck[]
+}
+
+export interface GatheringCheck {
+  id: number
+  list_id: number
+  title: string
+  done: boolean
+  time: string | null
+  minutes: number | null
+  who: string
+  note: string
+  /** The order on the list. */
+  position: number
+}
+
+/** A change to a plan that the helper suggests. */
+export interface Proposal {
+  op: 'add' | 'change' | 'remove'
+  part: 'event' | 'tasks' | 'lists' | 'checks' | 'moments' | 'dishes' | 'supplies' | 'packing' | 'costs' | (string & {})
+  id: number | null
+  /** The name of the checklist it goes on. */
+  list: string
+  day: number | null
+  fields: Record<string, unknown>
+  text: string
+  detail: string
+  before: string
+}
+
+/** What the helper knows about an event that isn't made yet; '' = not known. */
+export interface EventDraft {
+  title: string
+  icon: string
+  kind: GatheringKind | ''
+  start_date: string
+  end_date: string
+  start_time: string
+  end_time: string
+  /** When the food is on the table. */
+  serve_time: string
+  place: string
+}
+
+export interface HelperMessage {
+  me: boolean
+  text: string
+}
+
+export interface HelperAnswer {
+  say: string
+  choices: string[]
+  enough: boolean
+  event: EventDraft
+  parts: GatheringPart[]
+  proposals: Proposal[]
 }
 
 /** A bigger cost, often something you book: the venue, the caterer. */
@@ -939,6 +1008,7 @@ export interface Gathering {
   guests: GatheringGuest[]
   supplies: GatheringSupply[]
   moments: GatheringMoment[]
+  lists: GatheringChecklist[]
   costs: GatheringCost[]
   dishes: GatheringDish[]
   packing: GatheringPack[]
@@ -954,6 +1024,8 @@ export interface PlanTask {
   title: string
   /** Days from the first day; -14 is two weeks before. */
   days: number | null
+  time?: string | null
+  minutes?: number | null
 }
 
 export interface GatheringTemplate {
@@ -973,13 +1045,15 @@ export type GatheringInput = Partial<
     Gathering,
     'id' | 'created_at' | 'updated_at' | 'mine' | 'members' | 'link' | keyof GatheringParts | 'cooking' | 'totals' | 'settle' | 'others_tasks'
   >
-> & { plan?: PlanTask[]; template?: string }
+> & { plan?: PlanTask[]; template?: string; proposals?: Proposal[] }
 
 /** The lists inside a gathering, by their name in the API. */
 export interface GatheringParts {
   guests: GatheringGuest
   supplies: GatheringSupply
   moments: GatheringMoment
+  lists: GatheringChecklist
+  checks: GatheringCheck
   costs: GatheringCost
   dishes: GatheringDish
   packing: GatheringPack
