@@ -1,7 +1,7 @@
 <script lang="ts">
   import { flip } from 'svelte/animate'
   import { api } from '../lib/api'
-  import { cleaning, daysLate, dueText, everyText, lastText, roomState } from '../lib/cleaning.svelte'
+  import { canUntick, cleaning, daysLate, dueText, everyText, lastText, roomState, sharedWith } from '../lib/cleaning.svelte'
   import { today } from '../lib/dates'
   import { plainText } from '../lib/myEmoji'
   import { tabs } from '../lib/tabs.svelte'
@@ -10,21 +10,26 @@
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import EmojiText from '../lib/EmojiText.svelte'
+  import PeoplePick from '../lib/PeoplePick.svelte'
   import RoomForm from '../lib/RoomForm.svelte'
   import type { Room, RoomIdea } from '../lib/types'
 
   let ideas = $state<RoomIdea[]>([])
   let addingRoom = $state(false)
-  /** The room getting a new chore, the chore being changed, and the room being changed. */
+  /** The room getting a new chore, the chore being changed, and the room being changed or shared. */
   let adding = $state<number | null>(null)
   let open = $state<number | null>(null)
   let editing = $state<number | null>(null)
+  let sharing = $state<number | null>(null)
   let name = $state('')
   let icon = $state('')
   let picking = $state(false)
 
   $effect(() => {
     if (!cleaning.loaded) cleaning.refresh()
+  })
+  $effect(() => {
+    cleaning.loadOthers()
   })
   $effect(() => {
     api.roomIdeas().then((x) => (ideas = x)).catch(() => {})
@@ -49,6 +54,10 @@
     if (!confirm(`Delete ${plainText(r.name)}${chores}? This can't be undone. The stars stay in the jar.`)) return
     if (await cleaning.run(() => api.deleteRoom(r.id))) editing = null
   }
+  async function leave(r: Room) {
+    if (!confirm(`Stop sharing ${plainText(r.name)} with ${r.owner}? The stars you earned stay in your jar.`)) return
+    await cleaning.run(() => api.leaveRoom(r.id))
+  }
 </script>
 
 <header class="view-head">
@@ -57,7 +66,7 @@
     {#if tabs.on('goals') && cleaning.loaded}<a class="jar" href="#/habits" title="Your jar, with its rewards">⭐ {cleaning.data.stars}</a>{/if}
   </div>
   <p class="sub">
-    {#if cleaning.chores.length}{due ? `${due} to do today. ` : 'Nothing to do today. '}{/if}Each chore counts from when you last did it, so nothing piles up.
+    {#if cleaning.chores.length}{due ? `${due} to do today. ` : 'Nothing to do today. '}{/if}Each chore counts from when it was last done, so nothing piles up.
   </p>
 </header>
 
@@ -76,12 +85,18 @@
             <button type="button" class="ghost small" onclick={() => (editing = null)}>Cancel</button>
             <button type="button" class="ghost small danger" onclick={() => removeRoom(r)}>Delete…</button>
           </form>
+        {:else if r.owner}
+          <div class="who">
+            <Emoji icon={r.icon || '🧹'} size={26} />
+            <h2><EmojiText text={r.name} /></h2>
+          </div>
         {:else}
           <button type="button" class="who" title="Change name or icon" onclick={() => edit(r)}>
             <Emoji icon={r.icon || '🧹'} size={26} />
             <h2><EmojiText text={r.name} /></h2>
           </button>
         {/if}
+        {#if r.owner || r.people.length}<p class="with">{r.owner ? `${r.owner} shares this with you` : sharedWith(r.people)}</p>{/if}
         <div class="state {state.level}">
           <span class="bar" role="img" aria-label="{Math.round(state.fresh * 100)}% fresh"><span style:width="{state.fresh * 100}%"></span></span>
           <span class="text">{state.text}</span>
@@ -91,10 +106,10 @@
           {#each sorted(r) as c (c.id)}
             <li animate:flip={{ duration: 250 }}>
               <div class="chore">
-                <ChoreTick chore={c} day={t} />
+                <ChoreTick chore={c} day={t} locked={!canUntick(r, c, t)} />
                 <button type="button" class="name" aria-expanded={open === c.id} title="Change" onclick={() => (open = open === c.id ? null : c.id)}>
                   <span><EmojiText text={c.title} /></span>
-                  <small>{everyText(c.every_days)}, {lastText(c)}</small>
+                  <small>{everyText(c.every_days)}, {lastText(c)}{#if c.people.length}{' · '}{sharedWith(c.people)}{/if}</small>
                 </button>
                 <span class="when" class:now={c.due === t} class:over={daysLate(c) > 0}>{dueText(c)}</span>
               </div>
@@ -104,8 +119,22 @@
         </ul>
         {#if adding === r.id}
           <ChoreForm room={r} idea={ideas.find((i) => i.kind === r.kind)} onclose={() => (adding = null)} />
+        {:else if r.owner}
+          <button class="ghost small add" onclick={() => leave(r)}>Stop sharing…</button>
         {:else}
           <button class="ghost small add" onclick={() => (adding = r.id)}>+ Chore</button>
+          {#if cleaning.others.length}
+            <button class="ghost small add" aria-expanded={sharing === r.id} onclick={() => (sharing = sharing === r.id ? null : r.id)}>Share</button>
+          {/if}
+        {/if}
+        {#if sharing === r.id}
+          <div class="share">
+            <PeoplePick people={cleaning.others} picked={r.people} onpick={(ids) => cleaning.run(() => api.shareRoom(r.id, ids))} />
+            <p class="sub">
+              They see all chores in this room, in their own Cleaning tab and Today. Done by one is done for everyone, and the stars go to
+              whoever did it. To share just one chore, open that chore.
+            </p>
+          </div>
         {/if}
       </section>
     {/each}
@@ -166,6 +195,18 @@
     font-family: var(--font-head);
     font-size: 21px;
     margin: 0;
+  }
+  .with {
+    margin: 2px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .share {
+    margin-top: 12px;
+  }
+  .share .sub {
+    margin: 8px 0 0;
+    font-size: 14px;
   }
   .state {
     --state: #4f9a5b;

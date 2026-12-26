@@ -2,6 +2,7 @@ package io.github.mikamakescode.tudu.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -257,13 +258,18 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun deleteGathering(id: Long, keepTasks: Boolean) {
         call("DELETE", "/gatherings/$id" + if (keepTasks) "?keep_tasks=true" else "")
     }
-    /** [part] is "guests", "supplies", "moments", "costs", "dishes", "packing" or "dates"; every answer is the whole gathering. */
+    /** [part] is "guests", "supplies", "moments", "lists", "checks", "costs", "dishes", "packing" or "dates"; every answer is the whole gathering. */
     suspend fun addGatheringPart(id: Long, part: String, fields: JsonObject): Gathering =
         json.decodeFromString(call("POST", "/gatherings/$id/$part", fields))
     suspend fun updateGatheringPart(id: Long, part: String, partId: Long, fields: JsonObject): Gathering =
         json.decodeFromString(call("PATCH", "/gatherings/$id/$part/$partId", fields))
     suspend fun deleteGatheringPart(id: Long, part: String, partId: Long): Gathering =
         json.decodeFromString(call("DELETE", "/gatherings/$id/$part/$partId"))
+    suspend fun gatherHelper(): HelperState = json.decodeFromString(call("GET", "/gather-helper"))
+    /** Ask your own AI about an event. Saves nothing. */
+    suspend fun askGatherHelper(ask: JsonObject): HelperAnswer = json.decodeFromString(call("POST", "/gather-helper", ask, slow = true))
+    suspend fun applyToGathering(id: Long, proposals: List<Proposal>): AppliedProposals =
+        json.decodeFromString(call("POST", "/gatherings/$id/apply", buildJsonObject { put("proposals", json.encodeToJsonElement(proposals)) }))
     /** Anything that isn't a change to one line, such as "link" or "packing/use". */
     suspend fun gatheringAction(id: Long, method: String, path: String, fields: JsonObject? = null): Gathering =
         json.decodeFromString(call(method, "/gatherings/$id/$path", fields))
@@ -411,6 +417,10 @@ class Api(private val server: () -> String, private val token: () -> String) {
     /** Add ([id] null) or change something under "rooms" or "chores". */
     suspend fun saveInCleaning(kind: String, id: Long?, fields: JsonObject): CleaningPlan =
         json.decodeFromString(if (id == null) call("POST", "/cleaning/$kind", fields) else call("PATCH", "/cleaning/$kind/$id", fields))
+    /** Share something under "rooms" or "chores" with exactly these accounts. */
+    suspend fun shareInCleaning(kind: String, id: Long, userIds: List<Long>): CleaningPlan =
+        json.decodeFromString(call("PUT", "/cleaning/$kind/$id/people", buildJsonObject { put("user_ids", kotlinx.serialization.json.JsonArray(userIds.map { kotlinx.serialization.json.JsonPrimitive(it) })) }))
+    suspend fun leaveRoom(id: Long): CleaningPlan = json.decodeFromString(call("DELETE", "/cleaning/rooms/$id/people/me"))
     suspend fun deleteInCleaning(kind: String, id: Long): CleaningPlan = json.decodeFromString(call("DELETE", "/cleaning/$kind/$id"))
 
     // ---------- Goals ----------

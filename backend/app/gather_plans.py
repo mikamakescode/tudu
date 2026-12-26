@@ -8,7 +8,7 @@ M = 30  # a month, near enough
 PLANS: dict[str, dict] = {
     "birthday": {
         "name": "Birthday", "icon": "🎂", "kind": "party",
-        "parts": ["todo", "guests", "invite", "supplies", "budget", "menu", "programme", "notes"],
+        "parts": ["todo", "lists", "guests", "invite", "supplies", "budget", "menu", "programme", "notes"],
         "plan": [
             (-42, "Set the budget and the number of guests"), (-42, "Find a place, or decide on home"), (-35, "Write the guest list"),
             (-28, "Send the invitations"), (-21, "Plan food and drinks"), (-14, "Order the cake"), (-14, "Get decorations"),
@@ -19,7 +19,7 @@ PLANS: dict[str, dict] = {
     },
     "dinner": {
         "name": "Dinner party", "icon": "🍽️", "kind": "dinner",
-        "parts": ["todo", "guests", "invite", "supplies", "menu", "notes"],
+        "parts": ["todo", "lists", "guests", "invite", "supplies", "menu", "notes"],
         "plan": [
             (-14, "Invite the guests"), (-10, "Ask about allergies"), (-7, "Plan the menu"), (-4, "Check plates, glasses and chairs"),
             (-2, "Shop for food and wine"), (-1, "Make what can be made ahead"), (0, "Set the table"), (0, "Chill the drinks"),
@@ -27,7 +27,7 @@ PLANS: dict[str, dict] = {
     },
     "wedding": {
         "name": "Wedding", "icon": "💍", "kind": "celebration",
-        "parts": ["todo", "guests", "invite", "supplies", "budget", "menu", "programme", "notes"],
+        "parts": ["todo", "lists", "guests", "invite", "supplies", "budget", "menu", "programme", "notes"],
         "plan": [
             (-12 * M, "Agree on the budget"), (-12 * M, "Write the first guest list"), (-12 * M, "Book the venue"), (-11 * M, "Book the ceremony"),
             (-10 * M, "Book a photographer"), (-9 * M, "Book the caterer"), (-9 * M, "Book music"), (-8 * M, "Choose the witnesses and ask them"),
@@ -43,7 +43,7 @@ PLANS: dict[str, dict] = {
     },
     "bigday": {
         "name": "Confirmation or christening", "icon": "🕊️", "kind": "celebration",
-        "parts": ["todo", "guests", "invite", "supplies", "budget", "menu", "programme", "notes"],
+        "parts": ["todo", "lists", "guests", "invite", "supplies", "budget", "menu", "programme", "notes"],
         "plan": [
             (-10 * M, "Book the place"), (-9 * M, "Agree on the budget"), (-6 * M, "Book the caterer or a cook"), (-4 * M, "Write the guest list"),
             (-3 * M, "Find the outfit"), (-2 * M, "Send the invitations"), (-6 * 7, "Plan the menu"), (-28, "Order the cake"), (-28, "Write a speech or a song"),
@@ -55,7 +55,7 @@ PLANS: dict[str, dict] = {
     },
     "holiday": {
         "name": "Christmas or another holiday", "icon": "🎄", "kind": "celebration",
-        "parts": ["todo", "guests", "invite", "supplies", "budget", "menu", "programme", "notes"],
+        "parts": ["todo", "lists", "guests", "invite", "supplies", "budget", "menu", "programme", "notes"],
         "plan": [
             (-42, "Agree on who hosts and who comes"), (-35, "Set a budget for presents and food"), (-28, "Make the present list"), (-21, "Buy the presents"),
             (-21, "Plan the menu and share out the dishes"), (-14, "Order the meat or fish"), (-10, "Decorate"), (-7, "Wrap the presents"),
@@ -64,7 +64,7 @@ PLANS: dict[str, dict] = {
     },
     "trip": {
         "name": "Holiday trip", "icon": "🧳", "kind": "trip",
-        "parts": ["todo", "trip", "programme", "packing", "budget", "split", "notes"],
+        "parts": ["todo", "lists", "trip", "programme", "packing", "budget", "split", "notes"],
         "plan": [
             (-4 * M, "Decide where to go and what it may cost"), (-3 * M, "Check passports and visas"), (-3 * M, "Book travel"), (-3 * M, "Book somewhere to stay"),
             (-2 * M, "Sort out travel insurance"), (-6 * 7, "Check vaccinations and medicine"), (-28, "Plan what to see"), (-21, "Find someone to look after the home and the pets"),
@@ -76,7 +76,7 @@ PLANS: dict[str, dict] = {
     },
     "weekend": {
         "name": "Weekend away", "icon": "🏕️", "kind": "trip",
-        "parts": ["todo", "trip", "programme", "packing", "budget", "split", "notes"],
+        "parts": ["todo", "lists", "trip", "programme", "packing", "budget", "split", "notes"],
         "plan": [
             (-42, "Agree on the weekend"), (-35, "Book somewhere to stay"), (-28, "Sort out who drives, or the tickets"), (-10, "Share out the food and the cooking"),
             (-7, "Look at the weather and plan something for rain too"), (-1, "Pack"),
@@ -86,12 +86,12 @@ PLANS: dict[str, dict] = {
     },
     "meetup": {
         "name": "Get-together", "icon": "☕", "kind": "meetup",
-        "parts": ["todo", "guests", "invite", "supplies", "notes"],
+        "parts": ["todo", "lists", "guests", "invite", "supplies", "notes"],
         "plan": [(-21, "Agree on a day"), (-14, "Choose a place"), (-14, "Tell everyone"), (-1, "Remind everyone")],
     },
     "blank": {
         "name": "Something else", "icon": "✨", "kind": "other",
-        "parts": ["todo", "guests", "supplies", "programme", "notes"],
+        "parts": ["todo", "lists", "guests", "supplies", "programme", "notes"],
         "plan": [],
     },
 }

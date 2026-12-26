@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,6 +73,7 @@ import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.countdown
 import io.github.mikamakescode.tudu.data.guestLine
 import io.github.mikamakescode.tudu.data.isPast
+import io.github.mikamakescode.tudu.data.progress
 import io.github.mikamakescode.tudu.data.whenText
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -117,6 +119,10 @@ fun GatherScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onS
     var error by remember { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var showPast by rememberSaveable { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var notSaved by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { HelperTalk.load() }
     LaunchedEffect(Unit) {
         error = try {
             Gather.refresh(Tudu.api)
@@ -135,7 +141,26 @@ fun GatherScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onS
         item("head") {
             Text("Parties, dinners and trips: who's coming, what to get, and how the day goes.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }
-        item("new") {
+        val talk = HelperTalk.start
+        if (HelperTalk.ready == true) startPart(talk, saving, onMyself = { adding = true }) {
+            saving = true
+            notSaved = null
+            scope.launch {
+                try {
+                    val g = createFrom(talk)
+                    talk.restart()
+                    Tudu.syncNow(context)
+                    onOpen(g.id)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    notSaved = said(e)
+                }
+                saving = false
+            }
+        }
+        notSaved?.let { e -> item("notsaved") { Text(e, style = Type.small, color = paper.danger) } }
+        if (HelperTalk.ready != true) item("new") {
             Row(Modifier.padding(vertical = 6.dp)) { PaperButton("Plan something", icon = Icons.Outlined.Add) { adding = true } }
         }
         error?.let { e -> if (all.isEmpty()) item("err") { Text(e, style = Type.small, color = paper.danger) } }
@@ -351,8 +376,8 @@ private fun NewGatheringDialog(onDismiss: () -> Unit, onCreated: (Long) -> Unit)
                                 "start_date" to w.first, "end_date" to w.last, "start_time" to w.start?.hhmm(), "end_time" to w.end?.hhmm(),
                                 "currency" to (Gather.list.value.lastOrNull { it.currency.isNotEmpty() }?.currency ?: ""),
                                 "template" to (t?.key ?: ""),
-                                "parts" to (t?.parts ?: listOf("todo", "guests", "supplies", "programme", "notes")),
-                                "plan" to plan.filter { it.title.isNotBlank() }.map { body("title" to it.title.trim(), "days" to it.days) },
+                                "parts" to (t?.parts ?: listOf("todo", "lists", "guests", "supplies", "programme", "notes")),
+                                "plan" to plan.filter { it.title.isNotBlank() }.map { body("title" to it.title.trim(), "days" to it.days, "time" to it.time, "minutes" to it.minutes) },
                             )).also { Gather.put(it) }
                         }
                         Tudu.syncNow(context)
@@ -452,6 +477,7 @@ fun GatheringScreen(id: Long, data: Snapshot, status: SyncStatus, actions: Actio
         Gather.markSeen(context)
         runCatching { Gather.loadTemplates(Tudu.api) }
     }
+    LaunchedEffect(Unit) { HelperTalk.load() }
 
     if (g == null) {
         Page(status, data.outbox.size) {
@@ -517,7 +543,20 @@ fun GatheringScreen(id: Long, data: Snapshot, status: SyncStatus, actions: Actio
         }
         error?.let { e -> item("err") { Text(e, style = Type.small, color = paper.danger) } }
 
+        val (done, total) = g.progress(data.tasks)
+        if (total > 0) item("progress") {
+            Column(Modifier.padding(top = 6.dp, bottom = 8.dp, end = 8.dp)) {
+                val shape = RoundedCornerShape(4.dp)
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(shape).background(paper.surface2)) {
+                    Box(Modifier.fillMaxWidth(done.toFloat() / total).height(8.dp).background(COMING))
+                }
+                Text(if (done == total) "Everything is ticked off." else "$done of $total ticked off", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        if (HelperTalk.ready == true) helperPart(p, HelperTalk.about(g.id))
+
         if (g.has(GatheringPart.Todo)) todoPart(p, showDone) { showDone = !showDone }
+        if (g.has(GatheringPart.Lists)) listsPart(p)
         if (g.has(GatheringPart.Guests)) guestsPart(p)
         if (g.has(GatheringPart.Invite)) invitePart(p)
         if (g.has(GatheringPart.Programme) || g.has(GatheringPart.Trip)) programmePart(p)

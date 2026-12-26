@@ -39,7 +39,7 @@ def _ok(r, code=200):
 
 def test_parts(client):
     old = _make(client)
-    assert old["parts"] == ["todo", "guests", "supplies", "budget", "programme", "notes"]
+    assert old["parts"] == ["todo", "lists", "guests", "supplies", "budget", "programme", "notes"]
     url = f"/api/gatherings/{old['id']}"
     client.post(f"{url}/guests", json={"name": "Anna"})
     g = _ok(client.patch(url, json={"parts": ["packing", "todo"]}))
@@ -89,7 +89,7 @@ def test_templates(client):
     client.post(f"{url}/template", json={"name": "Our birthdays"})
     client.post(f"{url}/template", json={"name": "Our birthdays"})
     mine = [t for t in _ok(client.get("/api/gatherings/templates")) if t["mine"]]
-    assert len(mine) == 1 and mine[0]["plan"] == [{"title": "Cake", "days": -3}]  # not the payment
+    assert len(mine) == 1 and mine[0]["plan"] == [{"title": "Cake", "days": -3, "time": None, "minutes": None}]  # not the payment
     g = _make(client, title="Next year", template=mine[0]["key"], plan=mine[0]["plan"], start_date="2028-02-06")
     assert g["dishes"][0]["contains"] == ["milk"] and g["supplies"][0]["cost"] is None and g["guests"] == []
     assert g["costs"][0]["estimate"] == 1000 and g["costs"][0]["due_date"] is None

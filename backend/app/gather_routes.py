@@ -24,6 +24,12 @@ from .db import get_session
 from .gather_math import clashes, cooking_plan, settle, totals
 from .gather_plans import PACKING, PLANS
 from .models import (
+    CheckFields,
+    ChecklistFields,
+    ChecklistRead,
+    ChecklistUpdate,
+    CheckRead,
+    CheckUpdate,
     CostCreate,
     CostRead,
     CostUpdate,
@@ -34,6 +40,8 @@ from .models import (
     DishRead,
     DishUpdate,
     Gathering,
+    GatheringCheck,
+    GatheringChecklist,
     GatheringCost,
     GatheringCreate,
     GatheringDate,
@@ -56,6 +64,7 @@ from .models import (
     MembersBody,
     MomentFields,
     MomentRead,
+    MomentShift,
     MomentUpdate,
     PackingFields,
     PackingRead,
@@ -78,7 +87,7 @@ from .routes import LocalDate, _local_today
 
 gather_api = APIRouter(prefix="/api/gatherings", dependencies=[Depends(require_auth)])
 
-LISTS = (GatheringGuest, GatheringSupply, GatheringMoment, GatheringCost, GatheringDish, GatheringPack, GatheringDate, GatheringVote)
+LISTS = (GatheringGuest, GatheringSupply, GatheringMoment, GatheringChecklist, GatheringCheck, GatheringCost, GatheringDish, GatheringPack, GatheringDate, GatheringVote)
 MAX_LINES = 1000  # in one list
 
 
@@ -122,6 +131,9 @@ def _read_all(session: Session, gatherings: list[Gathering], user: User) -> list
             rows[GatheringMoment][g.id],
             key=lambda m: (m.idea, m.day.isoformat() if m.day else first, m.time or "99:99", m.id),
         )
+        checks: dict[int, list[CheckRead]] = {}
+        for x in sorted(rows[GatheringCheck][g.id], key=lambda x: (x.position, x.id)):
+            checks.setdefault(x.list_id, []).append(CheckRead(**x.model_dump()))
         guest_names = {x.id: x.name for x in guests}
         votes: dict[tuple[int, str], list[str]] = {}
         for v in rows[GatheringVote][g.id]:
@@ -140,7 +152,8 @@ def _read_all(session: Session, gatherings: list[Gathering], user: User) -> list
             link=read_link(find_link(session, "invitation", g.id)),
             guests=[GuestRead(**x.model_dump()) for x in guests],
             supplies=[SupplyRead(**x.model_dump()) for x in supplies],
-            moments=[MomentRead(**x.model_dump()) for x in moments],
+            moments=[MomentRead(**{**x.model_dump(), "minutes": x.minutes or _length(x)}) for x in moments],
+            lists=[ChecklistRead(**x.model_dump(), checks=checks.get(x.id, [])) for x in rows[GatheringChecklist][g.id]],
             costs=[CostRead(**x.model_dump()) for x in costs],
             dishes=[DishRead(**x.model_dump(), clashes=clashes(x, guests)) for x in dishes],
             packing=[PackingRead(**x.model_dump()) for x in rows[GatheringPack][g.id]],
@@ -212,7 +225,7 @@ def list_gatherings(session: Session = Depends(get_session), user: User = Depend
 
 # ---------- The plan: tasks that count from the first day ----------
 
-def _plan_day(g: Gathering, days: int, today: date) -> date | None:
+def plan_day(g: Gathering, days: int, today: date) -> date | None:
     """The day a task of the plan falls on. What should have been done already is for today."""
     if g.start_date is None:
         return None
@@ -220,29 +233,36 @@ def _plan_day(g: Gathering, days: int, today: date) -> date | None:
     return day if days > 0 or g.start_date < today else max(day, today)
 
 
-def _add_plan(session: Session, g: Gathering, user: User, plan: list[PlanTask], today: date) -> None:
+def add_plan(session: Session, g: Gathering, user: User, plan: list[PlanTask], today: date) -> list[Task]:
     last = session.exec(select(func.max(Task.sort_order)).where(Task.gathering_id == g.id, Task.user_id == user.id)).one() or 0
+    made = []
     for i, t in enumerate((t for t in plan if t.title.strip()), start=1):
-        session.add(Task(
+        made.append(Task(
             title=t.title.strip(), gathering_id=g.id, user_id=user.id, gathering_days=t.days,
-            due_date=_plan_day(g, t.days, today) if t.days is not None else None,
+            due_date=plan_day(g, t.days, today) if t.days is not None else None, due_time=t.time, duration_min=t.minutes,
             # Tasks with a day sort by it; the others keep the plan's order.
             sort_order=last + i if t.days is None else 0,
         ))
+    session.add_all(made)
+    return made
 
 
 def _move_plan(session: Session, g: Gathering, today: date) -> None:
     """The gathering got another first day: move what's left of its plan along."""
     for t in session.exec(select(Task).where(Task.gathering_id == g.id, Task.gathering_days != None, Task.done == False)):  # noqa: E711, E712
-        due = _plan_day(g, t.gathering_days, today)
-        if due == t.due_date:
-            continue
-        if t.remind_at is not None:
-            t.remind_at = as_utc(t.remind_at) + timedelta(days=(due - t.due_date).days) if due and t.due_date else None
-            t.reminder_sent_at = None
-        t.due_date = due
-        t.updated_at = utcnow()
-        session.add(t)
+        set_due(session, t, plan_day(g, t.gathering_days, today))
+
+
+def set_due(session: Session, t: Task, due: date | None) -> None:
+    """Another day for a task; its reminder moves along."""
+    if due == t.due_date:
+        return
+    if t.remind_at is not None:
+        t.remind_at = as_utc(t.remind_at) + timedelta(days=(due - t.due_date).days) if due and t.due_date else None
+        t.reminder_sent_at = None
+    t.due_date = due
+    t.updated_at = utcnow()
+    session.add(t)
 
 
 def task_moved(session: Session, task: Task) -> None:
@@ -257,7 +277,7 @@ def task_moved(session: Session, task: Task) -> None:
 def _moments_from(session: Session, g: Gathering, moments: list[dict]) -> None:
     for m in moments:
         day = g.start_date + timedelta(days=m.get("days") or 0) if g.start_date and m.get("days") else None
-        session.add(GatheringMoment(gathering_id=g.id, user_id=g.user_id, title=m["title"], time=m.get("time"), note=m.get("note", ""), day=day))
+        session.add(GatheringMoment(gathering_id=g.id, user_id=g.user_id, title=m["title"], time=m.get("time"), note=m.get("note", ""), day=day, minutes=m.get("minutes"), end_time=m.get("end_time")))
 
 
 def _built_in(key: str, g: Gathering) -> dict:
@@ -295,6 +315,12 @@ def _fill(session: Session, user: User, g: Gathering, key: str) -> None:
         session.add(GatheringDish(**ids, **x))
     for title in d.get("packing", []):
         session.add(GatheringPack(**ids, title=title))
+    for x in d.get("lists", []):
+        made = GatheringChecklist(**ids, title=x["title"])
+        session.add(made)
+        session.flush()
+        for i, c in enumerate(x["checks"], start=1):
+            session.add(GatheringCheck(**ids, **c, list_id=made.id, position=i))
 
 
 @gather_api.get("/templates", response_model=list[TemplateRead])
@@ -349,14 +375,19 @@ def save_template(gathering_id: int, body: TemplateSave, session: Session = Depe
         days = t.gathering_days
         if days is None and t.due_date and g.start_date:
             days = (t.due_date - g.start_date).days
-        plan.append({"title": t.title, "days": max(-1500, min(400, days)) if days is not None else None})
+        plan.append({"title": t.title, "days": max(-1500, min(400, days)) if days is not None else None, "time": t.due_time, "minutes": t.duration_min})
     plan.sort(key=lambda t: (t["days"] is None, t["days"] or 0))
     _keep_template(session, user, "plan", body.name.strip() or g.title, g.icon, g.kind, {
         "parts": [p for p in g.parts.split(",") if p],
         "plan": plan[:200],
+        "lists": [
+            {"title": x.title, "checks": [
+                c.model_dump(include={"title", "time", "minutes", "note"}) for c in sorted(rows(GatheringCheck), key=lambda c: (c.position, c.id)) if c.list_id == x.id
+            ]} for x in rows(GatheringChecklist)
+        ],
         "supplies": [s.title for s in rows(GatheringSupply) if s.dish_id is None],
         "moments": [
-            {"title": m.title, "time": m.time, "note": m.note, "days": (m.day - g.start_date).days if m.day and g.start_date else 0}
+            {"title": m.title, "time": m.time, "end_time": m.end_time, "minutes": m.minutes, "note": m.note, "days": (m.day - g.start_date).days if m.day and g.start_date else 0}
             for m in rows(GatheringMoment) if not m.idea and m.kind == ""
         ],
         "costs": [{"title": c.title, "category": c.category, "estimate": c.estimate} for c in rows(GatheringCost)],
@@ -373,7 +404,7 @@ def save_template(gathering_id: int, body: TemplateSave, session: Session = Depe
 def create_gathering(
     body: GatheringCreate, session: Session = Depends(get_session), user: User = Depends(require_auth), x_local_date: str | None = LocalDate
 ):
-    data = body.model_dump(exclude={"tasks", "plan", "parts", "template"})
+    data = body.model_dump(exclude={"tasks", "plan", "parts", "template", "proposals"})
     g = Gathering(**data, user_id=user.id)
     if body.parts is not None:
         g.parts = _csv(body.parts)
@@ -383,9 +414,13 @@ def create_gathering(
     session.add(g)
     session.flush()
     plan = body.plan + [PlanTask(title=t.strip()[:500]) for t in body.tasks if t.strip()]
-    _add_plan(session, g, user, plan, _local_today(x_local_date))
+    add_plan(session, g, user, plan, _local_today(x_local_date))
     if body.template:
         _fill(session, user, g, body.template)
+    if body.proposals:
+        from .gather_helper import apply  # it builds on this module
+
+        apply(session, g, user, body.proposals, _local_today(x_local_date))
     return _save(session, g, user)
 
 
@@ -404,6 +439,11 @@ def update_gathering(
 ):
     """Moving the first day moves the last day, the programme and the open tasks of the plan along with it."""
     g = _get(session, user, gathering_id)
+    change_gathering(session, g, body, _local_today(x_local_date))
+    return _save(session, g, user)
+
+
+def change_gathering(session: Session, g: Gathering, body: GatheringUpdate, today: date) -> None:
     # Only the days, times and amounts can be emptied; null elsewhere means no change.
     clearable = {"start_date", "end_date", "start_time", "end_time", "serve_time", "budget", "answer_by"}
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k in clearable}
@@ -424,11 +464,10 @@ def update_gathering(
             m.end_day = m.end_day + shift if m.end_day else None
             session.add(m)
     if g.start_date != before:
-        _move_plan(session, g, _local_today(x_local_date))
+        _move_plan(session, g, today)
     if g.start_date is None and "end_date" not in changes:
         g.end_date = None
     _check_dates(g)
-    return _save(session, g, user)
 
 
 def _forget(session: Session, g: Gathering, keep_tasks: bool) -> None:
@@ -574,7 +613,7 @@ def pick_date(
 ):
     """This day it is. Guests who voted yes for it and haven't answered otherwise are coming."""
     g = _get(session, user, gathering_id)
-    option = _part(session, g, GatheringDate, part_id)
+    option = find_line(session, g, GatheringDate, part_id)
     changes: dict = {"start_date": option.day}
     if option.time:
         changes["start_time"] = option.time
@@ -636,7 +675,7 @@ def task_gone(session: Session, task_id: int) -> None:
 def shop_for_menu(gathering_id: int, dish_id: int | None = None, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Put the ingredients (of one dish, or of all) on the list of things to get, leaving out what is there already."""
     g = _get(session, user, gathering_id)
-    dishes = [_part(session, g, GatheringDish, dish_id)] if dish_id else session.exec(
+    dishes = [find_line(session, g, GatheringDish, dish_id)] if dish_id else session.exec(
         select(GatheringDish).where(GatheringDish.gathering_id == g.id).order_by(col(GatheringDish.id))
     ).all()
     have = {s.title.casefold() for s in session.exec(select(GatheringSupply).where(GatheringSupply.gathering_id == g.id))}
@@ -675,23 +714,62 @@ def save_packing(gathering_id: int, body: TemplateSave, session: Session = Depen
 
 # ---------- The lists: the same three routes for each ----------
 
-def _part(session: Session, g: Gathering, model: type, part_id: int):
+def find_line(session: Session, g: Gathering, model: type, part_id: int):
     row = session.get(model, part_id)
     if row is None or row.gathering_id != g.id:
         raise HTTPException(404, "Not found")
     return row
 
 
-def _changed(session: Session, g: Gathering, row, given: dict) -> None:
-    """What else follows from a new or changed line."""
+def _minutes(hhmm: str) -> int:
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def _clock(minutes: int) -> str:
+    return f"{minutes // 60 % 24:02d}:{minutes % 60:02d}"
+
+
+def _length(m: GatheringMoment) -> int | None:
+    """How long it takes, going by when it ends."""
+    if not m.time or not m.end_time or (m.end_day and m.end_day != m.day):
+        return None
+    return (_minutes(m.end_time) - _minutes(m.time)) % (24 * 60) or None
+
+
+def _keep_length(m: GatheringMoment, given: dict, before: int | None) -> None:
+    """Keep how long something takes in step with when it ends. `before`: how long it took until now."""
+    if m.end_day and m.end_day != m.day:
+        m.minutes = None  # over several days; the days and times say it all
+        return
+    if given.get("minutes") is None:
+        if given.get("end_time"):
+            m.minutes = _length(m)
+            return
+        if "minutes" in given or "end_time" in given:
+            m.minutes = m.end_time = None
+            return
+        # Moved to another time: it takes as long as it did.
+        m.minutes = m.minutes or before
+    if m.minutes:
+        m.end_time = _clock(_minutes(m.time) + m.minutes) if m.time else None
+
+
+def _changed(session: Session, g: Gathering, row, given: dict, length: int | None = None) -> None:
+    """What else follows from a new or changed line. `length`: how long it took before."""
     if isinstance(row, GatheringGuest) and not row.key and find_link(session, "invitation", g.id):
         row.key = new_key()
     if isinstance(row, GatheringSupply) and "who" in given:
         row.guest_id = None  # the host decided who brings it
     if isinstance(row, GatheringCost):
         _pay_task(session, g, row, given.get("remind_at"), "remind_at" in given)
-    if isinstance(row, GatheringMoment) and row.end_day and row.day and row.end_day < row.day:
-        raise HTTPException(422, "It can't end before it starts")
+    if isinstance(row, GatheringMoment):
+        if row.end_day and row.day and row.end_day < row.day:
+            raise HTTPException(422, "It can't end before it starts")
+        if given.keys() & {"time", "end_time", "minutes", "end_day", "day"}:
+            _keep_length(row, given, length)
+    if isinstance(row, GatheringCheck) and "list_id" in given:
+        find_line(session, g, GatheringChecklist, row.list_id)
 
 
 def _store(body: SQLModel, unset: bool) -> dict:
@@ -699,60 +777,117 @@ def _store(body: SQLModel, unset: bool) -> dict:
     return {k: _csv(v) if isinstance(v, list) else v for k, v in body.model_dump(exclude_unset=unset).items()}
 
 
-def _list_routes(path: str, model: type, new: type[SQLModel], changes: type[SQLModel]) -> None:
+def add_line(session: Session, g: Gathering, path: str, body: SQLModel):
+    model = LINES[path][0]
+    if session.exec(select(func.count(col(model.id))).where(model.gathering_id == g.id)).one() >= MAX_LINES:
+        raise HTTPException(422, "That list is full")
+    given = _store(body, unset=False)
+    row = model(**{k: v for k, v in given.items() if k in model.model_fields}, gathering_id=g.id, user_id=g.user_id)
+    if model is GatheringCheck:
+        last = session.exec(select(func.max(GatheringCheck.position)).where(GatheringCheck.list_id == row.list_id)).one()
+        row.position = (last or 0) + 1
+    if model is GatheringMoment:
+        # Only what was filled in counts: a line can come with its end, or with its length.
+        given = {k: v for k, v in given.items() if v is not None}
+    session.add(row)
+    session.flush()
+    _changed(session, g, row, given)
+    return row
+
+
+def change_line(session: Session, g: Gathering, path: str, part_id: int, body: SQLModel):
+    model = LINES[path][0]
+    row = find_line(session, g, model, part_id)
+    length = _length(row) if model is GatheringMoment else None
+    given = _store(body, unset=True)
+    for k, v in given.items():
+        # null empties what may be empty, and changes nothing elsewhere.
+        if k in model.model_fields and (v is not None or model.__table__.c[k].nullable):
+            setattr(row, k, v)
+    session.add(row)
+    _changed(session, g, row, given, length)
+    return row
+
+
+def remove_line(session: Session, g: Gathering, path: str, part_id: int) -> None:
+    model = LINES[path][0]
+    row = find_line(session, g, model, part_id)
+    if model is GatheringCost:
+        task = session.get(Task, row.task_id) if row.task_id else None
+        if task is not None and not task.done:
+            session.exec(delete(TaskLabel).where(TaskLabel.task_id == task.id))
+            session.delete(task)
+    if model is GatheringGuest:
+        session.exec(delete(GatheringVote).where(GatheringVote.guest_id == row.id))
+        for s in session.exec(select(GatheringSupply).where(GatheringSupply.guest_id == row.id)):
+            s.guest_id, s.who = None, ""
+            session.add(s)
+    if model is GatheringDish:
+        for s in session.exec(select(GatheringSupply).where(GatheringSupply.dish_id == row.id)):
+            s.dish_id = None
+            session.add(s)
+    if model is GatheringDate:
+        session.exec(delete(GatheringVote).where(GatheringVote.date_id == row.id))
+    if model is GatheringChecklist:
+        session.exec(delete(GatheringCheck).where(GatheringCheck.list_id == row.id))
+    session.delete(row)
+
+
+# The name in the address: what is stored, and what is sent to add and to change a line.
+LINES: dict[str, tuple[type, type[SQLModel], type[SQLModel]]] = {
+    "guests": (GatheringGuest, GuestCreate, GuestUpdate),
+    "supplies": (GatheringSupply, SupplyFields, SupplyUpdate),
+    "moments": (GatheringMoment, MomentFields, MomentUpdate),
+    "lists": (GatheringChecklist, ChecklistFields, ChecklistUpdate),
+    "checks": (GatheringCheck, CheckFields, CheckUpdate),
+    "costs": (GatheringCost, CostCreate, CostUpdate),
+    "dishes": (GatheringDish, DishCreate, DishUpdate),
+    "packing": (GatheringPack, PackingFields, PackingUpdate),
+    "dates": (GatheringDate, DateOptionFields, DateOptionUpdate),
+}
+
+
+def _list_routes(path: str, new: type[SQLModel], changes: type[SQLModel]) -> None:
     @gather_api.post(f"/{{gathering_id}}/{path}", response_model=GatheringRead, status_code=201, name=f"add to {path}")
     def add(gathering_id: int, body: new, session: Session = Depends(get_session), user: User = Depends(require_auth)):
         g = _get(session, user, gathering_id)
-        if session.exec(select(func.count(col(model.id))).where(model.gathering_id == g.id)).one() >= MAX_LINES:
-            raise HTTPException(422, "That list is full")
-        given = _store(body, unset=False)
-        row = model(**{k: v for k, v in given.items() if k in model.model_fields}, gathering_id=g.id, user_id=g.user_id)
-        session.add(row)
-        session.flush()
-        _changed(session, g, row, given)
+        add_line(session, g, path, body)
         return _save(session, g, user)
 
     @gather_api.patch(f"/{{gathering_id}}/{path}/{{part_id}}", response_model=GatheringRead, name=f"change in {path}")
     def change(gathering_id: int, part_id: int, body: changes, session: Session = Depends(get_session), user: User = Depends(require_auth)):
         g = _get(session, user, gathering_id)
-        row = _part(session, g, model, part_id)
-        given = _store(body, unset=True)
-        for k, v in given.items():
-            # null empties what may be empty, and changes nothing elsewhere.
-            if k in model.model_fields and (v is not None or model.__table__.c[k].nullable):
-                setattr(row, k, v)
-        session.add(row)
-        _changed(session, g, row, given)
+        change_line(session, g, path, part_id, body)
         return _save(session, g, user)
 
     @gather_api.delete(f"/{{gathering_id}}/{path}/{{part_id}}", response_model=GatheringRead, name=f"remove from {path}")
     def remove(gathering_id: int, part_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
         g = _get(session, user, gathering_id)
-        row = _part(session, g, model, part_id)
-        if model is GatheringCost:
-            task = session.get(Task, row.task_id) if row.task_id else None
-            if task is not None and not task.done:
-                session.exec(delete(TaskLabel).where(TaskLabel.task_id == task.id))
-                session.delete(task)
-        if model is GatheringGuest:
-            session.exec(delete(GatheringVote).where(GatheringVote.guest_id == row.id))
-            for s in session.exec(select(GatheringSupply).where(GatheringSupply.guest_id == row.id)):
-                s.guest_id, s.who = None, ""
-                session.add(s)
-        if model is GatheringDish:
-            for s in session.exec(select(GatheringSupply).where(GatheringSupply.dish_id == row.id)):
-                s.dish_id = None
-                session.add(s)
-        if model is GatheringDate:
-            session.exec(delete(GatheringVote).where(GatheringVote.date_id == row.id))
-        session.delete(row)
+        remove_line(session, g, path, part_id)
         return _save(session, g, user)
 
 
-_list_routes("guests", GatheringGuest, GuestCreate, GuestUpdate)
-_list_routes("supplies", GatheringSupply, SupplyFields, SupplyUpdate)
-_list_routes("moments", GatheringMoment, MomentFields, MomentUpdate)
-_list_routes("costs", GatheringCost, CostCreate, CostUpdate)
-_list_routes("dishes", GatheringDish, DishCreate, DishUpdate)
-_list_routes("packing", GatheringPack, PackingFields, PackingUpdate)
-_list_routes("dates", GatheringDate, DateOptionFields, DateOptionUpdate)
+for _path, (_, _new, _changes) in LINES.items():
+    _list_routes(_path, _new, _changes)
+
+
+@gather_api.post("/{gathering_id}/moments/{part_id}/shift", response_model=GatheringRead)
+def shift_programme(gathering_id: int, part_id: int, body: MomentShift, session: Session = Depends(get_session), user: User = Depends(require_auth)):
+    """Running late: move a line, and what comes after it that day and isn't done yet."""
+    g = _get(session, user, gathering_id)
+    start = find_line(session, g, GatheringMoment, part_id)
+    if not start.time:
+        raise HTTPException(422, "Give it a time first")
+    day, at = start.day or g.start_date, start.time
+    late = [
+        m for m in session.exec(select(GatheringMoment).where(GatheringMoment.gathering_id == g.id))
+        if m.time and not m.idea and (m.day or g.start_date) == day and (m.id == start.id or m.time >= at and not m.done)
+    ]
+    if any(not 0 <= _minutes(m.time) + body.minutes < 24 * 60 for m in late):
+        raise HTTPException(422, "That would move something past midnight")
+    for m in late:
+        length = _length(m)
+        m.time = _clock(_minutes(m.time) + body.minutes)
+        _keep_length(m, {"time": m.time}, length)
+        session.add(m)
+    return _save(session, g, user)

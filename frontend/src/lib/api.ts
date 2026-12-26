@@ -54,6 +54,10 @@ import type {
   GoalEvent,
   GoalInput,
   Gathering,
+  EventDraft,
+  HelperAnswer,
+  HelperMessage,
+  Proposal,
   GatheringInput,
   GatheringParts,
   GatheringTemplate,
@@ -356,6 +360,9 @@ export const api = {
   addChore: (c: ChoreInput & { title: string; room_id: number }) => request<Cleaning>('POST', '/cleaning/chores', c),
   updateChore: (id: number, c: ChoreInput) => request<Cleaning>('PATCH', `/cleaning/chores/${id}`, c),
   deleteChore: (id: number) => request<Cleaning>('DELETE', `/cleaning/chores/${id}`),
+  shareRoom: (id: number, user_ids: number[]) => request<Cleaning>('PUT', `/cleaning/rooms/${id}/people`, { user_ids }),
+  shareChore: (id: number, user_ids: number[]) => request<Cleaning>('PUT', `/cleaning/chores/${id}/people`, { user_ids }),
+  leaveRoom: (id: number) => request<Cleaning>('DELETE', `/cleaning/rooms/${id}/people/me`),
   setChoreDay: (id: number, day: string, done: boolean) => request<Cleaning>('PUT', `/cleaning/chores/${id}/days/${day}`, { done }),
   goals: () => request<Goal[]>('GET', '/goals'),
   createGoal: (g: GoalInput & { title: string }) => request<Goal>('POST', '/goals', g),
@@ -373,6 +380,12 @@ export const api = {
   deleteGathering: (id: number, keepTasks = false) => request<void>('DELETE', `/gatherings/${id}${keepTasks ? '?keep_tasks=true' : ''}`),
   gatheringTemplates: () => request<GatheringTemplate[]>('GET', '/gatherings/templates'),
   deleteGatheringTemplate: (key: string) => request<void>('DELETE', `/gatherings/templates/${key}`),
+  gatherHelper: () => request<{ ready: boolean }>('GET', '/gather-helper'),
+  /** Ask your own AI about an event. Saves nothing. */
+  askGatherHelper: (ask: { messages: HelperMessage[]; gathering_id?: number; event?: EventDraft; draft?: boolean; plan?: Proposal[] }) =>
+    request<HelperAnswer>('POST', '/gather-helper', ask),
+  applyToGathering: (id: number, proposals: Proposal[]) =>
+    request<{ gathering: Gathering; undo: Proposal[] }>('POST', `/gatherings/${id}/apply`, { proposals }),
   /** Anything else you can do to a gathering; answers with the whole of it. */
   gatheringAction: (id: number, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
     request<Gathering>(method, `/gatherings/${id}/${path}`, body),

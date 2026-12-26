@@ -4,6 +4,10 @@
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import PartsPanel from '../lib/gather/PartsPanel.svelte'
+  import Checklists from '../lib/gather/Checklists.svelte'
+  import Helper from '../lib/gather/Helper.svelte'
+  import Overview from '../lib/gather/Overview.svelte'
+  import { helper } from '../lib/gather/helper.svelte'
   import Todo from '../lib/gather/Todo.svelte'
   import Guests from '../lib/gather/Guests.svelte'
   import Invite from '../lib/gather/Invite.svelte'
@@ -20,6 +24,7 @@
   let { id }: { id: number } = $props()
 
   gather.refresh()
+  helper.load()
 
   const g = $derived(gather.byId(id))
   const tasks = $derived(g ? tasksOf(g) : [])
@@ -110,8 +115,12 @@
 
   {#if options}<PartsPanel {g} />{/if}
 
+  <Overview {g} />
+  {#if helper.ready}<Helper {g} />{/if}
+
   <div class="columns">
     {#if on('todo')}<Todo {g} />{/if}
+    {#if on('lists')}<Checklists {g} />{/if}
     {#if on('guests')}<Guests {g} />{/if}
     {#if on('invite')}<Invite {g} />{/if}
     {#if on('programme') || on('trip')}<Programme {g} />{/if}

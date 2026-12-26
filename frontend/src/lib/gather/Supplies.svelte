@@ -10,7 +10,7 @@
   const left = $derived(g.supplies.filter((s) => !s.done).length)
   const total = $derived(g.supplies.reduce((sum, s) => sum + (s.cost ?? 0), 0))
   // What someone brings needn't be bought.
-  const toBuy = $derived(g.supplies.filter((s) => !s.done && !s.who).map((s) => ({ text: s.title, amount: '' })))
+  const toBuy = $derived(g.supplies.filter((s) => !s.done && !s.who).map((s) => ({ text: s.title, amount: s.amount })))
   const invite = $derived(g.parts.includes('invite'))
   const split = $derived(g.parts.includes('split') && g.sharers.length > 1)
 
@@ -56,6 +56,7 @@
           {#if invite}
             <button class="wanted" aria-pressed={s.wanted} onclick={() => set(s, { wanted: !s.wanted })} title={s.wanted ? 'Guests can pick this' : 'Let guests pick this'} aria-label="Let guests pick {s.title}">🙋</button>
           {/if}
+          <input class="plain amount" value={s.amount} placeholder="How much" aria-label="How much {s.title}" maxlength="60" onkeydown={enter} onchange={(e) => set(s, { amount: e.currentTarget.value.trim() })} />
           <input class="plain who" value={s.who} list="gather-guests" placeholder="Who brings it" aria-label="Who brings {s.title}" maxlength="200" onkeydown={enter} onchange={(e) => set(s, { who: e.currentTarget.value.trim() })} />
           <input class="plain cost" type="number" min="0" step="any" value={s.cost ?? ''} placeholder="Cost" aria-label="Cost of {s.title}" onkeydown={enter} onchange={(e) => set(s, { cost: amount(e.currentTarget.value) })} />
           {#if split && s.cost}
@@ -84,7 +85,11 @@
     flex: 1 1 140px;
   }
   .who {
-    width: 125px;
+    width: 110px;
+    font-size: 14px;
+  }
+  .amount {
+    width: 84px;
     font-size: 14px;
   }
   .cost {
