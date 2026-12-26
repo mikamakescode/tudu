@@ -77,7 +77,7 @@ class HabitShotTest {
         Habits.set(family)
     }
 
-    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Light, habits: Long? = null) {
+    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Planner, habits: Long? = null) {
         Tudu.prefs.setTheme(mode)
         compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0, habits = habits) } }
         compose.waitForIdle()
@@ -91,7 +91,7 @@ class HabitShotTest {
     }
 
     @Test fun page() { show(Tab.Goals, habits = 2); shoot("habits") }
-    @Test fun pageDark() { show(Tab.Goals, ThemeMode.Dark, habits = 0); shoot("habits-dark") }
+    @Test @Config(qualifiers = "+night") fun pageDark() { show(Tab.Goals, ThemeMode.Planner, habits = 0); shoot("habits-dark") }
     @Test fun shelf() { show(Tab.Goals); shoot("goals-shelf") }
 
     @Test fun tickInToday() {

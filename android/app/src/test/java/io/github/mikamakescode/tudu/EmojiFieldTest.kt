@@ -104,7 +104,7 @@ class EmojiFieldTest {
 
     @Test fun typingGivesTheOrdinaryText() {
         var text by mutableStateOf("")
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { EmojiOutlinedField(text, { text = it }) } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { EmojiOutlinedField(text, { text = it }) } }
         val field = compose.onNode(hasSetTextAction())
         field.performTextInput("Hi 🎁 ")
         assertEquals("Hi 🎁 ", text)
@@ -146,7 +146,7 @@ class EmojiFieldTest {
         var text by mutableStateOf("")
         var note by mutableStateOf(TextFieldValue(""))
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) {
                 val paper = LocalPaper.current
                 Column(Modifier.background(paper.surface).fillMaxWidth().padding(16.dp)) {
                     EmojiOutlinedField(text, { text = it }, Modifier.fillMaxWidth().testTag("outlined"))
@@ -194,7 +194,7 @@ class EmojiFieldTest {
         compose.onRoot().captureRoboImage("build/screenshots/emoji-field/$name.png")
     }
 
-    @Test fun light() = shoot("light", ThemeMode.Light)
-    @Test fun dark() = shoot("dark", ThemeMode.Dark)
+    @Test fun light() = shoot("light", ThemeMode.Planner)
+    @Test @Config(qualifiers = "+night") fun dark() = shoot("dark", ThemeMode.Planner)
     @Test fun analogue() = shoot("analogue", ThemeMode.Analogue)
 }

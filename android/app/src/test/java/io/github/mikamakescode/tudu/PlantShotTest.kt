@@ -133,7 +133,7 @@ class PlantShotTest {
         )
     }
 
-    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Light, tab: Tab = Tab.Projects, plants: Boolean = false, plant: Long? = null) {
+    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Planner, tab: Tab = Tab.Projects, plants: Boolean = false, plant: Long? = null) {
         Tudu.prefs.setTheme(mode)
         compose.setContent {
             TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0, plants, plant) }
@@ -146,9 +146,9 @@ class PlantShotTest {
     @Test fun list() = shoot("plants", plants = true)
     @Test fun listBlack() = shoot("plants-black", ThemeMode.Black, plants = true)
     @Test fun listAnalogue() = shoot("plants-analogue", ThemeMode.Analogue, plants = true)
-    @Test fun listDark() = shoot("plants-dark", ThemeMode.Dark, plants = true)
+    @Test @Config(qualifiers = "+night") fun listDark() = shoot("plants-dark", ThemeMode.Planner, plants = true)
     @Test fun plant() = shoot("plant", plants = true, plant = 1)
-    @Test fun plantDark() = shoot("plant-dark", ThemeMode.Dark, plants = true, plant = 1)
+    @Test @Config(qualifiers = "+night") fun plantDark() = shoot("plant-dark", ThemeMode.Planner, plants = true, plant = 1)
     @Test fun plantAnalogue() = shoot("plant-analogue", ThemeMode.Analogue, plants = true, plant = 2)
     @Test fun today() = shoot("today", tab = Tab.Today)
     @Test fun safePlant() = shoot("plant-safe", plants = true, plant = 3)

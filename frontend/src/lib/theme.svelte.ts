@@ -10,24 +10,32 @@ export const HIGHLIGHTERS = [
 
 const KEY = 'tudu-highlighter'
 const MODE_KEY = 'tudu-theme'
+const TONE_KEY = 'tudu-tone'
 
-/** Page styles. Auto follows the device's light or dark setting. */
-export const MODES = [
-  { id: 'auto', name: 'Auto', hint: 'Light or dark, like your device' },
-  { id: 'light', name: 'Light', hint: 'Dotted planner paper' },
-  { id: 'dark', name: 'Dark', hint: 'The planner at night' },
-  { id: 'black', name: 'Black', hint: 'All black with grey, no pictures behind the page' },
-  { id: 'analogue', name: 'Analogue', hint: 'An old leather-bound diary' },
-  { id: 'botanical', name: 'Botanical', hint: 'Ferns and wildflowers on parchment; dark leaves when your device is dark' },
-  { id: 'goose', name: 'Goose', hint: 'Geese in hats and bows, gingham, buttons and fruit. Always light' },
-  { id: 'cat', name: 'Cat', hint: 'Royal cats with gems, roses and cakes. Always light' },
-  { id: 'christmas', name: 'Christmas', hint: 'Holly, lanterns, robins and presents. Always light' },
-  { id: 'snow', name: 'Snow', hint: 'Owls, rabbits and lanterns in the snow. Always light' },
-  { id: 'spring', name: 'Spring', hint: 'Blossom, daffodils, rabbits and small birds. Always light' },
-  { id: 'summer', name: 'Summer', hint: 'Squirrels, foxgloves and oak leaves. Always light' },
-  { id: 'beach', name: 'Beach', hint: 'Shells, seagulls, deckchairs and the sea. Always light' },
-  { id: 'fall', name: 'Fall', hint: 'Hedgehogs, pumpkins and red leaves. Always light' },
+/** Light or dark, for every theme that has both. Auto follows the device. */
+export const TONES = [
+  { id: 'auto', name: 'Auto' },
+  { id: 'light', name: 'Light' },
+  { id: 'dark', name: 'Dark' },
 ] as const
+export type Tone = (typeof TONES)[number]['id']
+
+/** The themes, in the groups Settings shows them in. The ones that are always dark are also listed in index.html. */
+export const MODES = [
+  { id: 'planner', name: 'Planner', group: 'Classic', hint: 'Dotted planner paper by day, dark leaves at night' },
+  { id: 'botanical', name: 'Botanical', group: 'Classic', hint: 'Ferns and wildflowers on parchment, dark leaves at night' },
+  { id: 'analogue', name: 'Analogue', group: 'Classic', hint: 'An old leather-bound diary, by daylight or candlelight' },
+  { id: 'black', name: 'Black', group: 'Classic', alwaysDark: true, hint: 'All black with grey, no pictures behind the page' },
+  { id: 'steampunk', name: 'Steampunk', group: 'Classic', alwaysDark: true, hint: 'All black with brass details and brass tab pictures' },
+  { id: 'goose', name: 'Goose', group: 'Animals', hint: 'Geese in hats and bows, gingham, buttons and fruit' },
+  { id: 'cat', name: 'Cat', group: 'Animals', hint: 'Royal cats with gems, roses and cakes' },
+  { id: 'spring', name: 'Spring', group: 'Seasons', hint: 'Blossom, daffodils, rabbits and small birds' },
+  { id: 'summer', name: 'Summer', group: 'Seasons', hint: 'Squirrels, foxgloves and oak leaves' },
+  { id: 'beach', name: 'Beach', group: 'Seasons', hint: 'Shells, seagulls, deckchairs and the sea' },
+  { id: 'fall', name: 'Fall', group: 'Seasons', hint: 'Hedgehogs, pumpkins and red leaves' },
+  { id: 'snow', name: 'Snow', group: 'Seasons', hint: 'Owls, rabbits and lanterns in the snow' },
+  { id: 'christmas', name: 'Christmas', group: 'Seasons', hint: 'Holly, lanterns, robins and presents' },
+] as const satisfies readonly { id: string; name: string; group: string; hint: string; alwaysDark?: boolean }[]
 export type Mode = (typeof MODES)[number]['id']
 
 /**
@@ -62,10 +70,21 @@ function loadPictures(): Partial<Record<Mode, string>> {
   return chosen
 }
 
+/** Light, Dark and Auto used to be themes of their own; they are the planner now, with that tone. */
 function loadMode(): Mode {
   try {
     const saved = localStorage.getItem(MODE_KEY)
-    if (saved && MODES.some((m) => m.id === saved)) return saved as Mode
+    if (MODES.some((m) => m.id === saved)) return saved as Mode
+  } catch {
+    /* storage unavailable: use the default */
+  }
+  return 'planner'
+}
+
+function loadTone(): Tone {
+  try {
+    const saved = localStorage.getItem(TONE_KEY) ?? localStorage.getItem(MODE_KEY)
+    if (TONES.some((t) => t.id === saved)) return saved as Tone
   } catch {
     /* storage unavailable: use the default */
   }
@@ -84,17 +103,36 @@ function load(): string {
   return HIGHLIGHTERS[0].color
 }
 
+/** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey and Steampunk in brass. */
+const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a' }
+
 class Theme {
   highlighter = $state(load())
   mode = $state<Mode>(loadMode())
+  tone = $state<Tone>(loadTone())
+  private deviceDark = $state(darkQuery?.matches ?? false)
   private chosen = $state(loadPictures())
 
-  /** The look in use right now: light, dark or analogue. Botanical is light or dark underneath, like the device; Black is dark underneath, looks with a picture are light. */
-  get resolved(): 'light' | 'dark' | 'analogue' {
-    if (this.mode === 'auto' || this.mode === 'botanical') return darkQuery?.matches ? 'dark' : 'light'
-    if (this.mode === 'black') return 'dark'
-    if (this.mode === 'light' || this.mode === 'dark' || this.mode === 'analogue') return this.mode
-    return 'light'
+  constructor() {
+    darkQuery?.addEventListener('change', (e) => {
+      this.deviceDark = e.matches
+      this.apply()
+    })
+  }
+
+  /** The theme in use has no light version. */
+  get alwaysDark(): boolean {
+    return MODES.some((m) => m.id === this.mode && 'alwaysDark' in m)
+  }
+
+  /** Dark was picked, or the device is dark. A theme that is always dark doesn't change this. */
+  get toneDark(): boolean {
+    return this.tone === 'auto' ? this.deviceDark : this.tone === 'dark'
+  }
+
+  /** The page is dark right now. */
+  get dark(): boolean {
+    return this.alwaysDark || this.toneDark
   }
 
   /** The pictures to choose from in this look; empty for looks without any. */
@@ -109,31 +147,33 @@ class Theme {
 
   /** The chosen picture, or the first one. */
   get picture(): Picture | undefined {
-    return this.pictures.find((p) => p.id === this.chosen[this.mode]) ?? this.pictures[0]
+    return this.pictureOf(this.mode)
   }
 
-  /** The botanical drawings are laid over the light or dark planner. */
-  get botanical(): boolean {
-    return this.mode === 'botanical'
+  pictureOf(mode: Mode): Picture | undefined {
+    const all = PICTURES[mode] ?? []
+    return all.find((p) => p.id === this.chosen[mode]) ?? all[0]
   }
 
-  /** Black is the dark planner without colour or drawings. */
-  get black(): boolean {
-    return this.mode === 'black'
-  }
-
-  /** Analogue and Black have their own marks, so the highlighter colour isn't used there. */
+  /** Analogue, Black and Steampunk have their own marks, so the highlighter colour isn't used there. */
   get hasHighlighter(): boolean {
-    return this.mode !== 'analogue' && this.mode !== 'black'
+    return !(this.mode in OWN_MARKS)
+  }
+
+  /** The colour of marks in a theme. */
+  markFor(mode: Mode): string {
+    return OWN_MARKS[mode] ?? this.highlighter
   }
 
   apply() {
     const root = document.documentElement
-    // An old diary has no highlighter pens, so Analogue leaves marks out. Black marks in grey.
-    root.style.setProperty('--hl', this.resolved === 'analogue' ? 'transparent' : this.black ? '#a6a6a6' : this.highlighter)
-    root.dataset.theme = this.resolved
-    if (this.botanical || this.black || this.picture) root.dataset.look = this.mode
-    else delete root.dataset.look
+    const tone = this.dark ? 'dark' : 'light'
+    root.style.setProperty('--hl', this.markFor(this.mode))
+    // Analogue has rules of its own by day and by night; every other theme builds on light or dark.
+    root.dataset.theme = this.mode === 'analogue' ? 'analogue' : tone
+    root.dataset.tone = tone
+    if (this.mode === 'planner' || this.mode === 'analogue') delete root.dataset.look
+    else root.dataset.look = this.mode
     if (this.picture) {
       root.style.setProperty('--picture', `url("${this.picture.url}")`)
       root.style.setProperty('--picture-wide', this.picture.wide ? `url("${this.picture.wide}")` : 'none')
@@ -141,14 +181,7 @@ class Theme {
       root.style.removeProperty('--picture')
       root.style.removeProperty('--picture-wide')
     }
-    const bar = this.botanical
-      ? this.resolved === 'dark' ? '#22122a' : '#3d2140'
-      : this.black
-        ? '#000000'
-        : this.picture
-          ? getComputedStyle(root).getPropertyValue('--side').trim()
-          : { light: '#23324a', dark: '#0c0f16', analogue: '#3a2416' }[this.resolved]
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bar)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--side').trim())
   }
 
   setMode(mode: Mode) {
@@ -156,6 +189,18 @@ class Theme {
     this.apply()
     try {
       localStorage.setItem(MODE_KEY, mode)
+      // Older versions kept light or dark under the theme's key, which this just wrote over.
+      localStorage.setItem(TONE_KEY, this.tone)
+    } catch {
+      /* ignore */
+    }
+  }
+
+  setTone(tone: Tone) {
+    this.tone = tone
+    this.apply()
+    try {
+      localStorage.setItem(TONE_KEY, tone)
     } catch {
       /* ignore */
     }
@@ -183,7 +228,3 @@ class Theme {
 }
 
 export const theme = new Theme()
-
-darkQuery?.addEventListener('change', () => {
-  if (theme.mode === 'auto' || theme.mode === 'botanical') theme.apply()
-})

@@ -97,9 +97,9 @@ class InviteShotTest {
     @After fun stop() = server.shutdown()
 
     private fun shoot(name: String) = captureScreenRoboImage("build/screenshots/invite/$name.png")
-    private fun tab() = compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Calendar, 0) } }
+    private fun tab() = compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Calendar, 0) } }
     private fun editor(e: CalEvent, s: CalendarState) =
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { EventEditor(EventEdit.Existing(e), s, onAddTask = { _, _, _, _ -> }) {} } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { EventEditor(EventEdit.Existing(e), s, onAddTask = { _, _, _, _ -> }) {} } }
     private fun waitSent(n: Int) = compose.waitUntil(10_000) { compose.waitForIdle(); sent.size >= n }
 
     @Test fun shareCalendar() {

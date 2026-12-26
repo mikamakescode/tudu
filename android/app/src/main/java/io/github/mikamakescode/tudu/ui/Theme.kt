@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.ThemeMode
+import io.github.mikamakescode.tudu.data.Tone
 
 /** The paper planner colours from the web app (frontend/src/app.css). */
 @Immutable
@@ -81,7 +83,7 @@ data class Paper(
     val leatherTexture: ImageBitmap? = null,
     /** The Plants look for the whole app: a hand-drawn botanical frame behind a frosted sheet. */
     val botanic: Boolean = false,
-    /** Plain black with greys: no dots, no drawings, no highlighter colour. */
+    /** Plain black with greys (or brass, in Steampunk): no dots, no drawings, no highlighter colour. */
     val black: Boolean = false,
     /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
@@ -91,14 +93,35 @@ data class Paper(
     val pictureWash: Float = 0.68f,
     /** The upright picture has a border down both sides: where its two copies meet, they change over quickly. */
     val pictureBorder: Boolean = false,
+    /** Laid over the picture at night (multiplied), so its pale paper turns dark and the animals stand in moonlight. */
+    val night: Color? = null,
+    /** The colour behind the picture, where it ends. */
+    val behindPicture: Color = bg,
     /** Colour of the big page titles (plum in the botanical look, rose in Goose). */
     val titleInk: Color = text,
+    /** Tab pictures of the look's own, by tab key (see [ICON_PACKS]). */
+    val icons: Map<String, Int> = emptyMap(),
 ) {
     /** Highlighter as a soft wash behind selected things. */
-    val hlSoft get() = if (analogue) Color(0x2E5A370F) else hl.copy(alpha = if (dark) 0.22f else 0.45f)
+    val hlSoft get() = if (analogue) (if (dark) Color(0x1FE6CB87) else Color(0x2E5A370F)) else hl.copy(alpha = if (dark) 0.22f else 0.45f)
+
+    /** Dims a picture or texture for the night; null by day. */
+    val nightFilter: ColorFilter? get() = night?.let { ColorFilter.tint(it, BlendMode.Modulate) }
 }
 
-fun analoguePaper() = Paper(
+/** An old diary, by daylight or (dark) by candlelight. */
+fun analoguePaper(dark: Boolean) = if (dark) Paper(
+    dark = true,
+    bg = Color(0xFF2B1D10), surface = Color(0xFF3A2816), surface2 = Color(0xFF473320),
+    border = Color(0xFF523D22), borderStrong = Color(0xFF7C6238), rule = Color(0xFF4F3B20),
+    dots = Color.Transparent, text = Color(0xFFECD9B0), muted = Color(0xFFBD9F70),
+    accent = Color(0xFFE6CB87), onAccent = Color(0xFF2B1A08),
+    side = Color(0xFF140A04), sideText = Color(0xFFE6CB87), sideMuted = Color(0xFFB8975F),
+    pen = Color(0xFFEC9A7C), danger = Color(0xFFF08A72), onPen = Color(0xFF2B1A08),
+    prio = listOf(Color.Transparent, Color(0xFF8DB3D6), Color(0xFFE3AD52), Color(0xFFEE8168)),
+    hl = Color(0xFFE6CB87), onHl = Color(0xFF3A2817),
+    analogue = true, night = Color(0xFF574A40),
+) else Paper(
     dark = false,
     bg = Color(0xFFC9A86F), surface = Color(0xFFD7BA85), surface2 = Color(0xFFC3A067),
     border = Color(0xFFAF8D57), borderStrong = Color(0xFF926F3F), rule = Color(0xFFAB8954),
@@ -172,7 +195,20 @@ fun blackPaper() = Paper(
     hl = Color(0xFFA6A6A6), onHl = Color(0xFF0A0A0A), onPen = Color(0xFF0A0A0A), black = true,
 )
 
-/** What the looks with a picture share: light parchment, with the colours of the art (frontend/src/pictures.css). */
+/** All black with brass, and copper for handwriting and counts (frontend/src/app.css, data-look="steampunk"). */
+fun steampunkPaper() = Paper(
+    dark = true,
+    bg = Color.Black, surface = Color(0xFF0E0C08), surface2 = Color(0xFF1C1810),
+    border = Color(0xFF372C17), borderStrong = Color(0xFF6E5628), rule = Color(0xFF2A2213),
+    dots = Color.Transparent, text = Color(0xFFECE3D0), muted = Color(0xFFA89A7C),
+    accent = Color(0xFFD4A24A), onAccent = Color(0xFF120C02),
+    side = Color.Black, sideText = Color(0xFFECDCB8), sideMuted = Color(0xFFA08A5C),
+    pen = Color(0xFFD9814F), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = Color(0xFFD4A24A), onHl = Color(0xFF120C02), onPen = Color(0xFF120C02), black = true, titleInk = Color(0xFFECC277),
+)
+
+/** What the looks with a picture share by day: light parchment, with the colours of the art (frontend/src/pictures.css). */
 private fun picturePaper(
     bg: Color, surface: Color, surface2: Color, border: Color, borderStrong: Color, rule: Color, text: Color, muted: Color,
     accent: Color, side: Color, sideText: Color, sideMuted: Color, pen: Color, titleInk: Color, hl: Color,
@@ -269,6 +305,89 @@ private fun picturePaper(mode: ThemeMode, hl: Color): Paper? = when (mode) {
     else -> null
 }
 
+/** What they share at night: the same pictures with [night] laid over them. */
+private fun nightPaper(
+    bg: Color, surface: Color, surface2: Color, border: Color, borderStrong: Color, rule: Color, text: Color, muted: Color,
+    accent: Color, side: Color, sideText: Color, sideMuted: Color, pen: Color, titleInk: Color, night: Color, hl: Color,
+) = Paper(
+    dark = true, bg = bg, surface = surface, surface2 = surface2, border = border, borderStrong = borderStrong, rule = rule,
+    dots = Color.Transparent, text = text, muted = muted, accent = accent, onAccent = Color(0xFF1A202C),
+    side = side, sideText = sideText, sideMuted = sideMuted, pen = pen, danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = hl, picture = true, night = night, titleInk = titleInk,
+)
+
+/** The night colours of a look with a picture, or null for the other looks. */
+private fun nightPaper(mode: ThemeMode, hl: Color): Paper? = when (mode) {
+    ThemeMode.Goose -> nightPaper( // Gingham navy, with the geese in moonlight.
+        bg = Color(0xFF141C2A), surface = Color(0xFF1D2738), surface2 = Color(0xFF263247),
+        border = Color(0xFF2F3C52), borderStrong = Color(0xFF4A5C78), rule = Color(0xFF29354A),
+        text = Color(0xFFECE7DA), muted = Color(0xFFA3ACB9), accent = Color(0xFF9CC4EA),
+        side = Color(0xFF0E1522), sideText = Color(0xFFD5E2F0), sideMuted = Color(0xFF8FA3B8),
+        pen = Color(0xFFF0959F), titleInk = Color(0xFFF2A3AB), night = Color(0xFF465675), hl = hl,
+    )
+    ThemeMode.Cat -> nightPaper( // Plum velvet. The tab bar is lighter than the black cats on it.
+        bg = Color(0xFF1D1526), surface = Color(0xFF281E33), surface2 = Color(0xFF33273F),
+        border = Color(0xFF3E304C), borderStrong = Color(0xFF62507A), rule = Color(0xFF35293F),
+        text = Color(0xFFEFE5EE), muted = Color(0xFFB3A3BA), accent = Color(0xFFD0B0EE),
+        side = Color(0xFF4B3660), sideText = Color(0xFFF0E4F8), sideMuted = Color(0xFFC9B4D8),
+        pen = Color(0xFFF29CBD), titleInk = Color(0xFFD9B6F2), night = Color(0xFF594870), hl = hl,
+    )
+    ThemeMode.Christmas -> nightPaper( // A dark fir green, with berries.
+        bg = Color(0xFF141A14), surface = Color(0xFF1D251D), surface2 = Color(0xFF273127),
+        border = Color(0xFF334033), borderStrong = Color(0xFF546653), rule = Color(0xFF293429),
+        text = Color(0xFFF1E8D3), muted = Color(0xFFB0AB94), accent = Color(0xFFF0A196),
+        side = Color(0xFF0F2417), sideText = Color(0xFFF6ECD2), sideMuted = Color(0xFFA9B89C),
+        pen = Color(0xFFF3958A), titleInk = Color(0xFFF3A196), night = Color(0xFF3C5448), hl = hl,
+    )
+    ThemeMode.Snow -> nightPaper( // A winter night, blue and still.
+        bg = Color(0xFF121A24), surface = Color(0xFF1B2531), surface2 = Color(0xFF25313F),
+        border = Color(0xFF2F3D4D), borderStrong = Color(0xFF4B6075), rule = Color(0xFF283543),
+        text = Color(0xFFE8EBEA), muted = Color(0xFFA2ADB8), accent = Color(0xFFA6CBEE),
+        side = Color(0xFF0C131C), sideText = Color(0xFFD8E4EF), sideMuted = Color(0xFF8FA3B6),
+        pen = Color(0xFFF0979A), titleInk = Color(0xFFB2D0EE), night = Color(0xFF435A78), hl = hl,
+    )
+    ThemeMode.Spring -> nightPaper( // Leaves after dusk, and tulip pink.
+        bg = Color(0xFF161C12), surface = Color(0xFF20281A), surface2 = Color(0xFF2B3522),
+        border = Color(0xFF374329), borderStrong = Color(0xFF57693D), rule = Color(0xFF2D3823),
+        text = Color(0xFFEEEAD4), muted = Color(0xFFADAF91), accent = Color(0xFFBDD98C),
+        side = Color(0xFF10150B), sideText = Color(0xFFE0E8C2), sideMuted = Color(0xFFA0AC80),
+        pen = Color(0xFFF29AB4), titleInk = Color(0xFFF4A6BD), night = Color(0xFF4A5B4C), hl = hl,
+    )
+    ThemeMode.Summer -> nightPaper( // Deep oak green and foxglove.
+        bg = Color(0xFF13190F), surface = Color(0xFF1D2516), surface2 = Color(0xFF28321E),
+        border = Color(0xFF344025), borderStrong = Color(0xFF53663A), rule = Color(0xFF2A341F),
+        text = Color(0xFFEEEAD2), muted = Color(0xFFABAE8F), accent = Color(0xFFB9D487),
+        side = Color(0xFF1A240C), sideText = Color(0xFFF3EFD2), sideMuted = Color(0xFFB0BA8B),
+        pen = Color(0xFFDFA8D5), titleInk = Color(0xFFDFA8D5), night = Color(0xFF3F5340), hl = hl,
+    )
+    ThemeMode.Beach -> nightPaper( // The sea at night, and coral.
+        bg = Color(0xFF0F1C24), surface = Color(0xFF172731), surface2 = Color(0xFF20333F),
+        border = Color(0xFF2A404D), borderStrong = Color(0xFF45636F), rule = Color(0xFF233641),
+        text = Color(0xFFEAE7DA), muted = Color(0xFFA0B0B5), accent = Color(0xFF8FD0E6),
+        side = Color(0xFF0A141A), sideText = Color(0xFFD2E5EC), sideMuted = Color(0xFF8CA8B3),
+        pen = Color(0xFFF3A08C), titleInk = Color(0xFFF5AB97), night = Color(0xFF3D5B6C), hl = hl,
+    )
+    ThemeMode.Fall -> nightPaper( // Bark and embers.
+        bg = Color(0xFF1E150E), surface = Color(0xFF2A1E15), surface2 = Color(0xFF36281B),
+        border = Color(0xFF443222), borderStrong = Color(0xFF6D5034), rule = Color(0xFF392A1C),
+        text = Color(0xFFF3E6D0), muted = Color(0xFFBBA386), accent = Color(0xFFF2B073),
+        side = Color(0xFF2A1509), sideText = Color(0xFFFBE9CD), sideMuted = Color(0xFFC7A67F),
+        pen = Color(0xFFF59A76), titleInk = Color(0xFFF3A87A), night = Color(0xFF62493A), hl = hl,
+    )
+    else -> null
+}?.copy(behindPicture = picturePaper(mode, hl)!!.bg)
+
+/** The colours of a theme, without its pictures: also what the small previews in Settings are drawn with. */
+fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
+    ThemeMode.Planner -> if (dark) darkPaper(hl) else lightPaper(hl)
+    ThemeMode.Botanical -> botanicalPaper(dark, hl)
+    ThemeMode.Analogue -> analoguePaper(dark)
+    ThemeMode.Black -> blackPaper()
+    ThemeMode.Steampunk -> steampunkPaper()
+    else -> (if (dark) nightPaper(mode, hl) else picturePaper(mode, hl))!!
+}
+
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }
 
 object Fonts {
@@ -322,39 +441,42 @@ object Type {
     val label: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.body, fontWeight = FontWeight.SemiBold, fontSize = (f.bodySize - 3).sp, lineHeight = 18.sp)
 }
 
+/** Whether a theme is dark right now: always, by the person's choice, or because the phone is. */
 @Composable
-fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Unit) {
-    val dark = when (mode) {
-        ThemeMode.Auto, ThemeMode.Botanical -> isSystemInDarkTheme()
-        ThemeMode.Dark, ThemeMode.Black -> true
-        else -> false
-    }
-    val hl = Color(highlighter)
-    val pictured = picturePaper(mode, hl)
+@ReadOnlyComposable
+fun isDark(mode: ThemeMode, tone: Tone): Boolean = mode.alwaysDark || when (tone) {
+    Tone.Auto -> isSystemInDarkTheme()
+    Tone.Light -> false
+    Tone.Dark -> true
+}
+
+@Composable
+fun TuduTheme(mode: ThemeMode, highlighter: Long, tone: Tone = Tone.Auto, content: @Composable () -> Unit) {
+    val dark = isDark(mode, tone)
+    val colours = paperOf(mode, dark, Color(highlighter))
     val paper = when {
-        mode == ThemeMode.Analogue -> analoguePaper().copy(
+        mode == ThemeMode.Analogue -> colours.copy(
             paperTexture = ImageBitmap.imageResource(R.drawable.analogue_paper),
             edgeTexture = ImageBitmap.imageResource(R.drawable.analogue_edges),
             leatherTexture = ImageBitmap.imageResource(R.drawable.analogue_leather),
             frameImage = ImageBitmap.imageResource(R.drawable.botanic_frame),
         )
-        mode == ThemeMode.Botanical -> botanicalPaper(dark, hl).copy(
+        mode == ThemeMode.Botanical -> colours.copy(
             frameImage = ImageBitmap.imageResource(if (dark) R.drawable.botanic_foliage else R.drawable.botanic_frame),
         )
-        mode == ThemeMode.Black -> blackPaper()
-        pictured != null -> {
+        mode == ThemeMode.Planner && dark -> colours.copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
+        colours.picture -> {
             val pictures by Tudu.prefs.pictures.collectAsState()
             val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
             val picture = pictures.getValue(mode)
             val image = if (upright) picture.image else picture.wide
-            pictured.copy(frameImage = image?.let { ImageBitmap.imageResource(it) }).let {
+            colours.copy(frameImage = image?.let { ImageBitmap.imageResource(it) }).let {
                 // The geese on phones are pale, so they need less paper over them.
-                if (upright && mode == ThemeMode.Goose) it.copy(pictureBorder = true, pictureWash = 0.45f) else it
+                if (upright && mode == ThemeMode.Goose) it.copy(pictureBorder = true, pictureWash = if (dark) 0.6f else 0.45f) else it
             }
         }
-        dark -> darkPaper(hl).copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
-        else -> lightPaper(hl)
-    }
+        else -> colours
+    }.copy(icons = ICON_PACKS[mode].orEmpty())
     val fonts = if (paper.analogue) DiaryFonts else PlannerFonts
     // Dark status bar icons on light paper, light ones at night.
     val view = LocalView.current
@@ -422,18 +544,20 @@ fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.p
         val frame = paper.frameImage?.let { cover(it, size) }
         val inset = 8.dp.toPx()
         val corner = 4.dp.toPx()
+        val dim = paper.nightFilter
+        val sheet = if (paper.dark) Color(0xCC2B1C0E) else Color(0xB8F0DEB4)
         onDrawBehind {
-            drawRect(brush)
+            drawRect(brush, colorFilter = dim)
             frame?.let { (img, offset, dst) ->
-                drawImage(img, dstOffset = offset, dstSize = dst, alpha = 0.7f)
+                drawImage(img, dstOffset = offset, dstSize = dst, alpha = 0.7f, colorFilter = dim)
                 // A pale sheet over the middle, as on the plant pages, so text stays easy to read over the drawing.
                 drawRoundRect(
-                    Color(0xB8F0DEB4), topLeft = Offset(inset, inset),
+                    sheet, topLeft = Offset(inset, inset),
                     size = Size(size.width - inset * 2, size.height - inset), cornerRadius = CornerRadius(corner, corner),
                 )
-                drawRect(brush, topLeft = Offset(inset, inset), size = Size(size.width - inset * 2, size.height - inset), alpha = 0.35f)
+                drawRect(brush, topLeft = Offset(inset, inset), size = Size(size.width - inset * 2, size.height - inset), alpha = 0.35f, colorFilter = dim)
             }
-            paper.edgeTexture?.let { drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt())) }
+            paper.edgeTexture?.let { drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), colorFilter = dim) }
         }
     }
 } else if (paper.botanic && paper.frameImage != null) botanicPaper(paper)
@@ -456,7 +580,7 @@ private fun cover(img: ImageBitmap, size: Size): Triple<ImageBitmap, IntOffset, 
  * picture keeps the width of the screen and is laid down twice: standing on the bottom, and hanging from the top,
  * fading out before halfway. The two meet in its plain middle, above the animals.
  */
-private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {
+private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper.night?.let { multiply(paper.behindPicture, it) } ?: paper.bg).drawWithCache {
     val img = paper.frameImage ?: return@drawWithCache onDrawBehind {}
     val upright = img.height > img.width
     val (_, offset, dst) =
@@ -468,17 +592,20 @@ private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper
         endY = if (paper.pictureBorder) minOf(size.height * 0.50f, size.width * 0.92f) else minOf(size.height * 0.43f, size.width * 0.85f),
     )
     val layer = Paint()
+    val dim = paper.nightFilter
     onDrawBehind {
-        drawImage(img, dstOffset = offset.copy(y = size.height.toInt() - dst.height), dstSize = dst)
+        drawImage(img, dstOffset = offset.copy(y = size.height.toInt() - dst.height), dstSize = dst, colorFilter = dim)
         if (upright) {
             drawContext.canvas.saveLayer(Rect(Offset.Zero, size), layer)
-            drawImage(img, dstSize = dst)
+            drawImage(img, dstSize = dst, colorFilter = dim)
             drawRect(fade, blendMode = BlendMode.DstIn)
             drawContext.canvas.restore()
         }
         drawRect(paper.bg, alpha = paper.pictureWash)
     }
 }
+
+private fun multiply(a: Color, b: Color) = Color(a.red * b.red, a.green * b.green, a.blue * b.blue)
 
 /** Dark mode: the leaves from the plant pages, dimmed towards the middle so text stays easy to read. */
 private fun Modifier.nightFoliage(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {

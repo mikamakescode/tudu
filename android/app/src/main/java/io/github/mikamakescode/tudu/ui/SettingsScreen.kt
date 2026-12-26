@@ -1,6 +1,5 @@
 package io.github.mikamakescode.tudu.ui
 
-import android.content.res.Configuration
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -40,7 +39,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,8 +62,6 @@ import io.github.mikamakescode.tudu.data.HIGHLIGHTERS
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.SyncWork
-import io.github.mikamakescode.tudu.data.Picture
-import io.github.mikamakescode.tudu.data.ThemeMode
 import io.github.mikamakescode.tudu.reminders.Reminders
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -104,21 +100,8 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
             }
         }
         item("look") {
-            Group("Look") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeMode.entries.forEach { m -> PaperButton(m.label, selected = mode == m) { Tudu.prefs.setTheme(m) } }
-                }
-                Text(mode.hint, style = Type.small, color = paper.muted)
-                // Nothing to choose when every picture of the look is the same one this way up.
-                val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
-                val pictures = Picture.of(mode)
-                if (pictures.distinctBy { if (upright) it.image else it.wide }.size > 1) {
-                    val chosen by Tudu.prefs.pictures.collectAsState()
-                    Text("Picture", style = Type.label, color = paper.text)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pictures.forEach { p -> PaperButton(p.label, selected = chosen[mode] == p) { Tudu.prefs.setPicture(p) } }
-                    }
-                }
+            Group("Theme") {
+                ThemePicker()
                 if (mode.hasHighlighter) Text("Highlighter", style = Type.label, color = paper.text)
                 if (mode.hasHighlighter) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HIGHLIGHTERS.forEach { (name, color) ->
@@ -140,8 +123,8 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                     style = Type.small, color = paper.muted,
                 )
                 // Pigeon Post is the pigeon next to Settings, not a tab in the bar.
-                val rows = Tab.entries.map { Triple(it.key, it.title, navIcon(it, paper.dark)) } +
-                    Triple("chat", "Pigeon Post", pigeonIcon(paper.dark))
+                val rows = Tab.entries.map { Triple(it.key, it.title, navIcon(it, paper)) } +
+                    Triple("chat", "Pigeon Post", pigeonIcon(paper))
                 rows.forEach { (key, title, picture) ->
                     val on = key !in off
                     Row(verticalAlignment = Alignment.CenterVertically) {

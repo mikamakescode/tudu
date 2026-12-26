@@ -62,7 +62,7 @@ class RepeatEditTest {
         server.start()
         Tudu.prefs.server = server.url("/").toString()
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) {
                 EventEditor(EventEdit.Existing(yoga), Tudu.calendar.state.value, onAddTask = { _, _, _, _ -> }) {}
             }
         }

@@ -1,5 +1,8 @@
 package io.github.mikamakescode.tudu
 
+import androidx.compose.ui.test.ExperimentalTestApi
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import android.app.Application
 import android.os.Looper
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -49,9 +52,11 @@ import java.time.LocalDate
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application::class, sdk = [35], qualifiers = "w400dp-h1300dp-xhdpi")
-@OptIn(ExperimentalRoborazziApi::class)
+@OptIn(ExperimentalRoborazziApi::class, ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class KitchenShotTest {
-    @get:Rule val compose = createComposeRule()
+    // Answers from the test server are taken up on the test's own thread. By default they carry on where they arrive,
+    // on a network thread, which now and then changed the page while it was being drawn.
+    @get:Rule val compose = createComposeRule(StandardTestDispatcher())
 
     private val today = LocalDate.now()
     private fun day(n: Int) = today.plusDays(n.toLong()).toString()
@@ -87,7 +92,7 @@ class KitchenShotTest {
         Kitchen.set(kitchen)
     }
 
-    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Light) {
+    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Planner) {
         Tudu.prefs.setTheme(mode)
         compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0) } }
         compose.waitForIdle()
@@ -119,7 +124,7 @@ class KitchenShotTest {
         shoot("kitchen")
     }
 
-    @Test fun pageDark() = withServer(kitchen) { show(Tab.Kitchen, ThemeMode.Dark); shoot("kitchen-dark") }
+    @Test @Config(qualifiers = "+night") fun pageDark() = withServer(kitchen) { show(Tab.Kitchen, ThemeMode.Planner); shoot("kitchen-dark") }
 
     @Test fun notConnected() = withServer(KitchenState()) {
         Kitchen.clear()

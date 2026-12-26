@@ -1,5 +1,8 @@
 package io.github.mikamakescode.tudu
 
+import androidx.compose.ui.test.ExperimentalTestApi
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import android.app.Application
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -62,9 +65,11 @@ import java.time.LocalDate
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application::class, sdk = [35], qualifiers = "w400dp-h1900dp-xhdpi")
-@OptIn(ExperimentalRoborazziApi::class)
+@OptIn(ExperimentalRoborazziApi::class, ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class WorkoutShotTest {
-    @get:Rule val compose = createComposeRule()
+    // Answers from the test server are taken up on the test's own thread. By default they carry on where they arrive,
+    // on a network thread, which now and then changed the page while it was being drawn.
+    @get:Rule val compose = createComposeRule(StandardTestDispatcher())
 
     private val today = LocalDate.now()
     private val monday = Dates.weekStart(today)
@@ -110,7 +115,7 @@ class WorkoutShotTest {
         Workouts.set(state)
     }
 
-    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Light, page: String? = null) {
+    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Planner, page: String? = null) {
         Tudu.prefs.setTheme(mode)
         compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0, workout = page) } }
         compose.waitForIdle()
@@ -133,7 +138,7 @@ class WorkoutShotTest {
         shoot("workouts")
     }
 
-    @Test fun workoutDark() { show(Tab.Workouts, ThemeMode.Dark, strength); shoot("workout-dark") }
+    @Test @Config(qualifiers = "+night") fun workoutDark() { show(Tab.Workouts, ThemeMode.Planner, strength); shoot("workout-dark") }
     @Test fun run() { show(Tab.Workouts, page = "2-${ago(2)}"); shoot("run") }
     @Test fun newRoutine() {
         show(Tab.Workouts, page = "routine:0")
@@ -144,7 +149,7 @@ class WorkoutShotTest {
     @Test fun ask() { show(Tab.Workouts, page = "suggest"); shoot("suggest") }
     @Test fun suggested() {
         val found = WorkoutSuggestion("Two easy days to begin with.", listOf(state.routines[0].copy(id = 0), Routine.blank(WorkoutKind.Rebounder).copy(days = "3")))
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { SuggestScreen(Tudu.store.status.value, 0, {}, found) } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { SuggestScreen(Tudu.store.status.value, 0, {}, found) } }
         shoot("suggested")
         compose.onNodeWithText("Add these 2").assertIsDisplayed()
     }
@@ -175,7 +180,7 @@ class WorkoutShotTest {
         compose.onNodeWithText("✓ Done").performClick()
         compose.waitForIdle()
         assertEquals(1800, Workouts.unsent.value.getValue("3-$today").seconds)
-        compose.onNodeWithText("Workouts · 1 of 2").assertExists()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Workouts · 1 of 2")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun movingKeepsThePlaceAndFillsInLater() {

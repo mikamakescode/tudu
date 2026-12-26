@@ -64,7 +64,7 @@ class TopSpaceTest {
         )
     }
 
-    private fun check(name: String, tab: Tab = Tab.Today, mode: ThemeMode = ThemeMode.Light, project: Long? = null, chat: Long? = null, first: String = "Settings") {
+    private fun check(name: String, tab: Tab = Tab.Today, mode: ThemeMode = ThemeMode.Planner, project: Long? = null, chat: Long? = null, first: String = "Settings") {
         lateinit var view: View
         Tudu.prefs.setTheme(mode)
         compose.setContent {

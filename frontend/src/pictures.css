@@ -1,14 +1,18 @@
 /* ------------------------------------------------------------------
  * Looks with a picture behind the page, such as Goose, Cat and the seasons.
- * Set as data-look on top of data-theme.
+ * Set as data-look on top of data-theme (light or dark).
  *
- * To add a look: a block of colours here, its name in MODES in
- * lib/theme.svelte.ts and in index.html, and its pictures in
- * assets/pictures/<look>/. theme.svelte.ts sets --picture and
- * --picture-wide to the one the person chose.
+ * To add a look: two blocks of colours here (light, then dark), its name in
+ * MODES in lib/theme.svelte.ts, and its pictures in assets/pictures/<look>/.
+ * theme.svelte.ts sets --picture and --picture-wide to the one the person
+ * chose. The colours also dress the small preview in Settings (.mini).
+ *
+ * At night the same pictures are used with --night laid over them (multiplied),
+ * so their pale paper turns dark and the animals stand in moonlight.
+ * --day-paper is the light look's --bg, for where the picture ends.
  * ------------------------------------------------------------------ */
 /* Goose: Geese, gingham blue and cherry red. */
-:root[data-look='goose'] {
+:is(:root, .mini)[data-look='goose'] {
   --bg: #fefaee;
   --surface: #fffefa;
   --surface-2: #f3f1e3;
@@ -27,8 +31,29 @@
   --leaf: #44672f;
   --plum: #a8323f;
 }
+/* Gingham navy, with the geese in moonlight. */
+:is(:root, .mini)[data-look='goose'][data-theme='dark'] {
+  --bg: #141c2a;
+  --surface: #1d2738;
+  --surface-2: #263247;
+  --border: #2f3c52;
+  --border-strong: #4a5c78;
+  --rule: #29354a;
+  --text: #ece7da;
+  --muted: #a3acb9;
+  --accent: #9cc4ea;
+  --accent-strong: #c4ddf5;
+  --side: #0e1522;
+  --side-text: #d5e2f0;
+  --side-muted: #8fa3b8;
+  --pen: #f0959f;
+  --leaf: #a9cc8e;
+  --plum: #f2a3ab;
+  --night: #465675;
+  --day-paper: #fefaee;
+}
 /* Cat: Lavender, rose and gems. */
-:root[data-look='cat'] {
+:is(:root, .mini)[data-look='cat'] {
   --bg: #fbebcc;
   --surface: #fff8ea;
   --surface-2: #f3e8dd;
@@ -47,8 +72,29 @@
   --leaf: #5a4a8c;
   --plum: #74479a;
 }
+/* Plum velvet. The tab bar is lighter than the black cats on it. */
+:is(:root, .mini)[data-look='cat'][data-theme='dark'] {
+  --bg: #1d1526;
+  --surface: #281e33;
+  --surface-2: #33273f;
+  --border: #3e304c;
+  --border-strong: #62507a;
+  --rule: #35293f;
+  --text: #efe5ee;
+  --muted: #b3a3ba;
+  --accent: #d0b0ee;
+  --accent-strong: #e4d0f7;
+  --side: #4b3660;
+  --side-text: #f0e4f8;
+  --side-muted: #c9b4d8;
+  --pen: #f29cbd;
+  --leaf: #b7a6ea;
+  --plum: #d9b6f2;
+  --night: #594870;
+  --day-paper: #fbebcc;
+}
 /* Christmas: Holly green and berry red. */
-:root[data-look='christmas'] {
+:is(:root, .mini)[data-look='christmas'] {
   --bg: #fbe9ca;
   --surface: #fff7e6;
   --surface-2: #f3e6c6;
@@ -67,8 +113,29 @@
   --leaf: #2f5e39;
   --plum: #a02222;
 }
+/* A dark fir green, with berries. */
+:is(:root, .mini)[data-look='christmas'][data-theme='dark'] {
+  --bg: #141a14;
+  --surface: #1d251d;
+  --surface-2: #273127;
+  --border: #334033;
+  --border-strong: #546653;
+  --rule: #293429;
+  --text: #f1e8d3;
+  --muted: #b0ab94;
+  --accent: #f0a196;
+  --accent-strong: #f8c6be;
+  --side: #0f2417;
+  --side-text: #f6ecd2;
+  --side-muted: #a9b89c;
+  --pen: #f3958a;
+  --leaf: #9fcb9a;
+  --plum: #f3a196;
+  --night: #3c5448;
+  --day-paper: #fbe9ca;
+}
 /* Snow: Slate blue and winter berries. */
-:root[data-look='snow'] {
+:is(:root, .mini)[data-look='snow'] {
   --bg: #f9ecd4;
   --surface: #fff9ee;
   --surface-2: #e9ebea;
@@ -87,8 +154,29 @@
   --leaf: #3b6370;
   --plum: #2f5478;
 }
+/* A winter night, blue and still. */
+:is(:root, .mini)[data-look='snow'][data-theme='dark'] {
+  --bg: #121a24;
+  --surface: #1b2531;
+  --surface-2: #25313f;
+  --border: #2f3d4d;
+  --border-strong: #4b6075;
+  --rule: #283543;
+  --text: #e8ebea;
+  --muted: #a2adb8;
+  --accent: #a6cbee;
+  --accent-strong: #cbe2f7;
+  --side: #0c131c;
+  --side-text: #d8e4ef;
+  --side-muted: #8fa3b6;
+  --pen: #f0979a;
+  --leaf: #9cc7d0;
+  --plum: #b2d0ee;
+  --night: #435a78;
+  --day-paper: #f9ecd4;
+}
 /* Spring: Leaf green and tulip pink. */
-:root[data-look='spring'] {
+:is(:root, .mini)[data-look='spring'] {
   --bg: #fbe9c9;
   --surface: #fff8e6;
   --surface-2: #eeebc9;
@@ -107,8 +195,29 @@
   --leaf: #4b6a22;
   --plum: #b03358;
 }
+/* Leaves after dusk, and tulip pink. */
+:is(:root, .mini)[data-look='spring'][data-theme='dark'] {
+  --bg: #161c12;
+  --surface: #20281a;
+  --surface-2: #2b3522;
+  --border: #374329;
+  --border-strong: #57693d;
+  --rule: #2d3823;
+  --text: #eeead4;
+  --muted: #adaf91;
+  --accent: #bdd98c;
+  --accent-strong: #d8ebb5;
+  --side: #10150b;
+  --side-text: #e0e8c2;
+  --side-muted: #a0ac80;
+  --pen: #f29ab4;
+  --leaf: #b3d186;
+  --plum: #f4a6bd;
+  --night: #4a5b4c;
+  --day-paper: #fbe9c9;
+}
 /* Summer: Oak green and foxglove purple. */
-:root[data-look='summer'] {
+:is(:root, .mini)[data-look='summer'] {
   --bg: #fbe9c7;
   --surface: #fff7e4;
   --surface-2: #eae8c3;
@@ -127,8 +236,29 @@
   --leaf: #46621d;
   --plum: #8a3a7c;
 }
+/* Deep oak green and foxglove. */
+:is(:root, .mini)[data-look='summer'][data-theme='dark'] {
+  --bg: #13190f;
+  --surface: #1d2516;
+  --surface-2: #28321e;
+  --border: #344025;
+  --border-strong: #53663a;
+  --rule: #2a341f;
+  --text: #eeead2;
+  --muted: #abae8f;
+  --accent: #b9d487;
+  --accent-strong: #d5e8b1;
+  --side: #1a240c;
+  --side-text: #f3efd2;
+  --side-muted: #b0ba8b;
+  --pen: #dfa8d5;
+  --leaf: #b3cf83;
+  --plum: #dfa8d5;
+  --night: #3f5340;
+  --day-paper: #fbe9c7;
+}
 /* Beach: Sea blue and coral. */
-:root[data-look='beach'] {
+:is(:root, .mini)[data-look='beach'] {
   --bg: #fae8cd;
   --surface: #fff8ea;
   --surface-2: #e3ebea;
@@ -147,8 +277,29 @@
   --leaf: #276a6a;
   --plum: #b23e28;
 }
+/* The sea at night, and coral. */
+:is(:root, .mini)[data-look='beach'][data-theme='dark'] {
+  --bg: #0f1c24;
+  --surface: #172731;
+  --surface-2: #20333f;
+  --border: #2a404d;
+  --border-strong: #45636f;
+  --rule: #233641;
+  --text: #eae7da;
+  --muted: #a0b0b5;
+  --accent: #8fd0e6;
+  --accent-strong: #bfe5f2;
+  --side: #0a141a;
+  --side-text: #d2e5ec;
+  --side-muted: #8ca8b3;
+  --pen: #f3a08c;
+  --leaf: #8fcbc4;
+  --plum: #f5ab97;
+  --night: #3d5b6c;
+  --day-paper: #fae8cd;
+}
 /* Fall: Pumpkin, rust and bark. */
-:root[data-look='fall'] {
+:is(:root, .mini)[data-look='fall'] {
   --bg: #fbe8c6;
   --surface: #fff6e4;
   --surface-2: #f5e2c0;
@@ -166,6 +317,27 @@
   --pen: #a2360f;
   --leaf: #5c5a16;
   --plum: #8a3a10;
+}
+/* Bark and embers. */
+:is(:root, .mini)[data-look='fall'][data-theme='dark'] {
+  --bg: #1e150e;
+  --surface: #2a1e15;
+  --surface-2: #36281b;
+  --border: #443222;
+  --border-strong: #6d5034;
+  --rule: #392a1c;
+  --text: #f3e6d0;
+  --muted: #bba386;
+  --accent: #f2b073;
+  --accent-strong: #f9d0a6;
+  --side: #2a1509;
+  --side-text: #fbe9cd;
+  --side-muted: #c7a67f;
+  --pen: #f59a76;
+  --leaf: #cbc76f;
+  --plum: #f3a87a;
+  --night: #62493a;
+  --day-paper: #fbe8c6;
 }
 
 /* ---------- every look with a picture ---------- */
@@ -235,8 +407,24 @@
     --join-to: min(50%, 92vw);
     --wash-strength: 45%;
   }
+  :root[data-look='goose'][data-theme='dark'] {
+    --wash-strength: 60%;
+  }
   :root[style*='--picture']:has(.side) body::after {
     left: 240px;
+  }
+}
+/* The same pictures at night: a night colour laid over them, which their own paper takes on. */
+:root[style*='--picture'][data-theme='dark'] body::before {
+  background-image: linear-gradient(var(--night), var(--night)), var(--picture-wide);
+  background-color: var(--day-paper);
+  background-blend-mode: multiply, normal;
+}
+@media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
+  :root[style*='--picture'][data-theme='dark'] body::before,
+  :root[style*='--picture'][data-theme='dark'] body::after {
+    background-image: linear-gradient(var(--night), var(--night)), var(--picture);
+    background-blend-mode: multiply, normal;
   }
 }
 @media (min-width: 721px) {
