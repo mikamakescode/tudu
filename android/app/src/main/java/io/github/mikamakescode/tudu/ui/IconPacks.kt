@@ -57,6 +57,7 @@ val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
         "gather" to R.drawable.nav_goose_gather,
         "wishes" to R.drawable.nav_goose_wishes,
         "prepare" to R.drawable.nav_goose_prepare,
+        "chat" to R.drawable.nav_goose_chat,
     ),
     ThemeMode.Summer to mapOf(
         "today" to R.drawable.nav_summer_today,
