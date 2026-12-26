@@ -54,8 +54,12 @@ SIZE = 128  # pixels; sharp enough for the biggest place an icon is shown
 MAX_ID = 29
 
 
+# Danish letters (and a few others) spelled out, so "løbehjul" is lobehjul, not l_behjul.
+_LETTERS = str.maketrans({"æ": "ae", "ø": "o", "å": "aa", "ä": "a", "ö": "o", "ü": "u", "é": "e", "ß": "ss"})
+
+
 def slug(stem: str) -> str:
-    s = re.sub(r"[^a-z0-9]+", "_", stem.lower()).strip("_")
+    s = re.sub(r"[^a-z0-9]+", "_", stem.lower().translate(_LETTERS)).strip("_")
     return s[:MAX_ID].rstrip("_")
 
 
