@@ -224,6 +224,7 @@ class ScreenshotTest {
     @Test fun moreSummer() = moreSheet(ThemeMode.Summer)
     @Test fun moreBeach() = moreSheet(ThemeMode.Beach)
     @Test fun moreSpring() = moreSheet(ThemeMode.Spring)
+    @Test fun moreFall() = moreSheet(ThemeMode.Fall)
 
     @Test fun todayAnalogue() = shoot("today-analogue", ThemeMode.Analogue)
     @Test fun weekAnalogue() = shoot("week-analogue", ThemeMode.Analogue, tab = Tab.Week)

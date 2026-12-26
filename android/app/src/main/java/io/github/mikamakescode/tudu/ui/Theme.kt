@@ -288,7 +288,7 @@ private fun fallPaper(hl: Color) = picturePaper(
     bg = Color(0xFFFBE8C6), surface = Color(0xFFFFF6E4), surface2 = Color(0xFFF5E2C0),
     border = Color(0xFFE6CFA6), borderStrong = Color(0xFFC9A36C), rule = Color(0xFFECD6AE),
     text = Color(0xFF3D2A1C), muted = Color(0xFF6B5238), accent = Color(0xFF9A4A12),
-    side = Color(0xFF5A2F17), sideText = Color(0xFFFBE9CD), sideMuted = Color(0xFFE2C39B),
+    side = Color(0xFF3A1D0E), sideText = Color(0xFFFBE9CD), sideMuted = Color(0xFFE2C39B),
     pen = Color(0xFFA2360F), titleInk = Color(0xFF8A3A10), hl = hl,
 )
 
