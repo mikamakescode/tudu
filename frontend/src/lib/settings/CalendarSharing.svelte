@@ -2,43 +2,33 @@
   import { onMount } from 'svelte'
   import { api } from '../api'
   import { calendar } from '../calendar.svelte'
-  import type { CalendarFeed, CalendarShare } from '../types'
+  import CalendarPeople from '../CalendarPeople.svelte'
+  import type { CalendarFeed } from '../types'
 
-  let people = $state<{ id: number; username: string }[]>([])
-  let shares = $state<CalendarShare[]>([])
   let feeds = $state<CalendarFeed[]>([])
-  let shareCal = $state('')
-  let sharePerson = $state<number | null>(null)
   let feedUrl = $state('')
   let feedName = $state('')
   let feedColor = $state('#8e6c8a')
   let busy = $state(false)
   let error = $state('')
-  let message = $state('')
 
   const mine = $derived(calendar.calendars.filter((c) => (c.source ?? 'own') === 'own'))
   const sharedWithMe = $derived(calendar.calendars.filter((c) => c.source === 'shared'))
 
   async function load() {
     try {
-      ;[people, shares, feeds] = await Promise.all([api.calendarPeople(), api.calendarShares(), api.calendarFeeds()])
+      feeds = await api.calendarFeeds()
     } catch {
       /* older server: nothing to show */
     }
   }
   onMount(load)
 
-  $effect(() => {
-    if (!shareCal && mine.length) shareCal = mine[0].url
-    if (sharePerson === null && people.length) sharePerson = people[0].id
-  })
-
-  async function run(action: () => Promise<unknown>, done = '') {
+  async function run(action: () => Promise<unknown>) {
     busy = true
-    error = message = ''
+    error = ''
     try {
       await action()
-      message = done
       await load()
       await calendar.checkStatus()
       await calendar.refresh()
@@ -51,13 +41,6 @@
     }
   }
 
-  function share(e: SubmitEvent) {
-    e.preventDefault()
-    if (!shareCal || sharePerson === null) return
-    const who = people.find((p) => p.id === sharePerson)?.username
-    run(() => api.shareCalendar(shareCal, sharePerson!), `${who} can now see it in their TUDU calendar.`)
-  }
-
   async function subscribe(e: SubmitEvent) {
     e.preventDefault()
     const ok = await run(() => api.addCalendarFeed({ url: feedUrl.trim(), name: feedName.trim(), color: feedColor }))
@@ -66,29 +49,9 @@
 </script>
 
 <div class="sharing">
-  {#if mine.length && people.length}
+  {#if mine.length}
     <h3>Share your calendars</h3>
-    <p class="sub">The people you pick see the calendar in TUDU, read only. They can't change it.</p>
-    {#if shares.length}
-      <ul class="list">
-        {#each shares as s (s.id)}
-          <li>
-            <span><strong>{s.calendar_name}</strong> with {s.with_username}</span>
-            <button class="ghost small" disabled={busy} onclick={() => run(() => api.unshareCalendar(s.id))}>Stop sharing</button>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    <form class="row" onsubmit={share}>
-      <select bind:value={shareCal} aria-label="Calendar to share">
-        {#each mine as c (c.url)}<option value={c.url}>{c.name}</option>{/each}
-      </select>
-      <span class="with">with</span>
-      <select bind:value={sharePerson} aria-label="Person">
-        {#each people as p (p.id)}<option value={p.id}>{p.username}</option>{/each}
-      </select>
-      <button class="ghost small" disabled={busy}>Share</button>
-    </form>
+    <CalendarPeople />
   {/if}
 
   {#if sharedWithMe.length}
@@ -129,7 +92,6 @@
   <p class="sub">Calendars you subscribe to in Nextcloud show up here by themselves too.</p>
 
   {#if error}<p class="sub danger-text">{error}</p>{/if}
-  {#if message}<p class="sub msg">{message}</p>{/if}
 </div>
 
 <style>
@@ -161,13 +123,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px;
-  }
-  .with {
-    color: var(--muted);
-    font-size: 14px;
-  }
-  select {
-    width: auto;
   }
   .feed {
     display: flex;

@@ -764,6 +764,23 @@ class CalendarShareRead(SQLModel):
     with_username: str
 
 
+class EventShare(SQLModel, table=True):
+    """Another TUDU user invited to one appointment (with all its repeats), who sees it read only."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    owner_id: int = Field(foreign_key="user.id", index=True)
+    with_user_id: int = Field(foreign_key="user.id", index=True)
+    calendar_url: str = Field(max_length=2000)
+    href: str = Field(max_length=2000, index=True)
+    # waiting, yes, no or maybe: the same words as for guests invited by email.
+    answer: str = Field(default="waiting", max_length=10)
+    # They took it off their own calendar.
+    hidden: bool = False
+    # As it was when it was last shared or changed in TUDU, for the list of what is shared.
+    title: str = Field(default="", max_length=500)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class PlanTemplate(SQLModel, table=True):
     """A reusable appointment, or a sequence of appointments and tasks placed relative to one day."""
 

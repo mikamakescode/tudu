@@ -240,3 +240,153 @@ END:VCALENDAR
     assert client.post("/api/calendar/shared/remove", headers=sam, json={"calendar_url": mine[0]["url"]}).status_code == 204
     assert client.get("/api/calendar/shares").json() == []
     assert client.get("/api/calendar", headers=sam).json()["calendars"] == []
+
+
+@pytest.fixture
+def family(client, server, monkeypatch):  # noqa: F811
+    """M's calendar is connected; Sam and Kim have an account without one. Notifications are collected."""
+    from app import calendar_routes
+
+    told = []
+    monkeypatch.setattr(calendar_routes.push, "send_to", lambda session, uid, note: told.append((uid, note["title"], note["body"])))
+    calendar_routes._clients.clear()
+    client.put("/api/calendar/settings", json={"url": server, "username": USER, "password": PASSWORD})
+    people = {}
+    for name in ("sam", "kim"):
+        uid = client.post("/api/users", json={"username": name, "password": f"{name}s-pass"}).json()["id"]
+        people[name] = (uid, _login(client, name, f"{name}s-pass"))
+    home = client.get("/api/calendar").json()["calendars"][0]["url"]
+    return people, home, told
+
+
+def _events(client, headers=None, start="2026-12-01", end="2026-12-31"):
+    r = client.get("/api/calendar/events", headers=headers, params={"start": start, "end": end})
+    return r.json() if r.status_code == 200 else r.status_code
+
+
+def _add(client, home, title, start="2026-12-15T10:00", end="2026-12-15T11:00", **extra):
+    r = client.post("/api/calendar/events", json={
+        "title": title, "start": start, "end": end, "timezone": "Europe/Copenhagen", "calendar_url": home, **extra,
+    })
+    assert r.status_code == 204, r.text
+
+
+def _shared():
+    """(title, account, answer) of every invitation there is."""
+    from sqlmodel import Session, select
+
+    from app import db
+    from app.models import EventShare
+
+    with Session(db.engine) as session:
+        return sorted((s.title, s.with_user_id, s.answer) for s in session.exec(select(EventShare)))
+
+
+def _change(client, e, **changes):
+    body = {**{k: e[k] for k in ("href", "etag", "title", "start", "end", "occurrence")}, "timezone": "Europe/Copenhagen", **changes}
+    r = client.post("/api/calendar/events/update", json=body)
+    assert r.status_code == 204, r.text
+
+
+def test_share_calendar_with_several_people(client, family):
+    people, home, told = family
+    (sam, sam_in), (kim, kim_in) = people["sam"], people["kim"]
+    r = client.put("/api/calendar/shares", json={"calendar_url": home, "user_ids": [sam, kim]})
+    assert [s["with_username"] for s in r.json()] == ["sam", "kim"]
+    assert sorted(told) == sorted([(sam, "Personal", "admin shared a calendar with you."), (kim, "Personal", "admin shared a calendar with you.")])
+    _add(client, home, "Lunch")
+    assert [e["title"] for e in _events(client, sam_in)] == [e["title"] for e in _events(client, kim_in)] == ["Lunch"]
+    # Kim is taken off, Sam isn't told again.
+    assert [s["with_username"] for s in client.put("/api/calendar/shares", json={"calendar_url": home, "user_ids": [sam]}).json()] == ["sam"]
+    assert len(told) == 2 and _events(client, kim_in) == 404
+    assert client.put("/api/calendar/shares", json={"calendar_url": home, "user_ids": [999]}).status_code == 404
+    assert client.put("/api/calendar/shares", json={"calendar_url": "http://evil.example/x/", "user_ids": [kim]}).status_code == 404
+
+
+def test_invite_someone_here_and_answer(client, family):
+    people, home, told = family
+    (sam, sam_in), (kim, kim_in) = people["sam"], people["kim"]
+    _add(client, home, "Secret")
+    _add(client, home, "Zoo", private=True, project_id=4, share_with=[sam])
+    assert told == [(sam, "Zoo", "admin invited you to this.")]
+
+    # Sam sees that one only, all of it, and can't change it. Kim sees nothing.
+    status = client.get("/api/calendar", headers=sam_in).json()
+    assert status["configured"] and not status["own"]
+    assert [(c["name"], c["source"], c["writable"]) for c in status["calendars"]] == [("Invitations", "events", False)]
+    [zoo] = _events(client, sam_in)
+    assert (zoo["title"], zoo["owner"], zoo["writable"], zoo["my_answer"], zoo["project_id"]) == ("Zoo", "admin", False, "waiting", None)
+    assert client.post("/api/calendar/events/delete", headers=sam_in, json={"href": zoo["href"]}).status_code == 404
+    assert _events(client, kim_in) == 404
+
+    waiting = lambda who, day="2026-12-01": [e["title"] for e in client.get("/api/calendar/invitations", headers=who, params={"today": day}).json()]  # noqa: E731
+    assert waiting(sam_in) == ["Zoo"] and waiting(kim_in) == [] and waiting(sam_in, "2026-12-16") == []
+
+    # Only Sam can answer for Sam.
+    where = f"/api/calendar/event-shares/{zoo['share_id']}"
+    assert client.put(f"{where}/answer", headers=kim_in, json={"answer": "yes"}).status_code == 404
+    assert client.put(f"{where}/answer", json={"answer": "yes"}).status_code == 404
+    assert client.put(f"{where}/answer", headers=sam_in, json={"answer": "yes"}).status_code == 204
+    assert told[-1][1:] == ("Zoo", "sam is going.")
+    assert waiting(sam_in) == []
+    mine = {e["title"]: e for e in _events(client)}
+    assert mine["Zoo"]["shared_with"] == [{"id": sam, "username": "sam", "answer": "yes"}]
+    assert "shared_with" not in mine["Secret"]
+
+    # Inviting Kim too keeps Sam's answer. Someone else can't invite people to it.
+    r = client.put("/api/calendar/event-shares", json={"href": zoo["href"], "user_ids": [sam, kim]})
+    assert [(p["username"], p["answer"]) for p in r.json()] == [("sam", "yes"), ("kim", "waiting")]
+    assert client.put("/api/calendar/event-shares", headers=sam_in, json={"href": zoo["href"], "user_ids": [kim]}).status_code == 404
+
+    # Also in a calendar shared with Sam: still there once, and still to answer.
+    client.put("/api/calendar/shares", json={"calendar_url": home, "user_ids": [sam]})
+    assert sorted((e["title"], e.get("my_answer")) for e in _events(client, sam_in)) == [("Secret", None), ("Zoo", "yes")]
+    client.put("/api/calendar/shares", json={"calendar_url": home, "user_ids": []})
+
+    # Kim takes it off their calendar: that is a no.
+    share = _events(client, kim_in)[0]["share_id"]
+    assert client.delete(f"/api/calendar/event-shares/{share}", headers=kim_in).status_code == 204
+    assert _events(client, kim_in) == 404
+    assert _shared() == [("Zoo", sam, "yes"), ("Zoo", kim, "no")]
+
+    # In the bin nobody sees it; put back, it is shared again; gone for good, so is the sharing.
+    def bin_it():
+        e = next(e for e in _events(client) if e["title"] == "Zoo")
+        assert client.post("/api/calendar/events/delete", json={"href": e["href"], "etag": e["etag"], "title": "Zoo"}).status_code == 204
+        return client.get("/api/calendar/trash").json()[0]["id"]
+
+    row = bin_it()
+    assert _events(client, sam_in) == 404 and len(_shared()) == 2
+    assert client.post(f"/api/calendar/trash/{row}/restore").status_code == 204
+    assert [e["title"] for e in _events(client, sam_in)] == ["Zoo"]
+    client.delete(f"/api/calendar/trash/{bin_it()}")
+    assert _shared() == []
+
+    # An account that is removed takes its invitations with it.
+    _add(client, home, "Cinema", share_with=[kim])
+    assert client.delete(f"/api/users/{kim}").status_code == 204
+    assert _shared() == []
+
+
+def test_invitation_follows_a_changed_appointment(client, family):
+    people, home, _ = family
+    sam, sam_in = people["sam"]
+    _add(client, home, "Swimming", rrule="FREQ=WEEKLY;COUNT=3", share_with=[sam], start="2026-12-07T16:00", end="2026-12-07T17:00")
+    seen = _events(client, sam_in)
+    assert [e["start"][:10] for e in seen] == ["2026-12-07", "2026-12-14", "2026-12-21"]
+    client.put(f"/api/calendar/event-shares/{seen[0]['share_id']}/answer", headers=sam_in, json={"answer": "maybe"})
+
+    # "This and the following" makes a new series: Sam stays invited to both.
+    second = _events(client)[1]
+    _change(client, second, title="Diving", following=True)
+    assert [(e["title"], e["my_answer"]) for e in _events(client, sam_in)] == [("Swimming", "maybe"), ("Diving", "maybe"), ("Diving", "maybe")]
+
+    # Moved to another calendar.
+    other = client.post("/api/calendar/calendars", json={"name": "Sport"}).json()["url"]
+    first = next(e for e in _events(client) if e["title"] == "Swimming")
+    _change(client, first, title="Swim meet", calendar_url=other)
+    assert [e["title"] for e in _events(client, sam_in)] == ["Swim meet", "Diving", "Diving"]
+    assert [x[0] for x in _shared()] == ["Diving", "Swim meet"]
+    # One repeat with a name of its own doesn't rename what is shared.
+    _change(client, _events(client)[1], title="Diving test", only_this=True)
+    assert [x[0] for x in _shared()] == ["Diving", "Swim meet"]

@@ -14,7 +14,9 @@ import type {
   PlanItem,
   CalendarFeed,
   CalendarSettings,
+  Answer,
   CalendarShare,
+  Invited,
   CalendarStatus,
   Care,
   Home,
@@ -458,7 +460,7 @@ export const api = {
   calendarStatus: () => request<CalendarStatus>('GET', '/calendar'),
   events: (start: string, end: string) =>
     request<CalEvent[]>('GET', `/calendar/events?start=${start}&end=${end}`),
-  createEvent: (e: CalEventInput & { calendar_url: string }) => request<void>('POST', '/calendar/events', e),
+  createEvent: (e: CalEventInput & { calendar_url: string; share_with?: number[] }) => request<void>('POST', '/calendar/events', e),
   updateEvent: (e: CalEventInput & { href: string; etag: string; occurrence: string | null; only_this: boolean; following?: boolean; calendar_url?: string | null }) =>
     request<void>('POST', '/calendar/events/update', e),
   deleteEvent: (e: { href: string; etag: string; occurrence: string | null; only_this: boolean; following?: boolean; title?: string; start?: string }) =>
@@ -492,9 +494,14 @@ export const api = {
   },
   calendarPeople: () => request<{ id: number; username: string }[]>('GET', '/calendar/people'),
   calendarShares: () => request<CalendarShare[]>('GET', '/calendar/shares'),
-  shareCalendar: (calendar_url: string, with_user_id: number) =>
-    request<CalendarShare>('POST', '/calendar/shares', { calendar_url, with_user_id }),
-  unshareCalendar: (id: number) => request<void>('DELETE', `/calendar/shares/${id}`),
+  /** Exactly who can see a calendar. */
+  shareCalendar: (calendar_url: string, user_ids: number[]) =>
+    request<CalendarShare[]>('PUT', '/calendar/shares', { calendar_url, user_ids }),
+  /** Exactly who here is invited to an appointment. */
+  invitePeople: (href: string, user_ids: number[]) => request<Invited[]>('PUT', '/calendar/event-shares', { href, user_ids }),
+  invitations: (today: string) => request<CalEvent[]>('GET', `/calendar/invitations?today=${today}`),
+  answerInvitation: (id: number, answer: Answer) => request<void>('PUT', `/calendar/event-shares/${id}/answer`, { answer }),
+  leaveInvitation: (id: number) => request<void>('DELETE', `/calendar/event-shares/${id}`),
   removeSharedCalendar: (calendar_url: string) => request<void>('POST', '/calendar/shared/remove', { calendar_url }),
   calendarFeeds: () => request<CalendarFeed[]>('GET', '/calendar/feeds'),
   addCalendarFeed: (f: { url: string; name: string; color: string }) => request<CalendarFeed>('POST', '/calendar/feeds', f),

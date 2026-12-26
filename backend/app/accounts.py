@@ -33,6 +33,7 @@ from .models import (
     AuthToken,
     CalendarFeed,
     CalendarShare,
+    EventShare,
     Evening,
     EveningUpdate,
     Goal,
@@ -265,9 +266,8 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     session.exec(delete(Task).where(Task.user_id == user.id))
     for model in (PublicLink, JournalEntry, GoalEvent, GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
         session.exec(delete(model).where(model.user_id == user.id))
-    session.exec(delete(CalendarShare).where(
-        (CalendarShare.owner_id == user.id) | (CalendarShare.with_user_id == user.id)
-    ))
+    for model in (CalendarShare, EventShare):
+        session.exec(delete(model).where((model.owner_id == user.id) | (model.with_user_id == user.id)))
     session.delete(user)
     session.commit()
     for path in pictures:

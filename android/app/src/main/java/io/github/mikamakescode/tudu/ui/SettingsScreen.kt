@@ -271,7 +271,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         }
                     }
                     Text(
-                        "Sharing your calendars with other people, and subscribing to calendar addresses, is under Settings in TUDU on the web.",
+                        "Share your calendars with the Share button in the Calendar. Subscribing to calendar addresses is under Settings in TUDU on the web.",
                         style = Type.small, color = paper.muted,
                     )
                     Text("Remind me before appointments", style = Type.label, color = paper.text)

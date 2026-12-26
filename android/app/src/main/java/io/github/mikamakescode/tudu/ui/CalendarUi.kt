@@ -39,6 +39,8 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.CalEvent
+import io.github.mikamakescode.tudu.data.CalendarShare
 import io.github.mikamakescode.tudu.data.CalendarState
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.EventInput
@@ -147,6 +151,12 @@ fun EventRow(e: CalEvent, day: LocalDate?, onOpen: () -> Unit) {
                     Icon(Icons.Outlined.Repeat, "Repeats", tint = paper.muted, modifier = Modifier.size(14.dp))
                 }
             }
+            val people = when {
+                e.shared_with.isNotEmpty() -> "with " + e.shared_with.joinToString(", ") { it.username }
+                e.share_id != null -> "from ${e.owner}" + when (e.my_answer) { "waiting" -> " · are you coming?"; "maybe" -> " · maybe going"; "no" -> " · not going"; else -> "" }
+                else -> null
+            }
+            if (people != null) Text(people, style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (e.location.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.LocationOn, null, tint = paper.muted, modifier = Modifier.size(13.dp))
@@ -160,6 +170,113 @@ fun EventRow(e: CalEvent, day: LocalDate?, onOpen: () -> Unit) {
 
 fun LazyListScope.eventItems(events: List<CalEvent>, day: LocalDate, keyPrefix: String, onOpen: (CalEvent) -> Unit) {
     items(events, key = { keyPrefix + it.id }) { e -> EventRow(e, day) { onOpen(e) } }
+}
+
+// ---------- Sharing and invitations ----------
+
+/** Going, maybe or not going, for something someone here invited you to. */
+@Composable
+private fun InviteAnswer(e: CalEvent, onLeft: (() -> Unit)? = null) {
+    val paper = LocalPaper.current
+    val scope = rememberCoroutineScope()
+    var answer by remember(e.share_id) { mutableStateOf(e.my_answer) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun run(block: suspend () -> String?, done: () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            error = block()
+            busy = false
+            if (error == null) done()
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("yes" to "Going", "maybe" to "Maybe", "no" to "Not going").forEach { (a, label) ->
+            SmallChip(label, answer == a) { run({ Tudu.calendar.answer(e, a) }) { answer = a } }
+        }
+        if (onLeft != null) SmallChip("Take it off my calendar") { run({ Tudu.calendar.leave(e) }, onLeft) }
+    }
+    error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 6.dp)) }
+}
+
+@Composable
+private fun Invitations(list: List<CalEvent>, onOpen: (CalEvent) -> Unit) {
+    val paper = LocalPaper.current
+    Column(
+        Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface)
+            .border(BorderStroke(1.dp, paper.border), RoundedCornerShape(8.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(if (list.size == 1) "You are invited" else "${list.size} invitations", style = Type.heading, color = paper.text)
+        list.forEach { e ->
+            key(e.share_id) {
+                Column {
+                    Column(Modifier.fillMaxWidth().clickable { onOpen(e) }.padding(bottom = 8.dp)) {
+                        EmojiText(e.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+                        val d = e.startLocal.toLocalDate()
+                        Text("${Dates.dayName(d)} ${Dates.monthDay(d)}, ${eventTime(e)} · from ${e.owner}", style = Type.small, color = paper.muted)
+                    }
+                    InviteAnswer(e)
+                }
+            }
+        }
+    }
+}
+
+/** For each of your calendars, who here can see it. Each tap is saved straight away. */
+@Composable
+private fun ShareCalendarsDialog(cal: CalendarState, onDone: () -> Unit) {
+    val paper = LocalPaper.current
+    val scope = rememberCoroutineScope()
+    var shares by remember { mutableStateOf<List<CalendarShare>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    fun run(block: suspend () -> List<CalendarShare>) {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                shares = block()
+            } catch (e: java.io.IOException) {
+                error = "No connection. Calendars can only be shared online."
+            } catch (e: Exception) {
+                error = e.message ?: "Something went wrong"
+            }
+            busy = false
+        }
+    }
+    LaunchedEffect(Unit) { run { Tudu.api.calendarShares() } }
+    AlertDialog(
+        onDismissRequest = onDone,
+        title = { Text("Share your calendars") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (cal.people.isEmpty()) {
+                    Text("There's nobody else on your Tudu yet. An admin can add people in Settings on the web.", style = Type.small, color = paper.muted)
+                } else {
+                    Text("Tap the people who may see a calendar. It shows in their own Tudu calendar, read only.", style = Type.small, color = paper.muted)
+                    shares?.let { all ->
+                        cal.status.calendars.filter { it.source == "own" }.forEach { c ->
+                            val now = all.filter { it.calendar_url == c.url }.map { it.with_user_id }
+                            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(parseColor(c.color)))
+                                Spacer(Modifier.width(8.dp))
+                                Text(c.name, style = Type.label, color = paper.text)
+                            }
+                            Chips(cal.people.map { it.id.toString() to it.username }, now.map { it.toString() }) { picked ->
+                                run { Tudu.api.shareCalendar(c.url, picked.map { it.toLong() }) }
+                            }
+                        }
+                    }
+                    Text("To share a single appointment, open it and pick people under Guests.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
+                }
+                error?.let { Text(it, style = Type.small, color = paper.danger) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
+    )
 }
 
 // ---------- Calendar tab ----------
@@ -183,6 +300,8 @@ fun CalendarScreen(
     val month = YearMonth.parse(monthText)
 
     var agenda by rememberSaveable { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    if (sharing) ShareCalendarsDialog(cal) { sharing = false }
     LaunchedEffect(monthText) { Tudu.calendar.ensure(month.atDay(15)) }
 
     val visible = cal.events.filter { it.calendar_url !in hidden }
@@ -204,6 +323,7 @@ fun CalendarScreen(
                 TitleLine(month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault()).replaceFirstChar { it.uppercase() }, "${month.year}")
             }
         }
+        if (cal.invitations.isNotEmpty()) item("invited") { Invitations(cal.invitations) { onEvent(EventEdit.Existing(it)) } }
         if (!cal.status.configured) {
             item("setup") {
                 Column(
@@ -230,6 +350,7 @@ fun CalendarScreen(
                 PaperButton("Month", selected = !agenda) { agenda = false }
                 PaperButton("Agenda", selected = agenda) { agenda = true }
                 Spacer(Modifier.weight(1f))
+                if (cal.status.own) PaperButton(icon = Icons.Outlined.Share, contentDescription = "Share your calendars") { sharing = true }
                 PaperButton("New", icon = Icons.Outlined.Add) { onEvent(EventEdit.New(day)) }
             }
         }
@@ -367,6 +488,8 @@ private fun EvField(label: String, content: @Composable () -> Unit) {
     }
 }
 
+private fun answerText(answer: String) = when (answer) { "yes" -> "going"; "no" -> "not going"; "maybe" -> "maybe"; else -> "not answered" }
+
 @Composable
 private fun SmallChip(text: String, selected: Boolean = false, onClick: () -> Unit) {
     PaperButton(text, selected = selected, onClick = onClick)
@@ -393,6 +516,9 @@ fun EventEditor(
     var plantCare by remember { mutableStateOf(false) }
     var guests by remember { mutableStateOf(existing?.attendees ?: emptyList()) }
     var guestText by remember { mutableStateOf("") }
+    /** Accounts here that are invited, by id. */
+    val invitedBefore = existing?.shared_with ?: emptyList()
+    var invited by remember { mutableStateOf(invitedBefore.map { it.id }) }
     // Someone else sent this invitation: only they can change who is invited.
     val theirInvite = existing != null && existing.organizer.isNotBlank() && cal.status.email.isNotBlank() &&
         !existing.organizer.equals(cal.status.email, ignoreCase = true)
@@ -427,6 +553,9 @@ fun EventEditor(
         attendees = guests.map { it.email },
     )
 
+    /** What the form said when it was opened, to see whether anything but the invited people changed. */
+    val opened = remember { input() to calendarUrl }
+
     /** Add the typed address(es). Returns false when one isn't an email. */
     fun addGuest(): Boolean {
         val parts = guestText.split(Regex("[\\s,;]+")).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
@@ -459,8 +588,13 @@ fun EventEditor(
         if (guestText.isNotBlank() && !addGuest()) return
         if (!allDay && !endDate.atTime(endTime).isAfter(startDate.atTime(startTime))) { error = "The appointment must end after it starts."; return }
         run {
-            if (existing != null) Tudu.calendar.update(existing, input(), repeats, calendarUrl)
-            else Tudu.calendar.create(calendarUrl, input())
+            if (existing == null) return@run Tudu.calendar.create(calendarUrl, input(), invited)
+            if (invited.toSet() != invitedBefore.map { it.id }.toSet()) {
+                Tudu.calendar.invite(existing, invited)?.let { return@run it }
+                // Only inviting people leaves the appointment itself alone.
+                if (input() to calendarUrl == opened) return@run null
+            }
+            Tudu.calendar.update(existing, input(), repeats, calendarUrl)
         }
     }
 
@@ -523,7 +657,10 @@ fun EventEditor(
                 }
                 return@Column
             }
-            if (existing != null && existing.owner.isNotBlank()) Text("Shared by ${existing.owner}. Read only.", style = Type.small, color = paper.muted)
+            if (existing?.share_id != null) {
+                Text("${existing.owner} invited you.", style = Type.small, color = paper.muted, modifier = Modifier.padding(bottom = 8.dp))
+                InviteAnswer(existing, onLeft = onDismiss)
+            } else if (existing != null && existing.owner.isNotBlank()) Text("Shared by ${existing.owner}. Read only.", style = Type.small, color = paper.muted)
             else if (existing?.source == "subscribed") Text("From a subscribed calendar. Read only.", style = Type.small, color = paper.muted)
             else if (readOnly) Text("This calendar can't be changed from TUDU.", style = Type.small, color = paper.muted)
 
@@ -598,8 +735,24 @@ fun EventEditor(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(12.dp).height(80.dp),
                 )
             }
+            if (!readOnly && cal.people.isNotEmpty()) {
+                EvField("Guests in Tudu") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        cal.people.forEach { p ->
+                            val on = p.id in invited
+                            val answer = invitedBefore.find { it.id == p.id }?.answer?.takeIf { on }
+                            SmallChip(p.username + if (answer != null) " · ${answerText(answer)}" else "", on) { invited = if (on) invited - p.id else invited + p.id }
+                        }
+                    }
+                    Text(
+                        "It shows in their own calendar when you save, and they can answer there. They can't change it." +
+                            if (existing?.recurring == true) " They are invited to all its repeats." else "",
+                        style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+            }
             if (!guestsLocked || guests.isNotEmpty()) {
-                EvField("Guests") {
+                EvField(if (!readOnly && cal.people.isNotEmpty()) "Guests by email" else "Guests") {
                     if (theirInvite) Text("Invited by ${existing?.organizer}. Only they can change who is invited.", style = Type.small, color = paper.muted)
                     guests.forEach { g ->
                         Row(
@@ -609,7 +762,7 @@ fun EventEditor(
                         ) {
                             Text(g.name.ifBlank { g.email }, style = Type.body, color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
                             Text(
-                                when (g.answer) { "yes" -> "going"; "no" -> "not going"; "maybe" -> "maybe"; else -> "not answered" },
+                                answerText(g.answer),
                                 style = Type.small,
                                 color = when (g.answer) { "yes" -> paper.accent; "no" -> paper.danger; else -> paper.muted },
                                 modifier = Modifier.padding(horizontal = 8.dp),

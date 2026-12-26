@@ -14,7 +14,7 @@ import time
 import uuid
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time as dtime, timedelta, timezone
-from urllib.parse import quote, urljoin, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from xml.etree import ElementTree as ET
 
@@ -65,6 +65,13 @@ REPORT_EVENTS = """<?xml version="1.0" encoding="utf-8"?>
 
 DEFAULT_COLOR = "#0082c9"  # Nextcloud blue
 
+
+# Some appointments of a calendar, by address.
+REPORT_SOME = """<?xml version="1.0" encoding="utf-8"?>
+<c:calendar-multiget xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:prop><d:getetag/><c:calendar-data/></d:prop>
+  {hrefs}
+</c:calendar-multiget>"""
 
 REPORT_ALL = """<?xml version="1.0" encoding="utf-8"?>
 <c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
@@ -326,6 +333,22 @@ class CalDAVClient:
                 raise CalendarError("A shared calendar is gone. Its owner may have removed it.")
             return cal, await self._calendar_events(client, cal, start, end)
 
+    async def events_at(self, calendar_url: str, hrefs: list[str], start: date, end: date) -> list[dict]:
+        """Only these appointments of a calendar, for sharing them one by one. Deleted ones are left out."""
+        async with httpx.AsyncClient(**self._client_args) as client:
+            cal = next((c for c in await self.calendars(client) if c.url == calendar_url and not c.feed_url), None)
+            if cal is None:
+                return []
+            wanted = {unquote(urlsplit(h).path) for h in hrefs if h.startswith(cal.url)}
+            if not wanted:
+                return []
+            body = REPORT_SOME.format(hrefs="".join(f"<d:href>{_xml(quote(p))}</d:href>" for p in sorted(wanted)))
+            r = await self._dav(client, "REPORT", cal.url, body, "1")
+            if r.status_code != 207:
+                raise CalendarError(f'The calendar server answered {r.status_code} for "{cal.name}".')
+            # Never pass on anything that wasn't asked for.
+            return [e for e in self._read_events(r, cal, start, end) if unquote(urlsplit(e["href"]).path) in wanted]
+
     async def _calendar_events(self, client: httpx.AsyncClient, cal: Calendar, start: date, end: date) -> list[dict]:
         if cal.feed_url:
             try:
@@ -340,6 +363,10 @@ class CalDAVClient:
         r = await self._dav(client, "REPORT", cal.url, body, "1")
         if r.status_code != 207:
             raise CalendarError(f'The calendar server answered {r.status_code} for "{cal.name}".')
+        return self._read_events(r, cal, start, end)
+
+    @staticmethod
+    def _read_events(r: httpx.Response, cal: Calendar, start: date, end: date) -> list[dict]:
         out: list[dict] = []
         for resp in _multistatus(r.text):
             data = resp.findtext("d:propstat/d:prop/c:calendar-data", namespaces=NS)
@@ -521,10 +548,12 @@ class CalDAVClient:
         if not any(url.startswith(c.url) for c in cals if not c.feed_url):
             raise CalendarError("That appointment is not in one of your calendars.")
 
-    async def create(self, calendar_url: str, data: "EventInput") -> None:
+    async def create(self, calendar_url: str, data: "EventInput") -> str:
+        """Add an appointment. Returns its address."""
         async with httpx.AsyncClient(**self._client_args) as client:
-            await self._create(client, calendar_url, data)
+            href = await self._create(client, calendar_url, data)
         self._forget_events()
+        return href
 
     async def _create(self, client: httpx.AsyncClient, calendar_url: str, data: "EventInput") -> str:
         await self._own(client, calendar_url)
@@ -625,11 +654,14 @@ class CalDAVClient:
         only_this: bool = False,
         calendar_url: str | None = None,
         following: bool = False,
-    ) -> None:
+    ) -> tuple[str, bool] | None:
         """Change an appointment. For a repeating one, change the whole series unless only_this
         (just that repeat) or following (that repeat and every one after it) is set.
 
         With calendar_url set to another calendar, the appointment is moved there too.
+
+        Returns the new address and whether the old one is still there as well, or None when
+        everything stayed at the same address.
         """
         if only_this:
             # One repeat can't have a repeat rule of its own.
@@ -650,9 +682,9 @@ class CalDAVClient:
             if master is None:
                 raise CalendarError("TUDU could not read that appointment.")
             if occurrence and following and not only_this and not _is_first(master, occurrence):
-                await self._split(client, href, etag or current, cal, master, occurrence, data, target or source)
+                new_href = await self._split(client, href, etag or current, cal, master, occurrence, data, target or source)
                 self._forget_events()
-                return
+                return new_href, True
             if target is not None and occurrence and only_this:
                 # Moving one repeat: it becomes its own appointment in the other calendar,
                 # and is skipped in the series it came from.
@@ -665,7 +697,7 @@ class CalDAVClient:
                     await self._dav(client, "DELETE", new_href)
                     raise
                 self._forget_events()
-                return
+                return new_href, True
             if occurrence and only_this:
                 changed = _override(cal, master, occurrence)
                 _apply(changed, data, None)
@@ -684,17 +716,22 @@ class CalDAVClient:
                 _apply(master, data, None)
                 self._invite(master, data.attendees, data.optional_guests)
             _touch(master)
+            moved = None
             if target is None:
                 await self._save(client, href, cal, etag or current)
             else:
-                await self._move(client, href, etag or current, cal, target)
+                moved = await self._move(client, href, etag or current, cal, target), False
         self._forget_events()
+        return moved
 
     async def _split(
         self, client: httpx.AsyncClient, href: str, etag: str, cal: icalendar.Calendar,
         master: icalendar.Event, occurrence: str, data: "EventInput", target: Calendar,
-    ) -> None:
-        """"This and following": the series ends before the repeat, and a new series starts there with the changes."""
+    ) -> str:
+        """"This and following": the series ends before the repeat, and a new series starts there with the changes.
+
+        Returns the address of the new series.
+        """
         when = _occ(master, occurrence)
         new = icalendar.Event.from_ical(master.to_ical())
         uid = str(uuid.uuid4())
@@ -738,6 +775,7 @@ class CalDAVClient:
         except CalendarError:
             await self._dav(client, "DELETE", new_href)
             raise
+        return new_href
 
     def _carry(
         self, own: list[icalendar.Event], old: icalendar.Event, new: icalendar.Event, data: "EventInput", when,
@@ -833,8 +871,11 @@ class CalDAVClient:
 
     async def _move(
         self, client: httpx.AsyncClient, href: str, etag: str, cal: icalendar.Calendar, target: Calendar
-    ) -> None:
-        """Put a whole appointment (with all its repeats and exceptions) in another calendar, then remove the old one."""
+    ) -> str:
+        """Put a whole appointment (with all its repeats and exceptions) in another calendar, then remove the old one.
+
+        Returns its new address.
+        """
         _add_timezones(cal)
         body = cal.to_ical().decode()
         name = href.rstrip("/").split("/")[-1] or (quote(str(uuid.uuid4())) + ".ics")
@@ -852,6 +893,7 @@ class CalDAVClient:
             if r.status_code == 403:
                 raise CalendarError("TUDU can't remove the appointment from its calendar (it may be shared read-only), so it was not moved.")
             _check_write(r)
+        return new_href
 
     async def delete(
         self, href: str, etag: str, occurrence: str | None = None, only_this: bool = False, following: bool = False
@@ -1229,6 +1271,15 @@ def parse_events(
             }
         )
     return out
+
+
+def title_of(ics: str) -> str:
+    """What an appointment file is called (the whole series, for a repeating one)."""
+    try:
+        ev = _master(icalendar.Calendar.from_ical(ics))
+    except ValueError:
+        ev = None
+    return str(ev.get("SUMMARY", "")).strip() if ev is not None else ""
 
 
 def sort_events(events) -> list[dict]:
