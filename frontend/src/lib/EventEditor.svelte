@@ -228,7 +228,7 @@
         location = ''
         description = editing.notes ?? ''
         zone = here
-        // Nextcloud's own default calendar is called Personal; start there if it exists.
+        // The first calendar everyone gets, in Tudu and in Nextcloud, is called Personal; start there if it exists.
         calendarUrl =
           (calendar.writable.find((c) => c.name.toLowerCase() === 'personal') ?? calendar.writable[0])?.url ?? ''
         startDate = endDate = editing.day
@@ -774,7 +774,7 @@
         type="button"
         aria-pressed={kind === 'event'}
         disabled={!canEvent}
-        title={canEvent ? '' : 'Connect your own calendar in Settings to add appointments'}
+        title={canEvent ? '' : 'You have no calendar to add appointments to'}
         onclick={() => (kind = 'event')}>Appointment</button
       >
       <button type="button" aria-pressed={kind === 'care'} onclick={() => ((kind = 'care'), startDate > today() && (startDate = today()))} title="Note watering or other plant care, also for an earlier day">Plant care</button>
@@ -1009,7 +1009,13 @@
                   {#each calendar.knownGuests as a (a)}<option value={a}></option>{/each}
                 </datalist>
                 {#if guests.some((g) => !event?.attendees?.some((a) => a.email === g.email))}
-                  <span class="hint">Nextcloud emails each new guest an invitation when you save, and tells them about changes and cancellations.</span>
+                  <span class="hint">
+                    {#if calendar.guestMail}
+                      {calendar.guestMail === 'tudu' ? 'Tudu' : 'Nextcloud'} emails each new guest an invitation when you save, and tells them about changes and cancellations.
+                    {:else}
+                      Guests are noted on the appointment, but they get no email: this Tudu has no email account to send from.
+                    {/if}
+                  </span>
                 {/if}
               {/if}
             </div>
@@ -1086,7 +1092,7 @@
                 <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'prep', minutes: 1440, note: '' }])}>+ Get ready</button>
                 <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'leave', minutes: 10, note: '' }])}>+ Time to leave</button>
               </div>
-              <span class="hint">Reminders are saved in the appointment, so your phone's calendar app and Nextcloud remind you too.</span>
+              <span class="hint">Reminders are saved in the appointment, so your phone's calendar app reminds you too.</span>
             {/if}
           </div>
         </details>
@@ -1149,7 +1155,7 @@
             {/if}
             {#if !readOnly}
               <div class="row">
-                <input class="grow" bind:value={linkInput} placeholder="Link to a file or picture (e.g. in Nextcloud Files)" aria-label="Attachment link" onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addLink())} />
+                <input class="grow" bind:value={linkInput} placeholder="Link to a file or picture (e.g. in Google Drive or Nextcloud)" aria-label="Attachment link" onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addLink())} />
                 <button type="button" class="ghost small" onclick={addLink} disabled={!linkInput.trim()}>Attach</button>
               </div>
             {/if}

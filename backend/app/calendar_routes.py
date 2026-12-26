@@ -4,14 +4,14 @@ from datetime import date, timedelta, timezone
 from urllib.parse import unquote, urlsplit
 
 import icalendar
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 from sqlmodel import Session, col, delete, select
 
-from . import push
+from . import dav_store, db, invite_mail, push
 from .auth import require_auth
 from .calendar import (
     CalDAVClient,
@@ -26,6 +26,7 @@ from .calendar import (
 )
 from .config import settings
 from .event_props import zone_ok
+from .dav import LocalTransport, recording
 from .db import get_session
 from .models import (
     CalendarFeed,
@@ -52,8 +53,8 @@ def _split(names: str) -> list[str]:
     return [c.strip() for c in names.split(",") if c.strip()]
 
 
-def calendar_config(user: User) -> tuple[str, str, str, list[str], bool] | None:
-    """(address, user, password, calendar names, from .env) for this person, or None."""
+def connected_login(user: User) -> tuple[str, str, str, list[str], bool] | None:
+    """(address, user, password, calendar names, from .env) of the other calendar server this person connected, or None."""
     if user.caldav_url and user.caldav_user and user.caldav_password:
         return user.caldav_url, user.caldav_user, user.caldav_password, _split(user.caldav_calendars), False
     if user.is_owner and settings.caldav_url and settings.caldav_user and settings.caldav_password:
@@ -61,12 +62,27 @@ def calendar_config(user: User) -> tuple[str, str, str, list[str], bool] | None:
     return None
 
 
-def get_calendar(user: User = Depends(require_auth)) -> CalDAVClient | None:
-    """This person's CalDAV client, or None when they have no calendar set up."""
-    cfg = calendar_config(user)
-    if cfg is None:
-        return None
-    url, name, password, names, _ = cfg
+def lives_here(user: User) -> bool:
+    """Whether this person's calendars are the ones in TUDU itself."""
+    return user.calendar_here or connected_login(user) is None
+
+
+def _own_client(user_id: int) -> CalDAVClient:
+    def stamp() -> tuple:
+        with Session(db.engine) as session:
+            return dav_store.state(session, user_id)
+
+    return CalDAVClient(dav_store.LOCAL, "", "", transport=LocalTransport(user_id), stamp=stamp)
+
+
+def get_calendar(user: User = Depends(require_auth)) -> CalDAVClient:
+    """This person's calendars: TUDU's own, or those on the server they connected."""
+    if lives_here(user):
+        key: tuple = (str(db.engine.url), user.id)
+        if key not in _clients:
+            _clients[key] = _own_client(user.id)
+        return _clients[key]
+    url, name, password, names, _ = connected_login(user)
     key = (url, name, password, tuple(names))
     if key not in _clients:
         _clients[key] = CalDAVClient(url, name, password, names)
@@ -74,16 +90,17 @@ def get_calendar(user: User = Depends(require_auth)) -> CalDAVClient | None:
 
 
 def _settings_read(user: User) -> CalendarSettingsRead:
-    cfg = calendar_config(user)
+    cfg = connected_login(user)
     from_server = cfg is not None and cfg[4]
+    here = lives_here(user)
     if from_server:
         return CalendarSettingsRead(
             url=settings.caldav_url, username=settings.caldav_user, has_password=True,
-            calendars=", ".join(settings.caldav_calendars), from_server=True,
+            calendars=", ".join(settings.caldav_calendars), from_server=True, here=here,
         )
     return CalendarSettingsRead(
         url=user.caldav_url, username=user.caldav_user, has_password=bool(user.caldav_password),
-        calendars=user.caldav_calendars, from_server=False,
+        calendars=user.caldav_calendars, from_server=False, here=here,
     )
 
 
@@ -94,13 +111,16 @@ def get_settings(user: User = Depends(require_auth)):
 
 @calendar_api.put("/settings", response_model=CalendarSettingsRead)
 def put_settings(body: CalendarSettings, user: User = Depends(require_auth), session: Session = Depends(get_session)):
-    """Set this person's own calendar. Send an empty address to remove it."""
+    """Use the calendars on another server, such as Nextcloud. Send an empty address to forget it,
+    and go back to the ones in TUDU."""
     user = session.get(User, user.id)
     user.caldav_url = body.url.strip()
     user.caldav_user = body.username.strip()
     user.caldav_calendars = ", ".join(_split(body.calendars))
     if body.password is not None:
         user.caldav_password = body.password
+    # Saving a login means wanting to use it; the calendars in TUDU stay, out of sight.
+    user.calendar_here = False
     if not user.caldav_url:
         user.caldav_user = user.caldav_password = user.caldav_calendars = ""
     session.add(user)
@@ -109,7 +129,7 @@ def put_settings(body: CalendarSettings, user: User = Depends(require_auth), ses
     return _settings_read(user)
 
 
-def client_for(user: User) -> CalDAVClient | None:
+def client_for(user: User) -> CalDAVClient:
     return get_calendar(user)
 
 
@@ -191,8 +211,6 @@ async def _events_shared_with(user: User, session: Session, start: date, end: da
 
     async def one(owner: User, calendar_url: str, shares: list[EventShare]) -> list[dict]:
         client = client_for(owner)
-        if client is None:
-            return []
         try:
             events = await client.events_at(calendar_url, [s.href for s in shares], start, end)
         except CalendarError:
@@ -224,12 +242,6 @@ def _merge_shared(events: list[dict], shared: list[dict]) -> list[dict]:
             # and shows all of a private appointment instead of "Busy".
             by_id[e["id"]] = e
     return list(by_id.values())
-
-
-def _need(cal: CalDAVClient | None) -> CalDAVClient:
-    if cal is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No calendar is set up")
-    return cal
 
 
 def _fail(e: CalendarError):
@@ -314,29 +326,30 @@ class EventChange(EventBody, EventRef):
 async def status_(
     user: User = Depends(require_auth),
     session: Session = Depends(get_session),
-    cal: CalDAVClient | None = Depends(get_calendar),
+    cal: CalDAVClient = Depends(get_calendar),
 ):
     """Every calendar this person sees: their own, ones shared with them, and subscriptions.
 
-    "own" says whether they have a calendar login of their own (needed to add appointments),
-    "email" is the address invitations are sent from.
+    "configured" and "own" are always true since everyone has calendars in TUDU; older apps ask.
+    "email" is the address invitations are sent in the name of, and "guest_mail" who emails them:
+    "tudu", the "server" that was connected, or nobody ("").
     """
     calendars: list[dict] = []
     error = ""
-    if cal is not None:
-        try:
-            calendars = [c.info() for c in await cal.calendars()]
-        except CalendarError as e:
-            error = str(e)
+    try:
+        calendars = [c.info() for c in await cal.calendars()]
+    except CalendarError as e:
+        error = str(e)
     calendars += [_shared_info(owner, c) for _, owner, _, c in await _shared_with(user, session)]
     feeds = session.exec(select(CalendarFeed).where(CalendarFeed.user_id == user.id)).all()
     calendars += [_feed_calendar(f).info() for f in feeds]
     if _invited(session, user):
         calendars.append(SHARED_EVENTS.info())
     return {
-        "configured": cal is not None or bool(calendars),
-        "own": cal is not None,
-        "email": cal.email if cal is not None else "",
+        "configured": True,
+        "own": True,
+        "email": cal.email,
+        "guest_mail": "server" if not cal.local else "tudu" if settings.smtp_host else "",
         "calendars": calendars,
         "error": error,
     }
@@ -348,20 +361,18 @@ async def list_events(
     end: date,
     user: User = Depends(require_auth),
     session: Session = Depends(get_session),
-    cal: CalDAVClient | None = Depends(get_calendar),
+    cal: CalDAVClient = Depends(get_calendar),
 ):
     if end < start or end - start > timedelta(days=372):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a range of at most a year")
     shared = await _shared_with(user, session)
     feeds = session.exec(select(CalendarFeed).where(CalendarFeed.user_id == user.id)).all()
-    if cal is None and not shared and not feeds and not _invited(session, user):
-        _need(cal)
     shared_by_me: dict[str, list[dict]] = {}
     for share in session.exec(select(EventShare).where(EventShare.owner_id == user.id).order_by(EventShare.id)).all():
         shared_by_me.setdefault(_same_place(share.href), []).append(_guest(session, share))
 
     async def own() -> list[dict]:
-        events = await cal.events(start, end) if cal is not None else []
+        events = await cal.events(start, end)
         # Copies: the client keeps its list for the next request.
         return [{**e, "shared_with": shared_by_me[at]} if (at := _same_place(e["href"])) in shared_by_me else e for e in events]
 
@@ -437,13 +448,13 @@ async def add_share(
     body: CalendarShareCreate,
     user: User = Depends(require_auth),
     session: Session = Depends(get_session),
-    cal: CalDAVClient | None = Depends(get_calendar),
+    cal: CalDAVClient = Depends(get_calendar),
 ):
     other = session.get(User, body.with_user_id)
     if other is None or other.id == user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That person was not found")
     try:
-        cals = await _need(cal).calendars()
+        cals = await cal.calendars()
     except CalendarError as e:
         raise _fail(e)
     mine = next((c for c in cals if c.url == body.calendar_url and c.source == "own"), None)
@@ -472,7 +483,7 @@ async def set_calendar_people(
     body: CalendarPeople,
     user: User = Depends(require_auth),
     session: Session = Depends(get_session),
-    cal: CalDAVClient | None = Depends(get_calendar),
+    cal: CalDAVClient = Depends(get_calendar),
 ):
     """Exactly who can see one of this person's calendars. Returns everything they share, like GET."""
     wanted = _wanted(session, user, body.user_ids)
@@ -483,7 +494,7 @@ async def set_calendar_people(
     name = ""
     if new:  # taking someone off also works while the calendar can't be reached
         try:
-            cals = await _need(cal).calendars()
+            cals = await cal.calendars()
         except CalendarError as e:
             raise _fail(e)
         mine = next((c for c in cals if c.url == body.calendar_url and c.source == "own"), None)
@@ -560,7 +571,7 @@ async def set_event_people(
     body: EventPeople,
     user: User = Depends(require_auth),
     session: Session = Depends(get_session),
-    cal: CalDAVClient | None = Depends(get_calendar),
+    cal: CalDAVClient = Depends(get_calendar),
 ):
     """Exactly who here is invited to one of this person's appointments (with all its repeats). Returns those people."""
     wanted = _wanted(session, user, body.user_ids)
@@ -568,7 +579,7 @@ async def set_event_people(
     title = calendar_url = ""
     if wanted - now:  # taking someone off also works while the calendar can't be reached
         try:
-            ics, calendar_url = await _need(cal).snapshot(body.href)
+            ics, calendar_url = await cal.snapshot(body.href)
         except CalendarError as e:
             raise _fail(e)
         if not ics:
@@ -695,15 +706,18 @@ def remove_feed(feed_id: int, user: User = Depends(require_auth), session: Sessi
 @calendar_api.post("/events", status_code=204)
 async def create_event(
     body: NewEvent,
+    later: BackgroundTasks,
     user: User = Depends(require_auth),
     session: Session = Depends(get_session),
-    cal: CalDAVClient | None = Depends(get_calendar),
+    cal: CalDAVClient = Depends(get_calendar),
 ):
     wanted = _wanted(session, user, body.share_with)
     try:
-        href = await _need(cal).create(body.calendar_url, body.input())
+        with recording() as changes:
+            href = await cal.create(body.calendar_url, body.input())
     except CalendarError as e:
         raise _fail(e)
+    later.add_task(invite_mail.tell_guests, user.id, changes)
     if wanted:
         _share_event(session, user, href, body.calendar_url, body.title.strip(), wanted)
     return Response(status_code=204)
@@ -712,14 +726,17 @@ async def create_event(
 @calendar_api.post("/events/update", status_code=204)
 async def update_event(
     body: EventChange,
+    later: BackgroundTasks,
     user: User = Depends(require_auth),
     session: Session = Depends(get_session),
-    cal: CalDAVClient | None = Depends(get_calendar),
+    cal: CalDAVClient = Depends(get_calendar),
 ):
     try:
-        moved = await _need(cal).update(body.href, body.etag, body.input(), body.occurrence, body.only_this, body.calendar_url, body.following)
+        with recording() as changes:
+            moved = await cal.update(body.href, body.etag, body.input(), body.occurrence, body.only_this, body.calendar_url, body.following)
     except CalendarError as e:
         raise _fail(e)
+    later.add_task(invite_mail.tell_guests, user.id, changes)
     # One changed repeat doesn't rename the series.
     _follow_shares(session, user, body.href, moved, body.calendar_url, None if body.only_this and moved is None else body.title.strip())
     return Response(status_code=204)
@@ -743,16 +760,19 @@ def _forget(session: Session, row: CalendarTrash) -> None:
 @calendar_api.post("/events/delete", status_code=204)
 async def delete_event(
     body: DeleteRef,
+    later: BackgroundTasks,
     user: User = Depends(require_auth),
     session: Session = Depends(get_session),
-    cal: CalDAVClient | None = Depends(get_calendar),
+    cal: CalDAVClient = Depends(get_calendar),
 ):
     """Delete an appointment (or repeats of it). A copy goes in the bin for 30 days."""
     try:
-        ics, cal_url = await _need(cal).snapshot(body.href)
-        await cal.delete(body.href, body.etag, body.occurrence, body.only_this, body.following)
+        ics, cal_url = await cal.snapshot(body.href)
+        with recording() as changes:
+            await cal.delete(body.href, body.etag, body.occurrence, body.only_this, body.following)
     except CalendarError as e:
         raise _fail(e)
+    later.add_task(invite_mail.tell_guests, user.id, changes)
     if ics:
         scope = "this" if body.only_this else "following" if body.following else "all"
         session.add(CalendarTrash(
@@ -787,17 +807,20 @@ def list_trash(user: User = Depends(require_auth), session: Session = Depends(ge
 @calendar_api.post("/trash/{trash_id}/restore", status_code=204)
 async def restore_trash(
     trash_id: int,
+    later: BackgroundTasks,
     user: User = Depends(require_auth),
     session: Session = Depends(get_session),
-    cal: CalDAVClient | None = Depends(get_calendar),
+    cal: CalDAVClient = Depends(get_calendar),
 ):
     row = session.get(CalendarTrash, trash_id)
     if row is None or row.user_id != user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
     try:
-        await _need(cal).restore(row.href, row.ics)
+        with recording() as changes:
+            await cal.restore(row.href, row.ics)
     except CalendarError as e:
         raise _fail(e)
+    later.add_task(invite_mail.tell_guests, user.id, changes)
     session.delete(row)
     session.commit()
     return Response(status_code=204)
@@ -832,36 +855,36 @@ class CalendarRef(BaseModel):
 
 
 @calendar_api.post("/calendars", status_code=201)
-async def make_calendar(body: NewCalendar, cal: CalDAVClient | None = Depends(get_calendar)):
+async def make_calendar(body: NewCalendar, cal: CalDAVClient = Depends(get_calendar)):
     try:
-        return (await _need(cal).make_calendar(body.name, body.color)).info()
+        return (await cal.make_calendar(body.name, body.color)).info()
     except CalendarError as e:
         raise _fail(e)
 
 
 @calendar_api.post("/calendars/update", status_code=204)
-async def change_calendar(body: CalendarChange, cal: CalDAVClient | None = Depends(get_calendar)):
+async def change_calendar(body: CalendarChange, cal: CalDAVClient = Depends(get_calendar)):
     try:
-        await _need(cal).change_calendar(body.url, body.name, body.color)
+        await cal.change_calendar(body.url, body.name, body.color)
     except CalendarError as e:
         raise _fail(e)
     return Response(status_code=204)
 
 
 @calendar_api.post("/calendars/delete", status_code=204)
-async def delete_calendar(body: CalendarRef, cal: CalDAVClient | None = Depends(get_calendar)):
+async def delete_calendar(body: CalendarRef, cal: CalDAVClient = Depends(get_calendar)):
     try:
-        await _need(cal).delete_calendar(body.url)
+        await cal.delete_calendar(body.url)
     except CalendarError as e:
         raise _fail(e)
     return Response(status_code=204)
 
 
 @calendar_api.get("/export")
-async def export_calendar(url: str, cal: CalDAVClient | None = Depends(get_calendar)):
+async def export_calendar(url: str, cal: CalDAVClient = Depends(get_calendar)):
     """Download one of your calendars as an .ics file."""
     try:
-        name, text = await _need(cal).export(url)
+        name, text = await cal.export(url)
     except CalendarError as e:
         raise _fail(e)
     safe = re.sub(r"[^A-Za-z0-9 _-]", "", name).strip() or "calendar"
@@ -877,10 +900,10 @@ class ImportBody(BaseModel):
 
 
 @calendar_api.post("/import")
-async def import_calendar(body: ImportBody, cal: CalDAVClient | None = Depends(get_calendar)):
+async def import_calendar(body: ImportBody, cal: CalDAVClient = Depends(get_calendar)):
     """Add the appointments in an .ics file (an invitation, or another calendar's export) to a calendar."""
     try:
-        return await _need(cal).import_ics(body.calendar_url, body.ics)
+        return await cal.import_ics(body.calendar_url, body.ics)
     except CalendarError as e:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
 

@@ -8,6 +8,8 @@
   import type { Account as Me } from '../lib/types'
   import Account from '../lib/settings/Account.svelte'
   import CalendarSetup from '../lib/settings/CalendarSetup.svelte'
+  import CalendarApps from '../lib/settings/CalendarApps.svelte'
+  import GuestMail from '../lib/settings/GuestMail.svelte'
   import MyCalendars from '../lib/settings/MyCalendars.svelte'
   import Plans from '../lib/settings/Plans.svelte'
   import EventNotifyOpts from '../lib/settings/EventNotify.svelte'
@@ -27,6 +29,8 @@
   import { emojiSuggest } from '../lib/suggestSetting.svelte'
   import { onMount } from 'svelte'
 
+  /** The calendars live in Tudu, not on another server. */
+  let calendarHere = $state(false)
   let { section }: { section?: string } = $props()
   /** Opened from a link to one part of the page: go straight there. */
   function reveal(node: HTMLElement) {
@@ -227,12 +231,12 @@
   {#if !calendar.checked}
     <p class="sub">Checking…</p>
   {:else if !calendar.configured}
-    <p class="sub">Not connected. Connect your Nextcloud calendar to see and add appointments in TUDU.</p>
+    <p class="sub danger-text">{calendar.error || "Your calendar can't be opened right now."}</p>
   {:else if calendar.error}
     <p class="sub danger-text">{calendar.error}</p>
   {:else}
     <p class="sub">
-      Connected to {calendar.calendars.length === 1 ? '1 calendar' : `${calendar.calendars.length} calendars`}.
+      You have {calendar.calendars.length === 1 ? '1 calendar' : `${calendar.calendars.length} calendars`}.
       {#if calendar.calendars.length > 1}Untick a calendar to hide it everywhere in TUDU.{/if}
     </p>
     {#if calendar.calendars.length > 1}
@@ -246,9 +250,13 @@
       </div>
     {/if}
   {/if}
-  <CalendarSetup />
+  <CalendarSetup bind:here={calendarHere} />
   <MyCalendars />
   <CalendarSharing />
+  {#if calendarHere}
+    <CalendarApps />
+    <GuestMail />
+  {/if}
   <label class="toggle">
     <input
       type="checkbox"

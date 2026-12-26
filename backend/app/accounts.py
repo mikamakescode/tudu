@@ -23,6 +23,7 @@ from .habit_routes import forget_user_habits
 from .kitchen_routes import forget_user_kitchen
 from .workout_routes import forget_user_workouts
 from .note_routes import forget_user_notes
+from .dav_store import forget_user_calendars
 from .db import get_session
 from .project_extras import forget_extras
 from .wish_routes import drop_pictures, forget_wishes
@@ -33,6 +34,9 @@ from .models import (
     AuthToken,
     CalendarFeed,
     CalendarShare,
+    CalendarTrash,
+    EventAlarmSent,
+    EventNotify,
     EventShare,
     Evening,
     EveningUpdate,
@@ -42,6 +46,7 @@ from .models import (
     JournalEntry,
     Label,
     PasswordChange,
+    PlanTemplate,
     Plant,
     PlantLog,
     PlantHome,
@@ -255,6 +260,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     forget_user_habits(session, user.id)
     forget_user_kitchen(session, user.id)
     forget_user_workouts(session, user.id)
+    forget_user_calendars(session, user.id)
     pictures = forget_extras(session, user_id=user.id)
     wish_pictures = forget_wishes(session, user.id)
     task_ids = select(Task.id).where(Task.user_id == user.id)
@@ -264,7 +270,7 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     # Subtasks first, as they point at their parent.
     session.exec(delete(Task).where(Task.user_id == user.id, Task.parent_id != None))  # noqa: E711
     session.exec(delete(Task).where(Task.user_id == user.id))
-    for model in (PublicLink, JournalEntry, GoalEvent, GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed):
+    for model in (PublicLink, JournalEntry, GoalEvent, GoalEntry, Goal, PlantLog, Plant, PlantHome, PrepItem, PrepHome, Label, Project, PushSubscription, AuthToken, CalendarFeed, CalendarTrash, EventAlarmSent, EventNotify, PlanTemplate):
         session.exec(delete(model).where(model.user_id == user.id))
     for model in (CalendarShare, EventShare):
         session.exec(delete(model).where((model.owner_id == user.id) | (model.with_user_id == user.id)))

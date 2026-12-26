@@ -333,12 +333,11 @@ fun CalendarScreen(
                     Icon(Icons.Outlined.EventBusy, null, tint = paper.muted)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (cal.checked) "No calendar is connected yet." else "Checking for your calendar…",
+                        if (cal.checked) "Your calendar can't be opened right now." else "Checking for your calendar…",
                         style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text,
                     )
                     if (cal.checked) Text(
-                        "Connect your Nextcloud calendar, or subscribe to a calendar address, under Settings in TUDU on the web. " +
-                            "Once it's set up there, it shows here by itself.",
+                        "Check your connection, and that your TUDU server is up to date.",
                         style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -791,7 +790,13 @@ fun EventEditor(
                             ideas.forEach { a -> SmallChip(a) { guestText = a; addGuest() } }
                         }
                         if (guests.any { g -> existing?.attendees?.none { it.email == g.email } != false })
-                            Text("Nextcloud emails each new guest an invitation when you save.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
+                            Text(
+                                when (cal.status.guest_mail) {
+                                    "tudu" -> "Tudu emails each new guest an invitation when you save."
+                                    "" -> "Guests are noted on the appointment, but get no email: this Tudu has no email account to send from."
+                                    else -> "Nextcloud emails each new guest an invitation when you save."
+                                },
+                                style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
                     }
                 }
             }

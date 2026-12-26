@@ -68,7 +68,7 @@
 
   <h3>Subscribed calendars</h3>
   <p class="sub">
-    Paste a calendar address (ICS or webcal), such as someone's public Nextcloud calendar link, a Google Calendar
+    Paste a calendar address (ICS or webcal), such as a school's or club's calendar, a Google Calendar
     "secret address in iCal format", or a holidays calendar. They are read only.
   </p>
   {#if feeds.length}
@@ -89,7 +89,6 @@
       <button class="ghost small" disabled={busy || !feedUrl.trim()}>{busy ? 'Checking…' : 'Subscribe'}</button>
     </div>
   </form>
-  <p class="sub">Calendars you subscribe to in Nextcloud show up here by themselves too.</p>
 
   {#if error}<p class="sub danger-text">{error}</p>{/if}
 </div>

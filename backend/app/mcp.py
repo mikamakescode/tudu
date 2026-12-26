@@ -9,6 +9,7 @@ Assistants that can't send headers can put it in the address instead:
 /mcp?key=tudu_...
 """
 
+import asyncio
 import inspect
 import json
 import logging
@@ -20,9 +21,10 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlmodel import Session, col, select
 
-from . import calendar_routes, journal_routes, note_routes, plant_routes, project_extras, routes
+from . import calendar_routes, invite_mail, journal_routes, note_routes, plant_routes, project_extras, routes
 from .auth import find_token
 from .calendar import CalendarError, EventInput
+from .dav import recording
 from .db import get_session
 from .models import JournalWrite, Label, Note, PlantLogCreate, Project, ProjectCreate, ProjectItemCreate, Task, TaskCreate, TaskUpdate, User, utcnow
 
@@ -387,7 +389,7 @@ def list_labels(session: Session, user: User, args: dict[str, Any]):
 
 @tool(
     "list_calendar_events",
-    "Appointments in the person's connected calendar (Nextcloud), from start to end (inclusive, at most a year).",
+    "Appointments in the person's calendars, from start to end (inclusive, at most a year).",
     {"start": DATE, "end": DATE},
     ["start", "end"],
     read_only=True,
@@ -405,7 +407,7 @@ async def list_calendar_events(session: Session, user: User, args: dict[str, Any
 
 @tool(
     "create_calendar_event",
-    "Add an appointment to the person's connected calendar. For all-day events give dates (end is the day after the "
+    "Add an appointment to the person's calendar. For all-day events give dates (end is the day after the "
     "last day). Otherwise give ISO date-times, e.g. 2026-12-24T15:00, plus timezone (e.g. Europe/Copenhagen).",
     {
         "title": {"type": "string"},
@@ -435,7 +437,7 @@ async def create_calendar_event(session: Session, user: User, args: dict[str, An
     cal = _calendar(user)
     cals = [c for c in await cal.calendars() if c.writable]
     if not cals:
-        raise ToolError("None of the connected calendars can be written to")
+        raise ToolError("None of the calendars can be written to")
     wanted = (args.get("calendar") or "").strip().lower()
     target = next((c for c in cals if c.name.strip().lower() == wanted), None) if wanted else cals[0]
     if target is None:
@@ -454,9 +456,12 @@ async def create_calendar_event(session: Session, user: User, args: dict[str, An
         private=args.get("private"),
     )
     try:
-        await cal.create(target.url, data)
+        with recording() as changes:
+            await cal.create(target.url, data)
     except (CalendarError, ValueError) as e:
         raise ToolError(str(e))
+    if changes:
+        await asyncio.to_thread(invite_mail.tell_guests, user.id, changes)
     return {"created": True, "calendar": target.name, "title": data.title, "start": data.start, "end": data.end}
 
 
@@ -613,10 +618,7 @@ def write_note(session: Session, user: User, args: dict[str, Any]):
 
 
 def _calendar(user: User):
-    cal = calendar_routes.get_calendar(user)
-    if cal is None:
-        raise ToolError("No calendar is connected. The person can connect one in TUDU's Settings.")
-    return cal
+    return calendar_routes.get_calendar(user)
 
 
 # ---------- JSON-RPC ----------

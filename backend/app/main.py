@@ -1,16 +1,18 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlmodel import Session
 
 from . import backup, db, push
 from .config import settings
 from .accounts import accounts, admin
+from .calendar_home import home_api
 from .calendar_routes import calendar_api
+from .dav import dav_app
 from .templates import templates_api
 from .event_push import notify_api, snooze_api
 from .mcp import mcp
@@ -65,6 +67,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(api)
     app.include_router(extras_api)
     app.include_router(calendar_api)
+    app.include_router(home_api)
     app.include_router(templates_api)
     app.include_router(notify_api)
     app.include_router(snooze_api)
@@ -92,6 +95,13 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(mcp)
     for router in OPEN_ROUTERS:
         app.include_router(router)
+
+    app.mount("/dav", dav_app)
+
+    # Where calendar apps look first when they only know the server's name (RFC 6764).
+    @app.api_route("/.well-known/caldav", methods=["GET", "HEAD", "OPTIONS", "PROPFIND"], include_in_schema=False)
+    def find_dav(request: Request):
+        return RedirectResponse(request.scope.get("root_path", "") + "/dav/", status_code=301)
 
     # Serve the built frontend (a single-page app) if it exists.
     static = settings.static_dir

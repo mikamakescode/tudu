@@ -54,7 +54,7 @@ others on your Tudu, who then see and change the plan and can be given tasks, an
 template** without the guests and prices.
 
 The event is flagged on its days in Today, Week and the Calendar on the web, and in Today on
-Android. It isn't written to your Nextcloud calendar. **Cancel this plan** keeps everything but
+Android. It isn't an appointment in your calendar, so other calendar apps don't show it. **Cancel this plan** keeps everything but
 takes the flags away. Events that are over move to "past or cancelled".
 
 On the web, paste several lines into the guest or shopping line to add them all. Each person's

@@ -16,7 +16,14 @@ services:
       # wish lists (see docs/guest-site.md).
       TUDU_GUEST_URL: ${TUDU_GUEST_URL:-}
       TUDU_GUEST_KEY: ${TUDU_GUEST_KEY:-}
-      # Optional: your Nextcloud calendar (see README, "Connect your Nextcloud calendar").
+      # Optional: an email account to send invitations to appointments from (see docs/calendar.md).
+      TUDU_SMTP_HOST: ${TUDU_SMTP_HOST:-}
+      TUDU_SMTP_PORT: ${TUDU_SMTP_PORT:-587}
+      TUDU_SMTP_USER: ${TUDU_SMTP_USER:-}
+      TUDU_SMTP_PASSWORD: ${TUDU_SMTP_PASSWORD:-}
+      TUDU_SMTP_FROM: ${TUDU_SMTP_FROM:-}
+      TUDU_SMTP_SECURITY: ${TUDU_SMTP_SECURITY:-}
+      # Optional: a Nextcloud calendar for the first account, instead of the calendars in TUDU.
       TUDU_CALDAV_URL: ${TUDU_CALDAV_URL:-}
       TUDU_CALDAV_USER: ${TUDU_CALDAV_USER:-}
       TUDU_CALDAV_PASSWORD: ${TUDU_CALDAV_PASSWORD:-}

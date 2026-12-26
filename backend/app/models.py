@@ -648,7 +648,11 @@ class User(SQLModel, table=True):
     # Settings, it uses the calendar from the server's .env file.
     is_owner: bool = False
     created_at: datetime = Field(default_factory=utcnow)
-    # Each person's own Nextcloud (CalDAV) calendar.
+    # Their email address, which invitations to appointments are sent in the name of.
+    email: str = Field(default="", max_length=200)
+    # Calendars live in TUDU itself (dav_store.py), unless the person connected another server,
+    # such as Nextcloud, below. calendar_here: use TUDU's although one is connected.
+    calendar_here: bool = False
     caldav_url: str = ""
     caldav_user: str = ""
     caldav_password: str = ""
@@ -736,8 +740,62 @@ class CalendarSettingsRead(SQLModel):
     username: str
     has_password: bool
     calendars: str
-    # True when the calendar in use comes from the server's .env file.
+    # True when that login comes from the server's .env file.
     from_server: bool
+    # True when the calendars live in TUDU itself, whether or not a login is saved.
+    here: bool
+
+
+class DavCalendar(SQLModel, table=True):
+    """A calendar kept in TUDU, which other calendar apps reach over CalDAV (see dav.py)."""
+
+    __table_args__ = (UniqueConstraint("user_id", "slug"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    # Its part of the address; never changes, unlike the name.
+    slug: str = Field(max_length=200)
+    name: str = Field(max_length=200)
+    color: str = Field(default="#0082c9", max_length=9)
+    description: str = ""
+    position: int = 0
+    # What apps save as the calendar's time zone (a VTIMEZONE), only handed back to them.
+    timezone: str = ""
+    # Goes up with every change in the calendar. Each change notes the number it got, so an app
+    # can ask what is new since the last one it saw.
+    seq: int = 1
+    # The address it was copied from, to bring over new appointments later.
+    source_url: str = Field(default="", max_length=2000)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class DavObject(SQLModel, table=True):
+    """One appointment (with all its repeats), as the iCalendar text that apps exchange."""
+
+    __table_args__ = (UniqueConstraint("calendar_id", "name"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    calendar_id: int = Field(foreign_key="davcalendar.id", index=True)
+    name: str = Field(max_length=400)
+    uid: str = Field(max_length=1000, index=True)
+    ics: str
+    etag: str = Field(max_length=64)
+    seq: int
+    # The days it can take place on, a little wide; None is without end.
+    first_day: date | None = None
+    last_day: date | None = None
+
+
+class DavGone(SQLModel, table=True):
+    """An appointment that was deleted, so that apps which still have it find out."""
+
+    __table_args__ = (UniqueConstraint("calendar_id", "name"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    calendar_id: int = Field(foreign_key="davcalendar.id", index=True)
+    name: str = Field(max_length=400)
+    uid: str = Field(max_length=1000)
+    seq: int
 
 
 class CalendarShare(SQLModel, table=True):
@@ -839,7 +897,8 @@ class AuthToken(SQLModel, table=True):
     user_id: int | None = Field(default=None, foreign_key="user.id", index=True)
     created_at: datetime = Field(default_factory=utcnow)
     last_used_at: datetime = Field(default_factory=utcnow)
-    # "login" (an app or browser that logged in) or "api" (an API key from Settings).
+    # "login" (an app or browser that logged in), "api" (an API key from Settings) or
+    # "dav" (a password for a calendar app, also stored as a hash; it opens only /dav).
     kind: str = Field(default="login", max_length=10)
     # The name the person gave an API key, such as "My assistant".
     name: str = Field(default="", max_length=100)

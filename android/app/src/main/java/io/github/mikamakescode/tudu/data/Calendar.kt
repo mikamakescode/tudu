@@ -39,6 +39,8 @@ data class CalendarStatus(
     val own: Boolean = true,
     /** The person's address, which invitations are sent from. */
     val email: String = "",
+    /** Who emails the guests of an appointment: "tudu", the connected "server" (Nextcloud), or nobody (""). */
+    val guest_mail: String = "server",
     val calendars: List<CalendarInfo> = emptyList(),
     val error: String = "",
 )

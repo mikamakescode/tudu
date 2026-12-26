@@ -131,8 +131,8 @@ def test_mcp_errors_are_tool_results(client):
     assert res["isError"]
     res = _call(client, key, "create_task", title="x", due_time="25:00")
     assert res["isError"]
-    res = _call(client, key, "list_calendar_events", start="2026-12-01", end="2026-12-31")
-    assert res["isError"] and "calendar" in res["content"][0]["text"].lower()
+    res = _call(client, key, "list_calendar_events", start="2026-12-01", end="2029-12-31")
+    assert res["isError"] and "year" in res["content"][0]["text"].lower()
     assert _rpc(client, key, "tools/call", {"name": "nope"}).json()["error"]["code"] == -32602
 
 
