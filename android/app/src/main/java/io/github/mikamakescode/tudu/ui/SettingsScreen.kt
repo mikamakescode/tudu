@@ -275,6 +275,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         style = Type.small, color = paper.muted,
                     )
                     Text("Remind me before appointments", style = Type.label, color = paper.text)
+                    Text("For appointments without reminders of their own.", style = Type.small, color = paper.muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(-1 to "Never", 0 to "At the start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 hour").forEach { (m, label) ->
                             PaperButton(label, selected = remind == m) { Tudu.prefs.setEventRemind(m) }

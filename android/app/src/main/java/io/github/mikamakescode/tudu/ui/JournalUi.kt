@@ -221,7 +221,7 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
                 Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     events.forEach { e ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(parseColor(e.color)))
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(eventColor(e)))
                             Spacer(Modifier.width(8.dp))
                             if (!e.all_day) Text(e.startLocal.toLocalTime().toString().take(5) + "  ", style = Type.small, color = paper.muted)
                             Text(e.title, style = Type.body, color = paper.text)
