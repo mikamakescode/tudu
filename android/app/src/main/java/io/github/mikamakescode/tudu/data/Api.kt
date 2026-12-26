@@ -327,7 +327,14 @@ class Api(private val server: () -> String, private val token: () -> String) {
         call("POST", "/wishlists/$id/start-over")
     }
     suspend fun previewWish(url: String): WishPreview = json.decodeFromString(call("POST", "/wish-preview", buildJsonObject { put("url", url) }))
-    suspend fun findShops(query: String): List<ShopFound> = json.decodeFromString(call("POST", "/wish-shops", buildJsonObject { put("query", query) }))
+    /** [where] is a place, or "shop:12" for one saved shop. The server reads the shops' pages, so it can take a while. */
+    suspend fun findShops(query: String, where: String): List<ShopFound> = json.decodeFromString(call("POST", "/wish-shops", buildJsonObject {
+        put("query", query)
+        if (where.startsWith("shop:")) put("shop_id", where.removePrefix("shop:").toLong()) else put("place", where)
+    }, slow = true))
+    suspend fun shopChoices(): ShopChoices = json.decodeFromString(call("GET", "/wish-shops"))
+    suspend fun saveShop(url: String): ShopChoices = json.decodeFromString(call("POST", "/wish-shops/saved", buildJsonObject { put("url", url) }))
+    suspend fun forgetShop(id: Long): ShopChoices = json.decodeFromString(call("DELETE", "/wish-shops/saved/$id"))
     suspend fun findPictures(query: String): List<PictureFound> = json.decodeFromString(call("POST", "/wish-pictures", buildJsonObject { put("query", query) }))
 
     /** One of the found pictures, fetched by the server; null when the site won't let it. */

@@ -256,7 +256,7 @@ def test_danish_shops(client, shop, monkeypatch):
     assert [(s["url"], s["title"], s["price"], s["currency"], s["site"]) for s in got] == [
         ("https://www.lamper.dk/lamp", "Desk & lamp", 1299.0, "DKK", "lamper.dk"),
         ("https://www.closed.dk/lamp-9", "Closed to robots", None, "", "closed.dk"),
-        ("https://world.example/dk/da/lamp", "Closed too", None, "", "world.example"),
+        ("https://world.example/dk/da/lamp", "Closed too", None, "", "world.example/dk/da"),
     ]
     assert {a.params["q"] for a in asked} == {"desk lamp site:.dk", "desk lamp køb"}
     assert {a.params["language"] for a in asked} == {"da-DK"}
@@ -296,3 +296,75 @@ def test_a_child_is_never_an_admin(client):
     assert client.patch(url, json={"password": "new-password"}).json()["is_child"]
     assert client.patch(url, json={"is_child": False, "is_admin": True}).json()["is_admin"]
     assert client.patch(f"/api/users/{client.get('/api/me').json()['id']}", json={"is_child": True}).status_code == 409
+
+
+def _found(client, **where):
+    r = client.post("/api/wish-shops", json={"query": "lamp", **where})
+    assert r.status_code == 200, r.text
+    return [s["url"] for s in r.json()]
+
+
+def test_shops_in_other_countries(client, shop, monkeypatch):
+    urls = ["https://lamper.dk/a", "https://lampen.de/a", "https://lampen.at/de/a", "https://world.example/de/a",
+            "https://world.example/da-dk/a", "https://lamps.co.uk/a", "https://amazon.example/a", "https://www.ebay-kleinanzeigen.example/a",
+            "https://www.idealo.de/a", "https://world.example/en/a"]
+    asked = _searxng(monkeypatch, {"results": [{"url": u, "title": "x"} for u in urls]})
+    monkeypatch.setattr(shop_page, "transport", httpx.MockTransport(lambda r: httpx.Response(403)))
+    assert _found(client, place="de") == ["https://lampen.de/a", "https://world.example/de/a"]
+    assert {a.params["language"] for a in asked} == {"de-DE"}
+    # Every device starts where the last search was.
+    assert client.get("/api/wish-shops").json()["place"] == "de"
+    assert _found(client, place="uk") == ["https://lamps.co.uk/a"]
+    assert _found(client) == ["https://lamper.dk/a", "https://world.example/da-dk/a"]
+    assert _found(client, place="any") == [u for u in urls if "idealo" not in u]
+    assert client.post("/api/wish-shops", json={"query": "lamp", "place": "xx"}).status_code == 422
+
+
+def test_saved_shops(client, shop, monkeypatch):
+    def save(url):
+        return client.post("/api/wish-shops/saved", json={"url": url})
+
+    assert client.post("/api/wish-shops", json={"query": "lamp", "place": "mine"}).status_code == 404
+    # A pasted link to one of its pages is enough, and saving twice is fine.
+    for url in ("https://www.lamper.dk/some/lamp?x=1", "lamper.dk", "https://www.World.example/dk/da/lamp", "dba.dk"):
+        assert save(url).status_code == 201
+    for url in ("lamp", "http://localhost/x", "http://10.0.0.1/", "javascript:alert(1)"):
+        assert save(url).status_code == 422
+    shops = {s["site"]: s["id"] for s in client.get("/api/wish-shops").json()["shops"]}
+    assert list(shops) == ["dba.dk", "lamper.dk", "world.example/dk/da"]
+
+    asked = _searxng(monkeypatch, {"results": [{"url": u, "title": "x"} for u in (
+        "https://other.dk/lamp", "https://www.lamper.dk/a", "https://notlamper.dk/a", "https://world.example/dk/da/a",
+        "https://world.example/de/a", "https://www.dba.dk/a", "https://lamper.dk/",
+    )]})
+    monkeypatch.setattr(shop_page, "transport", httpx.MockTransport(lambda r: httpx.Response(403)))
+    assert _found(client, shop_id=shops["lamper.dk"]) == ["https://www.lamper.dk/a"]
+    assert "lamp site:lamper.dk" in {a.params["q"] for a in asked}
+    # Picking one shop doesn't change where the next search starts.
+    assert client.get("/api/wish-shops").json()["place"] == "dk"
+    assert _found(client, place="mine") == ["https://www.lamper.dk/a", "https://world.example/dk/da/a", "https://www.dba.dk/a"]
+    assert client.get("/api/wish-shops").json()["place"] == "mine"
+
+    # Each person has their own, and children have none.
+    client.post("/api/users", json={"username": "sam", "password": "sams-pass"})
+    sam = _login(client, "sam", "sams-pass")
+    assert client.get("/api/wish-shops", headers=sam).json()["shops"] == []
+    client.delete(f"/api/wish-shops/saved/{shops['dba.dk']}", headers=sam)
+    assert client.post("/api/wish-shops", json={"query": "x", "shop_id": shops["dba.dk"]}, headers=sam).status_code == 404
+    client.post("/api/users", json={"username": "kid", "password": "kids-pass", "is_child": True})
+    assert client.get("/api/wish-shops", headers=_login(client, "kid", "kids-pass")).status_code == 403
+
+    for i in shops.values():
+        left = client.delete(f"/api/wish-shops/saved/{i}").json()
+    # With none left, "my shops" is no place to start.
+    assert left["shops"] == [] and left["place"] == "dk"
+
+
+def test_many_saved_shops_ask_few_questions(client, shop, monkeypatch):
+    for i in range(30):
+        client.post("/api/wish-shops/saved", json={"url": f"shop{i}.dk"})
+    assert client.post("/api/wish-shops/saved", json={"url": "onemore.dk"}).status_code == 409
+    asked = _searxng(monkeypatch, {"results": []})
+    assert _found(client, place="mine") == []
+    assert len(asked) == 6
+    assert all(any(f"site:shop{i}.dk" in a.params["q"].split() for a in asked) for i in range(30))

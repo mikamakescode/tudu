@@ -10,13 +10,18 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -24,7 +29,10 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.MyReservation
 import io.github.mikamakescode.tudu.data.PictureFound
+import io.github.mikamakescode.tudu.data.SavedShop
+import io.github.mikamakescode.tudu.data.ShopChoices
 import io.github.mikamakescode.tudu.data.ShopFound
+import io.github.mikamakescode.tudu.data.ShopPlace
 import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.SharedWishList
 import io.github.mikamakescode.tudu.data.Snapshot
@@ -33,6 +41,7 @@ import io.github.mikamakescode.tudu.data.Wish
 import io.github.mikamakescode.tudu.data.WishLink
 import io.github.mikamakescode.tudu.data.WishList
 import io.github.mikamakescode.tudu.data.Wishes
+import io.github.mikamakescode.tudu.ui.MyShops
 import io.github.mikamakescode.tudu.ui.PictureGrid
 import io.github.mikamakescode.tudu.ui.ShopResults
 import io.github.mikamakescode.tudu.ui.TuduTheme
@@ -216,14 +225,28 @@ class WishShotTest {
             ShopFound("https://bolig.example.dk/lamp", "A reading lamp with a name so long that it needs more than one line", site = "bolig.example.dk"),
         )
         assertEquals(listOf("499 DKK · lamper.example.dk", "bolig.example.dk"), found.map { it.facts })
+        val choices = ShopChoices(
+            listOf(ShopPlace("dk", "Denmark (.dk)"), ShopPlace("any", "Anywhere")), "dk", listOf(SavedShop(4, "lamper.example.dk"), SavedShop(5, "ikea.com/dk")),
+        )
+        assertEquals(listOf("mine", "shop:4", "shop:5", "dk", "any"), choices.options.map { it.first })
+        assertEquals("ikea.com/dk", choices.nameOf(choices.keep("shop:5")))
+        assertEquals("dk", choices.keep("shop:9"))
+        assertEquals("dk", choices.copy(shops = emptyList()).keep("mine"))
         var picked = ""
+        var kept = ""
         compose.setContent {
             TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
-                Column { ShopResults(found, "Tap the right one. Check that it's the same thing.", { lamp() }) { picked = it.url } }
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    MyShops(choices, onAdd = { _, _ -> }) {}
+                    ShopResults(found, "Tap the right one. Check that it's the same thing.", setOf("lamper.example.dk"), { lamp() }, { kept = it.site }) { picked = it.url }
+                }
             }
         }
-        compose.onNodeWithText("Desk lamp in brass").performClick()
+        compose.onRoot().captureRoboImage("build/screenshots/wishes/my-shops.png")
+        compose.onNodeWithText("Desk lamp in brass").performScrollTo().performClick()
         assertEquals("https://lamper.example.dk/desk-lamp", picked)
+        compose.onAllNodesWithText("Save shop")[1].performScrollTo().performClick()
+        assertEquals("bolig.example.dk", kept)
         compose.onRoot().captureRoboImage("build/screenshots/wishes/found-shops.png")
     }
 

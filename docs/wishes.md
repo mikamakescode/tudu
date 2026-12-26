@@ -13,12 +13,17 @@ home. You write the list, send its link, and people reserve what they want to gi
   It uses the same private search as Plants (SearXNG, part of `docker-compose.yml`; see
   `TUDU_SEARCH_URL` in [plants.md](plants.md)). The search engines see the words you search for
   coming from your server. The small previews are loaded by your own browser or phone.
-- **Find a Danish shop**, under the link, searches for shops in Denmark that sell the wish. Pick one
-  and its link and price replace the ones the wish had; the name and picture are only filled in if
-  they're missing. It keeps to .dk addresses and the Danish part of international shops
-  (`ikea.com/dk`), and leaves out second-hand and price comparison sites. Shops with a price Tudu
-  could read come first. It uses the same private search as pictures. Accounts marked **Child**
-  don't have it: an admin switches that on or off under Settings > People.
+- **Find a shop**, under the link, searches for shops that sell the wish. Pick one and its link and
+  price replace the ones the wish had; the name and picture are only filled in if they're missing.
+  Shops with a price Tudu could read come first. It uses the same private search as pictures.
+  - **Where** chooses a country or **Anywhere**. A country means its own addresses (.dk, .de) and
+    its part of international shops (`ikea.com/dk`), without second-hand and price comparison
+    sites. The next search starts with the place you used last.
+  - **My shops** are shops you save, up to 30: press **Save shop** next to a result, or paste any
+    link to the shop under **My shops**. Then search one of them, or all at once. Second-hand sites
+    can be saved too. Each person has their own.
+  - Accounts marked **Child** don't have the shop search: an admin switches that on or off under
+    Settings > People.
 - **Sharing** folds away: it shows in a few words who can see the list, and opens when you press it.
   It's closed each time you open a list. The next two are inside it.
 - **Make a link** and send it. Whoever has it can open the list without an account. **Stop
@@ -65,7 +70,10 @@ bought it already.
   private network.
 - `POST /api/wish-pictures` with `{"query": ...}` finds pictures on the web;
   `POST /api/wish-pictures/fetch` with `{"url": ...}` answers with one of them.
-- `POST /api/wish-shops` with `{"query": ...}` finds Danish shops; a child's account gets a 403.
+- `POST /api/wish-shops` with `{"query": ..., "place": "dk"}` finds shops in a country, `"any"` or
+  `"mine"` (all saved shops); `"shop_id"` instead searches one saved shop. `GET` answers with the
+  places and saved shops, `POST .../saved` with `{"url": ...}` saves one and
+  `DELETE .../saved/{id}` removes it. A child's account gets a 403.
 - `PUT /api/wishlists/{id}/people` with `{"user_ids": [...]}` chooses which accounts see a list.
   They use `GET /api/shared-wishlists`, `POST .../{id}/reserve` with `{"wish_id", "count"}`
   (0 takes it back) and `GET .../{id}/pictures/{name}`.

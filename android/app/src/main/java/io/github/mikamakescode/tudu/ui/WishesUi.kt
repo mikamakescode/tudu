@@ -82,7 +82,9 @@ import io.github.mikamakescode.tudu.data.Api
 import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.PictureFound
+import io.github.mikamakescode.tudu.data.ShopChoices
 import io.github.mikamakescode.tudu.data.ShopFound
+import io.github.mikamakescode.tudu.data.ShopPlace
 import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.Task
@@ -718,7 +720,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                     if (url.trim() != wish?.url) PaperButton(if (looking) "Looking…" else "Fill in from the shop") { if (!looking) look() }
                     else PaperButton("Open the shop") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(wish.url))) } }
                 }
-                if (canFindShops) PaperButton("Find a Danish shop") { if (!looking) shopping = true }
+                if (canFindShops) PaperButton("Find a shop") { if (!looking) shopping = true }
                 if (shopHint.isNotEmpty()) Text(shopHint, style = Type.small, color = paper.muted)
                 Field(title, "What do you wish for?") { title = it.take(300) }
                 Field(note, "Size, colour, anything they should know", lines = 2) { note = it.take(2000) }
@@ -772,7 +774,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
     )
 }
 
-/** Search Danish shops for a wish, and pick one. */
+/** Search shops for a wish, in a country, anywhere or only in saved shops, and pick one. */
 @Composable
 private fun ShopSearchDialog(query: String, onDismiss: () -> Unit, onPick: (ShopFound) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -780,32 +782,68 @@ private fun ShopSearchDialog(query: String, onDismiss: () -> Unit, onPick: (Shop
     var found by remember { mutableStateOf<List<ShopFound>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var say by remember { mutableStateOf("") }
+    var choices by remember { mutableStateOf(ShopChoices(listOf(ShopPlace("dk", "Denmark (.dk)")), "dk")) }
+    var where by remember { mutableStateOf("dk") }
+    var managing by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    var shopSay by remember { mutableStateOf("") }
+    var asked by remember { mutableStateOf(0) }
 
     fun search() {
-        if (words.isBlank() || busy) return
+        if (words.isBlank()) return
+        val mine = ++asked
         busy = true
-        say = "Looking in Danish shops. This can take a little while."
+        say = "Looking in the shops. This can take a little while."
         found = emptyList()
         scope.launch {
-            try {
-                found = Tudu.api.findShops(words.trim().take(300))
-                say = if (found.isEmpty()) "No Danish shop found. Try other words, or the Danish name." else "Tap the right one. Check that it's the same thing."
+            val (shops, text) = try {
+                val r = Tudu.api.findShops(words.trim().take(300), where)
+                r to if (r.isEmpty()) "Nothing found. Try other words, the name in that country's language, or another place." else "Tap the right one. Check that it's the same thing."
             } catch (e: Exception) {
-                say = said(e)
+                emptyList<ShopFound>() to said(e)
             }
+            // Another place may have been chosen meanwhile.
+            if (mine != asked) return@launch
+            found = shops
+            say = text
             busy = false
         }
     }
 
-    LaunchedEffect(Unit) { search() }
+    fun change(done: () -> Unit = {}, action: suspend () -> ShopChoices) {
+        if (saving) return
+        saving = true
+        shopSay = ""
+        scope.launch {
+            try {
+                choices = action()
+                where = choices.keep(where)
+                done()
+            } catch (e: Exception) {
+                shopSay = said(e)
+            }
+            saving = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        runCatching { Tudu.api.shopChoices() }.onSuccess { choices = it; where = it.place }
+        search()
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Find a Danish shop") },
+        title = { Text("Find a shop") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(words, "What are you looking for?") { words = it.take(300) }
-                PaperButton(if (busy) "Searching…" else "Search") { search() }
-                ShopResults(found, say, onPick = onPick)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Choice(choices.nameOf(where), choices.options) { where = it; search() }
+                    PaperButton("My shops", selected = managing) { managing = !managing }
+                    PaperButton(if (busy) "Searching…" else "Search") { if (!busy) search() }
+                }
+                if (managing) MyShops(choices, onAdd = { url, done -> change(done) { Tudu.api.saveShop(url) } }) { id -> change { Tudu.api.forgetShop(id) } }
+                if (shopSay.isNotEmpty()) Text(shopSay, style = Type.small, color = LocalPaper.current.danger)
+                ShopResults(found, say, saved = choices.shops.map { it.site }.toSet(), onSave = { s -> change { Tudu.api.saveShop(s.url) } }, onPick = onPick)
             }
         },
         confirmButton = {},
@@ -813,16 +851,39 @@ private fun ShopSearchDialog(query: String, onDismiss: () -> Unit, onPick: (Shop
     )
 }
 
+/** The saved shops: add one, or take one away. */
 @Composable
-internal fun ShopResults(found: List<ShopFound>, say: String, load: suspend (String) -> ByteArray? = { Tudu.api.webImage(it) }, onPick: (ShopFound) -> Unit) {
+internal fun MyShops(choices: ShopChoices, onAdd: (String, () -> Unit) -> Unit, onRemove: (Long) -> Unit) {
+    val paper = LocalPaper.current
+    var address by remember { mutableStateOf("") }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Field(address, "shop.dk, or a link to it", Modifier.weight(1f), KeyboardType.Uri) { address = it.take(2000) }
+            TextButton(enabled = address.isNotBlank(), onClick = { onAdd(address.trim()) { address = "" } }) { Text("Save shop") }
+        }
+        if (choices.shops.isEmpty()) Text("No shops saved yet. Add one here, or tap Save shop under one you find.", style = Type.small, color = paper.muted)
+        choices.shops.forEach { s ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(s.site, style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                TextButton(onClick = { onRemove(s.id) }) { Text("Remove", color = paper.danger) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ShopResults(
+    found: List<ShopFound>, say: String, saved: Set<String>, load: suspend (String) -> ByteArray? = { Tudu.api.webImage(it) },
+    onSave: (ShopFound) -> Unit, onPick: (ShopFound) -> Unit,
+) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     if (say.isNotEmpty()) Text(say, style = Type.small, color = paper.muted)
-    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+    Column {
         found.forEach { s ->
             Row(
                 Modifier.fillMaxWidth().clickable(onClickLabel = "Use this shop") { onPick(s) }.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 var bitmap by remember(s.image_url) { mutableStateOf<ImageBitmap?>(null) }
                 LaunchedEffect(s.image_url) { if (s.image_url.startsWith("https://")) bitmap = decode(runCatching { load(s.image_url) }.getOrNull()) }
@@ -831,8 +892,11 @@ internal fun ShopResults(found: List<ShopFound>, say: String, load: suspend (Str
                 Column(Modifier.weight(1f)) {
                     Text(s.title, style = Type.small, color = paper.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(s.facts, style = Type.small, color = paper.muted)
+                    FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PaperButton("Look") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) } }
+                        if (s.site in saved) Text("Saved", style = Type.small, color = paper.muted, modifier = Modifier.align(Alignment.CenterVertically)) else PaperButton("Save shop") { onSave(s) }
+                    }
                 }
-                TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) } }) { Text("Look") }
             }
         }
     }

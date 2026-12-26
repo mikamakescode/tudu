@@ -116,13 +116,32 @@ data class Wish(
 @Serializable
 data class WishPreview(val url: String, val title: String = "", val price: Double? = null, val currency: String = "", val image_url: String = "")
 
-/** A page in a Danish shop that may sell the wish. */
+/** A page in a shop that may sell the wish. */
 @Serializable
 data class ShopFound(
     val url: String, val title: String = "", val price: Double? = null, val currency: String = "", val image_url: String = "", val site: String = "",
 ) {
     /** "499 DKK · shop.dk" */
     val facts: String get() = listOfNotNull(price?.let { (num(it) + " " + currency).trim() }, site.ifEmpty { null }).joinToString(" · ")
+}
+
+@Serializable
+data class ShopPlace(val key: String, val name: String)
+
+@Serializable
+data class SavedShop(val id: Long, val site: String)
+
+/** Where someone can search for shops. [place] is the one used last; "mine" = all their saved shops. */
+@Serializable
+data class ShopChoices(val places: List<ShopPlace>, val place: String, val shops: List<SavedShop> = emptyList()) {
+    /** What to choose from: saved shops ("shop:12") first, then countries. */
+    val options: List<Pair<String, String>>
+        get() = listOfNotNull(("mine" to "All my shops").takeIf { shops.size > 1 }) + shops.map { "shop:${it.id}" to it.site } + places.map { it.key to it.name }
+
+    /** [where] if it can still be chosen. */
+    fun keep(where: String): String = if (options.any { it.first == where } || (where == "mine" && shops.isNotEmpty())) where else place
+
+    fun nameOf(where: String): String = options.find { it.first == where }?.second ?: "All my shops"
 }
 
 /** A picture on the web that may show the wish. */

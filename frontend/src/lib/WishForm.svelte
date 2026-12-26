@@ -22,7 +22,7 @@
     currency?: string
     /** The list is in order of priority, so there is no need to mark what is wished for the most. */
     ranked?: boolean
-    /** Offer to search for a Danish shop that sells it. */
+    /** Offer to search for a shop that sells it. */
     canFindShops?: boolean
     ondone: () => void
   } = $props()
@@ -87,7 +87,7 @@
     looking = false
   }
 
-  /** A Danish shop was picked: its link and price replace what was there, the rest only fills gaps. */
+  /** A shop was picked: its link and price replace what was there, the rest only fills gaps. */
   function useShop(s: ShopFound) {
     shopping = false
     url = looked = s.url
@@ -188,7 +188,7 @@
   </label>
   {#if canFindShops}
     <div class="row">
-      <button type="button" class="ghost small" aria-expanded={shopping} onclick={() => (shopping = !shopping)}>Find a Danish shop</button>
+      <button type="button" class="ghost small" aria-expanded={shopping} onclick={() => (shopping = !shopping)}>Find a shop</button>
     </div>
     {#if shopping}<ShopSearch query={title} onpick={useShop} onclose={() => (shopping = false)} />{/if}
   {/if}

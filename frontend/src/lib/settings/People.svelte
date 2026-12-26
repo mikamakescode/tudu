@@ -119,7 +119,7 @@
                     const ok = await run(
                       () => api.updateUser(p.id, { is_child: child }),
                       child
-                        ? `${p.username} is now a child's account, without the search for Danish shops in Wishes.`
+                        ? `${p.username} is now a child's account, without the search for shops in Wishes.`
                         : `${p.username} is no longer a child's account.`,
                     )
                     if (!ok) box.checked = p.is_child
@@ -172,7 +172,7 @@
           required
         /></label>
       <label class="toggle"><input type="checkbox" bind:checked={isAdmin} onchange={() => isAdmin && (isChild = false)} /> Admin (can add and remove people)</label>
-      <label class="toggle"><input type="checkbox" bind:checked={isChild} onchange={() => isChild && (isAdmin = false)} /> Child (can't search for Danish shops in Wishes)</label>
+      <label class="toggle"><input type="checkbox" bind:checked={isChild} onchange={() => isChild && (isAdmin = false)} /> Child (can't search for shops in Wishes)</label>
       <div class="row">
         <button class="primary small" disabled={busy}>Add person</button>
         <button type="button" class="ghost small" onclick={() => (adding = false)}>Cancel</button>
