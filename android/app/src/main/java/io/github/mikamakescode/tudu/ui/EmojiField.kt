@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -160,13 +161,14 @@ fun EmojiOutlinedField(
     minLines: Int = 1,
     shape: Shape = OutlinedTextFieldDefaults.shape,
     suggest: Boolean = true,
+    textStyle: TextStyle = LocalTextStyle.current,
 ) {
     val offers = rememberSuggest(suggest && !readOnly, keyboardOptions)
     val (shown, change) = fieldState(value, offers, onValueChange)
     Box(modifier, propagateMinConstraints = true) {
         OutlinedTextField(
             shown, change, Modifier.onFocusChanged { offers.focused = it.isFocused },
-            readOnly = readOnly, label = label, placeholder = placeholder, visualTransformation = painting(VisualTransformation.None),
+            readOnly = readOnly, textStyle = textStyle, label = label, placeholder = placeholder, visualTransformation = painting(VisualTransformation.None),
             keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
             singleLine = singleLine, maxLines = maxLines, minLines = minLines, shape = shape,
         )

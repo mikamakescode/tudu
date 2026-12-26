@@ -918,6 +918,8 @@
     margin-right: 6px;
   }
   .body {
+    /* As large as the messages in the chat rooms. */
+    font-size: calc(1em + 4px);
     margin: 4px 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -966,6 +968,10 @@
     flex-direction: column;
     gap: 6px;
   }
+  .edit textarea,
+  .dialog.wide textarea {
+    font-size: calc(1em + 4px);
+  }
   .composer {
     border-top: 1px solid var(--border);
     padding: 8px 12px 10px;
@@ -993,6 +999,7 @@
     gap: 8px;
   }
   .compose-row textarea {
+    font-size: calc(1em + 4px);
     flex: 1;
     resize: none;
     field-sizing: content;

@@ -635,6 +635,8 @@
     padding: 7px 11px 5px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+    /* A step larger than the rest of the app, whichever theme sets that. */
+    font-size: calc(1em + 4px);
     line-height: 1.4;
   }
   .msg.cont .bubble {
@@ -714,6 +716,9 @@
     gap: 6px;
     min-width: min(420px, 70vw);
   }
+  .edit textarea {
+    font-size: calc(1em + 4px);
+  }
   .edit-buttons {
     display: flex;
     gap: 6px;
@@ -736,6 +741,7 @@
     max-height: 160px;
     padding: 9px 12px;
     border-radius: 20px;
+    font-size: calc(1em + 4px);
     line-height: 1.35;
   }
   .emoji-btn {

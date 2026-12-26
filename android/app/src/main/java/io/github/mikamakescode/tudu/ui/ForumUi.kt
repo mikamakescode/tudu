@@ -573,7 +573,8 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                     IconButton(onClick = { picking = true }) { Text("☺", fontSize = 22.sp, color = paper.muted) }
                     EmojiOutlinedField(
                         text, { text = it.take(10000) },
-                        placeholder = { Text("Write a reply (@name tells someone)") },
+                        textStyle = Type.message,
+                        placeholder = { Text("Write a reply (@name tells someone)", style = Type.message) },
                         minLines = 2, maxLines = 7,
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -603,7 +604,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text("Edit post") },
-            text = { EmojiOutlinedField(t, { t = it.take(10000) }, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth()) },
+            text = { EmojiOutlinedField(t, { t = it.take(10000) }, textStyle = Type.message, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(enabled = t.isNotBlank(), onClick = {
                     editing = null
@@ -704,7 +705,7 @@ private fun PostCard(
                         )
                     }
                 }
-                if (p.deleted) Text("Post deleted", style = Type.body.copy(fontStyle = FontStyle.Italic), color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
+                if (p.deleted) Text("Post deleted", style = Type.message.copy(fontStyle = FontStyle.Italic), color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
                 else MessageText(p.body, color = paper.text, modifier = Modifier.padding(vertical = 6.dp))
                 if (!p.deleted) {
                     Reactions(p.reactions, onReact, onAdd = onAddReaction)
@@ -827,7 +828,7 @@ private fun TopicDialog(board: ForumBoard, onDismiss: () -> Unit, onSaved: (Foru
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
                 )
                 EmojiOutlinedField(
-                    body, { body = it.take(10000) }, label = { Text("First post") }, minLines = 5, maxLines = 12,
+                    body, { body = it.take(10000) }, textStyle = Type.message, label = { Text("First post") }, minLines = 5, maxLines = 12,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
