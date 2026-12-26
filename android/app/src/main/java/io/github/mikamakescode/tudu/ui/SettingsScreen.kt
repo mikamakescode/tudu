@@ -123,8 +123,8 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                     style = Type.small, color = paper.muted,
                 )
                 // Pigeon Post is the pigeon next to Settings, not a tab in the bar.
-                val rows = Tab.entries.map { Triple(it.key, it.title, navIcon(it, paper.dark)) } +
-                    Triple("chat", "Pigeon Post", pigeonIcon(paper.dark))
+                val rows = Tab.entries.map { Triple(it.key, it.title, navIcon(it, paper)) } +
+                    Triple("chat", "Pigeon Post", pigeonIcon(paper))
                 rows.forEach { (key, title, picture) ->
                     val on = key !in off
                     Row(verticalAlignment = Alignment.CenterVertically) {

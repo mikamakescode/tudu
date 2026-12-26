@@ -793,7 +793,7 @@ private enum class G { Solo, Top, Mid, Bottom }
 private fun glassColor(paper: Paper) = when {
     paper.analogue -> if (paper.dark) Color(0xCC2B1C0E) else Color(0xC2F0DEB4)
     paper.black -> paper.surface
-    paper.dark -> Color(0xDB141A16)
+    paper.dark && !paper.picture -> Color(0xDB141A16)
     else -> paper.surface.copy(alpha = 0.88f)
 }
 

@@ -26,6 +26,7 @@ export const MODES = [
   { id: 'botanical', name: 'Botanical', group: 'Classic', hint: 'Ferns and wildflowers on parchment, dark leaves at night' },
   { id: 'analogue', name: 'Analogue', group: 'Classic', hint: 'An old leather-bound diary, by daylight or candlelight' },
   { id: 'black', name: 'Black', group: 'Classic', alwaysDark: true, hint: 'All black with grey, no pictures behind the page' },
+  { id: 'steampunk', name: 'Steampunk', group: 'Classic', alwaysDark: true, hint: 'All black with brass details and brass tab pictures' },
   { id: 'goose', name: 'Goose', group: 'Animals', hint: 'Geese in hats and bows, gingham, buttons and fruit' },
   { id: 'cat', name: 'Cat', group: 'Animals', hint: 'Royal cats with gems, roses and cakes' },
   { id: 'spring', name: 'Spring', group: 'Seasons', hint: 'Blossom, daffodils, rabbits and small birds' },
@@ -102,6 +103,9 @@ function load(): string {
   return HIGHLIGHTERS[0].color
 }
 
+/** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey and Steampunk in brass. */
+const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a' }
+
 class Theme {
   highlighter = $state(load())
   mode = $state<Mode>(loadMode())
@@ -151,14 +155,14 @@ class Theme {
     return all.find((p) => p.id === this.chosen[mode]) ?? all[0]
   }
 
-  /** Analogue and Black have their own marks, so the highlighter colour isn't used there. */
+  /** Analogue, Black and Steampunk have their own marks, so the highlighter colour isn't used there. */
   get hasHighlighter(): boolean {
-    return this.mode !== 'analogue' && this.mode !== 'black'
+    return !(this.mode in OWN_MARKS)
   }
 
-  /** The colour of marks in a theme. An old diary has no highlighter pens, so Analogue leaves marks out. Black marks in grey. */
+  /** The colour of marks in a theme. */
   markFor(mode: Mode): string {
-    return mode === 'analogue' ? 'transparent' : mode === 'black' ? '#a6a6a6' : this.highlighter
+    return OWN_MARKS[mode] ?? this.highlighter
   }
 
   apply() {

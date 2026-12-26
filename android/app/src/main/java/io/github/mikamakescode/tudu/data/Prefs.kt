@@ -16,6 +16,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Botanical("Botanical", "Classic", "Ferns and wildflowers on parchment, dark leaves at night"),
     Analogue("Analogue", "Classic", "An old leather-bound diary, by daylight or candlelight"),
     Black("Black", "Classic", "All black with grey, no pictures behind the page", alwaysDark = true),
+    Steampunk("Steampunk", "Classic", "All black with brass details and brass tab pictures", alwaysDark = true),
     Goose("Goose", "Animals", "Geese in hats and bows, gingham, buttons and fruit"),
     Cat("Cat", "Animals", "Royal cats with gems, roses and cakes"),
     Spring("Spring", "Seasons", "Blossom, daffodils, rabbits and small birds"),
@@ -26,8 +27,14 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Christmas("Christmas", "Seasons", "Holly, lanterns, robins and presents"),
     ;
 
-    /** Analogue and Black have their own marks, so the highlighter colour isn't used there. */
-    val hasHighlighter get() = this != Analogue && this != Black
+    /** Analogue, Black and Steampunk have their own marks, so the highlighter colour isn't used there. */
+    val hasHighlighter get() = this != Analogue && this != Black && this != Steampunk
+
+    companion object {
+        // The planner's names from before Tone. Only for screenshot tests on branches that started earlier; remove once those are in.
+        val Light = Planner
+        val Dark = Planner
+    }
 }
 
 /** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */

@@ -4,7 +4,8 @@ import { store } from './store.svelte'
 /**
  * Every tab, in the order they are shown. To add one: a line here, its pictures in
  * assets/nav/<key>-light.webp and -dark.webp, and its page in App.svelte. It gets its
- * on/off switch in Settings by itself.
+ * on/off switch in Settings by itself. Looks with tab pictures of their own have them in
+ * assets/nav/<look>/<key>.webp; dropping the files in is enough, and a tab without one keeps the usual picture.
  */
 export const TABS = [
   { key: 'today', href: '#/today', label: 'Today' },
@@ -29,8 +30,10 @@ export type TabKey = (typeof TABS)[number]['key']
 const PHONE_PLACES = 5
 
 // The hand-painted tab pictures: parchment by day, forest green at night.
-const art = import.meta.glob('../assets/nav/*.webp', { eager: true, import: 'default' }) as Record<string, string>
+const art = import.meta.glob('../assets/nav/**/*.webp', { eager: true, import: 'default' }) as Record<string, string>
 export const tabPicture = (key: string, v: 'light' | 'dark') => art[`../assets/nav/${key}-${v}.webp`]
+/** The tab's picture in a look with its own, or undefined. */
+export const lookPicture = (key: string, look: string): string | undefined => art[`../assets/nav/${look}/${key}.webp`]
 
 const KEY = 'tudu-hidden-tabs'
 
