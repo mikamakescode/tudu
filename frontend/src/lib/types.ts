@@ -340,6 +340,8 @@ export interface Account {
   id: number
   username: string
   is_admin: boolean
+  /** A child's account: no search for Danish shops in Wishes. Never an admin. */
+  is_child: boolean
   /** The first account: always an admin, can't be deleted. */
   is_owner: boolean
   created_at: string
@@ -1058,6 +1060,11 @@ export interface WishPreview {
   price: number | null
   currency: string
   image_url: string
+}
+
+/** A page in a Danish shop that may sell the wish. */
+export interface ShopFound extends WishPreview {
+  site: string
 }
 
 /** A picture on the web that may show the wish. */

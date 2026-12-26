@@ -24,6 +24,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.MyReservation
 import io.github.mikamakescode.tudu.data.PictureFound
+import io.github.mikamakescode.tudu.data.ShopFound
 import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.SharedWishList
 import io.github.mikamakescode.tudu.data.Snapshot
@@ -33,6 +34,7 @@ import io.github.mikamakescode.tudu.data.WishLink
 import io.github.mikamakescode.tudu.data.WishList
 import io.github.mikamakescode.tudu.data.Wishes
 import io.github.mikamakescode.tudu.ui.PictureGrid
+import io.github.mikamakescode.tudu.ui.ShopResults
 import io.github.mikamakescode.tudu.ui.TuduTheme
 import io.github.mikamakescode.tudu.ui.copiedPicture
 import io.github.mikamakescode.tudu.ui.readPicture
@@ -206,6 +208,23 @@ class WishShotTest {
         compose.onNodeWithContentDescription("Lamp 2").performClick()
         assertEquals("https://shop.example.com/2.png", picked)
         compose.onRoot().captureRoboImage("build/screenshots/wishes/found-pictures.png")
+    }
+
+    @Test fun foundShops() {
+        val found = listOf(
+            ShopFound("https://lamper.example.dk/desk-lamp", "Desk lamp in brass", 499.0, "DKK", "https://lamper.example.dk/1.png", "lamper.example.dk"),
+            ShopFound("https://bolig.example.dk/lamp", "A reading lamp with a name so long that it needs more than one line", site = "bolig.example.dk"),
+        )
+        assertEquals(listOf("499 DKK · lamper.example.dk", "bolig.example.dk"), found.map { it.facts })
+        var picked = ""
+        compose.setContent {
+            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+                Column { ShopResults(found, "Tap the right one. Check that it's the same thing.", { lamp() }) { picked = it.url } }
+            }
+        }
+        compose.onNodeWithText("Desk lamp in brass").performClick()
+        assertEquals("https://lamper.example.dk/desk-lamp", picked)
+        compose.onRoot().captureRoboImage("build/screenshots/wishes/found-shops.png")
     }
 
     /** Copied product pictures are often see-through around the edges; that must turn white, not black. */

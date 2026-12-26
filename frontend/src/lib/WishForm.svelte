@@ -2,10 +2,11 @@
   import { untrack } from 'svelte'
   import { api, wishPictureUrl } from './api'
   import PictureSearch from './PictureSearch.svelte'
+  import ShopSearch from './ShopSearch.svelte'
   import { shrinkPhoto } from './plants.svelte'
   import { wishes } from './wishes.svelte'
   import { fromServer } from './myEmoji'
-  import type { Wish } from './types'
+  import type { ShopFound, Wish } from './types'
 
   /** Add a wish, or change one. A link to a shop fills in the rest. */
   let {
@@ -13,6 +14,7 @@
     wish = null,
     currency = '',
     ranked = false,
+    canFindShops = false,
     ondone,
   }: {
     listId: number
@@ -20,6 +22,8 @@
     currency?: string
     /** The list is in order of priority, so there is no need to mark what is wished for the most. */
     ranked?: boolean
+    /** Offer to search for a Danish shop that sells it. */
+    canFindShops?: boolean
     ondone: () => void
   } = $props()
 
@@ -40,6 +44,7 @@
   let hint = $state('')
   let looked = untrack(() => url.trim())
   let finding = $state(false)
+  let shopping = $state(false)
   let picker: HTMLInputElement
   let form: HTMLFormElement
   /** Browsers only let a page read the clipboard at the press of a button over https. Ctrl+V works regardless. */
@@ -80,6 +85,20 @@
       hint = `${(e as Error).message}. You can still fill in the rest yourself.`
     }
     looking = false
+  }
+
+  /** A Danish shop was picked: its link and price replace what was there, the rest only fills gaps. */
+  function useShop(s: ShopFound) {
+    shopping = false
+    url = looked = s.url
+    looking = false // whatever was being looked at no longer matters
+    if (!title.trim()) title = s.title
+    if (s.price != null) {
+      price = String(s.price)
+      money = s.currency || money
+    }
+    if (s.image_url && !photo && !was?.image) found = s.image_url
+    hint = s.price != null ? `Link and price are from ${s.site} now.` : `The link goes to ${s.site} now. Check the price there.`
   }
 
   let reading: Promise<void> = Promise.resolve()
@@ -167,6 +186,12 @@
     <span class="label" role="status">{looking ? 'Looking at the shop…' : hint || 'Link to a shop, if you have one. It fills in the name, price and picture.'}</span>
     <input bind:value={url} inputmode="url" placeholder="https://…" maxlength="2000" onchange={look} onpaste={() => setTimeout(look)} />
   </label>
+  {#if canFindShops}
+    <div class="row">
+      <button type="button" class="ghost small" aria-expanded={shopping} onclick={() => (shopping = !shopping)}>Find a Danish shop</button>
+    </div>
+    {#if shopping}<ShopSearch query={title} onpick={useShop} onclose={() => (shopping = false)} />{/if}
+  {/if}
   <div class="cols">
     <div class="picture">
       {#if showing}

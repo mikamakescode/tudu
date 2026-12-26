@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func
 from sqlmodel import Session, col, select
 
-from . import picture_search, push, shop_page
+from . import picture_search, push, shop_page, shop_search
 from .auth import require_auth
 from .config import settings
 from .db import get_session
@@ -26,6 +26,8 @@ from .wish_models import (
     PictureSearch,
     PreviewRead,
     PreviewRequest,
+    ShopFound,
+    ShopSearch,
     Wish,
     WishCreate,
     WishList,
@@ -259,6 +261,17 @@ async def find_pictures(body: PictureSearch):
     """Pictures on the web to choose from, so nobody has to go and find one."""
     try:
         return await picture_search.search(body.query)
+    except picture_search.SearchError as e:
+        raise HTTPException(503, str(e)) from None
+
+
+@wish_api.post("/wish-shops", response_model=list[ShopFound])
+async def find_shops(body: ShopSearch, user: User = Depends(require_auth)):
+    """Danish shops that may sell a wish. Not for children's accounts."""
+    if user.is_child:
+        raise HTTPException(403, "This account can't search for shops")
+    try:
+        return await shop_search.search(body.query)
     except picture_search.SearchError as e:
         raise HTTPException(503, str(e)) from None
 

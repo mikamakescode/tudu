@@ -229,3 +229,70 @@ def test_private_and_gone_with_the_account(client):
     assert client.delete(f"/api/users/{bob_id}").status_code == 204
     assert _pictures() == []
     assert len(client.get("/api/wishlists").json()) == 1
+
+
+def test_danish_shops(client, shop, monkeypatch):
+    asked = _searxng(monkeypatch, {"results": [
+        {"url": "https://www.closed.dk/lamp-9", "title": "Closed to robots"},
+        {"url": "https://www.lamper.dk/lamp", "title": "From the search engine"},
+        {"url": "https://shop.example/lamp", "title": "Not Danish"},
+        {"url": "https://www.lamper.dk/", "title": "Front page"},
+        {"url": "https://www.lamper.dk/sold-out", "title": "Gone"},
+        {"url": "https://www.dba.dk/lamp", "title": "Second-hand"},
+        {"url": "https://da.wikipedia.org/wiki/Lampe", "title": "Encyclopedia"},
+        {"url": "https://world.example/dk/da/lamp", "title": "Closed too"},
+        {"url": "https://world.example/dk/da/", "title": "Danish front page"},
+        {"url": None},
+    ]})
+
+    def answer(r: httpx.Request) -> httpx.Response:
+        if r.url.host == "www.lamper.dk":
+            return httpx.Response(200, html=SHOP) if r.url.path == "/lamp" else httpx.Response(404)
+        return httpx.Response(403)
+
+    monkeypatch.setattr(shop_page, "transport", httpx.MockTransport(answer))
+    got = client.post("/api/wish-shops", json={"query": "desk lamp"}).json()
+    # The one with a price first; shops that keep Tudu out are still offered, dead links aren't.
+    assert [(s["url"], s["title"], s["price"], s["currency"], s["site"]) for s in got] == [
+        ("https://www.lamper.dk/lamp", "Desk & lamp", 1299.0, "DKK", "lamper.dk"),
+        ("https://www.closed.dk/lamp-9", "Closed to robots", None, "", "closed.dk"),
+        ("https://world.example/dk/da/lamp", "Closed too", None, "", "world.example"),
+    ]
+    assert {a.params["q"] for a in asked} == {"desk lamp site:.dk", "desk lamp køb"}
+    assert {a.params["language"] for a in asked} == {"da-DK"}
+
+    _searxng(monkeypatch, {"results": []})
+    assert client.post("/api/wish-shops", json={"query": "lamp"}).json() == []
+    _searxng(monkeypatch, {}, 500)
+    assert client.post("/api/wish-shops", json={"query": "lamp"}).status_code == 503
+
+
+def test_children_cannot_search_for_shops(client, monkeypatch):
+    _searxng(monkeypatch, {"results": []})
+    kid = client.post("/api/users", json={"username": "kid", "password": "kids-pass", "is_child": True}).json()
+    assert kid["is_child"]
+    login = _login(client, "kid", "kids-pass")
+
+    def ask():
+        return client.post("/api/wish-shops", json={"query": "lamp"}, headers=login).status_code
+
+    assert client.get("/api/me", headers=login).json()["is_child"]
+    assert ask() == 403
+    # Pictures are for everyone.
+    assert client.post("/api/wish-pictures", json={"query": "lamp"}, headers=login).status_code == 200
+    # They can't change it themselves.
+    assert client.patch(f"/api/users/{kid['id']}", json={"is_child": False}, headers=login).status_code == 403
+    assert not client.patch(f"/api/users/{kid['id']}", json={"is_child": False}).json()["is_child"]
+    assert ask() == 200
+
+
+def test_a_child_is_never_an_admin(client):
+    both = {"username": "kid", "password": "kids-pass", "is_child": True, "is_admin": True}
+    assert client.post("/api/users", json=both).status_code == 409
+    kid = client.post("/api/users", json={**both, "is_admin": False}).json()
+    url = f"/api/users/{kid['id']}"
+    assert client.patch(url, json={"is_admin": True}).status_code == 409
+    # Setting a password leaves it a child's account.
+    assert client.patch(url, json={"password": "new-password"}).json()["is_child"]
+    assert client.patch(url, json={"is_child": False, "is_admin": True}).json()["is_admin"]
+    assert client.patch(f"/api/users/{client.get('/api/me').json()['id']}", json={"is_child": True}).status_code == 409

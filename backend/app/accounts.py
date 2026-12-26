@@ -178,6 +178,9 @@ def delete_api_key(
 
 admin = APIRouter(prefix="/api/users", dependencies=[Depends(require_admin)])
 
+# An admin could simply switch it off again.
+CHILD_ADMIN = "A child's account can't be an admin"
+
 
 @admin.get("", response_model=list[UserRead])
 def list_users(session: Session = Depends(get_session)):
@@ -189,7 +192,11 @@ def create_user(body: UserCreate, session: Session = Depends(get_session)):
     name = clean_username(body.username)
     if session.exec(select(User).where(User.username == name)).first():
         raise HTTPException(status.HTTP_409_CONFLICT, f"There's already an account called {name}")
-    user = User(username=name, password_hash=hash_password(body.password), is_admin=body.is_admin)
+    if body.is_admin and body.is_child:
+        raise HTTPException(status.HTTP_409_CONFLICT, CHILD_ADMIN)
+    user = User(
+        username=name, password_hash=hash_password(body.password), is_admin=body.is_admin, is_child=body.is_child
+    )
     session.add(user)
     session.commit()
     session.refresh(user)
@@ -209,8 +216,13 @@ def _admins(session: Session) -> int:
 
 @admin.patch("/{user_id}", response_model=UserRead)
 def update_user(user_id: int, body: UserUpdate, session: Session = Depends(get_session)):
-    """Set a new password for someone (they're logged out everywhere) or change admin rights."""
+    """Set a new password for someone (they're logged out everywhere), change admin rights, or say it's a child's."""
     user = _get_user(session, user_id)
+    is_admin = user.is_admin if body.is_admin is None else body.is_admin
+    is_child = user.is_child if body.is_child is None else body.is_child
+    if is_admin and is_child:
+        raise HTTPException(status.HTTP_409_CONFLICT, CHILD_ADMIN)
+    user.is_child = is_child
     if body.is_admin is not None and body.is_admin != user.is_admin:
         if not body.is_admin and user.is_owner:
             raise HTTPException(status.HTTP_409_CONFLICT, "The first account always stays an admin")

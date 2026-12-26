@@ -10,6 +10,7 @@
   let username = $state('')
   let password = $state('')
   let isAdmin = $state(false)
+  let isChild = $state(false)
   let busy = $state(false)
   let error = $state('')
   let message = $state('')
@@ -46,13 +47,13 @@
     e.preventDefault()
     const name = username.trim().toLowerCase()
     const ok = await run(
-      () => api.createUser({ username: name, password, is_admin: isAdmin }),
+      () => api.createUser({ username: name, password, is_admin: isAdmin, is_child: isChild }),
       `Added ${name}. They log in with the user name "${name}" and the password you picked, and can change the password in Settings.`,
     )
     if (ok) {
       adding = false
       username = password = ''
-      isAdmin = false
+      isAdmin = isChild = false
     }
   }
 
@@ -83,7 +84,7 @@
         <div class="who">
           <strong>{p.username}</strong>
           <small>
-            {p.id === me.id ? 'you' : ''}{p.id === me.id && p.is_admin ? ', ' : ''}{p.is_admin ? 'admin' : ''}
+            {p.id === me.id ? 'you' : ''}{p.id === me.id && p.is_admin ? ', ' : ''}{p.is_admin ? 'admin' : ''}{p.is_child ? 'child' : ''}
           </small>
         </div>
         {#if resetting === p.id}
@@ -105,7 +106,29 @@
         {:else if p.id !== me.id}
           <div class="actions">
             <button class="ghost small" onclick={() => ((resetting = p.id), (newPassword = ''))}>New password</button>
-            {#if !p.is_owner}
+            {#if !p.is_admin}
+              <label class="child">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={p.is_child}
+                  disabled={busy}
+                  onchange={async (e) => {
+                    const box = e.currentTarget
+                    const child = box.checked
+                    const ok = await run(
+                      () => api.updateUser(p.id, { is_child: child }),
+                      child
+                        ? `${p.username} is now a child's account, without the search for Danish shops in Wishes.`
+                        : `${p.username} is no longer a child's account.`,
+                    )
+                    if (!ok) box.checked = p.is_child
+                  }}
+                />
+                Child
+              </label>
+            {/if}
+            {#if !p.is_owner && !p.is_child}
               <button
                 class="ghost small"
                 disabled={busy}
@@ -117,6 +140,8 @@
               >
                 {p.is_admin ? 'Remove admin' : 'Make admin'}
               </button>
+            {/if}
+            {#if !p.is_owner}
               <button class="ghost small danger" disabled={busy} onclick={() => remove(p)}>Delete</button>
             {/if}
           </div>
@@ -146,7 +171,8 @@
           minlength="6"
           required
         /></label>
-      <label class="toggle"><input type="checkbox" bind:checked={isAdmin} /> Admin (can add and remove people)</label>
+      <label class="toggle"><input type="checkbox" bind:checked={isAdmin} onchange={() => isAdmin && (isChild = false)} /> Admin (can add and remove people)</label>
+      <label class="toggle"><input type="checkbox" bind:checked={isChild} onchange={() => isChild && (isAdmin = false)} /> Child (can't search for Danish shops in Wishes)</label>
       <div class="row">
         <button class="primary small" disabled={busy}>Add person</button>
         <button type="button" class="ghost small" onclick={() => (adding = false)}>Cancel</button>
@@ -189,6 +215,18 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  .child {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  .child input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--text);
   }
   .inline input {
     width: 160px;
