@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 
+from app import gather_ai
 from app import plants as ai
 from app.config import settings
 
@@ -334,3 +335,14 @@ def test_just_an_answer(client, says):
     a = _ask(client, "Is an hour enough?", gathering_id=g["id"])
     assert (a["say"], a["proposals"]) == ("Yes, that works.", [])
     assert "no answer this time" in _ask(client, "And?", gathering_id=g["id"], code=502)["detail"]
+
+
+def test_overlaps_are_worked_out():
+    def view(*rows):
+        return gather_ai.PlanView(lines={f"P{i}": ("moments", "", day, {"title": t, "time": at, "minutes": m}) for i, (day, t, at, m) in enumerate(rows, 1)})
+
+    late = view((0, "Dinner", "18:45", 90), (0, "Drinks", "18:00", 60), (0, "Games", "20:15", 120), (1, "Breakfast", "09:00", None), (0, "Sometime", None, 30))
+    assert late.clock() == ["\nBy the clock:", "P1 Dinner starts 15 min before P2 Drinks ends"]
+    assert late.text().endswith("P1 Dinner starts 15 min before P2 Drinks ends")
+    assert view((0, "Drinks", "18:00", 60), (0, "Dinner", "19:00", 90)).clock()[1:] == ["Nothing in the programme overlaps."]
+    assert view((0, "Drinks", None, 60)).clock() == []
