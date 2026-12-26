@@ -86,6 +86,7 @@ import io.github.mikamakescode.tudu.data.Repeat
 import io.github.mikamakescode.tudu.data.RepeatScope
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.SyncStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -243,7 +244,7 @@ private fun ShareCalendarsDialog(cal: CalendarState, onDone: () -> Unit) {
         if (busy) return
         busy = true
         error = null
-        scope.launch {
+        scope.launch(Dispatchers.Main) {
             try {
                 shares = block()
             } catch (e: java.io.IOException) {
@@ -263,17 +264,24 @@ private fun ShareCalendarsDialog(cal: CalendarState, onDone: () -> Unit) {
                 if (cal.people.isEmpty()) {
                     Text("There's nobody else on your Tudu yet. An admin can add people in Settings on the web.", style = Type.small, color = paper.muted)
                 } else {
-                    Text("Tap the people who may see a calendar. It shows in their own Tudu calendar, read only.", style = Type.small, color = paper.muted)
+                    Text("Tap the people who may see a calendar. It shows in their own Tudu calendar.", style = Type.small, color = paper.muted)
                     shares?.let { all ->
                         cal.status.calendars.filter { it.source == "own" }.forEach { c ->
-                            val now = all.filter { it.calendar_url == c.url }.map { it.with_user_id }
+                            val shared = all.filter { it.calendar_url == c.url }
+                            val now = shared.map { it.with_user_id }
+                            val editors = shared.filter { it.can_edit }.map { it.with_user_id }
                             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(10.dp).clip(CircleShape).background(parseColor(c.color)))
                                 Spacer(Modifier.width(8.dp))
                                 Text(c.name, style = Type.label, color = paper.text)
                             }
                             Chips(cal.people.map { it.id.toString() to it.username }, now.map { it.toString() }) { picked ->
-                                run { Tudu.api.shareCalendar(c.url, picked.map { it.toLong() }) }
+                                run { Tudu.api.shareCalendar(c.url, picked.map { it.toLong() }, editors) }
+                            }
+                            shared.forEach { s ->
+                                SwitchLine("${s.with_username} can add and change", s.can_edit) { on ->
+                                    run { Tudu.api.shareCalendar(c.url, now, if (on) editors + s.with_user_id else editors - s.with_user_id) }
+                                }
                             }
                         }
                     }
@@ -575,7 +583,6 @@ fun EventEditor(
     // Someone else sent this invitation: only they can change who is invited.
     val theirInvite = existing != null && existing.organizer.isNotBlank() && cal.status.email.isNotBlank() &&
         !existing.organizer.equals(cal.status.email, ignoreCase = true)
-    val guestsLocked = readOnly || theirInvite
 
     val startInit = existing?.startLocal ?: (edit as EventEdit.New).day.atTime(
         edit.time ?: LocalTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0).let { if (it.hour == 0) LocalTime.of(9, 0) else it },
@@ -592,6 +599,9 @@ fun EventEditor(
     var notes by remember { mutableStateOf(existing?.description ?: "") }
     val defaultCal = cal.writable.find { it.name.equals("personal", true) } ?: cal.writable.firstOrNull()
     var calendarUrl by remember { mutableStateOf(existing?.calendar_url ?: defaultCal?.url ?: "") }
+    /** Whose calendar it is in, when it's someone else's: only they can invite people to it. */
+    val keeper = if (readOnly) "" else cal.writable.find { it.url == calendarUrl }?.owner ?: ""
+    val guestsLocked = readOnly || theirInvite || keeper.isNotEmpty()
     var repeats by remember { mutableStateOf(RepeatScope.THIS) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -606,7 +616,7 @@ fun EventEditor(
         allDay = allDay,
         location = location.trim(),
         description = notes,
-        attendees = guests.map { it.email },
+        attendees = if (keeper.isEmpty()) guests.map { it.email } else null,
         timezone = existing?.zone,
         extra = form.extra(startDate),
     )
@@ -655,7 +665,7 @@ fun EventEditor(
         }
         if (!allDay && !endDate.atTime(endTime).isAfter(startDate.atTime(startTime))) { error = "The appointment must end after it starts."; return }
         run {
-            if (existing == null) return@run Tudu.calendar.create(calendarUrl, input(), invited)
+            if (existing == null) return@run Tudu.calendar.create(calendarUrl, input(), if (keeper.isEmpty()) invited else emptyList())
             if (invited.toSet() != invitedBefore.map { it.id }.toSet()) {
                 Tudu.calendar.invite(existing, invited)?.let { return@run it }
                 // Only inviting people leaves the appointment itself alone.
@@ -736,14 +746,14 @@ fun EventEditor(
             if (existing?.share_id != null) {
                 Text("${existing.owner} invited you.", style = Type.small, color = paper.muted, modifier = Modifier.padding(bottom = 8.dp))
                 InviteAnswer(existing, onLeft = onDismiss)
-            } else if (existing != null && existing.owner.isNotBlank()) Text("Shared by ${existing.owner}. Read only.", style = Type.small, color = paper.muted)
+            } else if (existing != null && existing.owner.isNotBlank()) Text("Shared by ${existing.owner}." + if (readOnly) " Read only." else "", style = Type.small, color = paper.muted)
             else if (existing?.source == "subscribed") Text("From a subscribed calendar. Read only.", style = Type.small, color = paper.muted)
             else if (readOnly) Text("This calendar can't be changed from TUDU.", style = Type.small, color = paper.muted)
 
-            if (!readOnly && cal.writable.size > 1) {
+            if (!readOnly && cal.choices(existing).size > 1) {
                 EvField("Calendar") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        cal.writable.forEach { c -> SmallChip(c.name, calendarUrl == c.url) { calendarUrl = c.url } }
+                        cal.choices(existing).forEach { c -> SmallChip(c.label, calendarUrl == c.url) { calendarUrl = c.url } }
                     }
                     if (existing != null && calendarUrl != existing.calendar_url) {
                         Text(
@@ -797,7 +807,7 @@ fun EventEditor(
                 }
             }
             RepeatFold(form, startDate, existing?.recurring == true && repeats == RepeatScope.THIS, readOnly)
-            ReminderFold(form, allDay, defaultRemind, readOnly)
+            if (keeper.isEmpty()) ReminderFold(form, allDay, defaultRemind, readOnly)
             EvField("Where") {
                 EmojiBasicField(
                     value = location, onValueChange = { location = it }, readOnly = readOnly, singleLine = true,
@@ -813,10 +823,14 @@ fun EventEditor(
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(12.dp).height(80.dp),
                 )
             }
-            LookFold(form, cal.status.calendars.find { it.url == calendarUrl }?.color ?: existing?.color ?: "", cal.knownTags, readOnly)
+            LookFold(form, cal.status.calendars.find { it.url == calendarUrl }?.color ?: existing?.color ?: "", cal.knownTags, readOnly, mine = keeper.isEmpty())
             if (!allDay) TravelFold(form, readOnly)
             LinksFold(form, readOnly)
-            if (!readOnly && cal.people.isNotEmpty()) {
+            if (keeper.isNotEmpty()) Text(
+                "This is $keeper's calendar. Only $keeper can invite people, set reminders or make it private.",
+                style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 12.dp),
+            )
+            if (!readOnly && keeper.isEmpty() && cal.people.isNotEmpty()) {
                 EvField("Guests in Tudu") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         cal.people.forEach { p ->
@@ -833,7 +847,7 @@ fun EventEditor(
                 }
             }
             if (!guestsLocked || guests.isNotEmpty()) {
-                EvField(if (!readOnly && cal.people.isNotEmpty()) "Guests by email" else "Guests") {
+                EvField(if (!readOnly && keeper.isEmpty() && cal.people.isNotEmpty()) "Guests by email" else "Guests") {
                     if (theirInvite) Text("Invited by ${existing?.organizer}. Only they can change who is invited.", style = Type.small, color = paper.muted)
                     guests.forEach { g ->
                         Row(

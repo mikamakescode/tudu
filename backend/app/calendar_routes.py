@@ -1,5 +1,6 @@
 import asyncio
 import re
+from dataclasses import replace
 from datetime import date, timedelta, timezone
 from urllib.parse import unquote, urlsplit
 
@@ -26,7 +27,7 @@ from .calendar import (
 )
 from .config import settings
 from .event_props import zone_ok
-from .dav import LocalTransport, recording
+from .dav import LocalTransport, is_private, recording
 from .db import get_session
 from .models import (
     CalendarFeed,
@@ -157,11 +158,49 @@ async def _shared_with(user: User, session: Session) -> list[tuple[CalendarShare
     return out
 
 
-def _shared_info(owner: User, cal: Calendar) -> dict:
+def _shared_info(share: CalendarShare, owner: User, cal: Calendar) -> dict:
     return {
-        "name": cal.name, "url": cal.url, "color": cal.color, "writable": False,
+        "name": cal.name, "url": cal.url, "color": cal.color, "writable": share.can_edit and cal.writable,
         "source": "shared", "owner": owner.username,
     }
+
+
+async def _keeper(session: Session, user: User, cal: CalDAVClient, url: str) -> tuple[User, CalDAVClient]:
+    """Whose calendar an address (of a calendar or an appointment) is in: this person's own, or one that
+    someone shared with them to change. Changes are made with the owner's client."""
+    def inside(home: str) -> bool:
+        home = home.rstrip("/") + "/"
+        if not (url.rstrip("/") + "/").startswith(home):
+            return False
+        # One name and nothing cleverer, so that this can't lead to the owner's other calendars.
+        name = unquote(url[len(home):]).rstrip("/")
+        return name not in (".", "..") and not re.search(r"[/\\?#]", name)
+
+    for share in session.exec(select(CalendarShare).where(
+        CalendarShare.with_user_id == user.id, CalendarShare.can_edit == True,  # noqa: E712
+    )).all():
+        owner = session.get(User, share.owner_id)
+        if owner is None or not inside(share.calendar_url):
+            continue
+        try:  # two accounts can use the same calendar on another server
+            if any(url.startswith(c.url) for c in await cal.calendars() if c.source == "own"):
+                return user, cal
+        except CalendarError:
+            pass
+        return owner, client_for(owner)
+    return user, cal
+
+
+async def _check_open(client: CalDAVClient, href: str) -> None:
+    """Private appointments in someone else's calendar can't be changed: they only show as busy."""
+    ics, _ = await client.snapshot(href)
+    if ics and is_private(ics):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "That appointment is private, so only its owner can change it.")
+
+
+def _for_owner(data: EventInput) -> EventInput:
+    """A change by someone else leaves the owner's guests, reminders, privacy and project as they are."""
+    return replace(data, attendees=None, optional_guests=None, alarms=None, private=None, project_id=None)
 
 
 # What other people may see of a private appointment in a calendar shared with them.
@@ -239,8 +278,9 @@ def _merge_shared(events: list[dict], shared: list[dict]) -> list[dict]:
     for e in shared:
         if (e["uid"], e["start"]) not in mine:
             # In a calendar shared with them as well: the invitation is the one they can answer,
-            # and shows all of a private appointment instead of "Busy".
-            by_id[e["id"]] = e
+            # and shows all of a private appointment instead of "Busy". One they can change stays so.
+            there = by_id.get(e["id"])
+            by_id[e["id"]] = {**there, "share_id": e["share_id"], "my_answer": e["my_answer"]} if there and there["writable"] else e
     return list(by_id.values())
 
 
@@ -340,7 +380,7 @@ async def status_(
         calendars = [c.info() for c in await cal.calendars()]
     except CalendarError as e:
         error = str(e)
-    calendars += [_shared_info(owner, c) for _, owner, _, c in await _shared_with(user, session)]
+    calendars += [_shared_info(share, owner, c) for share, owner, _, c in await _shared_with(user, session)]
     feeds = session.exec(select(CalendarFeed).where(CalendarFeed.user_id == user.id)).all()
     calendars += [_feed_calendar(f).info() for f in feeds]
     if _invited(session, user):
@@ -350,6 +390,8 @@ async def status_(
         "own": True,
         "email": cal.email,
         "guest_mail": "server" if not cal.local else "tudu" if settings.smtp_host else "",
+        # Guests can answer on a page of their own (event_guests.py).
+        "guest_links": cal.local,
         "calendars": calendars,
         "error": error,
     }
@@ -376,12 +418,16 @@ async def list_events(
         # Copies: the client keeps its list for the next request.
         return [{**e, "shared_with": shared_by_me[at]} if (at := _same_place(e["href"])) in shared_by_me else e for e in events]
 
-    async def one_shared(owner: User, client: CalDAVClient, c: Calendar) -> list[dict]:
+    async def one_shared(share: CalendarShare, owner: User, client: CalDAVClient, c: Calendar) -> list[dict]:
         try:
             _, events = await client.calendar_events(c.url, start, end)
         except CalendarError:
             return []  # the owner's calendar is unreachable: show the rest
-        return [hide_private({**e, "source": "shared", "owner": owner.username, "writable": False}) for e in events]
+        can = share.can_edit and c.writable
+        return [
+            hide_private({**e, "source": "shared", "owner": owner.username, "writable": can and not e.get("private"), "project_id": None})
+            for e in events
+        ]
 
     async def one_feed(f: CalendarFeed) -> list[dict]:
         try:
@@ -393,7 +439,7 @@ async def list_events(
         extra, *lists = await asyncio.gather(
             _events_shared_with(user, session, start, end),
             own(),
-            *(one_shared(owner, client, c) for _, owner, client, c in shared),
+            *(one_shared(*s) for s in shared),
             *(one_feed(f) for f in feeds),
         )
     except CalendarError as e:
@@ -432,7 +478,7 @@ def _share_read(share: CalendarShare, session: Session) -> CalendarShareRead:
     other = session.get(User, share.with_user_id)
     return CalendarShareRead(
         id=share.id, calendar_url=share.calendar_url, calendar_name=share.calendar_name,
-        with_user_id=share.with_user_id, with_username=other.username if other else "",
+        with_user_id=share.with_user_id, with_username=other.username if other else "", can_edit=share.can_edit,
     )
 
 
@@ -466,7 +512,9 @@ async def add_share(
     )).first()
     if existing:
         return _share_read(existing, session)
-    share = CalendarShare(owner_id=user.id, with_user_id=other.id, calendar_url=mine.url, calendar_name=mine.name)
+    share = CalendarShare(
+        owner_id=user.id, with_user_id=other.id, calendar_url=mine.url, calendar_name=mine.name, can_edit=body.can_edit,
+    )
     session.add(share)
     session.commit()
     session.refresh(share)
@@ -476,6 +524,8 @@ async def add_share(
 class CalendarPeople(BaseModel):
     calendar_url: str = Field(max_length=2000)
     user_ids: list[int] = Field(max_length=200)
+    # Which of them can also add and change appointments; left out keeps that as it is.
+    editor_ids: list[int] | None = Field(default=None, max_length=200)
 
 
 @calendar_api.put("/shares", response_model=list[CalendarShareRead])
@@ -485,7 +535,7 @@ async def set_calendar_people(
     session: Session = Depends(get_session),
     cal: CalDAVClient = Depends(get_calendar),
 ):
-    """Exactly who can see one of this person's calendars. Returns everything they share, like GET."""
+    """Exactly who can see one of this person's calendars, and who can change it. Returns everything they share, like GET."""
     wanted = _wanted(session, user, body.user_ids)
     rows = session.exec(select(CalendarShare).where(
         CalendarShare.owner_id == user.id, CalendarShare.calendar_url == body.calendar_url,
@@ -504,12 +554,19 @@ async def set_calendar_people(
     for row in rows:
         if row.with_user_id not in wanted:
             session.delete(row)
+        elif body.editor_ids is not None:
+            row.can_edit = row.with_user_id in body.editor_ids
+            session.add(row)
+    editors = new & set(body.editor_ids or [])
     for uid in new:
-        session.add(CalendarShare(owner_id=user.id, with_user_id=uid, calendar_url=body.calendar_url, calendar_name=name))
+        session.add(CalendarShare(
+            owner_id=user.id, with_user_id=uid, calendar_url=body.calendar_url, calendar_name=name, can_edit=uid in editors,
+        ))
     session.commit()
     for uid in new:
+        also = " You can add appointments to it." if uid in editors else ""
         push.send_to(session, uid, {
-            "title": name, "body": f"{user.username} shared a calendar with you.", "tag": f"calendar-{user.id}", "url": "#/calendar",
+            "title": name, "body": f"{user.username} shared a calendar with you.{also}", "tag": f"calendar-{user.id}", "url": "#/calendar",
         })
     return list_shares(user, session)
 
@@ -712,9 +769,15 @@ async def create_event(
     cal: CalDAVClient = Depends(get_calendar),
 ):
     wanted = _wanted(session, user, body.share_with)
+    owner, cal = await _keeper(session, user, cal, body.calendar_url)
+    data = body.input()
+    if owner.id != user.id:
+        if wanted or body.attendees:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Only {owner.username} can invite people to appointments in this calendar.")
+        data = _for_owner(data)
     try:
         with recording() as changes:
-            href = await cal.create(body.calendar_url, body.input())
+            href = await cal.create(body.calendar_url, data)
     except CalendarError as e:
         raise _fail(e)
     later.add_task(invite_mail.tell_guests, user.id, changes)
@@ -731,14 +794,24 @@ async def update_event(
     session: Session = Depends(get_session),
     cal: CalDAVClient = Depends(get_calendar),
 ):
+    owner, client = await _keeper(session, user, cal, body.href)
+    if body.calendar_url and (await _keeper(session, user, cal, body.calendar_url))[0].id != owner.id:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "An appointment can't move between your calendars and someone else's. Duplicate it there instead.",
+        )
+    data = body.input()
     try:
+        if owner.id != user.id:
+            await _check_open(client, body.href)
+            data = _for_owner(data)
         with recording() as changes:
-            moved = await cal.update(body.href, body.etag, body.input(), body.occurrence, body.only_this, body.calendar_url, body.following)
+            moved = await client.update(body.href, body.etag, data, body.occurrence, body.only_this, body.calendar_url, body.following)
     except CalendarError as e:
         raise _fail(e)
-    later.add_task(invite_mail.tell_guests, user.id, changes)
+    later.add_task(invite_mail.tell_guests, owner.id, changes)
     # One changed repeat doesn't rename the series.
-    _follow_shares(session, user, body.href, moved, body.calendar_url, None if body.only_this and moved is None else body.title.strip())
+    _follow_shares(session, owner, body.href, moved, body.calendar_url, None if body.only_this and moved is None else body.title.strip())
     return Response(status_code=204)
 
 
@@ -765,18 +838,21 @@ async def delete_event(
     session: Session = Depends(get_session),
     cal: CalDAVClient = Depends(get_calendar),
 ):
-    """Delete an appointment (or repeats of it). A copy goes in the bin for 30 days."""
+    """Delete an appointment (or repeats of it). A copy goes in the bin of whose calendar it is, for 30 days."""
+    owner, cal = await _keeper(session, user, cal, body.href)
     try:
+        if owner.id != user.id:
+            await _check_open(cal, body.href)
         ics, cal_url = await cal.snapshot(body.href)
         with recording() as changes:
             await cal.delete(body.href, body.etag, body.occurrence, body.only_this, body.following)
     except CalendarError as e:
         raise _fail(e)
-    later.add_task(invite_mail.tell_guests, user.id, changes)
+    later.add_task(invite_mail.tell_guests, owner.id, changes)
     if ics:
         scope = "this" if body.only_this else "following" if body.following else "all"
         session.add(CalendarTrash(
-            user_id=user.id, href=body.href, calendar_url=cal_url, title=body.title[:500],
+            user_id=owner.id, href=body.href, calendar_url=cal_url, title=body.title[:500],
             start=body.start or (body.occurrence or ""), scope=scope, ics=ics,
         ))
         session.commit()

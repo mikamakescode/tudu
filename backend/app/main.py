@@ -11,6 +11,7 @@ from . import backup, db, push
 from .config import settings
 from .accounts import accounts, admin
 from .calendar_home import home_api
+from .event_guests import guest_link_api
 from .calendar_routes import calendar_api
 from .dav import dav_app
 from .templates import templates_api
@@ -68,6 +69,7 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
     app.include_router(extras_api)
     app.include_router(calendar_api)
     app.include_router(home_api)
+    app.include_router(guest_link_api)
     app.include_router(templates_api)
     app.include_router(notify_api)
     app.include_router(snooze_api)

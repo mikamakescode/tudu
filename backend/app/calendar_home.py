@@ -222,12 +222,13 @@ class MailBody(BaseModel):
 
 
 def _mail_read(user: User) -> dict:
-    return {"email": user.email, "sends": bool(settings.smtp_host), "error": invite_mail.last_error.get(user.id, "")}
+    return {"email": user.email, "sends": bool(settings.smtp_host), "answers": bool(settings.guest_url), "error": invite_mail.last_error.get(user.id, "")}
 
 
 @home_api.get("/mail")
 def get_mail(user: User = Depends(require_auth)):
-    """The person's address, whether this TUDU can send email, and what went wrong the last time."""
+    """The person's address, whether this TUDU can send email, and what went wrong the last time.
+    "answers": guests get a link to a page where they answer."""
     return _mail_read(user)
 
 

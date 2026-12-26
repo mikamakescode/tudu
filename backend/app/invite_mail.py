@@ -1,13 +1,15 @@
 """Emails to the guests of an appointment: invitations, changes and cancellations (iMIP, RFC 6047).
 
 Only for calendars that live in TUDU; Nextcloud sends its own. Each email carries the appointment
-in the form that Gmail, Outlook and Apple Mail show with buttons to answer. The answers go to the
-person who invited, by email.
+in the form that Gmail, Outlook and Apple Mail show with buttons to answer. Those answers go to the
+person who invited, by email. With a guest site, the email also has a link to a page to answer on,
+and what guests say there shows on the appointment (event_guests.py).
 """
 
 import logging
 import smtplib
 import ssl
+from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
@@ -152,7 +154,7 @@ def _for_mail(cal: icalendar.Calendar, method: str) -> bytes:
     return out.to_ical()
 
 
-def _mail(user: User, to: str, cal: icalendar.Calendar, kind: str) -> EmailMessage:
+def _mail(user: User, to: str, cal: icalendar.Calendar, kind: str, link: str = "") -> EmailMessage:
     ev = _master(cal)
     title = _line(ev.get("SUMMARY", "")) or "Appointment"
     subject, lead = {
@@ -166,7 +168,10 @@ def _mail(user: User, to: str, cal: icalendar.Calendar, kind: str) -> EmailMessa
     if ev.get("DESCRIPTION") and kind != "cancel":
         lines += ["", str(ev["DESCRIPTION"]).strip()]
     if kind != "cancel":
-        lines += ["", "Answer with the buttons your mail app shows, or reply to this email."]
+        lines += [
+            "", "Are you coming? Answer here, you don't need an account:", link, "",
+            f"(The buttons your mail app may show send {user.username} an email instead.)",
+        ] if link else ["", "Answer with the buttons your mail app shows, or reply to this email."]
     m = _message(user, to, subject, "\n".join(lines) + "\n")
     method = "CANCEL" if kind == "cancel" else "REQUEST"
     ics = _for_mail(cal, method)
@@ -175,8 +180,9 @@ def _mail(user: User, to: str, cal: icalendar.Calendar, kind: str) -> EmailMessa
     return m
 
 
-def emails(user: User, changes: list[tuple[str, str]]) -> list[EmailMessage]:
-    """The emails that go with changes (each an appointment before and after; "" is none)."""
+def emails(user: User, changes: list[tuple[str, str]], link: Callable[[str, str], str] = lambda uid, guest: "") -> list[EmailMessage]:
+    """The emails that go with changes (each an appointment before and after; "" is none).
+    link gives the address where a guest can answer."""
     # A move to another calendar is an appointment made there and one deleted here.
     by_uid: dict[str, list] = {}
     for before, after in changes:
@@ -185,16 +191,16 @@ def emails(user: User, changes: list[tuple[str, str]]) -> list[EmailMessage]:
         both = by_uid.setdefault(str(ev.get("UID", "")), [None, None])
         both[0], both[1] = both[0] or old, new or both[1]
     out = []
-    for old, new in by_uid.values():
+    for uid, (old, new) in by_uid.items():
         if not user.email or _over(new or old):
             continue
         had, has = _guests(old, user.email), _guests(new, user.email)
         changed = old is not None and _told(old) != _told(new)
         for guest in has:
             if guest not in had:
-                out.append(_mail(user, guest, new, "invite"))
+                out.append(_mail(user, guest, new, "invite", link(uid, guest)))
             elif changed:
-                out.append(_mail(user, guest, new, "change"))
+                out.append(_mail(user, guest, new, "change", link(uid, guest)))
         out += [_mail(user, guest, old, "cancel") for guest in had if guest not in has]
     return out
 
@@ -203,10 +209,18 @@ def tell_guests(user_id: int, changes: list[tuple[str, str]]) -> None:
     """Send the emails for these changes. Runs after the answer to the app, so it reports problems by itself."""
     if not settings.smtp_host:
         return
+    from .event_guests import guest_link
+
     with Session(db.engine) as session:
         user = session.get(User, user_id)
+
+        def link(uid: str, guest: str) -> str:
+            # Without an address that is known here, the email couldn't say where the page is.
+            return guest_link(session, user_id, uid, guest) if settings.guest_url else ""
+
         try:
-            messages = emails(user, changes)
+            messages = emails(user, changes, link)
+            session.commit()
             if not messages:
                 return
             _send(messages)

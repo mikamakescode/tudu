@@ -1,7 +1,7 @@
 <script lang="ts">
   import TimeStats from '../lib/TimeStats.svelte'
   import { onDestroy } from 'svelte'
-  import { calendar, VIEWS, type CalView } from '../lib/calendar.svelte'
+  import { calendar, calendarName, VIEWS, type CalView } from '../lib/calendar.svelte'
   import { planner } from '../lib/planner.svelte'
   import DayTimeline from '../lib/DayTimeline.svelte'
   import {
@@ -310,7 +310,7 @@
           <button class="ghost small" onclick={() => bulk('shift', -1)}>−1 day</button>
           <select aria-label="Move to calendar" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('calendar', v) }}>
             <option value="">Move to…</option>
-            {#each calendar.writable as c (c.url)}<option value={c.url}>{c.name}</option>{/each}
+            {#each calendar.writable as c (c.url)}<option value={c.url}>{calendarName(c)}</option>{/each}
           </select>
           <select aria-label="Set status" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('status', v) }}>
             <option value="">Status…</option><option value="confirmed">Confirmed</option><option value="tentative">Maybe</option>

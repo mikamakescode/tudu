@@ -347,7 +347,7 @@ private fun Swatch(color: Color, name: String, on: Boolean, enabled: Boolean, on
 }
 
 @Composable
-fun LookFold(form: EventForm, calendarColor: String, knownTags: List<String>, readOnly: Boolean) {
+fun LookFold(form: EventForm, calendarColor: String, knownTags: List<String>, readOnly: Boolean, mine: Boolean = true) {
     val paper = LocalPaper.current
     val summary = listOfNotNull(
         form.color.ifBlank { null }?.let { c -> if (EVENT_COLORS.any { it.first == c }) "Own colour" else c },
@@ -381,7 +381,7 @@ fun LookFold(form: EventForm, calendarColor: String, knownTags: List<String>, re
         Choices { STATUSES.forEach { (key, label) -> PaperButton(label, selected = form.status == key) { if (!readOnly) form.status = key } } }
         Label("Priority")
         Choices { PRIORITIES.forEachIndexed { i, label -> PaperButton(label, selected = form.priority == i) { if (!readOnly) form.priority = i } } }
-        SwitchLine("Private", form.isPrivate, "People you share this calendar with only see “Busy”, unless you invite them.") { if (!readOnly) form.isPrivate = it }
+        if (mine) SwitchLine("Private", form.isPrivate, "People you share this calendar with only see “Busy”, unless you invite them.") { if (!readOnly) form.isPrivate = it }
     }
 }
 

@@ -4,7 +4,7 @@
   import EmojiPicker from './EmojiPicker.svelte'
   import EmojiInsert from './EmojiInsert.svelte'
   import Emoji from './Emoji.svelte'
-  import { calendar, colorOf, dayOf } from './calendar.svelte'
+  import { calendar, calendarName, colorOf, dayOf } from './calendar.svelte'
   import { addDays, today } from './dates'
   import { store } from './store.svelte'
   import { clashes, freeSlots, type Slot } from './freetime'
@@ -13,6 +13,7 @@
   import SmartAdd from './SmartAdd.svelte'
   import InviteAnswer from './InviteAnswer.svelte'
   import { api } from './api'
+  import { openUrl } from './openLink'
   import PlantCareForm from './PlantCareForm.svelte'
   import type { ParsedEvent } from './eventparse'
   import { planner } from './planner.svelte'
@@ -101,7 +102,9 @@
 
   /** Someone else sent this invitation: only they can change who is invited. */
   const theirInvite = $derived(!!event?.organizer && !!calendar.email && event.organizer !== calendar.email)
-  const guestsLocked = $derived(readOnly || theirInvite)
+  /** Whose calendar it is in, when it's someone else's. Its guests, reminders and privacy are theirs to decide. */
+  const keeper = $derived(readOnly ? '' : (calendar.writable.find((c) => c.url === calendarUrl)?.owner ?? ''))
+  const guestsLocked = $derived(readOnly || theirInvite || !!keeper)
   let scope = $state<RepeatScope>('this')
   let confirmDelete = $state(false)
   let saving = $state(false)
@@ -160,7 +163,7 @@
     slots = null
     confirmDelete = false
     scope = 'this'
-    guestInput = ''
+    guestInput = copied = ''
     invited = []
     catInput = ''
     linkInput = ''
@@ -174,7 +177,8 @@
     allDay = e.all_day
     location = e.location
     description = e.description
-    calendarUrl = e.writable ? e.calendar_url : (calendar.writable[0]?.url ?? '')
+    // A copy of something in a calendar that can't be changed goes in one that can.
+    calendarUrl = asCopy && !calendar.writable.some((c) => c.url === e.calendar_url) ? (calendar.writable[0]?.url ?? '') : e.calendar_url
     zone = e.tz && zones.includes(e.tz) ? e.tz : here
     if (e.all_day) {
       startDate = dayOf(e.start, true)
@@ -509,10 +513,8 @@
       timezone: zone,
       // An untouched pattern isn't sent: the server moves it along when the day changes.
       rrule: event?.recurring && samePattern ? undefined : buildRule(repeat, startDate),
-      alarms: alarms.map((a) => ({ kind: a.kind, minutes: a.minutes, note: a.note ?? '' })),
       status,
       priority,
-      private: isPrivate,
       color,
       icon,
       categories,
@@ -521,7 +523,11 @@
       attachments: links,
       travel_before: travelBefore,
       travel_after: travelAfter,
-      project_id: projectId ?? 0,
+    }
+    if (!keeper) {
+      out.alarms = alarms.map((a) => ({ kind: a.kind, minutes: a.minutes, note: a.note ?? '' }))
+      out.private = isPrivate
+      out.project_id = projectId ?? 0
     }
     if (!guestsLocked) {
       out.attendees = guests.map((g) => g.email)
@@ -549,6 +555,20 @@
     guestInput = ''
     error = ''
     return true
+  }
+
+  /** Whose link was just copied. */
+  let copied = $state('')
+  async function copyLink(email: string) {
+    if (!event) return
+    try {
+      const { url } = await api.guestLink(event.href, email)
+      await navigator.clipboard.writeText(openUrl(url))
+      copied = email
+      error = ''
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err)
+    }
   }
 
   function guestKey(e: KeyboardEvent) {
@@ -651,7 +671,7 @@
     }
     saving = true
     let ok = true
-    if (!event) ok = await calendar.create(calendarUrl, input(), invited)
+    if (!event) ok = await calendar.create(calendarUrl, input(), keeper ? [] : invited)
     else {
       if (invited.length !== invitedBefore.length || invited.some((id) => !invitedBefore.some((p) => p.id === id))) {
         try {
@@ -942,33 +962,35 @@
               <option value="custom">{presetIndex >= 0 ? 'Custom…' : repeatLabel}</option>
             </select>
           </label>
-          <label class="field grow">
-            <span class="label">Reminder</span>
-            <select
-              value={alarms.length === 0 ? 'none' : alarms.length === 1 && alarms[0].kind === 'remind' && REMINDER_TIMES.includes(alarms[0].minutes) ? String(alarms[0].minutes) : 'more'}
-              onchange={(e) => {
-                const v = e.currentTarget.value
-                if (v === 'none') alarms = []
-                else if (v === 'more') open = { ...open, alarms: true }
-                else alarms = [{ kind: 'remind', minutes: Number(v), note: '' }]
-              }}
-              disabled={readOnly}
-            >
-              <option value="none">None</option>
-              {#each REMINDER_TIMES as m (m)}<option value={String(m)}>{before(m)}</option>{/each}
-              <option value="more">{alarms.length > 1 || (alarms[0] && alarms[0].kind !== 'remind') ? `${alarms.length} reminders` : 'More…'}</option>
-            </select>
-          </label>
+          {#if !keeper}
+            <label class="field grow">
+              <span class="label">Reminder</span>
+              <select
+                value={alarms.length === 0 ? 'none' : alarms.length === 1 && alarms[0].kind === 'remind' && REMINDER_TIMES.includes(alarms[0].minutes) ? String(alarms[0].minutes) : 'more'}
+                onchange={(e) => {
+                  const v = e.currentTarget.value
+                  if (v === 'none') alarms = []
+                  else if (v === 'more') open = { ...open, alarms: true }
+                  else alarms = [{ kind: 'remind', minutes: Number(v), note: '' }]
+                }}
+                disabled={readOnly}
+              >
+                <option value="none">None</option>
+                {#each REMINDER_TIMES as m (m)}<option value={String(m)}>{before(m)}</option>{/each}
+                <option value="more">{alarms.length > 1 || (alarms[0] && alarms[0].kind !== 'remind') ? `${alarms.length} reminders` : 'More…'}</option>
+              </select>
+            </label>
+          {/if}
         </div>
 
         <textarea bind:value={description} rows="2" placeholder="Notes" disabled={readOnly}></textarea>
 
         <!-- Everything below is tucked away until it's wanted. -->
-        {#if !readOnly || guests.length}
+        {#if (!readOnly && !keeper) || guests.length}
           <details class="more" bind:open={open.guests}>
             <summary>Guests <span class="sum">{guestSummary}</span></summary>
             <div class="inner">
-              {#if !readOnly && calendar.people.length}
+              {#if !readOnly && !keeper && calendar.people.length}
                 <span class="label" id="invite-here">In Tudu</span>
                 <div class="chips" role="group" aria-labelledby="invite-here">
                   {#each calendar.people as p (p.id)}
@@ -993,6 +1015,9 @@
                         <label class="check opt"><input type="checkbox" bind:checked={g.optional} /> optional</label>
                       {:else if g.optional}<span class="ans">optional</span>{/if}
                       <span class="ans">{ANSWER[g.answer]}</span>
+                      {#if !guestsLocked && calendar.guestLinks && event?.attendees?.some((a) => a.email === g.email)}
+                        <button type="button" class="ghost small" title="A page where {g.email} can answer, to send them yourself" onclick={() => copyLink(g.email)}>{copied === g.email ? 'Copied' : 'Copy link'}</button>
+                      {/if}
                       {#if !guestsLocked}
                         <button type="button" class="ghost x" aria-label="Don't invite {g.email}" onclick={() => (guests = guests.filter((x) => x.email !== g.email))}>×</button>
                       {/if}
@@ -1070,32 +1095,34 @@
           </div>
         </details>
 
-        <details class="more" bind:open={open.alarms}>
-          <summary>Reminders <span class="sum">{alarms.length ? alarms.map((a) => before(a.minutes).toLowerCase()).join(', ') : 'none'}</span></summary>
-          <div class="inner">
-            {#each alarms as a, i (i)}
-              <div class="row">
-                <select bind:value={a.kind} aria-label="Kind of reminder" disabled={readOnly}>
-                  <option value="remind">Reminder</option>
-                  <option value="prep">Get ready</option>
-                  <option value="leave">Time to leave</option>
-                </select>
-                <input class="num" type="number" min="0" bind:value={a.minutes} aria-label="Minutes before" disabled={readOnly} />
-                <span class="hint">min {a.kind === 'leave' ? 'before setting off' : 'before'}{a.minutes >= 60 ? ` (${duration(a.minutes)})` : ''}</span>
-                <input class="grow" bind:value={a.note} placeholder="Note (optional)" maxlength="200" disabled={readOnly} />
-                {#if !readOnly}<button type="button" class="ghost x" aria-label="Remove reminder" onclick={() => (alarms = alarms.filter((_, j) => j !== i))}>×</button>{/if}
-              </div>
-            {/each}
-            {#if !readOnly}
-              <div class="row">
-                <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'remind', minutes: 15, note: '' }])}>+ Reminder</button>
-                <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'prep', minutes: 1440, note: '' }])}>+ Get ready</button>
-                <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'leave', minutes: 10, note: '' }])}>+ Time to leave</button>
-              </div>
-              <span class="hint">Reminders are saved in the appointment, so your phone's calendar app reminds you too.</span>
-            {/if}
-          </div>
-        </details>
+        {#if !keeper}
+          <details class="more" bind:open={open.alarms}>
+            <summary>Reminders <span class="sum">{alarms.length ? alarms.map((a) => before(a.minutes).toLowerCase()).join(', ') : 'none'}</span></summary>
+            <div class="inner">
+              {#each alarms as a, i (i)}
+                <div class="row">
+                  <select bind:value={a.kind} aria-label="Kind of reminder" disabled={readOnly}>
+                    <option value="remind">Reminder</option>
+                    <option value="prep">Get ready</option>
+                    <option value="leave">Time to leave</option>
+                  </select>
+                  <input class="num" type="number" min="0" bind:value={a.minutes} aria-label="Minutes before" disabled={readOnly} />
+                  <span class="hint">min {a.kind === 'leave' ? 'before setting off' : 'before'}{a.minutes >= 60 ? ` (${duration(a.minutes)})` : ''}</span>
+                  <input class="grow" bind:value={a.note} placeholder="Note (optional)" maxlength="200" disabled={readOnly} />
+                  {#if !readOnly}<button type="button" class="ghost x" aria-label="Remove reminder" onclick={() => (alarms = alarms.filter((_, j) => j !== i))}>×</button>{/if}
+                </div>
+              {/each}
+              {#if !readOnly}
+                <div class="row">
+                  <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'remind', minutes: 15, note: '' }])}>+ Reminder</button>
+                  <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'prep', minutes: 1440, note: '' }])}>+ Get ready</button>
+                  <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'leave', minutes: 10, note: '' }])}>+ Time to leave</button>
+                </div>
+                <span class="hint">Reminders are saved in the appointment, so your phone's calendar app reminds you too.</span>
+              {/if}
+            </div>
+          </details>
+        {/if}
 
         {#if event && !readOnly}
           <details class="more" bind:open={open.checklist}>
@@ -1197,19 +1224,20 @@
                 <datalist id="known-cats">{#each knownCategories as c (c)}<option value={c}></option>{/each}</datalist>
               {/if}
             </div>
-            <label class="check"><input type="checkbox" bind:checked={isPrivate} disabled={readOnly} /> Private: people you share this calendar with only see "Busy", unless you invite them</label>
+            {#if !keeper}<label class="check"><input type="checkbox" bind:checked={isPrivate} disabled={readOnly} /> Private: people you share this calendar with only see "Busy", unless you invite them</label>{/if}
           </div>
         </details>
 
         <details class="more" bind:open={open.where}>
-          <summary>Calendar, project and time zone <span class="sum">{[calendar.writable.find((c) => c.url === calendarUrl)?.name, store.projects.find((p) => p.id === projectId)?.name, zone !== here && zone].filter(Boolean).join(', ')}</span></summary>
+          <summary>Calendar, project and time zone <span class="sum">{[calendar.calendars.find((c) => c.url === calendarUrl)?.name, store.projects.find((p) => p.id === projectId)?.name, zone !== here && zone].filter(Boolean).join(', ')}</span></summary>
           <div class="inner">
-            {#if !readOnly && calendar.writable.length > 1}
+            {#if !readOnly && calendar.choices(event).length > 1}
               <label class="field">
                 <span class="label">Calendar</span>
                 <select bind:value={calendarUrl}>
-                  {#each calendar.writable as c (c.url)}<option value={c.url}>{c.name}</option>{/each}
+                  {#each calendar.choices(event) as c (c.url)}<option value={c.url}>{calendarName(c)}</option>{/each}
                 </select>
+                {#if keeper}<span class="hint">This is {keeper}'s calendar. Only {keeper} can invite people, set reminders or make it private.</span>{/if}
                 {#if moving}
                   <span class="hint">
                     {event?.recurring
@@ -1223,13 +1251,15 @@
                 {/if}
               </label>
             {/if}
-            <label class="field">
-              <span class="label">Project</span>
-              <select bind:value={projectId} disabled={readOnly}>
-                <option value={null}>None</option>
-                {#each store.listProjects as p (p.id)}<option value={p.id}>{plainText(p.name)}</option>{/each}
-              </select>
-            </label>
+            {#if !keeper}
+              <label class="field">
+                <span class="label">Project</span>
+                <select bind:value={projectId} disabled={readOnly}>
+                  <option value={null}>None</option>
+                  {#each store.listProjects as p (p.id)}<option value={p.id}>{plainText(p.name)}</option>{/each}
+                </select>
+              </label>
+            {/if}
             {#if !allDay}
               <label class="field">
                 <span class="label">Time zone</span>
@@ -1271,7 +1301,7 @@
         {#if event && calendar.writable.length}
           <button type="button" class="ghost" onclick={duplicate} disabled={saving}>Duplicate</button>
         {/if}
-        {#if event && !readOnly && (!event.recurring || scope === 'this')}
+        {#if event && !readOnly && !keeper && (!event.recurring || scope === 'this')}
           <button type="button" class="ghost" onclick={saveForLater} disabled={saving} title="Take it off the calendar and keep it under Someday until there's a date">Save for later</button>
         {/if}
         {#if !isTask && !readOnly}

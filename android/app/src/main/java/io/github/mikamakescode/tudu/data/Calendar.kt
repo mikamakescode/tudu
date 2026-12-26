@@ -58,9 +58,11 @@ data class Guest(
 @Serializable
 data class Invited(val id: Long, val username: String = "", val answer: String = "waiting")
 
-/** One of this person's calendars, and someone here who can see it. */
+/** One of this person's calendars, and someone here who can see it (and with can_edit, also change what's in it). */
 @Serializable
-data class CalendarShare(val id: Long, val calendar_url: String, val with_user_id: Long, val with_username: String = "")
+data class CalendarShare(
+    val id: Long, val calendar_url: String, val with_user_id: Long, val with_username: String = "", val can_edit: Boolean = false,
+)
 
 /** An appointment from Nextcloud (or any CalDAV server), as TUDU's server sends it. */
 @Serializable
@@ -211,6 +213,9 @@ data class CalendarState(
     val error: String? = null,
 ) {
     val writable get() = status.calendars.filter { it.writable }
+
+    /** The calendars an appointment can be moved to: those of the same person. For a new one (null): all. */
+    fun choices(e: CalEvent?) = if (e == null) writable else writable.filter { it.owner == e.owner }
 
     /** What reminders are set for: what is loaded, and the coming weeks. */
     val upcoming: List<CalEvent> get() = if (ahead.isEmpty()) events else (events + ahead).distinctBy { it.id }

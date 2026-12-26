@@ -96,8 +96,9 @@ once, opens your calendars and nothing else, and **Disconnect** cuts that one ap
 The address is your TUDU address followed by `/dav/`. Apps also find it from the server's name alone. The app has
 to be able to reach that address: if TUDU only works at home, so does this.
 
-You also see the calendars other people here share with you, and the appointments they invited you to. Those are
-read only, and private appointments show as "Busy". Something deleted in another app goes to TUDU's
+You also see the calendars other people here share with you, and the appointments they invited you to. You can
+change those in a calendar whose owner lets you; the rest is read only, and private appointments show as "Busy".
+A reminder your phone adds to an appointment in someone else's calendar isn't kept. Something deleted in another app goes to TUDU's
 **Recently deleted** too. Tasks aren't sent to calendar apps, only appointments.
 
 A reverse proxy in front of TUDU must let through the methods CalDAV uses (`PROPFIND`, `REPORT` and so on).
@@ -137,8 +138,19 @@ the day adds a task straight away.
 ## Invite people
 
 In the appointment editor, type an email address under **Guests** and press **Invite** (or Enter).
-When you save, the guests get an email with the appointment, which Gmail, Outlook and Apple Mail show with
-buttons to answer. They also hear about changes and cancellations. Their answers come to you by email; they
+When you save, the guests get an email with the appointment. They also hear about changes and cancellations.
+
+With a [guest site](guest-site.md), the email has a link to a page where the guest taps **I'm coming**,
+**Maybe** or **I can't come**, without an account. The answer shows next to their name under **Guests**, and in
+your calendar apps too, and browsers with notifications turned on get a message. Each guest has a link of their
+own, which shows the appointment's title, time, place and notes, but not who else is invited. It works until 30
+days after the appointment, and stops at once when you take the guest off the list or delete the appointment.
+An answer to a repeating appointment is for all its repeats.
+
+Without an email account to send from, or to use another app: open the saved appointment on the web and press
+**Copy link** next to a guest, and send it yourself.
+
+Gmail, Outlook and Apple Mail also show buttons of their own to answer. Those send you an email instead, and
 don't show in TUDU.
 
 TUDU needs an email account to send from. Put it in `.env`, next to `docker-compose.yml`, and start TUDU again:
@@ -180,11 +192,19 @@ The people you invite don't need a calendar of their own.
 ## Share your calendars with other people on your TUDU
 
 Press **Share** in the Calendar (also in **Settings → Calendar → Share your calendars** on the web) and tap
-the people who may see each calendar. They see it in their TUDU calendar (web and Android), read only. Tap
-a person again to stop sharing. They can also **Remove** it themselves, in Settings on the web. Private
-appointments show to them as "Busy", unless they are invited.
+the people who may see each calendar. They see it in their TUDU calendar (web and Android). For each person,
+choose what they can do:
 
-The calendar app on their phone shows it too.
+- **only look** (what everyone starts with), or
+- **also add and change**: they can add, change and delete appointments in it, on the web, in the Android app
+  and in the calendar app on their phone.
+
+It stays your calendar. Only you can invite people to its appointments, set their reminders, make them
+private, or rename, delete and share the calendar. Private appointments show to the others as "Busy" (unless
+they are invited), and they can't change those. What they delete goes in your bin, so you can put it back.
+
+Tap a person again to stop sharing. They can also **Remove** the calendar themselves, in Settings on the web.
+An appointment can't be moved between your own calendars and someone else's; open it and press **Duplicate**.
 
 ## Subscribe to a calendar address
 

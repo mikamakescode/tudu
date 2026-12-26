@@ -1,6 +1,7 @@
 # The guest site
 
-Invitations and wish lists are pages that people open with a link, without an account. If your
+Invitations, wish lists and the appointments you invite people to by email are pages that people open with a
+link, without an account. If your
 Tudu is only reachable at home, they can't get to it. The guest site solves that: a small
 separate server on the internet that shows only what you have shared.
 

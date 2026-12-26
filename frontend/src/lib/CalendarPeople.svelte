@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** For each of your calendars, who here can see it. Each tap is saved straight away. */
+  /** For each of your calendars, who here can see it, and who can change it too. Each tap is saved straight away. */
   import { onMount } from 'svelte'
   import { api } from './api'
   import { calendar } from './calendar.svelte'
@@ -9,7 +9,9 @@
   let busy = $state(false)
   let error = $state('')
   const mine = $derived(calendar.calendars.filter((c) => (c.source ?? 'own') === 'own'))
-  const sees = (url: string) => (shares ?? []).filter((s) => s.calendar_url === url).map((s) => s.with_user_id)
+  const of = (url: string) => (shares ?? []).filter((s) => s.calendar_url === url)
+  const sees = (url: string) => of(url).map((s) => s.with_user_id)
+  const edits = (url: string) => of(url).filter((s) => s.can_edit).map((s) => s.with_user_id)
 
   async function run(action: () => Promise<CalendarShare[]>) {
     busy = true
@@ -26,14 +28,18 @@
 
   function toggle(url: string, person: number) {
     const now = sees(url)
-    run(() => api.shareCalendar(url, now.includes(person) ? now.filter((x) => x !== person) : [...now, person]))
+    run(() => api.shareCalendar(url, now.includes(person) ? now.filter((x) => x !== person) : [...now, person], edits(url)))
+  }
+  function allow(url: string, person: number, edit: boolean) {
+    const others = edits(url).filter((x) => x !== person)
+    run(() => api.shareCalendar(url, sees(url), edit ? [...others, person] : others))
   }
 </script>
 
 {#if !calendar.people.length}
   <p class="sub">There's nobody else on your Tudu yet. An admin can add people in Settings.</p>
 {:else}
-  <p class="sub">Tap the people who may see a calendar. It shows in their own Tudu calendar, read only.</p>
+  <p class="sub">Tap the people who may see a calendar. It shows in their own Tudu calendar. Then choose if they can only look, or also add and change appointments.</p>
   <ul>
     {#each mine as c (c.url)}
       <li>
@@ -44,6 +50,15 @@
             <button type="button" class="ghost small" class:on aria-pressed={on} disabled={busy || !shares} onclick={() => toggle(c.url, p.id)}>{p.username}</button>
           {/each}
         </span>
+        {#each of(c.url) as s (s.id)}
+          <label class="may">
+            <span>{s.with_username} can</span>
+            <select value={s.can_edit ? 'edit' : 'look'} disabled={busy} onchange={(e) => allow(c.url, s.with_user_id, e.currentTarget.value === 'edit')}>
+              <option value="look">only look</option>
+              <option value="edit">also add and change</option>
+            </select>
+          </label>
+        {/each}
       </li>
     {/each}
   </ul>
@@ -75,6 +90,16 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+  }
+  .may {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-basis: 100%;
+    font-size: 14px;
+  }
+  .may select {
+    width: auto;
   }
   .people .on {
     background: var(--text);
