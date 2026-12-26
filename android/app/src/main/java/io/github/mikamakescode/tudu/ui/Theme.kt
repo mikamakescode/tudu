@@ -81,7 +81,7 @@ data class Paper(
     val leatherTexture: ImageBitmap? = null,
     /** The Plants look for the whole app: a hand-drawn botanical frame behind a frosted sheet. */
     val botanic: Boolean = false,
-    /** Plain black with greys: no dots, no drawings, no highlighter colour. */
+    /** Plain black with greys (or brass, in Steampunk): no dots, no drawings, no highlighter colour. */
     val black: Boolean = false,
     /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
@@ -93,6 +93,8 @@ data class Paper(
     val pictureBorder: Boolean = false,
     /** Colour of the big page titles (plum in the botanical look, rose in Goose). */
     val titleInk: Color = text,
+    /** Tab pictures of the look's own, by tab key (see [ICON_PACKS]). */
+    val icons: Map<String, Int> = emptyMap(),
 ) {
     /** Highlighter as a soft wash behind selected things. */
     val hlSoft get() = if (analogue) Color(0x2E5A370F) else hl.copy(alpha = if (dark) 0.22f else 0.45f)
@@ -170,6 +172,19 @@ fun blackPaper() = Paper(
     pen = Color(0xFFB3B3B3), danger = Color(0xFFF08A7A),
     prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
     hl = Color(0xFFA6A6A6), onHl = Color(0xFF0A0A0A), onPen = Color(0xFF0A0A0A), black = true,
+)
+
+/** All black with brass, and copper for handwriting and counts (frontend/src/app.css, data-look="steampunk"). */
+fun steampunkPaper() = Paper(
+    dark = true,
+    bg = Color.Black, surface = Color(0xFF0E0C08), surface2 = Color(0xFF1C1810),
+    border = Color(0xFF372C17), borderStrong = Color(0xFF6E5628), rule = Color(0xFF2A2213),
+    dots = Color.Transparent, text = Color(0xFFECE3D0), muted = Color(0xFFA89A7C),
+    accent = Color(0xFFD4A24A), onAccent = Color(0xFF120C02),
+    side = Color.Black, sideText = Color(0xFFECDCB8), sideMuted = Color(0xFFA08A5C),
+    pen = Color(0xFFD9814F), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = Color(0xFFD4A24A), onHl = Color(0xFF120C02), onPen = Color(0xFF120C02), black = true, titleInk = Color(0xFFECC277),
 )
 
 /** What the looks with a picture share: light parchment, with the colours of the art (frontend/src/pictures.css). */
@@ -326,7 +341,7 @@ object Type {
 fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Unit) {
     val dark = when (mode) {
         ThemeMode.Auto, ThemeMode.Botanical -> isSystemInDarkTheme()
-        ThemeMode.Dark, ThemeMode.Black -> true
+        ThemeMode.Dark, ThemeMode.Black, ThemeMode.Steampunk -> true
         else -> false
     }
     val hl = Color(highlighter)
@@ -342,6 +357,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             frameImage = ImageBitmap.imageResource(if (dark) R.drawable.botanic_foliage else R.drawable.botanic_frame),
         )
         mode == ThemeMode.Black -> blackPaper()
+        mode == ThemeMode.Steampunk -> steampunkPaper()
         pictured != null -> {
             val pictures by Tudu.prefs.pictures.collectAsState()
             val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
@@ -354,7 +370,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
         }
         dark -> darkPaper(hl).copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> lightPaper(hl)
-    }
+    }.copy(icons = ICON_PACKS[mode].orEmpty())
     val fonts = if (paper.analogue) DiaryFonts else PlannerFonts
     // Dark status bar icons on light paper, light ones at night.
     val view = LocalView.current

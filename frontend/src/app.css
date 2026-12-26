@@ -4,6 +4,7 @@
  * Dark: the same planner at night.
  * Analogue: an old leather-bound diary on yellowed paper.
  * Black: plain black with grey, no drawings.
+ * Steampunk: black with brass and a little copper.
  * The look is picked in Settings (Auto follows the device) and set as
  * data-theme on <html>.
  * --hl is the highlighter colour, which the person can change in Settings.
@@ -596,6 +597,70 @@ button.small {
     color: #ffffff;
   }
   :root[data-look='black'] #app .side a.active :is(.badge:not(.unread), .hash) {
+    color: var(--side-text) !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Steampunk: all black with brass, and copper for handwriting and counts,
+ * the colours of its tab pictures (assets/nav/steampunk). Set as
+ * data-look="steampunk" on top of data-theme="dark". Priorities, deleting
+ * and the person's own colours keep their colour.
+ * ------------------------------------------------------------------ */
+:root[data-look='steampunk'] {
+  --on-hl: #120c02;
+  --bg: #000000;
+  --surface: #0e0c08;
+  --surface-2: #1c1810;
+  --border: #372c17;
+  --border-strong: #6e5628;
+  --rule: #2a2213;
+  --dots: transparent;
+  --text: #ece3d0;
+  --muted: #a89a7c;
+  --accent: #d4a24a;
+  --accent-strong: #ecc277;
+  --on-accent: #120c02;
+  --side: #000000;
+  --side-text: #ecdcb8;
+  --side-muted: #a08a5c;
+  --pen: #d9814f;
+  --on-pen: #120c02;
+  accent-color: #d4a24a;
+}
+
+:root[data-look='steampunk'],
+:root[data-look='steampunk'] body {
+  background-image: none;
+}
+
+:where(:root[data-look='steampunk'] a) {
+  color: var(--accent);
+}
+:root[data-look='steampunk'] h1 {
+  color: var(--accent-strong);
+}
+:root[data-look='steampunk'] .section-head h2 {
+  color: var(--accent);
+}
+/* A thin brass edge between the tabs and the page. */
+:root[data-look='steampunk'] #app .side {
+  border-right: 1px solid var(--border-strong);
+}
+@media (max-width: 720px) {
+  :root[data-look='steampunk'] #app .side {
+    border-right: 0;
+    border-top: 1px solid var(--border-strong);
+  }
+}
+/* The open page in the sidebar: dark with a brass edge, so its brass picture stands out. (On phones it's a ring.) */
+@media (min-width: 721px) {
+  :root[data-look='steampunk'] #app .side a.active {
+    background: #241c0d;
+    box-shadow: inset 3px 0 var(--accent);
+    color: var(--accent-strong);
+  }
+  :root[data-look='steampunk'] #app .side a.active :is(.badge:not(.unread), .hash) {
     color: var(--side-text) !important;
   }
 }

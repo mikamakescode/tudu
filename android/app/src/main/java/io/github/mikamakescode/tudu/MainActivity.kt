@@ -57,6 +57,7 @@ import io.github.mikamakescode.tudu.ui.LoginScreen
 import io.github.mikamakescode.tudu.ui.PROJECT_COLORS
 import io.github.mikamakescode.tudu.ui.ProjectScreen
 import io.github.mikamakescode.tudu.ui.ProjectsScreen
+import io.github.mikamakescode.tudu.ui.Paper
 import io.github.mikamakescode.tudu.ui.PlantScreen
 import io.github.mikamakescode.tudu.ui.PlantsScreen
 import io.github.mikamakescode.tudu.ui.PrepareScreen
@@ -142,10 +143,12 @@ enum class Tab(val key: String) {
 }
 
 /** Pigeon Post's picture. It is a button next to Settings, not a tab in the bar. */
-fun pigeonIcon(dark: Boolean): Int = if (dark) R.drawable.nav_chat_dark else R.drawable.nav_chat_light
+fun pigeonIcon(paper: Paper): Int = paper.icons["chat"] ?: if (paper.dark) R.drawable.nav_chat_dark else R.drawable.nav_chat_light
 
-/** The hand-painted tab pictures, in their day (parchment) or night (forest) version. */
-fun navIcon(t: Tab, dark: Boolean): Int = when (t) {
+/** The look's own tab picture, or the usual hand-painted one, in their day (parchment) or night (forest) version. */
+fun navIcon(t: Tab, paper: Paper): Int = paper.icons[t.key] ?: usualIcon(t, paper.dark)
+
+private fun usualIcon(t: Tab, dark: Boolean): Int = when (t) {
     Tab.Today -> if (dark) R.drawable.nav_today_dark else R.drawable.nav_today_light
     Tab.Week -> if (dark) R.drawable.nav_week_dark else R.drawable.nav_week_light
     Tab.Calendar -> if (dark) R.drawable.nav_calendar_dark else R.drawable.nav_calendar_light
