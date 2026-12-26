@@ -3,6 +3,7 @@
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
   import WishForm from '../lib/WishForm.svelte'
+  import ZoomPicture from '../lib/ZoomPicture.svelte'
   import { api, wishPictureUrl } from '../lib/api'
   import { linkOf, sharedText, wishes } from '../lib/wishes.svelte'
   import { priceText, safeUrl, shopOf } from '../lib/wishText'
@@ -101,7 +102,7 @@
       use:holdToDrag={{ id: x.id, title: x.title, enabled: movable }}
     >
       {#if x.image}
-        <span class="pic">{#await wishPictureUrl(x) then src}<img {src} alt="" draggable="false" />{/await}</span>
+        <span class="pic">{#await wishPictureUrl(x) then src}<ZoomPicture {src} title={plainText(x.title)} />{/await}</span>
       {:else}
         <span class="pic none" aria-hidden="true">🎁</span>
       {/if}
@@ -427,12 +428,6 @@
     overflow: hidden;
     background: #fff;
     border: 1px solid var(--border);
-  }
-  .pic img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    display: block;
   }
   .none {
     background: var(--surface-2);
