@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { plainText } from './myEmoji'
+  import ZoomPicture from './ZoomPicture.svelte'
   import { onMount, untrack, type Snippet } from 'svelte'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
@@ -147,9 +149,9 @@
         {#if w.image}
           {@const src = picture(w)}
           {#if typeof src === 'string'}
-            <img class="pic" {src} alt="" loading="lazy" />
+            <span class="pic"><ZoomPicture {src} title={plainText(w.title)} lazy /></span>
           {:else}
-            {#await src}<span class="pic"></span>{:then url}<img class="pic" src={url} alt="" />{:catch}<span class="pic"></span>{/await}
+            {#await src}<span class="pic"></span>{:then url}<span class="pic"><ZoomPicture src={url} title={plainText(w.title)} /></span>{:catch}<span class="pic"></span>{/await}
           {/if}
         {/if}
         <div class="body">
@@ -292,7 +294,7 @@
     flex: none;
     width: 120px;
     height: 120px;
-    object-fit: contain;
+    overflow: hidden;
     border-radius: 8px;
     background: #fff;
     border: 1px solid var(--border);

@@ -14,6 +14,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -56,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -65,9 +69,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -77,16 +84,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import io.github.mikamakescode.tudu.Tab
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Api
 import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.PictureFound
+import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.ShopChoices
 import io.github.mikamakescode.tudu.data.ShopFound
 import io.github.mikamakescode.tudu.data.ShopPlace
-import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.Wish
@@ -242,26 +251,60 @@ private fun ListDialog(list: WishList?, onDismiss: () -> Unit, onSaved: (WishLis
 }
 
 /** Bytes as a picture, read no larger than about 360 pixels. */
-private suspend fun decode(bytes: ByteArray?): ImageBitmap? = withContext(Dispatchers.Default) {
+/** [least] is how many pixels the shorter side keeps, if it has them. */
+private suspend fun decode(bytes: ByteArray?, least: Int = 360): ImageBitmap? = withContext(Dispatchers.Default) {
     bytes?.let {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(it, 0, it.size, o)
         var sample = 1
-        while (minOf(o.outWidth, o.outHeight) / (sample * 2) >= 360) sample *= 2
+        while (minOf(o.outWidth, o.outHeight) / (sample * 2) >= least) sample *= 2
         BitmapFactory.decodeByteArray(it, 0, it.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
     }
 }
 
 @Composable
-private fun Picture(bitmap: ImageBitmap?, side: Int) {
+private fun Picture(bitmap: ImageBitmap?, side: Int, onLarger: (() -> Unit)? = null) {
     val paper = LocalPaper.current
     val shape = RoundedCornerShape(8.dp)
     Box(
-        Modifier.size(side.dp).clip(shape).background(if (bitmap != null) Color.White else paper.surface2).border(1.dp, paper.border, shape),
+        Modifier.size(side.dp).clip(shape).background(if (bitmap != null) Color.White else paper.surface2).border(1.dp, paper.border, shape)
+            .then(if (bitmap != null && onLarger != null) Modifier.clickable(onClickLabel = "See it larger", onClick = onLarger) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) Image(bitmap, null, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize())
         else Box(Modifier.alpha(0.5f)) { EmojiIcon("🎁", 24.sp) }
+    }
+}
+
+/** A picture as large as the screen: pinch to look closer, tap to close. [small] is shown until [load] is done. */
+@Composable
+internal fun LargePicture(title: String, small: ImageBitmap, load: suspend () -> ByteArray?, onDismiss: () -> Unit) {
+    var bitmap by remember { mutableStateOf(small) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var shift by remember { mutableStateOf(Offset.Zero) }
+    LaunchedEffect(Unit) { decode(runCatching { load() }.getOrNull(), 1080)?.let { bitmap = it } }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close", onClick = onDismiss)
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, by, _ ->
+                        zoom = (zoom * by).coerceIn(1f, 5f)
+                        // Not further than its own edges.
+                        val x = size.width * (zoom - 1) / 2
+                        val y = size.height * (zoom - 1) / 2
+                        shift = Offset((shift.x + pan.x).coerceIn(-x, x), (shift.y + pan.y).coerceIn(-y, y))
+                    }
+                }.padding(12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                bitmap, title.ifBlank { "Picture" }, contentScale = ContentScale.Fit,
+                modifier = Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = shift.x; translationY = shift.y }
+                    // As wide as the screen, or as high for a tall one.
+                    .aspectRatio(bitmap.width.toFloat() / bitmap.height)
+                    .clip(RoundedCornerShape(8.dp)).background(Color.White),
+            )
+        }
     }
 }
 
@@ -575,7 +618,10 @@ private class Ask(val title: String, val text: String, val yes: String, val go: 
 private fun WishCard(x: Wish, sharedList: Long? = null, faded: Boolean = x.received, place: Int? = null, onClick: () -> Unit, more: @Composable () -> Unit = {}) {
     val paper = LocalPaper.current
     Card(onClick, faded = faded) {
-        Picture(rememberWishPicture(x, sharedList), 76)
+        val picture = rememberWishPicture(x, sharedList)
+        var larger by remember { mutableStateOf(false) }
+        Picture(picture, 76) { larger = true }
+        if (larger && picture != null) LargePicture(x.title, picture, { Wishes.picture(Tudu.api, x, sharedList) }) { larger = false }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row {
@@ -742,7 +788,11 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     val shown = photoShown ?: kept.takeIf { !noPicture }
-                    if (shown != null) Picture(shown, 64)
+                    if (shown != null) {
+                        var larger by remember { mutableStateOf(false) }
+                        Picture(shown, 64) { larger = true }
+                        if (larger) LargePicture(title, shown, { photo ?: wish?.let { Wishes.picture(Tudu.api, it) } }) { larger = false }
+                    }
                     PaperButton(if (shown != null) "Change" else "Add a picture") { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
                     PaperButton(if (shown != null && pictures.searched.isNotEmpty()) "Find another" else "Find a picture") { finding = true }
                     PaperButton("Paste picture") { paste() }

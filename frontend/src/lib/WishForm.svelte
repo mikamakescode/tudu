@@ -3,6 +3,7 @@
   import { api, wishPictureUrl } from './api'
   import PictureSearch from './PictureSearch.svelte'
   import ShopSearch from './ShopSearch.svelte'
+  import ZoomPicture from './ZoomPicture.svelte'
   import { shrinkPhoto } from './plants.svelte'
   import { wishes } from './wishes.svelte'
   import { fromServer } from './myEmoji'
@@ -197,7 +198,7 @@
   <div class="cols">
     <div class="picture">
       {#if showing}
-        {#await showing then src}<img {src} alt="" referrerpolicy="no-referrer" />{/await}
+        {#await showing then src}<span class="shown"><ZoomPicture {src} title={title.trim()} /></span>{/await}
         <button type="button" class="ghost small" onclick={noPicture}>Remove</button>
       {:else}
         <button type="button" class="pick" onclick={() => picker.click()}>+ Picture<small>or paste one here</small></button>
@@ -262,14 +263,15 @@
     flex-direction: column;
     gap: 6px;
   }
-  .picture img,
+  .shown,
   .pick {
     width: 130px;
     height: 130px;
     border-radius: 10px;
   }
-  .picture img {
-    object-fit: contain;
+  .shown {
+    box-sizing: border-box;
+    overflow: hidden;
     background: #fff;
     border: 1px solid var(--border);
   }

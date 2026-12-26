@@ -15,6 +15,8 @@ home. You write the list, send its link, and people reserve what they want to gi
   It uses the same private search as Plants (SearXNG, part of `docker-compose.yml`; see
   `TUDU_SEARCH_URL` in [plants.md](plants.md)). The search engines see the words you search for
   coming from your server. The small previews are loaded by your own browser or phone.
+- **Click a picture** to see it larger, on your own lists, on those shared with you and on the page
+  guests open. In the app, pinch to look closer.
 - **Find a shop**, under the link, searches for shops that sell the wish. Pick one and its link and
   price replace the ones the wish had; the name and picture are only filled in if they're missing.
   Shops with a price Tudu could read come first. It uses the same private search as pictures.

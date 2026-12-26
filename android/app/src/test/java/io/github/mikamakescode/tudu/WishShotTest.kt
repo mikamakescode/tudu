@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.MyReservation
 import io.github.mikamakescode.tudu.data.PictureFound
@@ -44,6 +46,7 @@ import io.github.mikamakescode.tudu.data.Wish
 import io.github.mikamakescode.tudu.data.WishLink
 import io.github.mikamakescode.tudu.data.WishList
 import io.github.mikamakescode.tudu.data.Wishes
+import io.github.mikamakescode.tudu.ui.LargePicture
 import io.github.mikamakescode.tudu.ui.MyShops
 import io.github.mikamakescode.tudu.ui.PictureFinder
 import io.github.mikamakescode.tudu.ui.PictureGrid
@@ -227,6 +230,25 @@ class WishShotTest {
         compose.onNodeWithText("More pictures").performClick()
         assertTrue(more)
         compose.onRoot().captureRoboImage("build/screenshots/wishes/found-pictures.png")
+    }
+
+    @Test fun largerPicture() {
+        val small = BitmapFactory.decodeByteArray(lamp(), 0, lamp().size).asImageBitmap()
+        var closed = false
+        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { LargePicture("Lamp", small, { lamp() }) { closed = true } } }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/screenshots/wishes/larger-picture.png")
+        compose.onNodeWithContentDescription("Lamp").performClick()
+        assertTrue(closed)
+    }
+
+    @Test fun tallPictureFits() {
+        val tall = Bitmap.createBitmap(100, 900, Bitmap.Config.ARGB_8888).asImageBitmap()
+        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { LargePicture("Tower", tall, { null }) {} } }
+        val at = compose.onNodeWithContentDescription("Tower", useUnmergedTree = true).fetchSemanticsNode()
+        val screen = compose.onNodeWithContentDescription("Tower").fetchSemanticsNode()
+        assertEquals(9f, at.size.height.toFloat() / at.size.width, 0.1f)
+        assertTrue(at.size.height <= screen.size.height)
     }
 
     @Test fun searchAgain() = runBlocking {
