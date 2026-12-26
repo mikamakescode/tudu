@@ -93,6 +93,7 @@ import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.noteSnippet
 import io.github.mikamakescode.tudu.data.plainLine
 import io.github.mikamakescode.tudu.data.tagsOf
+import io.github.mikamakescode.tudu.data.ticksLast
 import io.github.mikamakescode.tudu.data.toggleCheck
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1002,6 +1003,26 @@ private fun blocks(text: String, withProps: Boolean = true): List<Block> {
     return out
 }
 
+/** The blocks as the page shows them: in each list, ticked boxes at the bottom. */
+private fun ticksDown(blocks: List<Block>, lines: List<String>): List<Block> {
+    // An indented line right under an item belongs to it.
+    fun more(b: Block) = b is Block.Para && lines.drop(b.line).takeWhile { it.isNotBlank() && !CHECK_LINE.matches(it) && !BULLET_LINE.matches(it) && !NUMBER_LINE.matches(it) }.all { it.startsWith("  ") }
+    val out = mutableListOf<Block>()
+    val run = mutableListOf<Block>()
+    fun flush() {
+        out += ticksLast(run, { (it as? Block.Check)?.depth ?: (it as? Block.Bullet)?.depth ?: Int.MAX_VALUE }) { b -> (b as? Block.Check)?.let { it.mark != " " && it.mark != "/" } }
+        run.clear()
+    }
+    for (b in blocks) {
+        val item = b is Block.Check || b is Block.Bullet
+        // A blank line ends the list.
+        if (run.isNotEmpty() && (lines[b.line - 1].isBlank() || !item && !more(b))) flush()
+        if (item || run.isNotEmpty()) run += b else out += b
+    }
+    flush()
+    return out
+}
+
 private val INLINE = Regex("`([^`\\n]+)`|!?\\[\\[([^\\]\\n]{1,300})\\]\\]|\\*\\*([^*\\n]+)\\*\\*|~~([^~\\n]+)~~|==([^=\\n]+)==|(?<![*\\w])\\*([^*\\n]+)\\*(?!\\w)|\\[([^\\]\\n]+)\\]\\((https?://[^\\s)]+)\\)|(https?://[^\\s)]+[^\\s).,!?;:'\"])|(?<=^|[\\s(])(#[\\p{L}\\p{N}_/-]*\\p{L}[\\p{L}\\p{N}_/-]*)")
 
 @Composable
@@ -1095,7 +1116,7 @@ private fun Reading(
     val fontSz = if (small) 14.sp else 17.sp
     val body = Type.body.copy(color = paper.text, fontSize = fontSz, lineHeight = if (small) 20.sp else LINE_H)
     Column {
-        blocks(text, withProps = depth == 0).forEach { b ->
+        ticksDown(blocks(text, withProps = depth == 0), text.split("\n")).forEach { b ->
             val tap = Modifier.fillMaxWidth().clickable(enabled = canEdit) { onLine(b.line) }
             when (b) {
                 is Block.Props -> Column(

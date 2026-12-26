@@ -153,7 +153,7 @@ fun LazyListScope.habitItems(family: Family, day: LocalDate) {
                 EmojiText("⭐ ${person.stars}", style = Type.small, color = LocalPaper.current.muted)
             }
         }
-        items(list, key = { "hh${it.id}" }) { h ->
+        items(list.sortedBy { it.level(day) != null }, key = { tickKey("hh", it.id, it.level(day) != null) }) { h ->
             val paper = LocalPaper.current
             val open = LocalOpenHabit.current
             Column(Modifier.fillMaxWidth()) {
@@ -224,7 +224,7 @@ fun HabitsScreen(openHabit: Long, status: SyncStatus, pending: Int, onGoals: () 
                             .clickable(onClickLabel = "What went in and out of the jar") { jar = p.id }.padding(horizontal = 14.dp, vertical = 8.dp),
                     ) { EmojiText("⭐ ${p.stars}", style = Type.label, color = paper.text) }
                 }
-                family.habits.filter { it.person_id == p.id }.forEach { h ->
+                family.habits.filter { it.person_id == p.id }.sortedBy { it.level(Dates.today()) != null }.forEach { h ->
                     HabitCard(h, shown == h.id, onToggle = { shown = if (shown == h.id) 0 else h.id }, onEdit = { habitEdit = p to h }) { error = it }
                 }
                 TextButton(onClick = { habitEdit = p to null }) { Text("+ Habit", color = paper.text) }

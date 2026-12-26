@@ -8,7 +8,8 @@ you** until you share one.
   checklist item, `- ` a bullet, `> ` a quote, `**bold**`, `==highlight==`. Lists carry on when
   you press Enter, and Enter on an empty item ends the list. The buttons above the text do the
   same if you'd rather not type the marks.
-- **Reading**: a note opens as a tidy page. Tick checklist boxes straight on the page.
+- **Reading**: a note opens as a tidy page. Tick checklist boxes straight on the page; ticked
+  ones are shown at the bottom of their list, while the note's text keeps its order.
   **+ task** next to a checklist item (or the **+ task** button while writing) adds that line
   to your tasks: Someday (at the bottom of Today), or the note's project if it has one.
 - **Links and tags**: `[[Another note]]` links to that note (or makes it, if it doesn't exist

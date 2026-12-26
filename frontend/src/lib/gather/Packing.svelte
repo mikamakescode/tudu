@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import { enter, gather, rename } from '../gather.svelte'
   import { splitLines } from '../quickparse'
+  import { doneLast } from '../order'
   import { store } from '../store.svelte'
   import type { Gathering, GatheringPack } from '../types'
 
@@ -59,8 +61,8 @@
     <input bind:value={title} placeholder="Add something to pack" aria-label="Add something to pack" maxlength="200" onpaste={paste} />
   </form>
   <ul class="lines">
-    {#each g.packing as p (p.id)}
-      <li class:faded={p.done} class:crossed={p.done}>
+    {#each doneLast(g.packing, (p) => p.done) as p (p.id)}
+      <li class:faded={p.done} class:crossed={p.done} animate:flip={{ duration: 250 }}>
         <input type="checkbox" checked={p.done} aria-label="Packed {p.title}" onchange={(e) => set(p, { done: e.currentTarget.checked })} />
         <input class="plain what" value={p.title} aria-label="What" maxlength="200" onkeydown={enter} onchange={(e) => rename(e, p.title, (title) => set(p, { title }))} />
         <input class="plain who" value={p.who} placeholder="Whose" aria-label="Whose {p.title}" maxlength="100" onkeydown={enter} onchange={(e) => set(p, { who: e.currentTarget.value.trim() })} />

@@ -92,6 +92,13 @@ fun SectionHead(text: String, modifier: Modifier = Modifier) {
 }
 
 /** The square tick box from the paper planner. */
+/**
+ * The key of a line with a box in a list where ticked lines go to the bottom.
+ * It changes with the tick: a list keeps its first line in view by its key,
+ * so with one key it would scroll down along with a line just ticked.
+ */
+fun tickKey(list: String, id: Any, done: Boolean) = if (done) "$list-done-$id" else "$list$id"
+
 @Composable
 fun TickBox(done: Boolean, priority: Int, onToggle: () -> Unit) {
     val paper = LocalPaper.current

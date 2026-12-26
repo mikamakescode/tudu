@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { doneLast } from '../lib/order'
   import { api } from '../lib/api'
   import { habits } from '../lib/habits.svelte'
-  import { shortDate } from '../lib/dates'
+  import { shortDate, today } from '../lib/dates'
   import { plainText } from '../lib/myEmoji'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
@@ -111,7 +112,7 @@
       {/if}
 
       <ul class="habits">
-        {#each habits.of(p.id) as h (h.id)}{#key open === h.id}<HabitCard habit={h} open={open === h.id} />{/key}{/each}
+        {#each doneLast(habits.of(p.id), (h) => !!h.recent[today()]) as h (h.id)}{#key open === h.id}<HabitCard habit={h} open={open === h.id} />{/key}{/each}
       </ul>
       {#if adding === p.id}
         <HabitForm

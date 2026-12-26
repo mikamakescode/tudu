@@ -1,5 +1,7 @@
 <script lang="ts">
   import EmojiInsert from './EmojiInsert.svelte'
+  import { flip } from 'svelte/animate'
+  import { doneLast } from './order'
   import { iconText, plainText } from './myEmoji'
   import { store, spentSeconds } from './store.svelte'
   import { addDays, at, durationLabel, shortDuration, toLocalInput, today, mondayOf } from './dates'
@@ -13,7 +15,7 @@
   import { gather, iconOf } from './gather.svelte'
 
   const task = $derived(store.tasks.find((t) => t.id === store.editing))
-  const subs = $derived(task ? store.subtasksOf(task.id) : [])
+  const subs = $derived(task ? doneLast(store.subtasksOf(task.id), (s) => s.done) : [])
 
   let dialog: HTMLDialogElement | undefined = $state()
   let title = $state('')
@@ -244,7 +246,7 @@
         <span class="label">Subtasks</span>
         <ul class="subs">
           {#each subs as s (s.id)}
-            <li class:done={s.done}>
+            <li class:done={s.done} animate:flip={{ duration: 250 }}>
               <input
                 type="checkbox"
                 class="check"

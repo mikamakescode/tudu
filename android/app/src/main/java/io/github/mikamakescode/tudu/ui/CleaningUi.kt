@@ -106,7 +106,7 @@ fun LazyListScope.choreItems(plan: CleaningPlan, day: LocalDate) {
         val done = list.count { day.toString() in it.second.done }
         SectionHead(if (day > today) "Cleaning · ${list.size}" else "Cleaning · $done of ${list.size}", Modifier.clickable { open() })
     }
-    items(list, key = { "ch${it.second.id}" }) { (room, c) ->
+    items(list.sortedBy { day.toString() in it.second.done }, key = { tickKey("ch", it.second.id, day.toString() in it.second.done) }) { (room, c) ->
         val paper = LocalPaper.current
         val context = LocalContext.current
         val done = day.toString() in c.done
@@ -255,7 +255,7 @@ private fun RoomCard(r: Room, today: LocalDate, onRoom: () -> Unit, onShare: (()
             }
             Text(r.text(today), style = Type.small, color = if (late) paper.danger else paper.muted)
         }
-        r.chores.sortedWith(compareBy({ it.due }, { it.id })).forEach { c ->
+        r.chores.sortedWith(compareBy({ today.toString() in it.done }, { it.due }, { it.id })).forEach { c ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ChoreTick(r, c, today)
                 Row(Modifier.weight(1f).clickable(onClickLabel = "Change this chore") { onChore(c) }.padding(start = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {

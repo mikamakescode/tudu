@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import { today, weekdayName } from './dates'
+  import { doneLast } from './order'
   import { go } from './router.svelte'
   import { doneText, KINDS, routineText, workouts } from './workouts.svelte'
   import Emoji from './Emoji.svelte'
@@ -33,30 +35,22 @@
       <h2><a href="#/workouts">Workouts</a>{#if list.length}{` · ${done} of ${list.length}`}{/if}</h2>
     </div>
     <ul>
-      {#each list as p (p.uid)}
-        <li class:done={p.status === 'done'}>
+      {#each doneLast([...list, ...missed], (p) => p.status === 'done') as p (p.uid)}
+        <li class:done={p.status === 'done'} animate:flip={{ duration: 250 }}>
           <a class="name" href="#/workouts/{p.uid}">
             <Emoji icon={p.icon || KINDS[p.kind].icon} />
             <EmojiText text={p.name} />
-            <small>{about(p)}</small>
+            <small>{missed.includes(p) ? `from ${weekdayName(p.day, 'long')}` : about(p)}</small>
           </a>
           {#if p.status === 'done'}
             <span class="tick">✓ Done</span>
+          {:else if missed.includes(p)}
+            <button class="ghost small" onclick={() => workouts.skip(p)}>Skip it</button>
+            <button class="ghost small" onclick={() => workouts.move(p, now)}>Do it today</button>
           {:else}
             {#if quick(p)}<button class="ghost small" onclick={() => finish(p)}>✓ Done</button>{/if}
             <button class="primary small" onclick={() => go(`#/workouts/${p.uid}`)}>{p.status === 'started' ? 'Continue' : 'Open'}</button>
           {/if}
-        </li>
-      {/each}
-      {#each missed as p (p.uid)}
-        <li>
-          <a class="name" href="#/workouts/{p.uid}">
-            <Emoji icon={p.icon || KINDS[p.kind].icon} />
-            <EmojiText text={p.name} />
-            <small>from {weekdayName(p.day, 'long')}</small>
-          </a>
-          <button class="ghost small" onclick={() => workouts.skip(p)}>Skip it</button>
-          <button class="ghost small" onclick={() => workouts.move(p, now)}>Do it today</button>
         </li>
       {/each}
     </ul>

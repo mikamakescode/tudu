@@ -385,7 +385,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         else TaskEditor(
             task = t,
             projects = data.projects,
-            subtasks = data.tasks.filter { it.parent_id == t.id }.sortedWith(compareBy({ it.sort_order }, { it.id })),
+            subtasks = data.tasks.filter { it.parent_id == t.id }.sortedWith(compareBy({ it.done }, { it.sort_order }, { it.id })),
             actions = actions,
             onDelete = { delete(t) },
             onDismiss = { editing = null },

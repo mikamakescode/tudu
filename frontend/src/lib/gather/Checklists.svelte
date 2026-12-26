@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { flip } from 'svelte/animate'
   import { enter, gather, rename } from '../gather.svelte'
   import { durationLabel } from '../dates'
+  import { doneLast } from '../order'
   import { parseQuick, splitLines } from '../quickparse'
   import Length from './Length.svelte'
   import type { Gathering, GatheringCheck, GatheringChecklist } from '../types'
@@ -47,11 +49,16 @@
     addAll(l, text)
   }
 
+  /** The lines a line can move between: open ones among the open, ticked ones among the ticked. */
+  const beside = (l: GatheringChecklist, c: GatheringCheck) => l.checks.filter((x) => x.done === c.done)
+
   /** Between the two lines it moves past. */
-  function move(l: GatheringChecklist, i: number, by: -1 | 1) {
-    const past = l.checks[i + by].position
-    const next = l.checks[i + 2 * by]?.position ?? past + 2 * by
-    set(l.checks[i], { position: (past + next) / 2 })
+  function move(l: GatheringChecklist, c: GatheringCheck, by: -1 | 1) {
+    const list = beside(l, c)
+    const i = list.indexOf(c)
+    const past = list[i + by].position
+    const next = list[i + 2 * by]?.position ?? past + 2 * by
+    set(c, { position: (past + next) / 2 })
   }
 </script>
 
@@ -72,8 +79,8 @@
       </div>
       {#if l.checks.length}<div class="bar"><span style:width="{(100 * done) / l.checks.length}%"></span></div>{/if}
       <ul class="lines">
-        {#each l.checks as c, i (c.id)}
-          <li class:faded={c.done} class:crossed={c.done}>
+        {#each doneLast(l.checks, (c) => c.done) as c (c.id)}
+          <li class:faded={c.done} class:crossed={c.done} animate:flip={{ duration: 250 }}>
             <input type="checkbox" checked={c.done} aria-label="Done: {c.title}" onchange={(e) => set(c, { done: e.currentTarget.checked })} />
             <input class="plain what" value={c.title} aria-label="What" maxlength="300" onkeydown={enter} onchange={(e) => rename(e, c.title, (title) => set(c, { title }))} />
             <span class="rest">
@@ -91,8 +98,8 @@
                     <select value={String(l.id)} onchange={(e) => set(c, { list_id: Number(e.currentTarget.value) })}>{#each g.lists as x (x.id)}<option value={String(x.id)}>{x.title}</option>{/each}</select>
                   </label>
                 {/if}
-                <button class="ghost small" disabled={i === 0} onclick={() => move(l, i, -1)}>Move up</button>
-                <button class="ghost small" disabled={i === l.checks.length - 1} onclick={() => move(l, i, 1)}>Move down</button>
+                <button class="ghost small" disabled={beside(l, c)[0] === c} onclick={() => move(l, c, -1)}>Move up</button>
+                <button class="ghost small" disabled={beside(l, c).at(-1) === c} onclick={() => move(l, c, 1)}>Move down</button>
                 <button class="ghost small danger-text" onclick={() => gather.deletePart(g.id, 'checks', c.id)}>Remove</button>
               </div>
             {/if}
