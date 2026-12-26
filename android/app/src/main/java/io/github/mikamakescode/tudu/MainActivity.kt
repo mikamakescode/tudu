@@ -349,7 +349,13 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     )
                     tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Week -> WeekScreen(data, status, actions, h, onEvent) { settings = true }
-                    tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) })
+                    tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) }, say = { said, undo ->
+                        scope.launch {
+                            snack.currentSnackbarData?.dismiss()
+                            val r = snack.showSnackbar(said, actionLabel = if (undo != null) "Undo" else null, duration = SnackbarDuration.Short)
+                            if (r == SnackbarResult.ActionPerformed) undo?.invoke()
+                        }
+                    })
                     tab == Tab.Projects -> ProjectsScreen(data, status, actions, onOpen = { projectId = it.id }) { settings = true }
                     tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
                     tab == Tab.Kitchen -> io.github.mikamakescode.tudu.ui.KitchenScreen(status, data.outbox.size) { settings = true }

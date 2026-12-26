@@ -297,7 +297,7 @@ internal fun shortTime(e: CalEvent, day: LocalDate): String {
 @Composable
 internal fun EventLine(e: CalEvent, day: LocalDate) {
     val context = LocalContext.current
-    val color = runCatching { Color(android.graphics.Color.parseColor(e.color)) }.getOrDefault(Color(0xFF3B7FC4))
+    val color = io.github.mikamakescode.tudu.ui.eventColor(e, Color(0xFF3B7FC4))
     Row(
         GlanceModifier.fillMaxWidth().height(36.dp)
             .clickable(actionStartActivity(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "Calendar").setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))),

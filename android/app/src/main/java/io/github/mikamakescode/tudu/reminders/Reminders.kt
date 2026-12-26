@@ -19,6 +19,8 @@ import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.CalEvent
 import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.Ring
+import io.github.mikamakescode.tudu.data.rings
 import io.github.mikamakescode.tudu.data.SyncWork
 import io.github.mikamakescode.tudu.data.Task
 import kotlinx.serialization.json.JsonPrimitive
@@ -50,14 +52,16 @@ object Reminders {
 
     const val EXTRA_EVENT = "event"
     private const val ACTION_EVENT = "io.github.mikamakescode.tudu.EVENT"
+    private const val ACTION_EVENT_AGAIN = "io.github.mikamakescode.tudu.EVENT_AGAIN"
+    const val ACTION_EVENT_SNOOZE = "io.github.mikamakescode.tudu.EVENT_SNOOZE"
 
-    /** Request code for an appointment's alarm, kept apart from tasks' ids. */
-    private fun eventCode(id: String) = (id.hashCode() and 0x3FFFFFFF) or 0x40000000
+    /** Request code for an appointment's reminder (see [Ring.key]), kept apart from tasks' ids. */
+    private fun eventCode(key: String) = (key.hashCode() and 0x3FFFFFFF) or 0x40000000
 
-    private fun eventIntent(context: Context, id: String): PendingIntent =
+    private fun eventIntent(context: Context, key: String, action: String = ACTION_EVENT): PendingIntent =
         PendingIntent.getBroadcast(
-            context, eventCode(id),
-            Intent(context, ReminderReceiver::class.java).setAction(ACTION_EVENT).putExtra(EXTRA_EVENT, id),
+            context, eventCode(key),
+            Intent(context, ReminderReceiver::class.java).setAction(action).putExtra(EXTRA_EVENT, key),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -69,7 +73,7 @@ object Reminders {
         )
 
     /** Set an alarm for every upcoming reminder and cancel the ones no longer needed. */
-    fun reschedule(context: Context, tasks: List<Task>, events: List<CalEvent> = Tudu.calendar.state.value.events) {
+    fun reschedule(context: Context, tasks: List<Task>, events: List<CalEvent> = Tudu.calendar.state.value.upcoming) {
         val alarms = context.getSystemService(AlarmManager::class.java)
         val now = System.currentTimeMillis()
         val exact = Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
@@ -88,16 +92,17 @@ object Reminders {
 
         val before = Tudu.prefs.eventRemind.value
         val hidden = Tudu.prefs.hiddenCalendars.value
-        if (before >= 0 && Tudu.loggedIn) {
+        if (Tudu.loggedIn) {
             events.asSequence()
-                .filter { !it.all_day && it.calendar_url !in hidden && it.my_answer != "no" }
-                .map { it to it.startLocal.minusMinutes(before.toLong()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+                .filter { it.calendar_url !in hidden }
+                .flatMap { it.rings(before) }
+                .map { it to it.at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
                 .filter { it.second > now }
                 .sortedBy { it.second }
                 .take(MAX_ALARMS)
-                .forEach { (e, at) ->
-                    set(at, eventIntent(context, e.id))
-                    keep += "e:" + e.id
+                .forEach { (ring, at) ->
+                    set(at, eventIntent(context, ring.key))
+                    keep += "e:" + ring.key
                 }
         }
         for (old in Tudu.prefs.scheduledReminders - keep) {
@@ -107,24 +112,55 @@ object Reminders {
         Tudu.prefs.scheduledReminders = keep
     }
 
-    fun showEvent(context: Context, e: CalEvent) {
+    /** The reminder a [Ring.key] stands for, if it is still wanted. */
+    fun ring(key: String): Ring? =
+        Tudu.calendar.state.value.upcoming.firstNotNullOfOrNull { e -> e.rings(Tudu.prefs.eventRemind.value).find { it.key == key } }
+
+    /** What the note says under the title: "Time to leave · Tomorrow at 9:00 · Town hall", then the reminder's own note. */
+    fun ringText(ring: Ring, today: java.time.LocalDate = Dates.today()): String {
+        val e = ring.event
+        val day = e.startLocal.toLocalDate()
+        val time = if (e.all_day) null else "at " + Dates.time(e.startLocal.toLocalTime().toString().take(5))
+        val lead = when (ring.alarm.kind) {
+            "leave" -> "Time to leave" + if (e.travel_before > 0) " (${Dates.duration(e.travel_before)} travel)" else ""
+            "prep" -> "Time to get ready"
+            else -> ""
+        }
+        val at = listOfNotNull(Dates.relative(day, today).takeIf { e.all_day || day != today }, time).joinToString(" ").replaceFirstChar { it.uppercase() }
+        return listOf(lead, at, e.location).filter { it.isNotBlank() }.joinToString(" · ") + if (ring.alarm.note.isBlank()) "" else "\n${ring.alarm.note}"
+    }
+
+    /** Ring again in ten minutes. Not one of the [Tudu.prefs] reminders, so [reschedule] leaves it be. */
+    fun snoozeEvent(context: Context, key: String) {
+        NotificationManagerCompat.from(context).cancel(eventCode(key))
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val at = System.currentTimeMillis() + 10 * 60_000
+        val again = eventIntent(context, key, ACTION_EVENT_AGAIN)
+        if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, again)
+        else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, again)
+    }
+
+    fun showEvent(context: Context, ring: Ring) {
         if (!allowed(context)) return
-        val code = eventCode(e.id)
+        val e = ring.event
+        val code = eventCode(ring.key)
         val open = PendingIntent.getActivity(
             context, code,
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val start = Dates.time(e.startLocal.toLocalTime().toString().take(5))
-        val body = listOf("At $start", e.location).filter { it.isNotBlank() }.joinToString(" · ")
+        val body = ringText(ring)
+        val icon = if (e.icon.isBlank() || e.icon.startsWith("my:")) "" else e.icon + " "
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6E4126.toInt())
-            .setContentTitle(MyEmoji.plain(e.title).ifBlank { "Appointment" })
+            .setContentTitle(icon + MyEmoji.plain(e.title).ifBlank { "Appointment" })
             .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(open)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .addAction(0, "In 10 min", eventIntent(context, ring.key, ACTION_EVENT_SNOOZE))
             .setAutoCancel(true)
             .build()
         try {
@@ -175,7 +211,8 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Tudu.init(context)
         intent.getStringExtra(Reminders.EXTRA_EVENT)?.let { eid ->
-            Tudu.calendar.state.value.events.find { it.id == eid }?.let { Reminders.showEvent(context, it) }
+            if (intent.action == Reminders.ACTION_EVENT_SNOOZE) Reminders.snoozeEvent(context, eid)
+            else Reminders.ring(eid)?.let { Reminders.showEvent(context, it) }
             return
         }
         val id = intent.getLongExtra(Reminders.EXTRA_TASK, 0)

@@ -19,6 +19,8 @@ talks to the same JSON API as the web app.
 - **Quick add** from the widget, a long press on the app icon ("Add task"), or
   the "Add task" tile in the quick settings panel.
 - **Week**: hold a task and drag it to another day, or up and down to reorder.
+- **Calendar**: Day by the hour (hold an appointment to move it), Month and Agenda. Appointments
+  with repeats, reminders that ring on the phone, colours, tags and guests ([more](../docs/calendar.md)).
 - **Timer** on any task (in its editor): a running clock on Today and in a
   notification, counting down the planned time, with a ring when it's up.
 - **Morning summary**: a notification with the day's appointments and tasks,
@@ -29,8 +31,7 @@ talks to the same JSON API as the web app.
 - Share text from another app to TUDU: each line becomes a task under Someday, at the bottom of Today.
 - Typing shortcuts work like on the web: `Dentist 14:30 45m #health`.
 
-Not in the app yet: the calendar (Nextcloud appointments), the timer and
-labels editing. They stay available in the web app.
+Not in the app yet: labels editing. It stays available in the web app.
 
 ## Install it with Obtainium
 

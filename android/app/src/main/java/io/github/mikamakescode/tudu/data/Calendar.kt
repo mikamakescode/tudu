@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.io.File
 import java.io.IOException
@@ -90,6 +91,26 @@ data class CalEvent(
     /** Set when someone here invited this person to it: which invitation, and their answer. */
     val share_id: Long? = null,
     val my_answer: String = "",
+    /** The repeat rule of the whole series ("FREQ=WEEKLY;BYDAY=MO"), or empty. See [Repeat]. */
+    val rrule: String = "",
+    val alarms: List<EventAlarm> = emptyList(),
+    /** confirmed, tentative, cancelled or done. */
+    val status: String = "confirmed",
+    val priority: Int = 0,
+    /** People the calendar is shared with only see "Busy". */
+    @SerialName("private") val isPrivate: Boolean = false,
+    /** Its own colour by name, and as it is drawn; empty when it has its calendar's. */
+    val color_name: String = "",
+    val event_color: String = "",
+    val categories: List<String> = emptyList(),
+    val icon: String = "",
+    /** Minutes of travel there and back. */
+    val travel_before: Int = 0,
+    val travel_after: Int = 0,
+    val url: String = "",
+    val meeting: String = "",
+    /** The time zone it was made in. */
+    val tz: String = "",
 ) {
     /** Start in the phone's own time zone (all-day: midnight of the day). */
     val startLocal: LocalDateTime get() = parseMoment(start, all_day)
@@ -104,6 +125,9 @@ data class CalEvent(
         if (last < first) last = first
         return first to last
     }
+
+    /** [tz] when it's a name everyone knows; some calendar apps write their own, like "W. Europe Standard Time". */
+    val zone: String? get() = tz.takeIf { it in ZoneId.getAvailableZoneIds() }
 
     fun on(day: LocalDate): Boolean = days().let { (a, b) -> day >= a && day <= b }
 
@@ -137,6 +161,27 @@ data class EventInput(
     val description: String,
     /** Email addresses to invite; null keeps the guest list as it is. */
     val attendees: List<String>? = null,
+    /** The time zone the server keeps it in; null is the phone's own. */
+    val timezone: String? = null,
+    /** The rest of the form; null keeps all of it as it is. */
+    val extra: EventExtra? = null,
+)
+
+/** Everything about an appointment that the editor folds away. */
+data class EventExtra(
+    /** A new repeat rule, "" for no repeat, or null to leave the pattern (the server moves it along with the day). */
+    val rrule: String?,
+    val alarms: List<EventAlarm>,
+    val status: String,
+    val priority: Int,
+    val isPrivate: Boolean,
+    val color: String,
+    val categories: List<String>,
+    val icon: String,
+    val travelBefore: Int,
+    val travelAfter: Int,
+    val url: String,
+    val meeting: String,
 )
 
 @Serializable
@@ -147,6 +192,7 @@ private data class CalendarCache(
     val people: List<ChatPerson> = emptyList(),
     val from: String? = null,
     val to: String? = null,
+    val ahead: List<CalEvent> = emptyList(),
 )
 
 data class CalendarState(
@@ -159,10 +205,28 @@ data class CalendarState(
     val people: List<ChatPerson> = emptyList(),
     val from: LocalDate? = null,
     val to: LocalDate? = null,
+    /** The coming weeks, kept while looking at a month far away, so reminders still ring. */
+    val ahead: List<CalEvent> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
 ) {
     val writable get() = status.calendars.filter { it.writable }
+
+    /** What reminders are set for: what is loaded, and the coming weeks. */
+    val upcoming: List<CalEvent> get() = if (ahead.isEmpty()) events else (events + ahead).distinctBy { it.id }
+
+    /** Tags used before, to suggest. */
+    val knownTags: List<String> get() = events.flatMap { it.categories }.distinctBy { it.lowercase() }.sorted()
+
+    /** With freshly loaded appointments for [from] to [to]. */
+    fun loaded(events: List<CalEvent>, from: LocalDate, to: LocalDate, today: LocalDate = Dates.today()): CalendarState {
+        val soon = today.plusWeeks(6)
+        val kept = ahead.filter { e -> e.days().let { (a, b) -> b >= today && (b < from || a > to) } }
+        return copy(
+            events = events, from = from, to = to, loading = false, error = null,
+            ahead = kept + events.filter { e -> e.days().let { (a, b) -> b >= today && a <= soon } },
+        )
+    }
 
     /** Addresses invited before, to suggest when inviting. */
     val knownGuests: List<String> get() =
@@ -184,7 +248,7 @@ class CalendarRepo(private val file: File, private val api: Api) {
         else json.decodeFromString<CalendarCache>(file.readText()).let {
             CalendarState(
                 status = it.status, events = it.events, invitations = it.invitations, people = it.people, checked = it.status.configured,
-                from = it.from?.let(LocalDate::parse), to = it.to?.let(LocalDate::parse),
+                from = it.from?.let(LocalDate::parse), to = it.to?.let(LocalDate::parse), ahead = it.ahead,
             )
         }
     } catch (_: Exception) {
@@ -194,7 +258,7 @@ class CalendarRepo(private val file: File, private val api: Api) {
     private fun save() {
         val s = _state.value
         runCatching {
-            file.writeText(json.encodeToString(CalendarCache.serializer(), CalendarCache(s.status, s.events, s.invitations, s.people, s.from?.toString(), s.to?.toString())))
+            file.writeText(json.encodeToString(CalendarCache.serializer(), CalendarCache(s.status, s.events, s.invitations, s.people, s.from?.toString(), s.to?.toString(), s.ahead)))
         }
     }
 
@@ -223,6 +287,7 @@ class CalendarRepo(private val file: File, private val api: Api) {
                     status = s, invitations = invitations, people = people, checked = true, error = s.error.ifEmpty { null },
                     // The only thing to see may have been an invitation that is gone now.
                     events = if (s.configured) it.events else emptyList(),
+                    ahead = if (s.configured) it.ahead else emptyList(),
                 )
             }
             save()
@@ -265,7 +330,7 @@ class CalendarRepo(private val file: File, private val api: Api) {
         _state.update { it.copy(loading = true) }
         try {
             val events = api.events(from, to)
-            _state.update { it.copy(events = events, from = from, to = to, loading = false, error = null) }
+            _state.update { it.loaded(events, from, to) }
             save()
         } catch (e: IOException) {
             _state.update { it.copy(loading = false) }
@@ -294,7 +359,7 @@ class CalendarRepo(private val file: File, private val api: Api) {
     /** Take something they were invited to off their calendar. */
     suspend fun leave(e: CalEvent): String? = try {
         api.leaveInvitation(e.share_id!!)
-        _state.update { s -> s.copy(events = s.events.filter { it.share_id != e.share_id }) }
+        _state.update { s -> s.copy(events = s.events.filter { it.share_id != e.share_id }, ahead = s.ahead.filter { it.share_id != e.share_id }) }
         checkStatus()
         null
     } catch (e: IOException) {
@@ -310,5 +375,22 @@ class CalendarRepo(private val file: File, private val api: Api) {
         change { api.createEvent(calendarUrl, input, invited) }
     suspend fun update(e: CalEvent, input: EventInput, repeats: RepeatScope, calendarUrl: String? = null) =
         change { api.updateEvent(e, input, repeats, calendarUrl) }
+
+    /** Move an appointment, or change its length, and nothing else. Of a repeating one, only this repeat. */
+    suspend fun reschedule(e: CalEvent, start: LocalDateTime, end: LocalDateTime): String? = update(
+        e,
+        EventInput(
+            e.title, CalEvent.withOffset(start.toLocalDate(), start.toLocalTime()), CalEvent.withOffset(end.toLocalDate(), end.toLocalTime()),
+            false, e.location, e.description, timezone = e.zone,
+        ),
+        RepeatScope.THIS,
+    )
+
+    /** Put it back after [reschedule]. It was saved since, so look up how it is now. */
+    suspend fun undoReschedule(e: CalEvent, movedTo: LocalDateTime): String? {
+        val now = _state.value.events.find { it.uid == e.uid && it.startLocal == movedTo } ?: return "It was changed in the meantime, so it stays where it is."
+        return reschedule(now, e.startLocal, e.endLocal)
+    }
+
     suspend fun delete(e: CalEvent, repeats: RepeatScope) = change { api.deleteEvent(e, repeats) }
 }
