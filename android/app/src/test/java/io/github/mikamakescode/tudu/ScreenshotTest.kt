@@ -201,12 +201,13 @@ class ScreenshotTest {
 
     @Test fun todaySteampunk() = shoot("today-steampunk", ThemeMode.Steampunk)
     @Test fun weekSteampunk() = shoot("week-steampunk", ThemeMode.Steampunk, tab = Tab.Week)
+    @Test fun todayMoonstone() = shoot("today-moonstone", ThemeMode.Moonstone)
 
-    /** Looks with tab pictures of their own: every tab has one, and Goose and Spring keep the usual pigeon. */
+    /** Looks with tab pictures of their own: every tab has one, and Spring keeps the usual pigeon. */
     @Test fun iconPacks() {
         val keys = Tab.entries.map { it.key }.toSet()
         io.github.mikamakescode.tudu.ui.ICON_PACKS.forEach { (look, icons) ->
-            org.junit.Assert.assertEquals("$look", if (look == ThemeMode.Goose || look == ThemeMode.Spring) keys else keys + "chat", icons.keys)
+            org.junit.Assert.assertEquals("$look", if (look == ThemeMode.Spring) keys else keys + "chat", icons.keys)
         }
     }
 
@@ -224,6 +225,11 @@ class ScreenshotTest {
     @Test fun moreSummer() = moreSheet(ThemeMode.Summer)
     @Test fun moreBeach() = moreSheet(ThemeMode.Beach)
     @Test fun moreSpring() = moreSheet(ThemeMode.Spring)
+    @Test fun moreFall() = moreSheet(ThemeMode.Fall)
+    @Test fun moreSnow() = moreSheet(ThemeMode.Snow)
+    @Test fun moreChristmas() = moreSheet(ThemeMode.Christmas)
+    @Test fun moreBlack() = moreSheet(ThemeMode.Black)
+    @Test fun moreMoonstone() = moreSheet(ThemeMode.Moonstone)
 
     @Test fun todayAnalogue() = shoot("today-analogue", ThemeMode.Analogue)
     @Test fun weekAnalogue() = shoot("week-analogue", ThemeMode.Analogue, tab = Tab.Week)

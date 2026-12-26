@@ -132,7 +132,7 @@
     /* The sticky note stays bright at night, just a touch dimmer. */
     background: color-mix(in srgb, var(--hl) 90%, #1a202c);
   }
-  :global(:root:is([data-look='black'], [data-look='steampunk'])) .timer {
+  :global(:root:is([data-look='black'], [data-look='steampunk'], [data-look='moonstone'])) .timer {
     --timer-ink: #0a0a0a;
     background: var(--hl);
   }

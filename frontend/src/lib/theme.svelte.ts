@@ -27,6 +27,7 @@ export const MODES = [
   { id: 'analogue', name: 'Analogue', group: 'Classic', hint: 'An old leather-bound diary, by daylight or candlelight' },
   { id: 'black', name: 'Black', group: 'Classic', alwaysDark: true, hint: 'All black with grey, no pictures behind the page' },
   { id: 'steampunk', name: 'Steampunk', group: 'Classic', alwaysDark: true, hint: 'All black with brass details and brass tab pictures' },
+  { id: 'moonstone', name: 'Moonstone', group: 'Classic', alwaysDark: true, hint: 'Midnight blue with silver details and moonstone tab pictures' },
   { id: 'goose', name: 'Goose', group: 'Animals', hint: 'Geese in hats and bows, gingham, buttons and fruit' },
   { id: 'cat', name: 'Cat', group: 'Animals', hint: 'Royal cats with gems, roses and cakes' },
   { id: 'spring', name: 'Spring', group: 'Seasons', hint: 'Blossom, daffodils, rabbits and small birds' },
@@ -103,8 +104,8 @@ function load(): string {
   return HIGHLIGHTERS[0].color
 }
 
-/** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey and Steampunk in brass. */
-const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a' }
+/** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey, Steampunk in brass and Moonstone in pale blue. */
+const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2' }
 
 class Theme {
   highlighter = $state(load())
@@ -155,7 +156,7 @@ class Theme {
     return all.find((p) => p.id === this.chosen[mode]) ?? all[0]
   }
 
-  /** Analogue, Black and Steampunk have their own marks, so the highlighter colour isn't used there. */
+  /** Analogue, Black, Steampunk and Moonstone have their own marks, so the highlighter colour isn't used there. */
   get hasHighlighter(): boolean {
     return !(this.mode in OWN_MARKS)
   }

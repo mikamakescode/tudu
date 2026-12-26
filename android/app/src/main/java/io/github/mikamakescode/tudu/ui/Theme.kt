@@ -83,7 +83,7 @@ data class Paper(
     val leatherTexture: ImageBitmap? = null,
     /** The Plants look for the whole app: a hand-drawn botanical frame behind a frosted sheet. */
     val botanic: Boolean = false,
-    /** Plain black with greys (or brass, in Steampunk): no dots, no drawings, no highlighter colour. */
+    /** Plain black with greys (or brass in Steampunk, silver in Moonstone): no dots, no drawings, no highlighter colour. */
     val black: Boolean = false,
     /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
@@ -208,6 +208,19 @@ fun steampunkPaper() = Paper(
     hl = Color(0xFFD4A24A), onHl = Color(0xFF120C02), onPen = Color(0xFF120C02), black = true, titleInk = Color(0xFFECC277),
 )
 
+/** Midnight blue with silver and pale moonstone blue (frontend/src/app.css, data-look="moonstone"). */
+fun moonstonePaper() = Paper(
+    dark = true,
+    bg = Color(0xFF05070C), surface = Color(0xFF0C0F17), surface2 = Color(0xFF171C28),
+    border = Color(0xFF262D3C), borderStrong = Color(0xFF55607A), rule = Color(0xFF1C2230),
+    dots = Color.Transparent, text = Color(0xFFE4E7EE), muted = Color(0xFF98A0B2),
+    accent = Color(0xFFA9C0F2), onAccent = Color(0xFF0A0F1C),
+    side = Color(0xFF05070C), sideText = Color(0xFFDDE2EC), sideMuted = Color(0xFF8A93A6),
+    pen = Color(0xFFB9B4DC), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = Color(0xFFA9C0F2), onHl = Color(0xFF0A0F1C), onPen = Color(0xFF0A0F1C), black = true, titleInk = Color(0xFFD5DAE4),
+)
+
 /** What the looks with a picture share by day: light parchment, with the colours of the art (frontend/src/pictures.css). */
 private fun picturePaper(
     bg: Color, surface: Color, surface2: Color, border: Color, borderStrong: Color, rule: Color, text: Color, muted: Color,
@@ -252,7 +265,7 @@ private fun snowPaper(hl: Color) = picturePaper(
     bg = Color(0xFFF9ECD4), surface = Color(0xFFFFF9EE), surface2 = Color(0xFFE9EBEA),
     border = Color(0xFFD5D8D9), borderStrong = Color(0xFFA3B4C4), rule = Color(0xFFDFDFD6),
     text = Color(0xFF29394A), muted = Color(0xFF53616F), accent = Color(0xFF33608A),
-    side = Color(0xFFD3E0EC), sideText = Color(0xFF263F58), sideMuted = Color(0xFF456078),
+    side = Color(0xFF1D3450), sideText = Color(0xFFE6EFF8), sideMuted = Color(0xFFA9C0D8),
     pen = Color(0xFFA52C33), titleInk = Color(0xFF2F5478), hl = hl,
 )
 
@@ -288,7 +301,7 @@ private fun fallPaper(hl: Color) = picturePaper(
     bg = Color(0xFFFBE8C6), surface = Color(0xFFFFF6E4), surface2 = Color(0xFFF5E2C0),
     border = Color(0xFFE6CFA6), borderStrong = Color(0xFFC9A36C), rule = Color(0xFFECD6AE),
     text = Color(0xFF3D2A1C), muted = Color(0xFF6B5238), accent = Color(0xFF9A4A12),
-    side = Color(0xFF5A2F17), sideText = Color(0xFFFBE9CD), sideMuted = Color(0xFFE2C39B),
+    side = Color(0xFF3A1D0E), sideText = Color(0xFFFBE9CD), sideMuted = Color(0xFFE2C39B),
     pen = Color(0xFFA2360F), titleInk = Color(0xFF8A3A10), hl = hl,
 )
 
@@ -385,6 +398,7 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Analogue -> analoguePaper(dark)
     ThemeMode.Black -> blackPaper()
     ThemeMode.Steampunk -> steampunkPaper()
+    ThemeMode.Moonstone -> moonstonePaper()
     else -> (if (dark) nightPaper(mode, hl) else picturePaper(mode, hl))!!
 }
 
