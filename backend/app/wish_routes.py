@@ -26,7 +26,11 @@ from .wish_models import (
     PictureSearch,
     PreviewRead,
     PreviewRequest,
+    ShopAdd,
+    ShopChoices,
     ShopFound,
+    ShopPlace,
+    ShopSaved,
     ShopSearch,
     Wish,
     WishCreate,
@@ -39,6 +43,7 @@ from .wish_models import (
     WishOrder,
     WishRead,
     WishReservation,
+    WishShop,
     WishUpdate,
 )
 
@@ -141,6 +146,7 @@ def forget_wishes(session: Session, user_id: int) -> list[str]:
     drop(session, list(session.exec(select(WishReservation).where(WishReservation.guest == account_guest(user_id)))))
     session.exec(delete(Wish).where(Wish.user_id == user_id))
     session.exec(delete(WishList).where(WishList.user_id == user_id))
+    session.exec(delete(WishShop).where(WishShop.user_id == user_id))
     return pictures
 
 
@@ -265,13 +271,69 @@ async def find_pictures(body: PictureSearch):
         raise HTTPException(503, str(e)) from None
 
 
-@wish_api.post("/wish-shops", response_model=list[ShopFound])
-async def find_shops(body: ShopSearch, user: User = Depends(require_auth)):
-    """Danish shops that may sell a wish. Not for children's accounts."""
+_PLACES = {**{k: f"{c.name} ({c.ending})" for k, c in shop_search.COUNTRIES.items()}, "any": "Anywhere"}
+MOST_SHOPS = 30
+
+
+def _grown_up(user: User = Depends(require_auth)) -> User:
     if user.is_child:
         raise HTTPException(403, "This account can't search for shops")
+    return user
+
+
+def _shops(session: Session, user: User) -> list[WishShop]:
+    return list(session.exec(select(WishShop).where(WishShop.user_id == user.id).order_by(col(WishShop.site))))
+
+
+def _choices(session: Session, user: User) -> ShopChoices:
+    shops = [ShopSaved(id=s.id, site=s.site) for s in _shops(session, user)]
+    place = user.shop_place if user.shop_place in _PLACES or (user.shop_place == "mine" and shops) else "dk"
+    return ShopChoices(places=[ShopPlace(key=k, name=n) for k, n in _PLACES.items()], place=place, shops=shops)
+
+
+@wish_api.get("/wish-shops", response_model=ShopChoices)
+def shop_choices(session: Session = Depends(get_session), user: User = Depends(_grown_up)):
+    return _choices(session, user)
+
+
+@wish_api.post("/wish-shops/saved", response_model=ShopChoices, status_code=201)
+def save_shop(body: ShopAdd, session: Session = Depends(get_session), user: User = Depends(_grown_up)):
+    """Saves the shop an address belongs to. Saving it again changes nothing."""
+    site = shop_search.site_of(body.url)
+    if not site:
+        raise HTTPException(422, "That isn't a shop's web address")
+    saved = [s.site for s in _shops(session, user)]
+    if site not in saved:
+        if len(saved) >= MOST_SHOPS:
+            raise HTTPException(409, f"You can save {MOST_SHOPS} shops. Remove one first.")
+        session.add(WishShop(user_id=user.id, site=site))
+        session.commit()
+    return _choices(session, user)
+
+
+@wish_api.delete("/wish-shops/saved/{shop_id}", response_model=ShopChoices)
+def forget_shop(shop_id: int, session: Session = Depends(get_session), user: User = Depends(_grown_up)):
+    session.exec(delete(WishShop).where(WishShop.id == shop_id, WishShop.user_id == user.id))
+    session.commit()
+    return _choices(session, user)
+
+
+@wish_api.post("/wish-shops", response_model=list[ShopFound])
+async def find_shops(body: ShopSearch, session: Session = Depends(get_session), user: User = Depends(_grown_up)):
+    """Shops that may sell a wish: in a country, anywhere, or only in shops this person saved."""
+    sites: list[str] = []
+    if body.shop_id is not None or body.place == "mine":
+        sites = [s.site for s in _shops(session, user) if body.shop_id in (None, s.id)]
+        if not sites:
+            raise HTTPException(404, "That shop isn't saved any more" if body.shop_id else "You haven't saved any shops yet")
+    elif body.place not in _PLACES:
+        raise HTTPException(422, "Tudu doesn't know that country")
+    if body.shop_id is None and user.shop_place != body.place:
+        user.shop_place = body.place
+        session.add(user)
+        session.commit()
     try:
-        return await shop_search.search(body.query)
+        return await shop_search.search(body.query, body.place, sites)
     except picture_search.SearchError as e:
         raise HTTPException(503, str(e)) from None
 

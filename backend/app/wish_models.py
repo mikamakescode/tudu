@@ -186,12 +186,53 @@ class PictureFound(SQLModel):
     site: str = ""
 
 
+class WishShop(SQLModel, table=True):
+    """A shop someone saved, to search it for their wishes."""
+    __table_args__ = (UniqueConstraint("user_id", "site"),)
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="user.id", index=True)
+    # "shop.dk", or "ikea.com/dk" for one country's part of it.
+    site: str = Field(max_length=300)
+
+
+class ShopAdd(SQLModel):
+    """Any address in the shop will do."""
+    url: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("url")
+    @classmethod
+    def _v_url(cls, v):
+        return _web_address(v)
+
+
+class ShopSaved(SQLModel):
+    id: int
+    site: str
+
+
+class ShopPlace(SQLModel):
+    key: str
+    name: str
+
+
+class ShopChoices(SQLModel):
+    """Where a person can search for shops."""
+    places: list[ShopPlace]
+    # The one used last. "mine" = all their saved shops.
+    place: str
+    shops: list[ShopSaved]
+
+
 class ShopSearch(SQLModel):
     query: str = Field(min_length=1, max_length=300)
+    # A country, "any", or "mine" for all saved shops.
+    place: str = Field(default="dk", max_length=10)
+    # Only this saved shop.
+    shop_id: int | None = None
 
 
 class ShopFound(PreviewRead):
-    """A page in a Danish shop that may sell the wish."""
+    """A page in a shop that may sell the wish."""
     site: str = ""
 
 

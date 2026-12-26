@@ -35,7 +35,7 @@
 
   /** Everyone else with an account here. */
   let others = $state<ChatPerson[]>([])
-  /** Children's accounts can't search for Danish shops. */
+  /** Children's accounts can't search for shops. */
   let canFindShops = $state(false)
   const account = api.me()
   account.then((me) => (canFindShops = !me.is_child), () => {})

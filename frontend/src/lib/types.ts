@@ -340,7 +340,7 @@ export interface Account {
   id: number
   username: string
   is_admin: boolean
-  /** A child's account: no search for Danish shops in Wishes. Never an admin. */
+  /** A child's account: no search for shops in Wishes. Never an admin. */
   is_child: boolean
   /** The first account: always an admin, can't be deleted. */
   is_owner: boolean
@@ -1062,9 +1062,18 @@ export interface WishPreview {
   image_url: string
 }
 
-/** A page in a Danish shop that may sell the wish. */
+/** A page in a shop that may sell the wish. */
 export interface ShopFound extends WishPreview {
+  /** "shop.dk", or "ikea.com/dk" for one country's part of it. */
   site: string
+}
+
+/** Where someone can search for shops. */
+export interface ShopChoices {
+  places: { key: string; name: string }[]
+  /** The one used last; "mine" = all their saved shops. */
+  place: string
+  shops: { id: number; site: string }[]
 }
 
 /** A picture on the web that may show the wish. */

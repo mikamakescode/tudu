@@ -642,7 +642,7 @@ class User(SQLModel, table=True):
     username: str = Field(max_length=60, unique=True)
     password_hash: str
     is_admin: bool = False
-    # A child's account: no search for Danish shops in Wishes. Never an admin.
+    # A child's account: no search for shops in Wishes. Never an admin.
     is_child: bool = False
     # The first account, made from TUDU_PASSWORD. Until it sets its own calendar in
     # Settings, it uses the calendar from the server's .env file.
@@ -655,6 +655,8 @@ class User(SQLModel, table=True):
     caldav_calendars: str = ""
     # Tabs this person switched off, by key, separated by commas ("plants,prepare").
     hidden_tabs: str = ""
+    # Where they last searched for shops in Wishes: a country ("dk"), "any" or "mine".
+    shop_place: str = Field(default="dk", max_length=10)
     # The evening close: from when Today offers it ("HH:MM", "" for never), how many minutes of
     # tasks make a full day, and the last day that was closed.
     evening_from: str = Field(default="19:00", max_length=5)
