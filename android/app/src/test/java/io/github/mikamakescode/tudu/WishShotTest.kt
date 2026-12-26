@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -42,6 +45,7 @@ import io.github.mikamakescode.tudu.data.WishLink
 import io.github.mikamakescode.tudu.data.WishList
 import io.github.mikamakescode.tudu.data.Wishes
 import io.github.mikamakescode.tudu.ui.MyShops
+import io.github.mikamakescode.tudu.ui.PictureFinder
 import io.github.mikamakescode.tudu.ui.PictureGrid
 import io.github.mikamakescode.tudu.ui.ShopResults
 import io.github.mikamakescode.tudu.ui.TuduTheme
@@ -52,6 +56,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -208,15 +214,43 @@ class WishShotTest {
     @Test fun foundPictures() {
         val found = (1..7).map { PictureFound("https://shop.example.com/$it.png", "https://small.example.com/$it", "Lamp $it") }
         var picked = ""
+        var more = false
         compose.setContent {
             TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
-                Column { PictureGrid(found, "Tap the one that fits.", { if (it.endsWith("3")) null else lamp() }) { picked = it.image_url } }
+                Column { PictureGrid(found, "Tap the one that fits.", { if (it.endsWith("3")) null else lamp() }, onMore = { more = true }) { picked = it.image_url } }
             }
         }
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Lamp 7").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Lamp 2").performClick()
         assertEquals("https://shop.example.com/2.png", picked)
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("More pictures"))
+        compose.onNodeWithText("More pictures").performClick()
+        assertTrue(more)
         compose.onRoot().captureRoboImage("build/screenshots/wishes/found-pictures.png")
+    }
+
+    @Test fun searchAgain() = runBlocking {
+        fun picture(n: String) = PictureFound("https://shop.example.com/$n.png", "https://small.example.com/$n")
+        val asked = mutableListOf<String>()
+        val finder = PictureFinder { words, page ->
+            asked += "$words $page"
+            if (page == 1) listOf(picture("$words-a")) else if (page == 2) listOf(picture("$words-a"), picture("$words-b")) else emptyList()
+        }
+        finder.start("Lamp")
+        finder.search()
+        // The words in the field only count once someone searches for them.
+        finder.words = "Red lamp"
+        finder.next()
+        assertEquals(2, finder.found.size)
+        assertTrue(finder.more)
+        finder.next()
+        assertFalse(finder.more)
+        finder.search()
+        assertEquals(listOf("Lamp 1", "Lamp 2", "Lamp 3", "Red lamp 1"), asked)
+        assertEquals(1, finder.found.size)
+        // Opened again, it is as it was.
+        finder.start("Lamp")
+        assertEquals("Red lamp", finder.words)
     }
 
     @Test fun foundShops() {

@@ -44,6 +44,8 @@
   let hint = $state('')
   let looked = untrack(() => url.trim())
   let finding = $state(false)
+  /** The picture search stays as it was when closed, so a wrong pick is easily swapped for another. */
+  let searched = $state(false)
   let shopping = $state(false)
   let picker: HTMLInputElement
   let form: HTMLFormElement
@@ -200,7 +202,7 @@
       {:else}
         <button type="button" class="pick" onclick={() => picker.click()}>+ Picture<small>or paste one here</small></button>
       {/if}
-      <button type="button" class="ghost small" aria-expanded={finding} onclick={() => (finding = !finding)}>Find a picture</button>
+      <button type="button" class="ghost small" aria-expanded={finding} onclick={() => ((finding = !finding), (searched = true))}>{searched && !finding && showing ? 'Find another' : 'Find a picture'}</button>
       {#if canPaste}<button type="button" class="ghost small" onclick={pasteButton}>Paste picture</button>{/if}
       <input bind:this={picker} type="file" accept="image/*" hidden onchange={pick} />
     </div>
@@ -215,8 +217,8 @@
       </div>
     </div>
   </div>
-  {#if finding}
-    <PictureSearch
+  {#if searched}
+    <div hidden={!finding}><PictureSearch
       query={title}
       onpick={(picture, words) => {
         finding = false
@@ -224,7 +226,7 @@
         return use(picture)
       }}
       onclose={() => (finding = false)}
-    />
+    /></div>
   {/if}
   <div class="row end">
     <button type="button" class="ghost" onclick={ondone}>Cancel</button>
