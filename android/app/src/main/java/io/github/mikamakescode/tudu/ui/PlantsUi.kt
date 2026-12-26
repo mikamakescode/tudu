@@ -791,9 +791,9 @@ private fun PhotoCredit(text: String, url: String, modifier: Modifier = Modifier
 private enum class G { Solo, Top, Mid, Bottom }
 
 private fun glassColor(paper: Paper) = when {
-    paper.analogue -> Color(0xC2F0DEB4)
+    paper.analogue -> if (paper.dark) Color(0xCC2B1C0E) else Color(0xC2F0DEB4)
     paper.black -> paper.surface
-    paper.dark -> Color(0xDB141A16)
+    paper.dark && !paper.picture -> Color(0xDB141A16)
     else -> paper.surface.copy(alpha = 0.88f)
 }
 
@@ -824,10 +824,10 @@ private val PLUM = Color(0xFF5B2D5E)
 private val PLUM_DARK = Color(0xFFD1A6D4)
 
 @Composable
-private fun leaf() = LocalPaper.current.let { if (it.analogue) Color(0xFF4D5A27) else if (it.black) it.pen else if (it.dark) LEAF_DARK else LEAF_LIGHT }
+private fun leaf() = LocalPaper.current.let { if (it.analogue) Color(if (it.dark) 0xFFB9BF7A else 0xFF4D5A27) else if (it.black) it.pen else if (it.dark) LEAF_DARK else LEAF_LIGHT }
 
 @Composable
-private fun plum() = LocalPaper.current.let { if (it.analogue) Color(0xFF5A2A2A) else if (it.black) it.text else if (it.dark) PLUM_DARK else PLUM }
+private fun plum() = LocalPaper.current.let { if (it.analogue) Color(if (it.dark) 0xFFE0A58C else 0xFF5A2A2A) else if (it.black) it.text else if (it.dark) PLUM_DARK else PLUM }
 
 /** A section heading in a panel: handwritten, leaf green. */
 @Composable

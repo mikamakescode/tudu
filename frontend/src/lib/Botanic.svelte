@@ -33,10 +33,18 @@
     --plum: #d1a6d4;
     --glass: color-mix(in srgb, #141a16 82%, transparent);
   }
+  /* Over a picture theme's own dimmed picture, the panels take that theme's colours. */
+  :global(:root[data-theme='dark'][style*='--picture']) .botanic {
+    --glass: color-mix(in srgb, var(--surface) 84%, transparent);
+  }
   :global(:root[data-theme='analogue']) .botanic {
     --leaf: #4d5a27;
     --plum: #5a2a2a;
-    --glass: rgb(240 222 180 / 0.72);
+    --glass: var(--sheet);
+  }
+  :global(:root[data-theme='analogue'][data-tone='dark']) .botanic {
+    --leaf: #b9bf7a;
+    --plum: #e0a58c;
   }
 
   :global(:root[data-look='black']) .botanic {

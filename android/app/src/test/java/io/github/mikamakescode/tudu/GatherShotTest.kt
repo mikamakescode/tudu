@@ -124,7 +124,7 @@ class GatherShotTest {
         Gather.setTemplates(json.decodeFromJsonElement(answers.getValue("templates")))
     }
 
-    private fun shoot(name: String, tab: Tab = Tab.Gather, mode: ThemeMode = ThemeMode.Light, gathering: Long? = null, scrollTo: Int = 0, tap: List<String> = emptyList()) {
+    private fun shoot(name: String, tab: Tab = Tab.Gather, mode: ThemeMode = ThemeMode.Planner, gathering: Long? = null, scrollTo: Int = 0, tap: List<String> = emptyList()) {
         Tudu.prefs.setTheme(mode)
         compose.setContent {
             TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0, gathering = gathering) }
@@ -147,14 +147,14 @@ class GatherShotTest {
     }
 
     @Test fun gather() = shoot("gather")
-    @Test fun gatherDark() = shoot("gather-dark", mode = ThemeMode.Dark)
+    @Test @Config(qualifiers = "+night") fun gatherDark() = shoot("gather-dark", mode = ThemeMode.Planner)
     @Test fun plan() = shoot("plan", gathering = 1)
     @Test fun plan2() = shoot("plan-2", gathering = 1, scrollTo = 8)
     @Test fun plan3() = shoot("plan-3", gathering = 1, scrollTo = 22)
     @Test fun plan4() = shoot("plan-4", gathering = 1, scrollTo = 36)
     @Test fun plan5() = shoot("plan-5", gathering = 1, scrollTo = 50)
     @Test fun planAnalogue() = shoot("plan-analogue", mode = ThemeMode.Analogue, gathering = 1)
-    @Test fun trip() = shoot("trip", mode = ThemeMode.Dark, gathering = 2)
+    @Test @Config(qualifiers = "+night") fun trip() = shoot("trip", mode = ThemeMode.Planner, gathering = 2)
     @Test fun trip2() = shoot("trip-2", gathering = 2, scrollTo = 10)
     @Test fun trip3() = shoot("trip-3", gathering = 2, scrollTo = 30)
     @Test fun vote() = shoot("vote", gathering = 3, scrollTo = 4)
@@ -164,7 +164,7 @@ class GatherShotTest {
     @Test fun todayFlag() = shoot("today", Tab.Today)
 
     @Test fun checklists() { Gather.set(listOf(party)); shoot("checklists", gathering = 1, scrollTo = 8) }
-    @Test fun programme() { Gather.set(listOf(party.copy(parts = listOf("programme", "supplies")))); shoot("programme", mode = ThemeMode.Dark, gathering = 1) }
+    @Test @Config(qualifiers = "+night") fun programme() { Gather.set(listOf(party.copy(parts = listOf("programme", "supplies")))); shoot("programme", mode = ThemeMode.Planner, gathering = 1) }
     @Test fun check() { Gather.set(listOf(party.copy(parts = listOf("lists")))); shoot("check", gathering = 1, tap = listOf("Hang up balloons")) }
     @Test fun moment() { Gather.set(listOf(party.copy(parts = listOf("programme")))); shoot("moment", gathering = 1, tap = listOf("Treasure hunt")) }
     @Test fun helperAsks() {
@@ -175,7 +175,7 @@ class GatherShotTest {
         }
         shoot("helper-asks")
     }
-    @Test fun helperStart() { HelperTalk.ready = true; shoot("helper-start", mode = ThemeMode.Dark) }
+    @Test @Config(qualifiers = "+night") fun helperStart() { HelperTalk.ready = true; shoot("helper-start", mode = ThemeMode.Planner) }
     @Test fun helperDraft() { drafted(); shoot("helper-draft") }
     @Test fun helperDraft2() { drafted(); shoot("helper-draft-2", scrollTo = 4) }
     @Test fun helperAdvice() {

@@ -89,7 +89,7 @@ class GoalShotTest {
         )
     }
 
-    private fun shoot(name: String, tab: Tab, mode: ThemeMode = ThemeMode.Light, goal: Long? = null) {
+    private fun shoot(name: String, tab: Tab, mode: ThemeMode = ThemeMode.Planner, goal: Long? = null) {
         Tudu.prefs.setTheme(mode)
         compose.setContent {
             TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0, goal = goal) }
@@ -99,7 +99,7 @@ class GoalShotTest {
     }
 
     @Test fun goals() = shoot("goals", Tab.Goals)
-    @Test fun goalsDark() = shoot("goals-dark", Tab.Goals, ThemeMode.Dark)
+    @Test @Config(qualifiers = "+night") fun goalsDark() = shoot("goals-dark", Tab.Goals, ThemeMode.Planner)
     @Test fun goalsAnalogue() = shoot("goals-analogue", Tab.Goals, ThemeMode.Analogue)
     @Test fun goal() = shoot("goal", Tab.Goals, goal = 1)
     @Test fun achievedGoal() {
@@ -121,7 +121,7 @@ class GoalShotTest {
 
     @Test fun picker() {
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { EmojiPicker("📦", "Project emoji", onPick = {}, onDismiss = {}) }
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { EmojiPicker("📦", "Project emoji", onPick = {}, onDismiss = {}) }
         }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$dir/emoji-picker.png")

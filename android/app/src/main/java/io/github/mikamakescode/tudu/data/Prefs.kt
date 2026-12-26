@@ -7,26 +7,34 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class ThemeMode(val label: String, val hint: String) {
-    Auto("Auto", "Light or dark, like your phone"),
-    Light("Light", "Dotted planner paper"),
-    Dark("Dark", "The planner at night"),
-    Black("Black", "All black with grey, no pictures behind the page"),
-    Steampunk("Steampunk", "All black with brass details and brass tab pictures"),
-    Analogue("Analogue", "An old leather diary on yellowed paper"),
-    Botanical("Botanical", "Ferns and wildflowers on parchment; dark leaves when your phone is dark"),
-    Goose("Goose", "Geese in hats and bows, gingham, buttons and fruit. Always light"),
-    Cat("Cat", "Royal cats with gems, roses and cakes. Always light"),
-    Christmas("Christmas", "Holly, lanterns, robins and presents. Always light"),
-    Snow("Snow", "Owls, rabbits and lanterns in the snow. Always light"),
-    Spring("Spring", "Blossom, daffodils, rabbits and small birds. Always light"),
-    Summer("Summer", "Squirrels, foxgloves and oak leaves. Always light"),
-    Beach("Beach", "Shells, seagulls, deckchairs and the sea. Always light"),
-    Fall("Fall", "Hedgehogs, pumpkins and red leaves. Always light"),
+/** Light or dark, for every theme that has both. Auto follows the phone. */
+enum class Tone(val label: String) { Auto("Auto"), Light("Light"), Dark("Dark") }
+
+/** The themes, in the groups Settings shows them in. */
+enum class ThemeMode(val label: String, val group: String, val hint: String, val alwaysDark: Boolean = false) {
+    Planner("Planner", "Classic", "Dotted planner paper by day, dark leaves at night"),
+    Botanical("Botanical", "Classic", "Ferns and wildflowers on parchment, dark leaves at night"),
+    Analogue("Analogue", "Classic", "An old leather-bound diary, by daylight or candlelight"),
+    Black("Black", "Classic", "All black with grey, no pictures behind the page", alwaysDark = true),
+    Steampunk("Steampunk", "Classic", "All black with brass details and brass tab pictures", alwaysDark = true),
+    Goose("Goose", "Animals", "Geese in hats and bows, gingham, buttons and fruit"),
+    Cat("Cat", "Animals", "Royal cats with gems, roses and cakes"),
+    Spring("Spring", "Seasons", "Blossom, daffodils, rabbits and small birds"),
+    Summer("Summer", "Seasons", "Squirrels, foxgloves and oak leaves"),
+    Beach("Beach", "Seasons", "Shells, seagulls, deckchairs and the sea"),
+    Fall("Fall", "Seasons", "Hedgehogs, pumpkins and red leaves"),
+    Snow("Snow", "Seasons", "Owls, rabbits and lanterns in the snow"),
+    Christmas("Christmas", "Seasons", "Holly, lanterns, robins and presents"),
     ;
 
     /** Analogue, Black and Steampunk have their own marks, so the highlighter colour isn't used there. */
     val hasHighlighter get() = this != Analogue && this != Black && this != Steampunk
+
+    companion object {
+        // The planner's names from before Tone. Only for screenshot tests on branches that started earlier; remove once those are in.
+        val Light = Planner
+        val Dark = Planner
+    }
 }
 
 /** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */
@@ -109,13 +117,25 @@ class Prefs(context: Context) {
             _token.value = v
         }
 
-    private val _theme = MutableStateFlow(
-        runCatching { ThemeMode.valueOf(sp.getString("theme", "Auto")!!) }.getOrDefault(ThemeMode.Auto)
-    )
+    /** Auto, Light and Dark used to be themes of their own; they are the planner now, with that tone. */
+    private val _theme = MutableStateFlow(ThemeMode.entries.find { it.name == sp.getString("theme", null) } ?: ThemeMode.Planner)
     val theme: StateFlow<ThemeMode> = _theme.asStateFlow()
+
+    private val _tone = MutableStateFlow(
+        (sp.getString("tone", null) ?: sp.getString("theme", null)).let { saved -> Tone.entries.find { it.name == saved } } ?: Tone.Auto
+    )
+    /** Light or dark, or like the phone. */
+    val tone: StateFlow<Tone> = _tone.asStateFlow()
+
     fun setTheme(mode: ThemeMode) {
-        sp.edit().putString("theme", mode.name).apply()
+        // The tone too: older versions kept it under "theme", which this writes over.
+        sp.edit().putString("theme", mode.name).putString("tone", _tone.value.name).apply()
         _theme.value = mode
+    }
+
+    fun setTone(tone: Tone) {
+        sp.edit().putString("tone", tone.name).apply()
+        _tone.value = tone
     }
 
     /** The chosen picture of each look that has pictures; the first one until the person picks. */

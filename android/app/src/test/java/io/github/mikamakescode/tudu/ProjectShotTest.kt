@@ -105,7 +105,7 @@ class ProjectShotTest {
     }
 
     @Test fun top() {
-        show(ThemeMode.Light)
+        show(ThemeMode.Planner)
         compose.onRoot().captureRoboImage("$dir/project.png")
     }
 
@@ -117,12 +117,12 @@ class ProjectShotTest {
         compose.onRoot().captureRoboImage("$dir/$name.png")
     }
 
-    @Test fun pictures() = bottom("project-pictures", ThemeMode.Light)
-    @Test fun picturesDark() = bottom("project-pictures-dark", ThemeMode.Dark)
+    @Test fun pictures() = bottom("project-pictures", ThemeMode.Planner)
+    @Test @Config(qualifiers = "+night") fun picturesDark() = bottom("project-pictures-dark", ThemeMode.Planner)
     @Test fun picturesAnalogue() = bottom("project-pictures-analogue", ThemeMode.Analogue)
 
     @Test fun editMaterial() {
-        show(ThemeMode.Light)
+        show(ThemeMode.Planner)
         scrollTo("Wood screws")
         compose.onNodeWithText("Wood screws").performClick()
         compose.waitForIdle()
@@ -130,7 +130,7 @@ class ProjectShotTest {
     }
 
     @Test fun openPicture() {
-        show(ThemeMode.Light)
+        show(ThemeMode.Planner)
         scrollTo("Pictures")
         scrollTo("Cladding")
         settle()
@@ -141,7 +141,7 @@ class ProjectShotTest {
 
     /** The project's own date shows on that day. */
     @Test fun flagInToday() {
-        show(ThemeMode.Light, Tab.Today, project = null)
+        show(ThemeMode.Planner, Tab.Today, project = null)
         compose.onNodeWithText("Garden shed", substring = true).assertExists()
         compose.onRoot().captureRoboImage("$dir/today-flag.png")
     }

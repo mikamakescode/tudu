@@ -69,7 +69,7 @@ class ChatShotTest {
         Chat.cache[1] = messages
     }
 
-    private fun shoot(name: String, tab: Tab, chat: Long?, mode: ThemeMode = ThemeMode.Light) {
+    private fun shoot(name: String, tab: Tab, chat: Long?, mode: ThemeMode = ThemeMode.Planner) {
         Tudu.prefs.setTheme(mode)
         compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0, chat = chat) } }
         compose.waitForIdle()
@@ -79,7 +79,7 @@ class ChatShotTest {
     @Test fun todayWithChatButton() = shoot("today-chat-button", Tab.Today, null)
     @Test fun rooms() = shoot("rooms", Tab.Today, 0)
     @Test fun room() = shoot("room", Tab.Today, 1)
-    @Test fun roomDark() = shoot("room-dark", Tab.Today, 1, ThemeMode.Dark)
+    @Test @Config(qualifiers = "+night") fun roomDark() = shoot("room-dark", Tab.Today, 1, ThemeMode.Planner)
     @Test fun roomAnalogue() = shoot("room-analogue", Tab.Today, 1, ThemeMode.Analogue)
 
     @Test fun emojiOnly() {
@@ -103,15 +103,15 @@ class ChatShotTest {
         shoot("room-reactions", Tab.Today, 1)
     }
 
-    @Test fun reactionsDark() {
+    @Test @Config(qualifiers = "+night") fun reactionsDark() {
         withReactions()
-        shoot("room-reactions-dark", Tab.Today, 1, ThemeMode.Dark)
+        shoot("room-reactions-dark", Tab.Today, 1, ThemeMode.Planner)
     }
 
     /** Holding someone else's message offers reactions, but not Edit. */
     @Test fun react() {
         withReactions()
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0, chat = 1) } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0, chat = 1) } }
         compose.onNodeWithText("I can take the groceries on Saturday").performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("React with 👍").assertExists()

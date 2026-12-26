@@ -64,7 +64,7 @@ class JournalShotTest {
         )
     }
 
-    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Light) {
+    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Planner) {
         Tudu.prefs.setTheme(mode)
         compose.setContent {
             TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Journal, 0) }
@@ -74,7 +74,7 @@ class JournalShotTest {
     }
 
     @Test fun journal() = shoot("journal")
-    @Test fun journalDark() = shoot("journal-dark", ThemeMode.Dark)
+    @Test @Config(qualifiers = "+night") fun journalDark() = shoot("journal-dark", ThemeMode.Planner)
     @Test fun journalAnalogue() = shoot("journal-analogue", ThemeMode.Analogue)
     @Test fun journalBotanical() = shoot("journal-botanical", ThemeMode.Botanical)
 

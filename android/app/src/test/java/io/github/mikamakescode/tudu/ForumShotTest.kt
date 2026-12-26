@@ -79,7 +79,7 @@ class ForumShotTest {
         Forum.postCache[1] = posts
     }
 
-    private fun shoot(name: String, board: Long, topic: Long, mode: ThemeMode = ThemeMode.Light) {
+    private fun shoot(name: String, board: Long, topic: Long, mode: ThemeMode = ThemeMode.Planner) {
         Tudu.prefs.setTheme(mode)
         Forum.requested.value = board to topic
         compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0, chat = 0) } }
@@ -101,13 +101,13 @@ class ForumShotTest {
         Forum.postCache[1] = texts.mapIndexed { i, t -> ForumPost(5L + i, 1, 4, "sofie", t, created_at = at(20L - i)) }
         shoot("topic-emoji", 1, 1)
     }
-    @Test fun topicDark() = shoot("topic-dark", 1, 1, ThemeMode.Dark)
+    @Test @Config(qualifiers = "+night") fun topicDark() = shoot("topic-dark", 1, 1, ThemeMode.Planner)
     @Test fun topicAnalogue() = shoot("topic-analogue", 1, 1, ThemeMode.Analogue)
 
     /** The reply being written shows the same emoji pictures as the posts. */
     @Test fun writingAReply() {
         Forum.requested.value = 1L to 1L
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0, chat = 0) } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0, chat = 0) } }
         compose.onNode(hasSetTextAction()).performTextInput("I'll bring the 🎄 and a 🎁 for the :grey_cat: ☕")
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$dir/writing.png")

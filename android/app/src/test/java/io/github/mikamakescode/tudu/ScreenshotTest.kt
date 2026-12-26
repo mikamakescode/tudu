@@ -32,6 +32,9 @@ import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.Picture
 import io.github.mikamakescode.tudu.data.ThemeMode
+import io.github.mikamakescode.tudu.data.Tone
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import io.github.mikamakescode.tudu.ui.EventEdit
 import io.github.mikamakescode.tudu.ui.EventEditor
 import io.github.mikamakescode.tudu.ui.LoginScreen
@@ -121,7 +124,7 @@ class ScreenshotTest {
         )
     }
 
-    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Light, tab: Tab = Tab.Today, editTask: Long = 0) {
+    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Planner, tab: Tab = Tab.Today, editTask: Long = 0) {
         Tudu.prefs.setTheme(mode)
         compose.setContent {
             TuduTheme(mode, Tudu.prefs.highlighter.value) {
@@ -133,14 +136,14 @@ class ScreenshotTest {
     }
 
     @Test fun today() = shoot("today")
-    @Test fun todayDark() = shoot("today-dark", ThemeMode.Dark)
+    @Test @Config(qualifiers = "+night") fun todayDark() = shoot("today-dark", ThemeMode.Planner)
     @Test fun week() = shoot("week", tab = Tab.Week)
     @Test fun plantsTab() = shoot("more-tab-open", tab = Tab.Plants)
 
     /** Today's page scrolled down to Someday, where undated tasks wait. */
     @Test fun someday() {
-        Tudu.prefs.setTheme(ThemeMode.Light)
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
+        Tudu.prefs.setTheme(ThemeMode.Planner)
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
         compose.waitForIdle()
         compose.onNode(hasScrollToNodeAction() and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
             .performScrollToNode(hasText("Ideas for the birthday"))
@@ -149,8 +152,8 @@ class ScreenshotTest {
     }
 
     @Test fun moreSheet() {
-        Tudu.prefs.setTheme(ThemeMode.Light)
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
+        Tudu.prefs.setTheme(ThemeMode.Planner)
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
         compose.waitForIdle()
         compose.onNodeWithText("More").performClick()
         compose.waitForIdle()
@@ -163,8 +166,8 @@ class ScreenshotTest {
 
     @Test fun tabSettings() {
         Tudu.prefs.setHiddenTabs(setOf("plants", "prepare"), changed = false)
-        Tudu.prefs.setTheme(ThemeMode.Light)
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
+        Tudu.prefs.setTheme(ThemeMode.Planner)
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForIdle()
@@ -190,7 +193,7 @@ class ScreenshotTest {
     @Test fun projects() = shoot("projects", tab = Tab.Projects)
     @Test fun editor() = shoot("editor", editTask = 2)
     @Test fun calendar() = shoot("calendar", tab = Tab.Calendar)
-    @Test fun calendarDark() = shoot("calendar-dark", ThemeMode.Dark, tab = Tab.Calendar)
+    @Test @Config(qualifiers = "+night") fun calendarDark() = shoot("calendar-dark", ThemeMode.Planner, tab = Tab.Calendar)
 
     @Test fun todayBlack() = shoot("today-black", ThemeMode.Black)
     @Test fun weekBlack() = shoot("week-black", ThemeMode.Black, tab = Tab.Week)
@@ -260,11 +263,65 @@ class ScreenshotTest {
     }
     @Test fun projectsGoose() = shoot("projects-goose", ThemeMode.Goose, tab = Tab.Projects)
 
+    private fun pictureAtNight(picture: Picture) {
+        Tudu.prefs.setPicture(picture)
+        shoot("night-${picture.name}", picture.look)
+    }
+    @Test @Config(qualifiers = "+night") fun nightGoose() = pictureAtNight(Picture.GooseDuckling)
+    @Test @Config(qualifiers = "+night") fun nightCat() = pictureAtNight(Picture.CatCupcakes)
+    @Test @Config(qualifiers = "+night") fun nightChristmas() = pictureAtNight(Picture.ChristmasPoinsettia)
+    @Test @Config(qualifiers = "+night") fun nightSnow() = pictureAtNight(Picture.SnowOwl)
+    @Test @Config(qualifiers = "+night") fun nightSpring() = pictureAtNight(Picture.SpringRabbit)
+    @Test @Config(qualifiers = "+night") fun nightSummer() = pictureAtNight(Picture.SummerHedgehog)
+    @Test @Config(qualifiers = "+night") fun nightBeach() = pictureAtNight(Picture.BeachBottle)
+    @Test @Config(qualifiers = "+night") fun nightFall() = pictureAtNight(Picture.FallRaven)
+    @Test @Config(qualifiers = "+night") fun nightAnalogue() = shoot("night-analogue", ThemeMode.Analogue)
+    @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    @Test fun tabletNightCat() {
+        Tudu.prefs.setPicture(Picture.CatCushion)
+        shoot("tablet-night-cat", ThemeMode.Cat)
+    }
+
+    /** The theme picker in Settings. The small pictures load on their own thread, so it waits for those. */
+    private fun picker(name: String, mode: ThemeMode, tone: Tone) {
+        Tudu.prefs.setTheme(mode)
+        Tudu.prefs.setTone(tone)
+        compose.setContent {
+            val now by Tudu.prefs.theme.collectAsState()
+            val light by Tudu.prefs.tone.collectAsState()
+            TuduTheme(now, Tudu.prefs.highlighter.value, light) { TuduAppForShots(Tab.Today, 0) }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Settings").performClick()
+        repeat(10) { Thread.sleep(100); compose.waitForIdle() }
+        compose.onRoot().captureRoboImage("$dir/$name.png")
+    }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun themesLight() {
+        picker("themes-light", ThemeMode.Cat, Tone.Light)
+        compose.onNodeWithText("Dark").performClick()
+        compose.onNodeWithText("Beach").performClick()
+        compose.waitForIdle()
+        org.junit.Assert.assertEquals(ThemeMode.Beach to Tone.Dark, Tudu.prefs.theme.value to Tudu.prefs.tone.value)
+        compose.onNodeWithText("Always dark, whatever your phone does.").assertExists()
+    }
+    @Test @Config(qualifiers = "w411dp-h1500dp-xhdpi") fun themesDark() = picker("themes-dark", ThemeMode.Christmas, Tone.Dark)
+
+    /** Phones that had Dark as their theme keep it: the planner, always dark. */
+    @Test fun oldDarkTheme() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        context.getSharedPreferences("tudu", 0).edit().remove("tone").putString("theme", "Dark").commit()
+        val prefs = io.github.mikamakescode.tudu.data.Prefs(context)
+        org.junit.Assert.assertEquals(ThemeMode.Planner to Tone.Dark, prefs.theme.value to prefs.tone.value)
+        prefs.setTheme(ThemeMode.Goose)
+        val again = io.github.mikamakescode.tudu.data.Prefs(context)
+        org.junit.Assert.assertEquals(ThemeMode.Goose to Tone.Dark, again.theme.value to again.tone.value)
+    }
+
     /** Holding "Buy wood screws" and dragging it up to today. */
     @Test fun weekDrag() {
-        Tudu.prefs.setTheme(ThemeMode.Light)
+        Tudu.prefs.setTheme(ThemeMode.Planner)
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Week, 0) }
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Week, 0) }
         }
         compose.waitForIdle()
         // On Sundays tomorrow is already next week, so drag yesterday's task instead.
@@ -289,9 +346,9 @@ class ScreenshotTest {
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
         // No running timer, so the task's title shows only once (not also in the timer bar).
         Tudu.store.seed(Tudu.store.data.value.let { d -> d.copy(tasks = d.tasks.map { it.copy(timer_started_at = null) }) })
-        Tudu.prefs.setTheme(ThemeMode.Light)
+        Tudu.prefs.setTheme(ThemeMode.Planner)
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) }
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) }
         }
         compose.waitForIdle()
         // The day's list (the pager around it scrolls sideways).
@@ -326,9 +383,9 @@ class ScreenshotTest {
     }
 
     private fun sheet(name: String, edit: EventEdit) {
-        Tudu.prefs.setTheme(ThemeMode.Light)
+        Tudu.prefs.setTheme(ThemeMode.Planner)
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) {
                 EventEditor(edit, Tudu.calendar.state.value, onAddTask = { _, _, _, _ -> }) {}
             }
         }
@@ -343,7 +400,7 @@ class ScreenshotTest {
 
     @Test fun login() {
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) {
                 Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) { LoginScreen {} }
             }
         }

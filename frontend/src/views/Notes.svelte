@@ -1800,7 +1800,7 @@
     box-shadow: 0 12px 30px rgb(0 0 0 / 0.18);
   }
   :global(:root[data-theme='analogue']) .menu {
-    background: #e8d2a2;
+    background: var(--slip);
   }
   .menu button {
     text-align: left;
@@ -1908,7 +1908,7 @@
     border-bottom: 1px solid var(--rule);
   }
   :global(:root[data-theme='analogue']) .tools {
-    background: #e6cf9e;
+    background: var(--slip);
   }
   .tool {
     min-width: 36px;
@@ -2226,7 +2226,7 @@
     box-shadow: 0 20px 50px rgb(0 0 0 / 0.25);
   }
   :global(:root[data-theme='analogue']) .dialog {
-    background: #ecd8aa;
+    background: var(--slip);
   }
   .dialog.wide {
     width: min(860px, 100%);
@@ -2689,7 +2689,7 @@
     mask-image: linear-gradient(#000 80%, transparent);
   }
   :global(:root[data-theme='analogue']) .hover-preview {
-    background: #ecd8aa;
+    background: var(--slip);
   }
   .hover-preview h3 {
     margin: 0 0 6px;
@@ -2719,7 +2719,7 @@
     flex-direction: column;
   }
   :global(:root[data-theme='analogue']) .graph-full {
-    background: #e6cf9e;
+    background: var(--slip);
   }
   .graph-bar {
     display: flex;
