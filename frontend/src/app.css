@@ -5,6 +5,7 @@
  * Analogue: an old leather-bound diary on yellowed paper.
  * Black: plain black with grey, no drawings.
  * Steampunk: black with brass and a little copper.
+ * Moonstone: midnight blue with silver and pale moonstone blue.
  * The theme is picked in Settings, and so is light or dark (Auto follows the
  * device). They're set as data-theme and data-look on <html>, with data-tone
  * for light or dark. Settings shows small previews of every theme in its own
@@ -709,6 +710,70 @@ button.small {
     color: var(--accent-strong);
   }
   :root[data-look='steampunk'] #app .side a.active :is(.badge:not(.unread), .hash) {
+    color: var(--side-text) !important;
+  }
+}
+
+/* ------------------------------------------------------------------
+ * Moonstone: midnight blue with silver, and pale blue for what can be
+ * clicked, the colours of its tab pictures (assets/nav/moonstone). Set as
+ * data-look="moonstone" on top of data-theme="dark". Priorities, deleting
+ * and the person's own colours keep their colour.
+ * ------------------------------------------------------------------ */
+:is(:root, .mini)[data-look='moonstone'] {
+  --on-hl: #0a0f1c;
+  --bg: #05070c;
+  --surface: #0c0f17;
+  --surface-2: #171c28;
+  --border: #262d3c;
+  --border-strong: #55607a;
+  --rule: #1c2230;
+  --dots: transparent;
+  --text: #e4e7ee;
+  --muted: #98a0b2;
+  --accent: #a9c0f2;
+  --accent-strong: #c9d8fa;
+  --on-accent: #0a0f1c;
+  --side: #05070c;
+  --side-text: #dde2ec;
+  --side-muted: #8a93a6;
+  --pen: #b9b4dc;
+  --on-pen: #0a0f1c;
+  accent-color: #a9c0f2;
+}
+
+:root[data-look='moonstone'],
+:root[data-look='moonstone'] body {
+  background-image: none;
+}
+
+:where(:root[data-look='moonstone'] a) {
+  color: var(--accent);
+}
+:root[data-look='moonstone'] h1 {
+  color: #d5dae4;
+}
+:root[data-look='moonstone'] .section-head h2 {
+  color: var(--accent);
+}
+/* A thin silver edge between the tabs and the page. */
+:root[data-look='moonstone'] #app .side {
+  border-right: 1px solid var(--border-strong);
+}
+@media (max-width: 720px) {
+  :root[data-look='moonstone'] #app .side {
+    border-right: 0;
+    border-top: 1px solid var(--border-strong);
+  }
+}
+/* The open page in the sidebar: dark with a pale blue edge, so its silver picture stands out. (On phones it's a ring.) */
+@media (min-width: 721px) {
+  :root[data-look='moonstone'] #app .side a.active {
+    background: #161c2b;
+    box-shadow: inset 3px 0 var(--accent);
+    color: var(--accent-strong);
+  }
+  :root[data-look='moonstone'] #app .side a.active :is(.badge:not(.unread), .hash) {
     color: var(--side-text) !important;
   }
 }

@@ -17,7 +17,7 @@
         var old = ['auto', 'light', 'dark'].indexOf(m) >= 0
         var tone = localStorage.getItem('tudu-tone') || (old ? m : 'auto')
         if (tone === 'auto') tone = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-        if (m === 'black' || m === 'steampunk') tone = 'dark'
+        if (m === 'black' || m === 'steampunk' || m === 'moonstone') tone = 'dark'
         var root = document.documentElement.dataset
         root.theme = m === 'analogue' ? m : tone
         root.tone = tone

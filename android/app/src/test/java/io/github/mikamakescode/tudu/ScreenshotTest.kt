@@ -201,6 +201,7 @@ class ScreenshotTest {
 
     @Test fun todaySteampunk() = shoot("today-steampunk", ThemeMode.Steampunk)
     @Test fun weekSteampunk() = shoot("week-steampunk", ThemeMode.Steampunk, tab = Tab.Week)
+    @Test fun todayMoonstone() = shoot("today-moonstone", ThemeMode.Moonstone)
 
     /** Looks with tab pictures of their own: every tab has one, and Goose and Spring keep the usual pigeon. */
     @Test fun iconPacks() {
@@ -228,6 +229,7 @@ class ScreenshotTest {
     @Test fun moreSnow() = moreSheet(ThemeMode.Snow)
     @Test fun moreChristmas() = moreSheet(ThemeMode.Christmas)
     @Test fun moreBlack() = moreSheet(ThemeMode.Black)
+    @Test fun moreMoonstone() = moreSheet(ThemeMode.Moonstone)
 
     @Test fun todayAnalogue() = shoot("today-analogue", ThemeMode.Analogue)
     @Test fun weekAnalogue() = shoot("week-analogue", ThemeMode.Analogue, tab = Tab.Week)

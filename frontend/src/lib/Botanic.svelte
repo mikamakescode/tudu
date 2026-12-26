@@ -53,7 +53,7 @@
     --glass: var(--surface);
   }
 
-  :global(:root[data-look='steampunk']) .botanic {
+  :global(:root:is([data-look='steampunk'], [data-look='moonstone'])) .botanic {
     --leaf: var(--accent);
     --plum: var(--accent);
     --glass: var(--surface);
@@ -119,14 +119,14 @@
   :global(:root[data-theme='dark']) .cat {
     fill: #05070a;
   }
-  :global(:root:is([data-look='black'], [data-look='steampunk'])) .cat {
+  :global(:root:is([data-look='black'], [data-look='steampunk'], [data-look='moonstone'])) .cat {
     fill: #2b2b2b;
   }
-  :global(:root[data-look='steampunk']) .cat .eye,
-  :global(:root[data-look='steampunk']) .moon {
+  :global(:root:is([data-look='steampunk'], [data-look='moonstone'])) .cat .eye,
+  :global(:root:is([data-look='steampunk'], [data-look='moonstone'])) .moon {
     fill: var(--accent);
   }
-  :global(:root[data-look='steampunk']) .stars {
+  :global(:root:is([data-look='steampunk'], [data-look='moonstone'])) .stars {
     color: var(--accent);
   }
   :global(:root[data-look='black']) .cat .eye,

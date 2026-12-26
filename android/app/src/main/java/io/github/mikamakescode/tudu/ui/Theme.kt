@@ -83,7 +83,7 @@ data class Paper(
     val leatherTexture: ImageBitmap? = null,
     /** The Plants look for the whole app: a hand-drawn botanical frame behind a frosted sheet. */
     val botanic: Boolean = false,
-    /** Plain black with greys (or brass, in Steampunk): no dots, no drawings, no highlighter colour. */
+    /** Plain black with greys (or brass in Steampunk, silver in Moonstone): no dots, no drawings, no highlighter colour. */
     val black: Boolean = false,
     /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
@@ -206,6 +206,19 @@ fun steampunkPaper() = Paper(
     pen = Color(0xFFD9814F), danger = Color(0xFFF08A7A),
     prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
     hl = Color(0xFFD4A24A), onHl = Color(0xFF120C02), onPen = Color(0xFF120C02), black = true, titleInk = Color(0xFFECC277),
+)
+
+/** Midnight blue with silver and pale moonstone blue (frontend/src/app.css, data-look="moonstone"). */
+fun moonstonePaper() = Paper(
+    dark = true,
+    bg = Color(0xFF05070C), surface = Color(0xFF0C0F17), surface2 = Color(0xFF171C28),
+    border = Color(0xFF262D3C), borderStrong = Color(0xFF55607A), rule = Color(0xFF1C2230),
+    dots = Color.Transparent, text = Color(0xFFE4E7EE), muted = Color(0xFF98A0B2),
+    accent = Color(0xFFA9C0F2), onAccent = Color(0xFF0A0F1C),
+    side = Color(0xFF05070C), sideText = Color(0xFFDDE2EC), sideMuted = Color(0xFF8A93A6),
+    pen = Color(0xFFB9B4DC), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = Color(0xFFA9C0F2), onHl = Color(0xFF0A0F1C), onPen = Color(0xFF0A0F1C), black = true, titleInk = Color(0xFFD5DAE4),
 )
 
 /** What the looks with a picture share by day: light parchment, with the colours of the art (frontend/src/pictures.css). */
@@ -385,6 +398,7 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Analogue -> analoguePaper(dark)
     ThemeMode.Black -> blackPaper()
     ThemeMode.Steampunk -> steampunkPaper()
+    ThemeMode.Moonstone -> moonstonePaper()
     else -> (if (dark) nightPaper(mode, hl) else picturePaper(mode, hl))!!
 }
 
