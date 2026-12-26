@@ -1,7 +1,10 @@
 # Calendar
 
-Your appointments live in your Nextcloud calendar. TUDU reads and writes them there directly
-(it never keeps a copy), so they stay the same in Nextcloud, on your phone's calendar app and in TUDU.
+Your appointments live in TUDU, on your own server. Everyone with an account has a calendar from the start,
+and can make more. TUDU is also a CalDAV server, so the calendar app on your phone or computer can show and
+change the same appointments (see [Phones and other calendar apps](#phones-and-other-calendar-apps)).
+If you'd rather keep them in Nextcloud, or are coming from there, see [Nextcloud](#nextcloud).
+
 Everything TUDU adds to an appointment is stored as standard calendar data (repeat rules, reminders,
 status, colour, tags, links), so other calendar apps keep it and mostly understand it.
 
@@ -43,7 +46,7 @@ earlier get the new change too, and keep the rest of what is special about them.
 Each appointment can have several reminders: a plain reminder, **time to get ready**, and **time to leave**
 (which counts the travel time). With notifications turned on in Settings → Notifications, TUDU sends
 them as notifications with **Snooze 10 min** and **Dismiss**. You can also get a **morning agenda** and a
-**week ahead** message on Mondays. Reminders set in Nextcloud or another calendar app arrive too.
+**week ahead** message on Mondays. Reminders set in another calendar app arrive too.
 
 ## Checklists, tasks and projects
 
@@ -65,6 +68,46 @@ on its own day. **Save as plan** in the editor saves the appointment you're look
 Settings → Calendar lists your own calendars: add, rename, recolour, delete, **export** one as an `.ics` file
 or **import** an `.ics` file into one. Show or hide calendars with the chips at the top of the Calendar.
 
+## Phones and other calendar apps
+
+In **Settings → Calendar → Phones and other calendar apps**, give the phone or program a name and press
+**Make a password**. TUDU shows the address, your user name and a password to type into it. The password is shown
+once, opens your calendars and nothing else, and **Disconnect** cuts that one app off.
+
+- **The TUDU app** needs none of this: it shows your calendars as soon as you're logged in.
+- **Android**: [DAVx⁵](https://www.davx5.com/) brings your calendars into any calendar app on the phone. Add an
+  account, choose "Login with URL and user name", and tick the calendars.
+- **iPhone, iPad**: Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add CalDAV Account.
+- **Mac**: Calendar → Add Account → Other CalDAV Account → Manual.
+- **Thunderbird**: New Calendar → On the Network.
+- **Home Assistant**: the CalDAV integration.
+
+The address is your TUDU address followed by `/dav/`. Apps also find it from the server's name alone. The app has
+to be able to reach that address: if TUDU only works at home, so does this.
+
+You also see the calendars other people here share with you, and the appointments they invited you to. Those are
+read only, and private appointments show as "Busy". Something deleted in another app goes to TUDU's
+**Recently deleted** too. Tasks aren't sent to calendar apps, only appointments.
+
+A reverse proxy in front of TUDU must let through the methods CalDAV uses (`PROPFIND`, `REPORT` and so on).
+Traefik, Caddy and nginx do by default.
+
+## Nextcloud
+
+**Moving from Nextcloud**: in **Settings → Calendar**, connect your Nextcloud calendar if it isn't already (with
+an app password from Nextcloud's *Personal settings → Security*), press **Choose calendars**, tick the ones you
+want and press **Copy to Tudu**. From then on TUDU uses its own copy.
+
+- Nothing changes in Nextcloud: the calendars there stay as they were.
+- Calendars keep their names and colours. Sharing and invitations made in TUDU, and Recently deleted, come along.
+- Sharing made inside Nextcloud doesn't: share the calendar again in TUDU.
+- **Bring over what's new** (under *Nextcloud*) copies appointments added in Nextcloud since. It doesn't touch
+  what is already in TUDU. **Use Nextcloud again** goes back; both keep what they have.
+
+**Staying with Nextcloud** works as before: TUDU reads and writes the appointments there and keeps no copy. Phones
+then connect to Nextcloud, not to TUDU. For the first account, the login can also be in `.env`
+(`TUDU_CALDAV_URL`, `TUDU_CALDAV_USER`, `TUDU_CALDAV_PASSWORD`, `TUDU_CALDAV_CALENDARS`).
+
 ## AI (optional)
 
 Reading appointments from text and pictures uses the same self-hosted AI as Plants
@@ -83,13 +126,27 @@ the day adds a task straight away.
 ## Invite people
 
 In the appointment editor, type an email address under **Guests** and press **Invite** (or Enter).
-When you save, TUDU writes the guests into the appointment in your Nextcloud calendar, and **Nextcloud
-sends the invitation emails**. Guests' answers (going, not going, maybe) show next to their names.
+When you save, the guests get an email with the appointment, which Gmail, Outlook and Apple Mail show with
+buttons to answer. They also hear about changes and cancellations. Their answers come to you by email; they
+don't show in TUDU.
 
-For this to work:
+TUDU needs an email account to send from. Put it in `.env`, next to `docker-compose.yml`, and start TUDU again:
 
-- Your Nextcloud account needs an email address: *Personal settings → Personal info → Email*.
-- Nextcloud must be able to send email: *Administration settings → Basic settings → Email server*.
+```
+TUDU_SMTP_HOST=smtp.example.com
+TUDU_SMTP_PORT=587
+TUDU_SMTP_USER=you@example.com
+TUDU_SMTP_PASSWORD=the-password
+TUDU_SMTP_FROM=you@example.com
+```
+
+Many providers (Gmail for one) want an app password here instead of your normal one. Then fill in your own address
+in **Settings → Calendar → Inviting people by email** and press **Send me a test**. Appointments added in another
+calendar app don't send emails from TUDU.
+
+If your calendars are still in Nextcloud, Nextcloud sends the emails, and the answers show next to the guests'
+names. It needs your email address (*Personal settings → Personal info*) and an email server (*Administration
+settings → Basic settings*).
 
 Invitations someone else sent you show their guest list, but only the sender can change it.
 
@@ -116,12 +173,10 @@ the people who may see each calendar. They see it in their TUDU calendar (web an
 a person again to stop sharing. They can also **Remove** it themselves, in Settings on the web. Private
 appointments show to them as "Busy", unless they are invited.
 
-This works even if the other person has no Nextcloud of their own. Calendars someone shared with you
-inside Nextcloud show up by themselves too, as part of your own calendars.
+The calendar app on their phone shows it too.
 
 ## Subscribe to a calendar address
 
-In **Settings → Calendar → Subscribed calendars**, paste an ICS or webcal address, for example someone's
-public Nextcloud calendar link, a Google Calendar "secret address in iCal format", or a holidays calendar.
-TUDU reads it every ten minutes. It is read only. Calendars you subscribed to in Nextcloud show up by
-themselves.
+In **Settings → Calendar → Subscribed calendars**, paste an ICS or webcal address, for example a
+school's or club's calendar, a Google Calendar "secret address in iCal format", or a holidays calendar.
+TUDU reads it every ten minutes. It is read only.

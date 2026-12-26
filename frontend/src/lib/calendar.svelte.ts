@@ -117,6 +117,8 @@ class CalendarStore {
   own = $state(false)
   /** The person's own email address, as their calendar server knows it. */
   email = $state('')
+  /** Who emails the guests of an appointment: Tudu, the connected server (Nextcloud), or nobody. */
+  guestMail = $state<'tudu' | 'server' | ''>('server')
   error = $state('')
   /** The other people with an account here, to share with. */
   people = $state<{ id: number; username: string }[]>([])
@@ -154,6 +156,12 @@ class CalendarStore {
 
   toggle(url: string) {
     this.hidden = this.isShown(url) ? [...this.hidden, url] : this.hidden.filter((u) => u !== url)
+    save(HIDDEN_KEY, this.hidden)
+  }
+
+  /** Calendars were copied to new addresses: the ones that were switched off stay off. */
+  follow(urls: Record<string, string>) {
+    this.hidden = this.hidden.map((u) => urls[decodeURIComponent(u).replace(/\/+$/, '')] ?? u)
     save(HIDDEN_KEY, this.hidden)
   }
 
@@ -308,6 +316,7 @@ class CalendarStore {
       this.configured = s.configured
       this.own = s.own ?? s.configured
       this.email = s.email ?? ''
+      this.guestMail = s.guest_mail ?? 'server'
       this.calendars = s.calendars
       this.error = s.error
       this.checked = true
@@ -386,7 +395,7 @@ class CalendarStore {
     }
   }
 
-  /** Fetch the recently viewed days again, so changes made in Nextcloud show up. */
+  /** Fetch the recently viewed days again, so changes made in other apps show up. */
   async refresh() {
     // A first invitation can also reach someone without a calendar of their own.
     const before = this.invitations.length

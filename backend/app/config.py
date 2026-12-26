@@ -29,7 +29,7 @@ class Settings:
         self.guest_url = os.environ.get("TUDU_GUEST_URL", "").strip().rstrip("/")
         self.guest_key = os.environ.get("TUDU_GUEST_KEY", "").strip()
 
-        # Nextcloud (or any CalDAV) calendar. Leave the address empty to hide the Calendar.
+        # A Nextcloud (or any CalDAV) calendar for the first account, instead of TUDU's own.
         self.caldav_url = os.environ.get("TUDU_CALDAV_URL", "").strip()
         self.caldav_user = os.environ.get("TUDU_CALDAV_USER", "").strip()
         self.caldav_password = os.environ.get("TUDU_CALDAV_PASSWORD", "")
@@ -37,6 +37,18 @@ class Settings:
         self.caldav_calendars = [
             c.strip() for c in os.environ.get("TUDU_CALDAV_CALENDARS", "").split(",") if c.strip()
         ]
+
+        # An email account that invitations to appointments are sent from. Without it, people
+        # can still be invited inside TUDU.
+        self.smtp_host = os.environ.get("TUDU_SMTP_HOST", "").strip()
+        self.smtp_port = int(os.environ.get("TUDU_SMTP_PORT", "") or 587)
+        self.smtp_user = os.environ.get("TUDU_SMTP_USER", "").strip()
+        self.smtp_password = os.environ.get("TUDU_SMTP_PASSWORD", "")
+        self.smtp_from = os.environ.get("TUDU_SMTP_FROM", "").strip() or self.smtp_user
+        # "starttls", "ssl" or "none" (only for a mail server on the same machine or network).
+        self.smtp_security = os.environ.get("TUDU_SMTP_SECURITY", "").strip().lower() or (
+            "ssl" if self.smtp_port == 465 else "starttls"
+        )
 
         # Your own AI server for plant care advice. Anything that speaks the OpenAI chat
         # API works: Ollama (http://host:11434/v1), LM Studio (http://host:1234/v1),

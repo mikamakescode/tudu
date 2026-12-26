@@ -101,10 +101,10 @@ def test_own_calendar_settings(client, monkeypatch):
     client.post("/api/users", json={"username": "sam", "password": "sams-pass"})
     sam = _login(client, "sam", "sams-pass")
     # The server's calendar is only the first account's.
-    assert client.get("/api/calendar", headers=sam).json()["configured"] is False
+    assert client.get("/api/calendar/settings", headers=sam).json()["here"] is True
     r = client.put("/api/calendar/settings", headers=sam, json={"url": "https://x.example/dav", "username": "sam", "password": "pw", "calendars": "Home, Work"})
     got = r.json()
-    assert got == {"url": "https://x.example/dav", "username": "sam", "has_password": True, "calendars": "Home, Work", "from_server": False}
+    assert got == {"url": "https://x.example/dav", "username": "sam", "has_password": True, "calendars": "Home, Work", "from_server": False, "here": False}
     # Saving again without a password keeps it.
     got = client.put("/api/calendar/settings", headers=sam, json={"url": "https://x.example/dav", "username": "sam2"}).json()
     assert got["has_password"] and got["username"] == "sam2"

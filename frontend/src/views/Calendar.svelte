@@ -265,12 +265,9 @@
 
 {#if calendar.checked && !calendar.configured}
   <section class="setup">
-    <h2>Connect your Nextcloud calendar</h2>
-    <p>
-      Your calendar isn't connected yet. In <a href="#/settings">Settings</a>, under Calendar, connect your
-      Nextcloud calendar with an app password made under Nextcloud's <em>Personal settings → Security</em>, or
-      subscribe to a calendar address.
-    </p>
+    <h2>Your calendar can't be opened right now</h2>
+    <p>{calendar.error || 'Check your connection and try again.'}</p>
+    <button class="ghost small" onclick={() => calendar.reloadCalendars()}>Try again</button>
   </section>
 {:else}
   <div class="bar">

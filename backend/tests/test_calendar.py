@@ -234,7 +234,8 @@ def test_wrong_password_and_foreign_urls(server):
         run(bad.delete("http://example.com/evil.ics", ""))
 
 
-def test_api_when_not_configured(client):
-    assert client.get("/api/calendar").json()["configured"] is False
+def test_api_without_another_server(client):
+    """Then the calendars are TUDU's own (test_dav.py)."""
+    assert client.get("/api/calendar").json()["configured"] is True
     r = client.get("/api/calendar/events", params={"start": "2026-12-01", "end": "2026-12-07"})
-    assert r.status_code == 404
+    assert r.json() == []

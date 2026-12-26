@@ -4,6 +4,8 @@ import type {
   EveningState,
   BackupStatus,
   ApiKey,
+  GuestMail,
+  MovableCalendar,
   CalEvent,
   FoundEvent,
   EventNotify,
@@ -470,6 +472,17 @@ export const api = {
   calendarSettings: () => request<CalendarSettings>('GET', '/calendar/settings'),
   saveCalendarSettings: (c: { url: string; username: string; password?: string; calendars: string }) =>
     request<CalendarSettings>('PUT', '/calendar/settings', c),
+  /** The calendars on the connected server, to copy into Tudu. */
+  movableCalendars: () => request<MovableCalendar[]>('GET', '/calendar/move'),
+  moveCalendars: (urls: string[]) =>
+    request<{ calendars: number; added: number; problems: string[]; urls: Record<string, string> }>('POST', '/calendar/move', { urls }),
+  setCalendarHome: (here: boolean) => request<CalendarSettings>('PUT', '/calendar/home', { here }),
+  calendarPasswords: () => request<ApiKey[]>('GET', '/calendar/passwords'),
+  addCalendarPassword: (name: string) => request<ApiKey & { password: string; username: string }>('POST', '/calendar/passwords', { name }),
+  removeCalendarPassword: (id: string) => request<void>('DELETE', `/calendar/passwords/${id}`),
+  guestMail: () => request<GuestMail>('GET', '/calendar/mail'),
+  saveGuestMail: (email: string) => request<GuestMail>('PUT', '/calendar/mail', { email }),
+  testGuestMail: () => request<void>('POST', '/calendar/mail/test'),
   calendarStatus: () => request<CalendarStatus>('GET', '/calendar'),
   events: (start: string, end: string) =>
     request<CalEvent[]>('GET', `/calendar/events?start=${start}&end=${end}`),

@@ -127,7 +127,7 @@ fun CalendarContent(a: Agenda, loggedIn: Boolean, scrolling: Boolean = true, siz
 
         val note = when {
             !loggedIn -> "Open TUDU and log in to see your calendar here."
-            !a.configured -> "Connect your calendar in TUDU to see your appointments here."
+            !a.configured -> "Open TUDU to see your appointments here."
             else -> null
         }
         if (note != null) {

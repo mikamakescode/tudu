@@ -1,4 +1,4 @@
-"""Two-way calendar sync with a CalDAV server, such as Nextcloud Calendar.
+"""TUDU's Calendar, on top of a CalDAV server: TUDU's own (dav.py) or another, such as Nextcloud.
 
 Appointments live only in the calendar server. TUDU fetches them on demand,
 caches them in memory for a short while, and writes changes straight back.
@@ -12,6 +12,7 @@ import asyncio
 import re
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time as dtime, timedelta, timezone
 from urllib.parse import quote, unquote, urljoin, urlsplit
@@ -165,12 +166,16 @@ class CalDAVClient:
         password: str,
         only: list[str] | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
+        timeout: float = 20,
+        stamp: Callable[[], object] | None = None,
     ) -> None:
+        """stamp: for TUDU's own calendars, something that changes whenever they do."""
+        self._stamp, self._seen = stamp, None
         self.url = url.rstrip("/") + "/"
         self.only = {n.casefold() for n in (only or [])}
         self._client_args = dict(
             auth=(username, password),
-            timeout=20,
+            timeout=timeout,
             follow_redirects=True,
             transport=transport,
             headers={"User-Agent": "TUDU"},
@@ -253,7 +258,19 @@ class CalDAVClient:
     def email(self) -> str:
         return self.addresses[0] if self.addresses else ""
 
+    @property
+    def local(self) -> bool:
+        """These are TUDU's own calendars."""
+        return self._stamp is not None
+
+    def _drop_stale(self) -> None:
+        """What was kept in memory is out of date once another app changed TUDU's own calendars."""
+        if self._stamp is not None and (now := self._stamp()) != self._seen:
+            self._forget_calendars()
+            self._seen = now
+
     async def calendars(self, client: httpx.AsyncClient | None = None) -> list[Calendar]:
+        self._drop_stale()
         if self._calendars is not None and time.monotonic() - self._calendars_at < 600:
             return self._calendars
         async with self._maybe_client(client) as c:
@@ -311,6 +328,7 @@ class CalDAVClient:
 
     async def events(self, start: date, end: date) -> list[dict]:
         """Appointments from start up to and including end, with repeats expanded."""
+        self._drop_stale()
         key = (start, end)
         hit = self._events.get(key)
         if hit and time.monotonic() - hit[0] < 120:
@@ -437,37 +455,43 @@ class CalDAVClient:
 
     # ---------- Import and export ----------
 
-    async def export(self, url: str) -> tuple[str, str]:
-        """One calendar as a single .ics file: (calendar name, file contents)."""
+    async def files(self, url: str) -> list[tuple[str, str]]:
+        """Every appointment of a calendar as it is stored: (address, iCalendar text)."""
         async with httpx.AsyncClient(**self._client_args) as client:
-            cals = await self.calendars(client)
-            cal = next((c for c in cals if c.url.rstrip("/") == url.rstrip("/") and not c.feed_url), None)
-            if cal is None:
-                raise CalendarError("That calendar was not found.")
-            r = await self._dav(client, "REPORT", cal.url, REPORT_ALL, "1")
+            r = await self._dav(client, "REPORT", url, REPORT_ALL, "1")
             if r.status_code != 207:
                 raise CalendarError(f"The calendar server answered {r.status_code} when reading the calendar.")
-            out = icalendar.Calendar()
-            out.add("prodid", "-//TUDU//EN")
-            out.add("version", "2.0")
-            out.add("x-wr-calname", cal.name)
-            zones: set[str] = set()
+            out = []
             for resp in _multistatus(r.text):
                 data = resp.findtext("d:propstat/d:prop/c:calendar-data", namespaces=NS)
-                if not data:
-                    continue
-                try:
-                    parsed = icalendar.Calendar.from_ical(data)
-                except Exception:
-                    continue
-                for comp in parsed.subcomponents:
-                    if comp.name == "VTIMEZONE":
-                        tzid = str(comp.get("TZID", ""))
-                        if tzid in zones:
-                            continue
-                        zones.add(tzid)
-                    if comp.name in ("VEVENT", "VTIMEZONE"):
-                        out.add_component(comp)
+                href = resp.findtext("d:href", namespaces=NS)
+                if data and href:
+                    out.append((urljoin(str(r.url), href), data))
+            return out
+
+    async def export(self, url: str) -> tuple[str, str]:
+        """One calendar as a single .ics file: (calendar name, file contents)."""
+        cal = next((c for c in await self.calendars() if c.url.rstrip("/") == url.rstrip("/") and not c.feed_url), None)
+        if cal is None:
+            raise CalendarError("That calendar was not found.")
+        out = icalendar.Calendar()
+        out.add("prodid", "-//TUDU//EN")
+        out.add("version", "2.0")
+        out.add("x-wr-calname", cal.name)
+        zones: set[str] = set()
+        for _, data in await self.files(cal.url):
+            try:
+                parsed = icalendar.Calendar.from_ical(data)
+            except Exception:
+                continue
+            for comp in parsed.subcomponents:
+                if comp.name == "VTIMEZONE":
+                    tzid = str(comp.get("TZID", ""))
+                    if tzid in zones:
+                        continue
+                    zones.add(tzid)
+                if comp.name in ("VEVENT", "VTIMEZONE"):
+                    out.add_component(comp)
         return cal.name, out.to_ical().decode()
 
     async def import_ics(self, url: str, ics: str) -> dict:
@@ -578,7 +602,7 @@ class CalDAVClient:
         return url
 
     def _invite(self, ev: icalendar.Event, attendees: list[str] | None, optional_guests: list[str] | None = None) -> None:
-        """Set who is invited. The calendar server (Nextcloud) emails the invitations.
+        """Set who is invited. The calendar server emails the invitations (for TUDU's own: invite_mail.py).
 
         None leaves the guest list as it is. People already invited keep their answer.
         """
@@ -599,10 +623,8 @@ class CalDAVClient:
             ev.pop("ORGANIZER", None)
             return
         if not self.addresses:
-            raise CalendarError(
-                "TUDU doesn't know your email address, so it can't send invitations. "
-                "Add your email in Nextcloud under Personal settings, Personal info."
-            )
+            where = "Settings, Calendar" if self.local else "Nextcloud, under Personal settings, Personal info"
+            raise CalendarError(f"TUDU doesn't know your email address, so it can't send invitations. Add it in {where}.")
         if not organizer:
             org = icalendar.vCalAddress("mailto:" + self.email)
             if self.display_name:
@@ -624,7 +646,7 @@ class CalDAVClient:
         await self._own(client, href)
         r = await self._dav(client, "GET", href)
         if r.status_code == 404:
-            raise CalendarError("That appointment no longer exists. It may have been deleted in Nextcloud.")
+            raise CalendarError("That appointment no longer exists. It may have been deleted in another app.")
         if r.status_code != 200:
             raise CalendarError(f"The calendar server answered {r.status_code} when opening the appointment.")
         return icalendar.Calendar.from_ical(r.text), r.headers.get("ETag", "")
@@ -1280,6 +1302,15 @@ def title_of(ics: str) -> str:
     except ValueError:
         ev = None
     return str(ev.get("SUMMARY", "")).strip() if ev is not None else ""
+
+
+def start_of(ics: str) -> str:
+    """When an appointment (or the first of a repeating one) starts, as the apps get it."""
+    try:
+        ev = _master(icalendar.Calendar.from_ical(ics))
+        return _iso(ev["DTSTART"].dt) if ev is not None else ""
+    except (ValueError, KeyError, AttributeError):
+        return ""
 
 
 def sort_events(events) -> list[dict]:

@@ -1,7 +1,7 @@
 """Appointment reminders, a morning agenda and a week-ahead message, sent by Web Push.
 
-Reminders are the appointment's own alarms (VALARM in Nextcloud), so the ones set in
-TUDU, Nextcloud or another calendar app all arrive. Only devices that turned on
+Reminders are the appointment's own alarms (VALARM), so the ones set in
+TUDU or another calendar app all arrive. Only devices that turned on
 reminders in Settings get them. A notification's "Snooze" button brings it back
 10 minutes later.
 """
@@ -149,7 +149,7 @@ async def check() -> None:
 
     for user, prefs in people:
         cal = client_for(user)
-        if cal is None or not (prefs.alarms or prefs.agenda_time or prefs.weekly):
+        if not (prefs.alarms or prefs.agenda_time or prefs.weekly):
             continue
         tz = ZoneInfo(prefs.tz if zone_ok(prefs.tz) else "UTC")
         now = utcnow()

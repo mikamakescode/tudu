@@ -7,8 +7,8 @@ each week for 4 weeks. If the server was off at night, the backup is made when i
 Admins see them in **Settings → Backups** in the web app, and can make one or download one there.
 If a backup fails, it says so there, and admins with browser notifications on get a message.
 
-Not in the backup: the `.env` file (your passwords and addresses for TUDU itself), so keep a copy
-of that too, and your Nextcloud calendar, which lives in Nextcloud. A backup holds everyone's
+Your calendars are in it, unless you keep them in Nextcloud. Not in the backup: the `.env` file (your
+passwords and addresses for TUDU itself), so keep a copy of that too. A backup holds everyone's
 private things and their logins. Keep it somewhere only you can open.
 
 All commands below are run in TUDU's folder on the server, for example `cd /opt/tudu`.

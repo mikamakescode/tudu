@@ -372,6 +372,30 @@ export interface CalendarSettings {
   calendars: string
   /** The calendar comes from the server's .env file. */
   from_server: boolean
+  /** The calendars in use are Tudu's own, whether or not a login for another server is saved. */
+  here?: boolean
+}
+
+/** A calendar on the connected server (Nextcloud) that can be copied into Tudu. */
+export interface MovableCalendar {
+  url: string
+  name: string
+  color: string
+  source: 'own' | 'subscribed'
+  /** Whose it is, when someone else shares it in Nextcloud. */
+  shared_by: string
+  /** Copied before: copying again brings what is new. */
+  here: boolean
+  picked: boolean
+}
+
+export interface GuestMail {
+  /** The address invitations are sent in the name of. */
+  email: string
+  /** Whether this server can send email. */
+  sends: boolean
+  /** What went wrong the last time. */
+  error: string
 }
 
 export interface CalendarStatus {
@@ -380,6 +404,8 @@ export interface CalendarStatus {
   own?: boolean
   /** The address invitations are sent from. */
   email?: string
+  /** Who emails the guests of an appointment: Tudu, the connected server, or nobody. */
+  guest_mail?: 'tudu' | 'server' | ''
   calendars: CalendarInfo[]
   error: string
 }
