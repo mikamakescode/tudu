@@ -4,11 +4,14 @@
  * Dark: the same planner at night.
  * Analogue: an old leather-bound diary on yellowed paper.
  * Black: plain black with grey, no drawings.
- * The look is picked in Settings (Auto follows the device) and set as
- * data-theme on <html>.
+ * The theme is picked in Settings, and so is light or dark (Auto follows the
+ * device). They're set as data-theme and data-look on <html>, with data-tone
+ * for light or dark. Settings shows small previews of every theme in its own
+ * colours (.mini), so blocks of colours count for those too.
  * --hl is the highlighter colour, which the person can change in Settings.
  */
-:root {
+:root,
+.mini {
   --hl: #ffe36e;
   --on-hl: #1f2b40;
   --bg: #f6f2e9;
@@ -41,7 +44,7 @@
   color-scheme: light;
 }
 
-:root[data-theme='dark'] {
+:is(:root, .mini)[data-theme='dark'] {
   --bg: #12161f;
   --surface: #1a202c;
   --surface-2: #212836;
@@ -253,7 +256,7 @@ button.small {
   margin: 24px;
   width: auto;
   border-radius: 4px;
-  background: rgb(240 222 180 / 0.72) var(--paper-grain);
+  background: var(--sheet) var(--paper-grain);
   background-size: 360px 360px;
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
@@ -265,7 +268,7 @@ button.small {
     width: auto;
     min-height: calc(100dvh - 96px);
     border-radius: 4px;
-    background: rgb(240 222 180 / 0.72) var(--paper-grain);
+    background: var(--sheet) var(--paper-grain);
     background-size: 360px 360px;
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
@@ -286,7 +289,7 @@ button.small {
  * cover with gilt lettering. The highlighter
  * pen is left out (see theme.svelte.ts).
  * ------------------------------------------------------------------ */
-:root[data-theme='analogue'] {
+:is(:root, .mini)[data-theme='analogue'] {
   --on-hl: #3a2817;
   --bg: #c9a86f;
   --surface: rgb(236 214 168 / 0.38);
@@ -318,6 +321,8 @@ button.small {
   --paper-mottle: url('./assets/analogue/paper-mottle.svg');
   --paper-edges: url('./assets/analogue/paper-edges.svg');
   --leather: url('./assets/analogue/leather.svg');
+  --sheet: rgb(240 222 180 / 0.72);
+  --slip: #ead4a5;
   color-scheme: light;
 }
 
@@ -409,13 +414,56 @@ button.small {
   border-radius: 50%;
 }
 
+/* The same diary by candlelight: the page in shadow, with the ink gone pale. */
+:is(:root, .mini)[data-theme='analogue'][data-tone='dark'] {
+  --bg: #2b1d10;
+  --surface: rgb(96 66 34 / 0.3);
+  --surface-2: rgb(180 130 65 / 0.13);
+  --border: rgb(214 170 105 / 0.22);
+  --border-strong: rgb(214 170 105 / 0.42);
+  --rule: rgb(214 170 105 / 0.2);
+  --text: #ecd9b0;
+  --muted: #bd9f70;
+  --accent: #e6cb87;
+  --accent-strong: #f4e0ab;
+  --on-accent: #2b1a08;
+  --accent-soft: rgb(230 203 135 / 0.12);
+  --side: #140a04;
+  --pen: #ec9a7c;
+  --danger: #f08a72;
+  --danger-soft: rgb(190 70 45 / 0.22);
+  --prio-1: #8db3d6;
+  --prio-2: #e3ad52;
+  --prio-3: #ee8168;
+  --sheet: rgb(43 28 14 / 0.8);
+  --slip: #3d2a17;
+  color-scheme: dark;
+}
+:root[data-theme='analogue'][data-tone='dark'],
+:root[data-theme='analogue'][data-tone='dark'] body {
+  background-image: var(--paper-grain);
+  background-size: 360px 360px;
+}
+/* Plain links are the browser's blue otherwise; links with a style of their own keep it. */
+:where(:root[data-tone='dark'] a) {
+  color: var(--accent);
+}
+:root[data-theme='analogue'][data-tone='dark'] body::after {
+  mix-blend-mode: normal;
+  opacity: 0.6;
+  filter: sepia(0.5) brightness(0.3);
+}
+:root[data-theme='analogue'][data-tone='dark'] .timer {
+  background-color: #5a3f22;
+}
+
 /* ------------------------------------------------------------------
  * Botanical: the Plants look for the whole app. A hand-drawn frame of
  * ferns, foxgloves and toadstools on parchment by day; dark leaves at
- * night (it follows the device). Set as data-look="botanical" next to
+ * night. Set as data-look="botanical" next to
  * data-theme light/dark, so everything that knows light and dark still works.
  * ------------------------------------------------------------------ */
-:root[data-look='botanical'] {
+:is(:root, .mini)[data-look='botanical'] {
   --bg: #efe2c2;
   --surface: rgb(252 247 234 / 0.9);
   --surface-2: rgb(236 224 192 / 0.85);
@@ -437,7 +485,7 @@ button.small {
   --botanic-frame: url('./assets/botanic/frame-wide.webp');
 }
 
-:root[data-look='botanical'][data-theme='dark'] {
+:is(:root, .mini)[data-look='botanical'][data-theme='dark'] {
   --bg: #0e1411;
   --surface: rgb(20 27 22 / 0.9);
   --surface-2: rgb(29 39 31 / 0.88);
@@ -558,7 +606,7 @@ button.small {
  * data-look="black" on top of data-theme="dark". Priorities, deleting and
  * the person's own project and calendar colours keep their colour.
  * ------------------------------------------------------------------ */
-:root[data-look='black'] {
+:is(:root, .mini)[data-look='black'] {
   --on-hl: #0a0a0a;
   --bg: #000000;
   --surface: #0f0f0f;

@@ -36,7 +36,11 @@
   :global(:root[data-theme='analogue']) .botanic {
     --leaf: #4d5a27;
     --plum: #5a2a2a;
-    --glass: rgb(240 222 180 / 0.72);
+    --glass: var(--sheet);
+  }
+  :global(:root[data-theme='analogue'][data-tone='dark']) .botanic {
+    --leaf: #b9bf7a;
+    --plum: #e0a58c;
   }
 
   :global(:root[data-look='black']) .botanic {

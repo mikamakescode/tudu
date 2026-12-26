@@ -110,7 +110,7 @@ class WorkoutShotTest {
         Workouts.set(state)
     }
 
-    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Light, page: String? = null) {
+    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Planner, page: String? = null) {
         Tudu.prefs.setTheme(mode)
         compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0, workout = page) } }
         compose.waitForIdle()
@@ -133,7 +133,7 @@ class WorkoutShotTest {
         shoot("workouts")
     }
 
-    @Test fun workoutDark() { show(Tab.Workouts, ThemeMode.Dark, strength); shoot("workout-dark") }
+    @Test @Config(qualifiers = "+night") fun workoutDark() { show(Tab.Workouts, ThemeMode.Planner, strength); shoot("workout-dark") }
     @Test fun run() { show(Tab.Workouts, page = "2-${ago(2)}"); shoot("run") }
     @Test fun newRoutine() {
         show(Tab.Workouts, page = "routine:0")
@@ -144,7 +144,7 @@ class WorkoutShotTest {
     @Test fun ask() { show(Tab.Workouts, page = "suggest"); shoot("suggest") }
     @Test fun suggested() {
         val found = WorkoutSuggestion("Two easy days to begin with.", listOf(state.routines[0].copy(id = 0), Routine.blank(WorkoutKind.Rebounder).copy(days = "3")))
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { SuggestScreen(Tudu.store.status.value, 0, {}, found) } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { SuggestScreen(Tudu.store.status.value, 0, {}, found) } }
         shoot("suggested")
         compose.onNodeWithText("Add these 2").assertIsDisplayed()
     }

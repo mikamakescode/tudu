@@ -119,7 +119,7 @@ class WidgetShotTest {
     @Test fun quickAddProject() {
         seed()
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) {
                 QuickAddSheet(onAdd = { _, _ -> }, onClose = {}, autoFocus = false, project = "Garden shed")
             }
         }
@@ -129,7 +129,7 @@ class WidgetShotTest {
     @Test fun quickAdd() {
         seed()
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) {
                 QuickAddSheet(onAdd = { _, _ -> }, onClose = {}, autoFocus = false)
             }
         }

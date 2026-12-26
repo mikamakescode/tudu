@@ -13,13 +13,15 @@
     <script>
       // Pick the look before the page draws, so it doesn't flash the wrong colours.
       try {
-        var m = localStorage.getItem('tudu-theme') || 'auto'
-        var pictured = ['goose', 'cat', 'christmas', 'snow', 'spring', 'summer', 'beach', 'fall'].indexOf(m) >= 0
-        if (m === 'botanical' || m === 'black' || pictured) document.documentElement.dataset.look = m
-        if (m === 'black') m = 'dark'
-        if (pictured) m = 'light'
-        if (m === 'auto' || m === 'botanical') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-        document.documentElement.dataset.theme = m
+        var m = localStorage.getItem('tudu-theme') || 'planner'
+        var old = ['auto', 'light', 'dark'].indexOf(m) >= 0
+        var tone = localStorage.getItem('tudu-tone') || (old ? m : 'auto')
+        if (tone === 'auto') tone = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        if (m === 'black') tone = 'dark'
+        var root = document.documentElement.dataset
+        root.theme = m === 'analogue' ? m : tone
+        root.tone = tone
+        if (!old && m !== 'planner' && m !== 'analogue') root.look = m
       } catch (e) {}
     </script>
   </head>

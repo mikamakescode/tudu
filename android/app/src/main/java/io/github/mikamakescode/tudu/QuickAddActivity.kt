@@ -74,8 +74,9 @@ class QuickAddActivity : ComponentActivity() {
         val project = projectId?.let { id -> Tudu.store.data.value.projects.find { it.id == id } }
         setContent {
             val mode by Tudu.prefs.theme.collectAsState()
+            val tone by Tudu.prefs.tone.collectAsState()
             val hl by Tudu.prefs.highlighter.collectAsState()
-            TuduTheme(mode, hl) {
+            TuduTheme(mode, hl, tone) {
                 QuickAddSheet(
                     onAdd = { text, day ->
                         val actions = Actions(this)

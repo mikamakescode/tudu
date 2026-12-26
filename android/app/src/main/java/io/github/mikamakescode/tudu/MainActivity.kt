@@ -100,8 +100,9 @@ class MainActivity : ComponentActivity() {
         handle(intent)
         setContent {
             val mode by Tudu.prefs.theme.collectAsState()
+            val tone by Tudu.prefs.tone.collectAsState()
             val hl by Tudu.prefs.highlighter.collectAsState()
-            TuduTheme(mode, hl) { TuduApp(openTask.longValue) { openTask.longValue = 0 } }
+            TuduTheme(mode, hl, tone) { TuduApp(openTask.longValue) { openTask.longValue = 0 } }
         }
     }
 

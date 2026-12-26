@@ -1,7 +1,6 @@
 <script lang="ts">
   import { store } from '../lib/store.svelte'
   import { logout } from '../lib/api'
-  import { theme, HIGHLIGHTERS, MODES } from '../lib/theme.svelte'
   import { push } from '../lib/push.svelte'
   import { calendar } from '../lib/calendar.svelte'
   import { api } from '../lib/api'
@@ -18,6 +17,7 @@
   import People from '../lib/settings/People.svelte'
   import Backups from '../lib/settings/Backups.svelte'
   import ApiKeys from '../lib/settings/ApiKeys.svelte'
+  import ThemeChoice from '../lib/settings/ThemeChoice.svelte'
   import TabChoice from '../lib/settings/TabChoice.svelte'
   import PantrySetup from '../lib/PantrySetup.svelte'
   import { kitchen } from '../lib/kitchen.svelte'
@@ -75,6 +75,10 @@
 
 <Account {me} onlogout={doLogout} />
 
+<section class="block" id="theme" use:reveal>
+  <ThemeChoice />
+</section>
+
 <section class="block" id="notifications" use:reveal>
   <h2>Notifications</h2>
   {#if push.state === 'on'}
@@ -128,59 +132,6 @@
 
 <ApiKeys />
 
-<section class="block">
-  <h2>Look</h2>
-  <p class="sub">Auto follows your phone or computer's light or dark mode. Saved on this device.</p>
-  <div class="looks" role="radiogroup" aria-label="Look">
-    {#each MODES as m (m.id)}
-      <button
-        type="button"
-        class="look"
-        class:sel={theme.mode === m.id}
-        role="radio"
-        aria-checked={theme.mode === m.id}
-        onclick={() => theme.setMode(m.id)}
-      >
-        <span class="preview {m.id}"><span></span><span></span></span>
-        <strong>{m.name}</strong>
-        <small>{m.hint}</small>
-      </button>
-    {/each}
-  </div>
-  {#if theme.pictures.length}
-    <div class:wide-only={theme.onePhonePicture}>
-    <h3>Picture</h3>
-    <p class="sub">
-      {#if theme.onePhonePicture}
-        For computers. Phones have one picture of their own in this look.
-      {:else if theme.pictures.every((p) => p.wide)}
-        Each one has an upright version for phones and a wide one for computers.
-      {:else}
-        Shown on phones. Wide screens have plain paper in the same colours for now.
-      {/if}
-    </p>
-    <div class="pictures" role="radiogroup" aria-label="Picture">
-      {#each theme.pictures as p (p.id)}
-        <button
-          type="button"
-          class="look picture"
-          class:sel={theme.picture?.id === p.id}
-          role="radio"
-          aria-checked={theme.picture?.id === p.id}
-          onclick={() => theme.setPicture(p.id)}
-        >
-          <picture>
-            <source media="(max-width: 720px)" srcset={p.url} />
-            <img src={p.small ?? p.wide ?? p.url} alt="" loading="lazy" />
-          </picture>
-          <strong>{p.name}</strong>
-        </button>
-      {/each}
-    </div>
-    </div>
-  {/if}
-</section>
-
 <section class="block" id="tabs" use:reveal>
   <h2>Tabs</h2>
   <p class="sub">Switch off the ones you don't use. Nothing in them is deleted, and they come back as you left them. Counts for all your devices.</p>
@@ -191,28 +142,6 @@
   <h2>Evening close</h2>
   <EveningSetup />
 </section>
-
-{#if theme.hasHighlighter}
-<section class="block">
-  <h2>Highlighter colour</h2>
-  <p class="sub">Used to mark today and the page you're on. Saved on this device.</p>
-  <div class="pens" role="radiogroup" aria-label="Highlighter colour">
-    {#each HIGHLIGHTERS as h (h.color)}
-      <button
-        type="button"
-        class="pen"
-        class:sel={theme.highlighter === h.color}
-        role="radio"
-        aria-checked={theme.highlighter === h.color}
-        onclick={() => theme.set(h.color)}
-      >
-        <span class="swatch" style:background={h.color}></span>
-        {h.name}
-      </button>
-    {/each}
-  </div>
-</section>
-{/if}
 
 <section class="block">
   <h2>Emoji while you type</h2>
@@ -347,26 +276,6 @@
   :global(.block .msg) {
     color: var(--pen);
   }
-  .pens {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 14px;
-  }
-  .pen {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    padding: 7px 12px 7px 8px;
-    font-size: 14px;
-  }
-  .pen.sel {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-    font-weight: 600;
-  }
   :global(.block .toggle input) {
     accent-color: var(--accent);
   }
@@ -376,114 +285,6 @@
     gap: 8px;
     margin-top: 12px;
     font-size: 15px;
-  }
-  .swatch {
-    width: 26px;
-    height: 14px;
-    border-radius: 2px;
-    transform: rotate(-4deg);
-  }
-  .looks {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-    margin-top: 10px;
-  }
-  .look {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    padding: 10px;
-    text-align: left;
-    background: var(--surface);
-    border: 1px solid var(--border);
-  }
-  .look.sel {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-  }
-  .look small {
-    color: var(--muted);
-    font-size: 12px;
-  }
-  .preview {
-    display: flex;
-    width: 100%;
-    height: 54px;
-    margin-bottom: 6px;
-    border-radius: 3px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-  }
-  .preview span:first-child {
-    width: 28%;
-  }
-  .preview span:last-child {
-    flex: 1;
-  }
-  .preview.light span:first-child { background: #23324a; }
-  .preview.light span:last-child { background: radial-gradient(#ddd5c3 1px, transparent 1.3px) 0 0 / 8px 8px, #f6f2e9; }
-  .preview.dark span:first-child { background: #0c0f16; }
-  .preview.dark span:last-child { background: radial-gradient(#262d3a 1px, transparent 1.3px) 0 0 / 8px 8px, #12161f; }
-  .preview.auto span:first-child { background: linear-gradient(135deg, #23324a 50%, #0c0f16 50%); }
-  .preview.auto span:last-child { background: linear-gradient(135deg, #f6f2e9 50%, #12161f 50%); }
-  .preview.black span:first-child { background: #000; box-shadow: inset -1px 0 #333; }
-  .preview.black span:last-child { background: #000; }
-  .preview.analogue span:first-child { background: #4a2b18; box-shadow: inset -2px 0 #d8b66c; }
-  .preview.analogue span:last-child {
-    background: repeating-linear-gradient(transparent 0 9px, rgb(95 110 140 / 0.25) 9px 10px),
-      radial-gradient(ellipse, #efe0b8 40%, #cfb27a);
-  }
-  .preview.botanical span:first-child { background: #3d2140; }
-  .preview.botanical span:last-child { background: url('../assets/botanic/frame-wide.webp') center / cover, #efe2c2; }
-  .preview.goose span:first-child { background: #cfe0f0; }
-  .preview.goose span:last-child { background: url('../assets/pictures/goose/duckling-small.webp') center bottom / cover; }
-  .preview.cat span:first-child { background: #e4d3ec; }
-  .preview.cat span:last-child { background: url('../assets/pictures/cat/cupcakes-small.webp') center bottom / cover; }
-  .preview.christmas span:first-child { background: #254632; }
-  .preview.christmas span:last-child { background: url('../assets/pictures/christmas/poinsettia-small.webp') center bottom / cover; }
-  .preview.snow span:first-child { background: #d3e0ec; }
-  .preview.snow span:last-child { background: url('../assets/pictures/snow/owl-small.webp') center bottom / cover; }
-  .preview.spring span:first-child { background: #dde6b8; }
-  .preview.spring span:last-child { background: url('../assets/pictures/spring/rabbit-small.webp') center bottom / cover; }
-  .preview.summer span:first-child { background: #38491d; }
-  .preview.summer span:last-child { background: url('../assets/pictures/summer/hedgehog-small.webp') center bottom / cover; }
-  .preview.beach span:first-child { background: #c9e1e9; }
-  .preview.beach span:last-child { background: url('../assets/pictures/beach/deckchair-small.webp') center bottom / cover; }
-  .preview.fall span:first-child { background: #5a2f17; }
-  .preview.fall span:last-child { background: url('../assets/pictures/fall/raven-small.webp') center bottom / cover; }
-  @media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
-    .wide-only {
-      display: none;
-    }
-  }
-  .pictures {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 10px;
-  }
-  .look.picture {
-    padding: 6px;
-    align-items: center;
-    font-size: 14px;
-  }
-  .look.picture img {
-    width: 100%;
-    display: block;
-    aspect-ratio: 5 / 3;
-    border-radius: 3px;
-    object-fit: cover;
-    object-position: bottom;
-  }
-  @media (max-width: 720px) {
-    .pictures {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .look.picture img {
-      aspect-ratio: 1 / 2;
-    }
   }
   .cals {
     display: flex;

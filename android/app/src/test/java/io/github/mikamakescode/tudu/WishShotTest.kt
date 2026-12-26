@@ -121,7 +121,7 @@ class WishShotTest {
         Wishes.keep("lamp", lamp())
     }
 
-    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Light, list: Long? = null) {
+    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Planner, list: Long? = null) {
         Tudu.prefs.setTheme(mode)
         compose.setContent {
             TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Wishes, 0, wishList = list) }
@@ -137,7 +137,7 @@ class WishShotTest {
 
     @Test fun wishes() = shoot("wishes")
     @Test fun list() = shoot("list", list = 1)
-    @Test fun listDark() = shoot("list-dark", ThemeMode.Dark, list = 1)
+    @Test @Config(qualifiers = "+night") fun listDark() = shoot("list-dark", ThemeMode.Planner, list = 1)
     @Test fun listAnalogue() = shoot("list-analogue", ThemeMode.Analogue, list = 1)
 
     @Test fun notPrioritized() {
@@ -146,7 +146,7 @@ class WishShotTest {
     }
 
     @Test fun sharingFoldsAway() {
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Wishes, 0, wishList = 1) } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Wishes, 0, wishList = 1) } }
         compose.waitForIdle()
         compose.onNodeWithText("Send the link").assertDoesNotExist()
         compose.onNodeWithText("Shared with a link").assertExists()
@@ -160,7 +160,7 @@ class WishShotTest {
     }
 
     @Test fun dragging() {
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Wishes, 0, wishList = 1) } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Wishes, 0, wishList = 1) } }
         compose.waitForIdle()
         val first = mutableListOf<String>()
         val watch = CoroutineScope(Dispatchers.Unconfined).launch { Wishes.lists.collect { first += it[0].wishes[0].title } }
@@ -219,7 +219,7 @@ class WishShotTest {
         var picked = ""
         var more = false
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) {
                 Column { PictureGrid(found, "Tap the one that fits.", { if (it.endsWith("3")) null else lamp() }, onMore = { more = true }) { picked = it.image_url } }
             }
         }
@@ -235,7 +235,7 @@ class WishShotTest {
     @Test fun largerPicture() {
         val small = BitmapFactory.decodeByteArray(lamp(), 0, lamp().size).asImageBitmap()
         var closed = false
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { LargePicture("Lamp", small, { lamp() }) { closed = true } } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { LargePicture("Lamp", small, { lamp() }) { closed = true } } }
         compose.waitForIdle()
         captureScreenRoboImage("build/screenshots/wishes/larger-picture.png")
         compose.onNodeWithContentDescription("Lamp").performClick()
@@ -244,7 +244,7 @@ class WishShotTest {
 
     @Test fun tallPictureFits() {
         val tall = Bitmap.createBitmap(100, 900, Bitmap.Config.ARGB_8888).asImageBitmap()
-        compose.setContent { TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) { LargePicture("Tower", tall, { null }) {} } }
+        compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { LargePicture("Tower", tall, { null }) {} } }
         val at = compose.onNodeWithContentDescription("Tower", useUnmergedTree = true).fetchSemanticsNode()
         val screen = compose.onNodeWithContentDescription("Tower").fetchSemanticsNode()
         assertEquals(9f, at.size.height.toFloat() / at.size.width, 0.1f)
@@ -291,7 +291,7 @@ class WishShotTest {
         var picked = ""
         var kept = ""
         compose.setContent {
-            TuduTheme(ThemeMode.Light, Tudu.prefs.highlighter.value) {
+            TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     MyShops(choices, onAdd = { _, _ -> }) {}
                     ShopResults(found, "Tap the right one. Check that it's the same thing.", setOf("lamper.example.dk"), { lamp() }, { kept = it.site }) { picked = it.url }
