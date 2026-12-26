@@ -316,6 +316,8 @@ object Type {
     val hand: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.hand, fontWeight = f.handWeight, fontSize = 24.sp, lineHeight = 28.sp)
     val handSmall: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.hand, fontWeight = f.handWeight, fontSize = 20.sp, lineHeight = 24.sp)
     val body: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.body, fontSize = f.bodySize.sp, lineHeight = 23.sp)
+    /** What people write in Pigeon Post, a step larger than the rest. */
+    val message: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.body, fontSize = (f.bodySize + 4).sp, lineHeight = 29.sp)
     val small: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.body, fontSize = (f.bodySize - 3).sp, lineHeight = 18.sp)
     val label: TextStyle @Composable @ReadOnlyComposable get() = TextStyle(fontFamily = f.body, fontWeight = FontWeight.SemiBold, fontSize = (f.bodySize - 3).sp, lineHeight = 18.sp)
 }

@@ -410,7 +410,8 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
             IconButton(onClick = { picking = true }) { Text("☺", fontSize = 22.sp, color = paper.muted) }
             EmojiOutlinedField(
                 text, { text = it.take(4000) },
-                placeholder = { Text("Message ${room?.name ?: ""}".trim()) },
+                textStyle = Type.message,
+                placeholder = { Text("Message ${room?.name ?: ""}".trim(), style = Type.message) },
                 maxLines = 5,
                 shape = RoundedCornerShape(22.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -442,7 +443,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text("Edit message") },
-            text = { EmojiOutlinedField(t, { t = it.take(4000) }, maxLines = 8, modifier = Modifier.fillMaxWidth()) },
+            text = { EmojiOutlinedField(t, { t = it.take(4000) }, textStyle = Type.message, maxLines = 8, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(enabled = t.isNotBlank(), onClick = {
                     editing = null
@@ -500,7 +501,7 @@ private fun Bubble(m: ChatMessage, cont: Boolean, onLongPress: (() -> Unit)?, on
                 .then(if (onLongPress != null) Modifier.combinedClickable(onClick = {}, onLongClick = onLongPress) else Modifier)
                 .padding(horizontal = if (big) 2.dp else 12.dp, vertical = 7.dp),
         ) {
-            if (m.deleted) Text("Message deleted", style = Type.body.copy(fontStyle = FontStyle.Italic), color = paper.muted)
+            if (m.deleted) Text("Message deleted", style = Type.message.copy(fontStyle = FontStyle.Italic), color = paper.muted)
             else MessageText(m.body, color = fg)
             Text(
                 ChatTime.clock(m.created_at) + if (m.edited_at != null && !m.deleted) " · edited" else "",
