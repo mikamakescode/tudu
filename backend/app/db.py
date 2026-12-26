@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from sqlalchemy import event, inspect, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Engine, make_url
 from sqlmodel import Session, SQLModel, create_engine
 
 from .config import settings
@@ -19,7 +19,13 @@ def init_engine(url: str | None = None):
     if url is None:
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         url = settings.database_url
-    engine = create_engine(url, connect_args={"check_same_thread": False})
+    options = {}
+    if make_url(url).database not in (None, "", ":memory:"):
+        # Never make a request wait for a connection. A calendar request keeps one while it reads the
+        # calendars in TUDU through another (dav.py), so with a limit, enough of them at once each hold
+        # one and wait for each other until they time out. Opening one more to a file costs next to nothing.
+        options["max_overflow"] = -1
+    engine = create_engine(url, connect_args={"check_same_thread": False}, **options)
 
     @event.listens_for(engine, "connect")
     def _sqlite_pragmas(dbapi_conn, _record):
