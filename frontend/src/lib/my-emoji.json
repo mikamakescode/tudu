@@ -472,6 +472,7 @@
   {"id": "rhinoceros", "name": "rhinoceros", "char": "🦏", "code": "F0123"},
   {"id": "ring_buoy", "name": "ring buoy", "char": "🛟", "code": "F01F0"},
   {"id": "ringed_planet", "name": "ringed planet", "char": "🪐", "code": "F0124"},
+  {"id": "robot_face", "name": "robot face", "char": "🤖", "code": "F0283"},
   {"id": "rock", "name": "rock", "char": "🪨", "code": "F0125"},
   {"id": "rocket", "name": "rocket", "char": "🚀", "code": "F0218"},
   {"id": "rofl", "name": "rofl", "char": "🤣", "code": "F0278"},
