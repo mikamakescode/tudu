@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -35,6 +36,9 @@ import io.github.mikamakescode.tudu.data.WorkoutPlace
 import io.github.mikamakescode.tudu.data.WorkoutProgress
 import io.github.mikamakescode.tudu.data.WorkoutSet
 import io.github.mikamakescode.tudu.data.WorkoutState
+import io.github.mikamakescode.tudu.data.NOTHING
+import io.github.mikamakescode.tudu.data.SuggestAsk
+import io.github.mikamakescode.tudu.data.WorkoutAbout
 import io.github.mikamakescode.tudu.data.WorkoutSuggestion
 import io.github.mikamakescode.tudu.data.Workouts
 import io.github.mikamakescode.tudu.data.json
@@ -152,6 +156,43 @@ class WorkoutShotTest {
         compose.setContent { TuduTheme(ThemeMode.Planner, Tudu.prefs.highlighter.value) { SuggestScreen(Tudu.store.status.value, 0, {}, found) } }
         shoot("suggested")
         compose.onNodeWithText("Add these 2").assertIsDisplayed()
+    }
+
+    @Test fun optionsAreSentAndRemembered() = MockWebServer().use { server ->
+        val asked = java.util.concurrent.ConcurrentHashMap<String, String>()
+        val plan = WorkoutSuggestion("Two easy days.", listOf(state.routines[0].copy(id = 0), Routine.blank(WorkoutKind.Rebounder).copy(days = "3")))
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                asked[request.path!!] = request.body.readUtf8()
+                return when (request.path) {
+                    "/api/workouts/suggest" -> MockResponse().setBody(json.encodeToString(WorkoutSuggestion.serializer(), plan))
+                    "/api/workouts/suggest/swap" -> MockResponse().setBody(json.encodeToString(Routine.serializer(), plan.routines[0].copy(name = "Strength B")))
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        server.start()
+        Tudu.prefs.server = server.url("/").toString()
+        Workouts.set(state.copy(about = WorkoutAbout(mapOf("run" to "some"), listOf(NOTHING), listOf("knees"))))
+        show(Tab.Workouts, page = "suggest")
+        fun tap(text: String) { compose.onNodeWithText(text).performClick(); compose.waitForIdle() }
+        listOf("🏋️ Strength", "🏃 Run", "Get stronger", "Gentle", "Dumbbells", "Mat", "Back").forEach(::tap)
+        // The level of running is already filled in; this is the one for strength, which comes first.
+        compose.onAllNodes(hasText("New to it"))[0].performClick()
+        compose.waitForIdle()
+        shoot("suggest-options")
+        compose.onAllNodes(hasText("Suggest a plan")).onLast().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Add these 2")).fetchSemanticsNodes().isNotEmpty() }
+        val ask = asked.getValue("/api/workouts/suggest")
+        val about = WorkoutAbout(mapOf("run" to "some", "strength" to "new"), listOf("dumbbells", "mat"), listOf("knees", "back"))
+        assertEquals(SuggestAsk(listOf("strength", "run"), listOf("strength"), effort = "gentle", about = about), json.decodeFromString(SuggestAsk.serializer(), ask))
+        assertEquals(about, Workouts.state.value.about)
+
+        compose.onAllNodes(hasText("Swap this one"))[0].performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("Strength B")).fetchSemanticsNodes().isNotEmpty() }
+        val swap = asked.getValue("/api/workouts/suggest/swap")
+        assertTrue(swap, "\"index\":0" in swap && "\"First bounces\"" in swap && "\"easy_on\":[\"knees\",\"back\"]" in swap)
+        shoot("suggested-swapped")
     }
 
     @Test fun tickASet() {

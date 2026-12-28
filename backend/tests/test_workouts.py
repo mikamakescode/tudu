@@ -229,3 +229,65 @@ def test_an_empty_suggestion_says_so(c, monkeypatch):
     monkeypatch.setattr(ai, "chat", chat)
     r = c.post("/api/workouts/suggest", json={})
     assert r.status_code == 502 and "didn't come up" in r.json()["detail"]
+
+
+@pytest.fixture
+def plan_ai(monkeypatch):
+    """An AI that answers with what is put in "routines", and keeps what it was asked."""
+    monkeypatch.setattr(settings, "ai_url", "http://ai.lan/v1")
+    seen = {"routines": [{"name": "Strength A", "kind": "strength", "days": [0], "exercises": [{"name": "Row", "reps": 10}]}]}
+
+    async def chat(messages, model=None):
+        seen["text"] = messages[1]["content"]
+        return json.dumps({"summary": "Go.", "routines": seen["routines"]})
+
+    monkeypatch.setattr(ai, "chat", chat)
+    return seen
+
+
+ABOUT = {"levels": {"run": "some", "rebounder": "new"}, "equipment": ["dumbbells", "mat"], "easy_on": ["knees"]}
+
+
+def test_a_plan_follows_the_options(c, plan_ai):
+    ask = {"kinds": ["strength", "run"], "goals": ["strength", "energy"], "effort": "gentle", "about": ABOUT}
+    assert c.post("/api/workouts/suggest", json=ask).status_code == 200
+    text = plan_ai["text"]
+    assert "Goals: get stronger, more energy" in text and "Effort: gentle" in text
+    # Only the levels of what they want to do now.
+    assert "Level: running: some experience\n" in text
+    assert "Equipment: dumbbells, a mat\n" in text and "Go easy on: knees" in text
+    # What was left open isn't mentioned.
+    c.post("/api/workouts/suggest", json={"about": {}})
+    assert not any(x in plan_ai["text"] for x in ("Goals", "Level", "Equipment", "Go easy on", "Effort"))
+    for bad in ({"goals": ["fame"]}, {"effort": "extreme"}, {"about": {"levels": {"run": "pro"}}}, {"about": {"easy_on": ["pride"]}}):
+        assert c.post("/api/workouts/suggest", json=bad).status_code == 422
+
+
+def test_what_you_say_about_yourself_is_remembered(c, plan_ai):
+    assert state(c)["about"] == {"levels": {}, "equipment": [], "easy_on": []}
+    c.post("/api/workouts/suggest", json={"about": ABOUT})
+    assert state(c)["about"] == ABOUT
+    # An app that doesn't know these options yet neither loses nor ignores them.
+    c.post("/api/workouts/suggest", json={"kinds": ["run"]})
+    assert state(c)["about"] == ABOUT and "Go easy on: knees" in plan_ai["text"]
+    # Also when the AI has nothing to say.
+    plan_ai["routines"] = []
+    assert c.post("/api/workouts/suggest", json={"about": {**ABOUT, "easy_on": []}}).status_code == 502
+    assert state(c)["about"]["easy_on"] == []
+
+
+def test_swapping_one_suggestion(c, plan_ai):
+    a = {"name": "Strength A", "kind": "strength", "days": "02", "exercises": [SQUAT]}
+    b = {"name": "Easy run", "kind": "run", "days": "4"}
+    plan_ai["routines"] = [{"name": "Jog", "kind": "run", "days": [0]}, {"name": "Strength B", "kind": "strength", "days": [5], "exercises": [{"name": "Row", "reps": 10}]}]
+    body = {"kinds": ["strength", "run"], "days": "024", "routines": [a, b], "index": 0, "turned_down": ["Old one"], "about": ABOUT}
+    r = c.post("/api/workouts/suggest/swap", json=body)
+    assert r.status_code == 200, r.text
+    # The same kind on the same days, whatever the AI says.
+    assert (r.json()["name"], r.json()["kind"], r.json()["days"]) == ("Strength B", "strength", "02")
+    text = plan_ai["text"]
+    assert "- Easy run (run), Friday" in text and "Already turned down: Old one, Strength A" in text and "Goblet squat" in text
+    assert state(c)["routines"] == []
+    assert c.post("/api/workouts/suggest/swap", json={**body, "index": 2}).status_code == 422
+    # One without a fixed day stays that way.
+    assert c.post("/api/workouts/suggest/swap", json={**body, "routines": [{**a, "days": ""}]}).json()["days"] == ""

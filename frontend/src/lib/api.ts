@@ -344,6 +344,7 @@ export const api = {
   deleteWorkout: (uid: string) => request<Workouts>('DELETE', `/workouts/log/${uid}`),
   workoutProgress: () => request<WorkoutProgress>('GET', '/workouts/progress'),
   suggestWorkouts: (ask: SuggestAsk) => request<{ summary: string; routines: RoutineFields[] }>('POST', '/workouts/suggest', ask),
+  swapWorkout: (ask: SuggestAsk & { routines: RoutineFields[]; index: number; turned_down: string[] }) => request<RoutineFields>('POST', '/workouts/suggest/swap', ask),
   kitchen: () => request<Kitchen>('GET', '/kitchen'),
   addShopItems: (items: ShopLine[], source: string) => request<Kitchen>('POST', '/kitchen/items', { items, source }),
   changeShopItem: (id: string, c: { checked?: boolean; text?: string }) => request<Kitchen>('PATCH', `/kitchen/items/${id}`, c),

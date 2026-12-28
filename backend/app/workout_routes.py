@@ -18,6 +18,7 @@ from .db import get_session
 from .models import User
 from .routes import LocalDate, _local_today
 from .workout_models import (
+    AboutMe,
     ExercisePoint,
     ExerciseProgress,
     KindProgress,
@@ -30,7 +31,9 @@ from .workout_models import (
     RoutineRead,
     SuggestAsk,
     Suggestion,
+    SwapAsk,
     Workout,
+    WorkoutAbout,
     WorkoutFields,
     WorkoutRead,
     Workouts,
@@ -69,6 +72,10 @@ class Context:
         return list(self.session.exec(
             select(Workout).where(Workout.user_id == self.user.id, Workout.status == "done").order_by(col(Workout.day), col(Workout.id))
         ).all())
+
+    def about(self) -> AboutMe:
+        row = self.session.get(WorkoutAbout, self.user.id)
+        return AboutMe(**row.model_dump(exclude={"user_id"})) if row else AboutMe()
 
     def saved(self) -> Workouts:
         self.session.commit()
@@ -132,6 +139,7 @@ def _everything(c: Context) -> Workouts:
         last_exercises={k: v for k, v in exercises.items() if v},
         last_routines=by_routine,
         ai=ai.ai_configured(),
+        about=c.about(),
     )
 
 
@@ -198,9 +206,24 @@ def _history(c: Context) -> list[str]:
 
 @workouts_api.post("/suggest", response_model=Suggestion)
 async def suggest(body: SuggestAsk, c: Context = Depends()):
-    """Ask the person's AI server for a week of routines. Saves nothing."""
+    """Ask the person's AI server for a week of routines. Saves none of them, only what they say
+    about themselves, also when the AI doesn't answer."""
+    if body.about is not None:
+        c.session.merge(WorkoutAbout(user_id=c.user.id, **body.about.model_dump()))
+        c.session.commit()
     try:
-        return await workout_ai.suggest(body, _history(c))
+        return await workout_ai.suggest(body, c.about(), _history(c))
+    except ai.AIError as e:
+        raise HTTPException(502, str(e)) from None
+
+
+@workouts_api.post("/suggest/swap", response_model=RoutineFields)
+async def swap(body: SwapAsk, c: Context = Depends()):
+    """Another idea for one routine of a suggested plan. Saves nothing."""
+    if body.index >= len(body.routines):
+        raise HTTPException(422, "There is no such routine in the plan")
+    try:
+        return await workout_ai.swap(body, body.about or c.about(), _history(c))
     except ai.AIError as e:
         raise HTTPException(502, str(e)) from None
 
@@ -277,5 +300,5 @@ def delete_workout(uid: str = UID, c: Context = Depends()):
 
 
 def forget_user_workouts(session: Session, user_id: int) -> None:
-    for model in (Workout, Routine):
+    for model in (Workout, Routine, WorkoutAbout):
         session.exec(delete(model).where(col(model.user_id) == user_id))

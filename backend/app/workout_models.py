@@ -13,6 +13,12 @@ Kind = Literal["strength", "run", "swim", "vr", "yoga", "video", "rebounder", "o
 # What a set is counted in: kilos and repetitions, repetitions alone, or seconds.
 Measure = Literal["weight", "reps", "time"]
 Status = Literal["planned", "started", "done", "skipped"]
+# What a suggested plan can take into account.
+Goal = Literal["strength", "stamina", "flexibility", "weight", "energy", "moving"]
+Level = Literal["new", "some", "experienced"]
+Equipment = Literal["dumbbells", "kettlebell", "bands", "mat", "pullup", "gym", "none"]
+EasyOn = Literal["knees", "back", "shoulders", "wrists", "impact"]
+Effort = Literal["", "gentle", "moderate", "hard"]
 
 
 def _check_link(v: str | None) -> str | None:
@@ -147,6 +153,23 @@ class WorkoutRead(WorkoutFields):
     uid: str
 
 
+# ---------- Suggested plans ----------
+
+class AboutMe(SQLModel):
+    """What stays the same from one suggestion to the next, so it is only filled in once."""
+    levels: dict[Kind, Level] = Field(default_factory=dict)
+    # Empty: not said. "none" is said, and stands alone.
+    equipment: list[Equipment] = Field(default_factory=list, max_length=10)
+    easy_on: list[EasyOn] = Field(default_factory=list, max_length=10)
+
+
+class WorkoutAbout(SQLModel, table=True):
+    user_id: int = Field(foreign_key="user.id", primary_key=True)
+    levels: dict = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    equipment: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+    easy_on: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+
+
 # ---------- Answers ----------
 
 class PlanItem(SQLModel):
@@ -182,6 +205,7 @@ class Workouts(SQLModel):
     last_routines: dict[str, list[LastTime]]
     # Whether an AI server is set up to suggest a plan.
     ai: bool
+    about: AboutMe
 
 
 class ExercisePoint(SQLModel):
@@ -223,7 +247,11 @@ class SuggestAsk(SQLModel):
     kinds: list[Kind] = Field(default_factory=list, max_length=8)
     days: str = Field(default="024", min_length=1, max_length=7)
     minutes: int = Field(default=30, ge=5, le=240)
-    # In the person's own words: goals, equipment, a sore knee.
+    goals: list[Goal] = Field(default_factory=list, max_length=6)
+    effort: Effort = ""
+    # Remembered when sent; when left out, what was said before counts.
+    about: AboutMe | None = None
+    # In the person's own words.
     wishes: str = Field(default="", max_length=2000)
 
     @field_validator("days")
@@ -235,3 +263,11 @@ class SuggestAsk(SQLModel):
 class Suggestion(SQLModel):
     summary: str
     routines: list[RoutineFields]
+
+
+class SwapAsk(SuggestAsk):
+    """Another idea for one routine of a suggested plan."""
+    routines: list[RoutineFields] = Field(min_length=1, max_length=14)
+    index: int = Field(ge=0)
+    # Names already turned down in this place.
+    turned_down: list[str] = Field(default_factory=list, max_length=20)

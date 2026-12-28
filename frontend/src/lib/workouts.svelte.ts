@@ -1,7 +1,7 @@
 import { api, AuthError } from './api'
 import { store } from './store.svelte'
 import { clock, today } from './dates'
-import type { LastTime, Measure, Routine, RoutineExercise, RoutineFields, Workout, WorkoutFields, WorkoutKind, WorkoutPlanItem, Workouts as Data, WorkoutSet } from './types'
+import type { LastTime, Measure, Routine, RoutineExercise, RoutineFields, Workout, WorkoutFields, WorkoutKind, WorkoutLevel, WorkoutPlanItem, Workouts as Data, WorkoutSet } from './types'
 
 /** Each kind of workout, and what is worth writing down about it. */
 export const KINDS: Record<WorkoutKind, { label: string; icon: string; distance?: 'km' | 'm'; link?: boolean; exercises?: boolean }> = {
@@ -16,6 +16,14 @@ export const KINDS: Record<WorkoutKind, { label: string; icon: string; distance?
 }
 export const KIND_LIST = Object.keys(KINDS) as WorkoutKind[]
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+// What a suggested plan can take into account; the same keys as in backend/app/workout_models.py.
+export const LEVELS: [WorkoutLevel, string][] = [['new', 'New to it'], ['some', 'Some experience'], ['experienced', 'Experienced']]
+export const GOALS = [['strength', 'Get stronger'], ['stamina', 'Better stamina'], ['flexibility', 'More flexible'], ['weight', 'Lose weight'], ['energy', 'More energy'], ['moving', 'Just get moving']]
+export const EFFORTS = [['gentle', 'Gentle'], ['moderate', 'Moderate'], ['hard', 'Hard']]
+export const NOTHING = 'none'
+export const EQUIPMENT = [['dumbbells', 'Dumbbells'], ['kettlebell', 'Kettlebell'], ['bands', 'Bands'], ['mat', 'Mat'], ['pullup', 'Pull-up bar'], ['gym', 'Gym'], [NOTHING, 'Nothing']]
+export const EASY_ON = [['knees', 'Knees'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['wrists', 'Wrists'], ['impact', 'Low impact only']]
 
 const step = (name: string, seconds: number, note = '', sets = 1): RoutineExercise => ({ name, measure: 'time', sets, reps: 0, weight: 0, seconds, note })
 
@@ -41,7 +49,7 @@ export function blank(kind: WorkoutKind): RoutineFields {
 
 export const keyOf = (name: string) => name.toLowerCase().split(/\s+/).filter(Boolean).join(' ')
 
-const empty = (): Data => ({ routines: [], plan: [], workouts: [], last_exercises: {}, last_routines: {}, ai: false })
+const empty = (): Data => ({ routines: [], plan: [], workouts: [], last_exercises: {}, last_routines: {}, ai: false, about: { levels: {}, equipment: [], easy_on: [] } })
 
 /** The person's routines, their plan for the weeks around today, and what they did. */
 class Workouts {
