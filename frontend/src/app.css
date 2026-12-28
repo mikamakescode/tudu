@@ -6,9 +6,8 @@
  * Black: plain black with grey, no drawings.
  * Steampunk: black with brass and a little copper.
  * Moonstone: midnight blue with silver and pale moonstone blue.
- * The theme is picked in Settings, and so is light or dark (Auto follows the
- * device). They're set as data-theme and data-look on <html>, with data-tone
- * for light or dark. Settings shows small previews of every theme in its own
+ * The look is picked in Settings (Auto follows the device) and set as
+ * data-theme and data-look on <html>. Settings shows small previews of every theme in its own
  * colours (.mini), so blocks of colours count for those too.
  * --hl is the highlighter colour, which the person can change in Settings.
  */
@@ -258,7 +257,7 @@ button.small {
   margin: 24px;
   width: auto;
   border-radius: 4px;
-  background: var(--sheet) var(--paper-grain);
+  background: rgb(240 222 180 / 0.72) var(--paper-grain);
   background-size: 360px 360px;
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
@@ -270,7 +269,7 @@ button.small {
     width: auto;
     min-height: calc(100dvh - 96px);
     border-radius: 4px;
-    background: var(--sheet) var(--paper-grain);
+    background: rgb(240 222 180 / 0.72) var(--paper-grain);
     background-size: 360px 360px;
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
@@ -323,8 +322,6 @@ button.small {
   --paper-mottle: url('./assets/analogue/paper-mottle.svg');
   --paper-edges: url('./assets/analogue/paper-edges.svg');
   --leather: url('./assets/analogue/leather.svg');
-  --sheet: rgb(240 222 180 / 0.72);
-  --slip: #ead4a5;
   color-scheme: light;
 }
 
@@ -416,53 +413,15 @@ button.small {
   border-radius: 50%;
 }
 
-/* The same diary by candlelight: the page in shadow, with the ink gone pale. */
-:is(:root, .mini)[data-theme='analogue'][data-tone='dark'] {
-  --bg: #2b1d10;
-  --surface: rgb(96 66 34 / 0.3);
-  --surface-2: rgb(180 130 65 / 0.13);
-  --border: rgb(214 170 105 / 0.22);
-  --border-strong: rgb(214 170 105 / 0.42);
-  --rule: rgb(214 170 105 / 0.2);
-  --text: #ecd9b0;
-  --muted: #bd9f70;
-  --accent: #e6cb87;
-  --accent-strong: #f4e0ab;
-  --on-accent: #2b1a08;
-  --accent-soft: rgb(230 203 135 / 0.12);
-  --side: #140a04;
-  --pen: #ec9a7c;
-  --danger: #f08a72;
-  --danger-soft: rgb(190 70 45 / 0.22);
-  --prio-1: #8db3d6;
-  --prio-2: #e3ad52;
-  --prio-3: #ee8168;
-  --sheet: rgb(43 28 14 / 0.8);
-  --slip: #3d2a17;
-  color-scheme: dark;
-}
-:root[data-theme='analogue'][data-tone='dark'],
-:root[data-theme='analogue'][data-tone='dark'] body {
-  background-image: var(--paper-grain);
-  background-size: 360px 360px;
-}
 /* Plain links are the browser's blue otherwise; links with a style of their own keep it. */
-:where(:root[data-tone='dark'] a) {
+:where(:root[data-theme='dark'] a) {
   color: var(--accent);
-}
-:root[data-theme='analogue'][data-tone='dark'] body::after {
-  mix-blend-mode: normal;
-  opacity: 0.6;
-  filter: sepia(0.5) brightness(0.3);
-}
-:root[data-theme='analogue'][data-tone='dark'] .timer {
-  background-color: #5a3f22;
 }
 
 /* ------------------------------------------------------------------
  * Botanical: the Plants look for the whole app. A hand-drawn frame of
  * ferns, foxgloves and toadstools on parchment by day; dark leaves at
- * night. Set as data-look="botanical" next to
+ * night (it follows the device). Set as data-look="botanical" next to
  * data-theme light/dark, so everything that knows light and dark still works.
  * ------------------------------------------------------------------ */
 :is(:root, .mini)[data-look='botanical'] {

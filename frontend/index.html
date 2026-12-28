@@ -13,15 +13,16 @@
     <script>
       // Pick the look before the page draws, so it doesn't flash the wrong colours.
       try {
-        var m = localStorage.getItem('tudu-theme') || 'planner'
-        var old = ['auto', 'light', 'dark'].indexOf(m) >= 0
-        var tone = localStorage.getItem('tudu-tone') || (old ? m : 'auto')
-        if (tone === 'auto') tone = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-        if (m === 'black' || m === 'steampunk' || m === 'moonstone') tone = 'dark'
+        var m = localStorage.getItem('tudu-theme') || 'auto'
+        if (['planner', 'auto', 'light', 'dark'].indexOf(m) >= 0) m = localStorage.getItem('tudu-tone') || (m === 'planner' ? 'auto' : m)
+        var pictured = ['goose', 'cat', 'christmas', 'snow', 'spring', 'summer', 'beach', 'fall'].indexOf(m) >= 0
+        var black = ['black', 'steampunk', 'moonstone'].indexOf(m) >= 0
         var root = document.documentElement.dataset
-        root.theme = m === 'analogue' ? m : tone
-        root.tone = tone
-        if (!old && m !== 'planner' && m !== 'analogue') root.look = m
+        if (m === 'botanical' || black || pictured) root.look = m
+        if (black) m = 'dark'
+        if (pictured) m = 'light'
+        if (m === 'auto' || m === 'botanical') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        root.theme = m
       } catch (e) {}
     </script>
   </head>

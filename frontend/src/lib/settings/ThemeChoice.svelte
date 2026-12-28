@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { theme, HIGHLIGHTERS, MODES, TONES } from '../theme.svelte'
+  import { theme, HIGHLIGHTERS, MODES } from '../theme.svelte'
   import ThemeMini from './ThemeMini.svelte'
 
   const groups = [...new Set(MODES.map((m) => m.group))].map((name) => ({ name, themes: MODES.filter((m) => m.group === name) }))
@@ -8,29 +8,6 @@
 
 <h2>Theme</h2>
 <p class="sub">Saved on this device, so your phone and your computer can look different.</p>
-
-<div class="tone">
-  <div class="tones" role="radiogroup" aria-label="Light or dark">
-    {#each TONES as t (t.id)}
-      <button
-        type="button"
-        role="radio"
-        aria-checked={theme.tone === t.id}
-        class:sel={theme.tone === t.id}
-        onclick={() => theme.setTone(t.id)}>{t.name}</button
-      >
-    {/each}
-  </div>
-  <p class="sub">
-    {#if theme.alwaysDark}
-      {current.name} is always dark. This counts for the other themes.
-    {:else if theme.tone === 'auto'}
-      Follows this device, which is {theme.dark ? 'dark' : 'light'} right now.
-    {:else}
-      Always {theme.tone}, whatever this device does.
-    {/if}
-  </p>
-</div>
 
 <div>
   {#each groups as g (g.name)}
@@ -45,7 +22,7 @@
           aria-checked={theme.mode === m.id}
           onclick={() => theme.setMode(m.id)}
         >
-          <ThemeMini mode={m.id} dark={'alwaysDark' in m || theme.toneDark} />
+          <ThemeMini mode={m.id} />
           <span class="name">{m.name}</span>
         </button>
       {/each}
@@ -114,35 +91,6 @@
     font-size: 14px;
     font-weight: 600;
   }
-  .tone {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 14px;
-    margin-top: 14px;
-  }
-  .tone .sub {
-    margin: 0;
-    font-size: 14px;
-  }
-  .tones {
-    display: flex;
-    padding: 3px;
-    background: var(--surface-2);
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
-  }
-  .tones button {
-    padding: 6px 16px;
-    font-size: 14px;
-    background: none;
-    border-radius: 999px;
-  }
-  .tones .sel {
-    background: var(--accent);
-    color: var(--on-accent);
-    font-weight: 600;
-  }
   .themes {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -201,7 +149,6 @@
     display: block;
     border-radius: 5px;
     overflow: hidden;
-    isolation: isolate;
   }
   .picture img {
     width: 100%;
@@ -209,13 +156,6 @@
     aspect-ratio: 8 / 5;
     object-fit: cover;
     object-position: bottom;
-  }
-  /* Dimmed the way the page dims them (see pictures.css). */
-  :global(:root[data-theme='dark']) .picture picture {
-    background: var(--night);
-  }
-  :global(:root[data-theme='dark']) .picture img {
-    mix-blend-mode: multiply;
   }
   @media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
     .wide-only {

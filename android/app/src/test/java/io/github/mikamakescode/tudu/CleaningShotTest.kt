@@ -83,7 +83,7 @@ class CleaningShotTest {
         Cleaning.set(plan)
     }
 
-    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Planner) {
+    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Auto) {
         Tudu.prefs.setTheme(mode)
         compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0) } }
         compose.waitForIdle()
@@ -101,7 +101,7 @@ class CleaningShotTest {
     }
 
     @Test fun page() { show(Tab.Cleaning); shoot("cleaning") }
-    @Test @Config(qualifiers = "+night") fun pageDark() { show(Tab.Cleaning, ThemeMode.Planner); shoot("cleaning-dark") }
+    @Test @Config(qualifiers = "+night") fun pageDark() { show(Tab.Cleaning, ThemeMode.Auto); shoot("cleaning-dark") }
 
     @Test fun tickInToday() {
         show(Tab.Today)

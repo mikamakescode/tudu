@@ -97,7 +97,7 @@ class EveningShotTest {
 
     @After fun clock() { Evening.now = { LocalDateTime.now() } }
 
-    private fun show(mode: ThemeMode = ThemeMode.Planner) {
+    private fun show(mode: ThemeMode = ThemeMode.Auto) {
         Tudu.prefs.setTheme(mode)
         compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
         compose.waitForIdle()
@@ -147,7 +147,7 @@ class EveningShotTest {
     }
 
     @Test @Config(qualifiers = "+night") fun dark() {
-        show(ThemeMode.Planner)
+        show(ThemeMode.Auto)
         press("Start")
         press("Left over · 3")
         shoot("2-left-over-dark")

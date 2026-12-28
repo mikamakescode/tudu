@@ -30,10 +30,10 @@
     filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.28));
   }
   .night,
-  :global(:root[data-tone='dark']) .day {
+  :global(:root[data-theme='dark']) .day {
     display: none;
   }
-  :global(:root[data-tone='dark']) .night {
+  :global(:root[data-theme='dark']) .night {
     display: block;
   }
 </style>

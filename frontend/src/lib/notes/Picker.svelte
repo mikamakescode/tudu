@@ -124,7 +124,7 @@
     max-height: 70vh;
   }
   :global(:root[data-theme='analogue']) .picker {
-    background: var(--slip);
+    background: #ecd8aa;
   }
   input {
     border: none;
