@@ -2,18 +2,16 @@
   import { theme, type Mode } from '../theme.svelte'
 
   /** A tiny page in a theme's own colours. They come from the same blocks in app.css and pictures.css as the real page. */
-  let { mode, dark }: { mode: Mode; dark: boolean } = $props()
+  let { mode }: { mode: Mode } = $props()
 
-  const tone = $derived(dark ? 'dark' : 'light')
   const picture = $derived(theme.pictureOf(mode))
 </script>
 
 <span
   class="mini"
   aria-hidden="true"
-  data-theme={mode === 'analogue' ? 'analogue' : tone}
-  data-tone={tone}
-  data-look={mode === 'planner' || mode === 'analogue' ? undefined : mode}
+  data-theme={theme.baseOf(mode)}
+  data-look={theme.lookOf(mode)}
   style:--hl={theme.markFor(mode)}
 >
   <span class="bar"><i></i><i></i><i></i></span>
@@ -58,7 +56,6 @@
   .paper {
     flex: 1;
     position: relative;
-    isolation: isolate;
     background: radial-gradient(var(--dots) 1px, transparent 1.3px) 0 0 / 8px 8px, var(--bg);
   }
   img {
@@ -68,12 +65,6 @@
     height: 100%;
     object-fit: cover;
     object-position: bottom;
-  }
-  [data-theme='dark'][data-look] .paper:has(img) {
-    background: var(--night);
-  }
-  [data-theme='dark'][data-look] img {
-    mix-blend-mode: multiply;
   }
   [data-theme='dark']:not([data-look]) .paper,
   [data-look='botanical'][data-theme='dark'] .paper {

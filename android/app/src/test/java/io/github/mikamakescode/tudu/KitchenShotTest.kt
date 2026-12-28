@@ -92,7 +92,7 @@ class KitchenShotTest {
         Kitchen.set(kitchen)
     }
 
-    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Planner) {
+    private fun show(tab: Tab, mode: ThemeMode = ThemeMode.Auto) {
         Tudu.prefs.setTheme(mode)
         compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(tab, 0) } }
         compose.waitForIdle()
@@ -124,7 +124,7 @@ class KitchenShotTest {
         shoot("kitchen")
     }
 
-    @Test @Config(qualifiers = "+night") fun pageDark() = withServer(kitchen) { show(Tab.Kitchen, ThemeMode.Planner); shoot("kitchen-dark") }
+    @Test @Config(qualifiers = "+night") fun pageDark() = withServer(kitchen) { show(Tab.Kitchen, ThemeMode.Auto); shoot("kitchen-dark") }
 
     @Test fun notConnected() = withServer(KitchenState()) {
         Kitchen.clear()

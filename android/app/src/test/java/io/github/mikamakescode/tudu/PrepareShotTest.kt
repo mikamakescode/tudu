@@ -43,7 +43,7 @@ class PrepareShotTest {
         Tudu.prepare.seed(state)
     }
 
-    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Planner) {
+    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Auto) {
         Tudu.prefs.setTheme(mode)
         compose.setContent {
             TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Prepared, 0) }
@@ -53,7 +53,7 @@ class PrepareShotTest {
     }
 
     @Test fun light() = shoot("prepared")
-    @Test @Config(qualifiers = "+night") fun dark() = shoot("prepared-dark", ThemeMode.Planner)
+    @Test @Config(qualifiers = "+night") fun dark() = shoot("prepared-dark", ThemeMode.Auto)
     @Test fun analogue() = shoot("prepared-analogue", ThemeMode.Analogue)
     @Test fun botanical() = shoot("prepared-botanical", ThemeMode.Botanical)
 

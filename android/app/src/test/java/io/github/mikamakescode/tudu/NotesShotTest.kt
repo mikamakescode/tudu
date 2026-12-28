@@ -85,7 +85,7 @@ class NotesShotTest {
         )
     }
 
-    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Planner, note: String? = null, tap: String? = null) {
+    private fun shoot(name: String, mode: ThemeMode = ThemeMode.Auto, note: String? = null, tap: String? = null) {
         Tudu.prefs.setTheme(mode)
         compose.setContent {
             TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Notes, 0, note = note) }
@@ -99,7 +99,7 @@ class NotesShotTest {
     }
 
     @Test fun list() = shoot("notes")
-    @Test @Config(qualifiers = "+night") fun listDark() = shoot("notes-dark", ThemeMode.Planner)
+    @Test @Config(qualifiers = "+night") fun listDark() = shoot("notes-dark", ThemeMode.Auto)
     @Test fun note() = shoot("note", note = "herbs")
     @Test fun noteShared() = shoot("note-shared", note = "xmas")
     @Test fun noteAnalogue() = shoot("note-analogue", ThemeMode.Analogue, note = "xmas")
@@ -112,7 +112,7 @@ class NotesShotTest {
     @Test fun canvas() = shoot("canvas", note = "board")
     @Test fun graph() = shoot("graph", note = "graph")
     @Test fun folders() = shoot("folders", tap = "Folders")
-    @Test @Config(qualifiers = "+night") fun noteReadOnly() = shoot("note-read-only", ThemeMode.Planner, note = "wifi")
+    @Test @Config(qualifiers = "+night") fun noteReadOnly() = shoot("note-read-only", ThemeMode.Auto, note = "wifi")
 
     private fun hide() = Notes.set(Notes.list.value.map { if (it.uid == "cat") it.copy(hidden = true) else it })
     private fun absent(text: String) = compose.onAllNodesWithText(text, substring = true).assertCountEquals(0)
