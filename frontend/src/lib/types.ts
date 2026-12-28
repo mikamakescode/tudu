@@ -1505,6 +1505,7 @@ export interface Workouts {
   last_exercises: Record<string, LastTime[]>
   last_routines: Record<string, LastTime[]>
   ai: boolean
+  about: WorkoutAbout
 }
 
 export interface WorkoutProgress {
@@ -1518,7 +1519,18 @@ export interface WorkoutProgress {
   }[]
 }
 
+export type WorkoutLevel = 'new' | 'some' | 'experienced'
+/** What stays the same from one suggestion to the next. The server remembers it. */
+export interface WorkoutAbout {
+  levels: Partial<Record<WorkoutKind, WorkoutLevel>>
+  equipment: string[]
+  easy_on: string[]
+}
+
 export interface SuggestAsk {
+  goals: string[]
+  effort: string
+  about: WorkoutAbout
   kinds: WorkoutKind[]
   days: string
   minutes: number

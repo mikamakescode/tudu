@@ -1,11 +1,11 @@
 <script lang="ts">
   import { api } from './api'
   import { store } from './store.svelte'
-  import { daysText, KIND_LIST, KINDS, routineText, setText, workouts } from './workouts.svelte'
+  import { daysText, EASY_ON, EFFORTS, EQUIPMENT, GOALS, KIND_LIST, KINDS, LEVELS, NOTHING, routineText, setText, workouts } from './workouts.svelte'
   import Emoji from './Emoji.svelte'
   import NumberField from './NumberField.svelte'
   import WeekdayPick from './WeekdayPick.svelte'
-  import type { RoutineFields, WorkoutKind } from './types'
+  import type { RoutineFields, SuggestAsk, WorkoutKind } from './types'
 
   /** Ask your own AI for a week of routines, and add the ones you like. */
   let { onclose }: { onclose: () => void } = $props()
@@ -14,24 +14,55 @@
   let days = $state('024')
   let minutes = $state(30)
   let wishes = $state('')
+  let goals = $state<string[]>([])
+  let effort = $state('')
+  /** Filled in from last time. */
+  let about = $state($state.snapshot(workouts.data.about))
   let busy = $state(false)
   let adding = $state(false)
   let error = $state('')
   let found = $state<{ summary: string; routines: RoutineFields[] } | null>(null)
   let chosen = $state<boolean[]>([])
+  /** The suggestion being swapped, and the names turned down in each place. */
+  let swapping = $state<number | null>(null)
+  let turnedDown: string[][] = []
   const count = $derived(chosen.filter(Boolean).length)
+
+  const toggled = (list: string[], key: string) => (list.includes(key) ? list.filter((x) => x !== key) : [...list, key])
+  /** "Nothing" and the rest rule each other out. */
+  const withEquipment = (key: string) => toggled(about.equipment.filter((x) => (key === NOTHING) === (x === NOTHING)), key)
+  const wanted = (): SuggestAsk => ({ kinds, days, minutes: Math.max(5, minutes), goals, effort, about: $state.snapshot(about), wishes })
 
   async function ask(e: SubmitEvent) {
     e.preventDefault()
     busy = true
     error = ''
     try {
-      found = await api.suggestWorkouts({ kinds, days, minutes: Math.max(5, minutes), wishes })
+      const what = wanted()
+      // The server remembers this part even when the AI doesn't answer.
+      workouts.data.about = what.about
+      found = await api.suggestWorkouts(what)
       chosen = found.routines.map(() => true)
+      turnedDown = found.routines.map(() => [])
     } catch (x) {
       error = x instanceof Error ? x.message : String(x)
     } finally {
       busy = false
+    }
+  }
+  async function swap(i: number) {
+    const plan = found!
+    swapping = i
+    error = ''
+    try {
+      const other = await api.swapWorkout({ ...wanted(), routines: $state.snapshot(plan.routines), index: i, turned_down: turnedDown[i].slice(-20) })
+      turnedDown[i].push(plan.routines[i].name)
+      plan.routines[i] = other
+      chosen[i] = true
+    } catch (x) {
+      error = x instanceof Error ? x.message : String(x)
+    } finally {
+      swapping = null
     }
   }
   async function add() {
@@ -45,6 +76,15 @@
     }
   }
 </script>
+
+{#snippet choices(label: string, list: string[][], on: (key: string) => boolean, pick: (key: string) => void)}
+  <span class="q">{label}</span>
+  <div class="kinds" role="group" aria-label={label}>
+    {#each list as [key, text] (key)}
+      <button type="button" class="ghost small" aria-pressed={on(key)} onclick={() => pick(key)}>{text}</button>
+    {/each}
+  </div>
+{/snippet}
 
 {#if !workouts.data.ai}
   <p>Suggestions come from your own AI server. Add TUDU_AI_URL to the server's .env file to use them.</p>
@@ -63,14 +103,16 @@
           </ul>
         {/if}
         {#if r.link}<a href={r.link} target="_blank" rel="noopener noreferrer">Look for videos on YouTube</a>{/if}
+        <button class="ghost small swap" disabled={swapping !== null || adding} aria-label={`Swap ${r.name}`} onclick={() => swap(i)}>{swapping === i ? 'Finding another…' : 'Swap this one'}</button>
       </li>
     {/each}
   </ul>
   <p class="sub">This comes from an AI, so use your own judgement. You can change everything after adding it, and the routines you already have stay.</p>
+  {#if error}<p class="danger-text" role="alert">{error}</p>{/if}
   <div class="end">
-    <button class="ghost" onclick={() => (found = null)}>Ask again</button>
+    <button class="ghost" disabled={swapping !== null} onclick={() => { found = null; error = '' }}>Ask again</button>
     <button class="ghost" onclick={onclose}>Close</button>
-    <button class="primary" disabled={!count || adding} onclick={add}>Add {count === 1 ? 'this routine' : `these ${count}`}</button>
+    <button class="primary" disabled={!count || adding || swapping !== null} onclick={add}>Add {count === 1 ? 'this routine' : `these ${count}`}</button>
   </div>
 {:else}
   <form onsubmit={ask}>
@@ -80,10 +122,18 @@
         <button type="button" class="ghost small" aria-pressed={kinds.includes(k)} onclick={() => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])}><Emoji icon={KINDS[k].icon} /> {KINDS[k].label}</button>
       {/each}
     </div>
+    {#each KIND_LIST.filter((k) => kinds.includes(k)) as k (k)}
+      {@render choices(`Your level: ${KINDS[k].label}`, LEVELS, (l) => about.levels[k] === l, (l) => (about.levels[k] = about.levels[k] === l ? undefined : (l as (typeof LEVELS)[number][0])))}
+    {/each}
+    {@render choices('What is it for?', GOALS, (g) => goals.includes(g), (g) => (goals = toggled(goals, g)))}
     <span class="q">On which days?</span>
     <WeekdayPick {days} onchange={(d) => (days = d)} />
     <label><span class="q">Minutes each time</span><span class="num"><NumberField value={minutes} max={240} label="Minutes each time" onchange={(v) => (minutes = v)} /></span></label>
-    <label><span class="q">Anything it should know?</span><textarea bind:value={wishes} rows="3" maxlength="2000" placeholder="I'm new to the rebounder. I have two dumbbells at home."></textarea></label>
+    {@render choices('How hard?', EFFORTS, (e) => effort === e, (e) => (effort = effort === e ? '' : e))}
+    {@render choices('What do you have?', EQUIPMENT, (e) => about.equipment.includes(e), (e) => (about.equipment = withEquipment(e)))}
+    {@render choices('Go easy on', EASY_ON, (e) => about.easy_on.includes(e), (e) => (about.easy_on = toggled(about.easy_on, e)))}
+    <p class="hint">Only the days are needed. Your levels, what you have and what to go easy on are remembered for next time.</p>
+    <label><span class="q">Anything it should know?</span><textarea bind:value={wishes} rows="3" maxlength="2000" placeholder="I'd like the evenings free, and I get bored of long runs."></textarea></label>
     {#if error}<p class="danger-text" role="alert">{error}</p>{/if}
     <div class="end">
       <button type="button" class="ghost" onclick={onclose}>Cancel</button>
@@ -115,6 +165,14 @@
   .kinds button[aria-pressed='true'] {
     background: var(--accent);
     color: var(--on-accent);
+  }
+  .hint {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .swap {
+    margin-top: 6px;
   }
   .num {
     width: 90px;

@@ -31,6 +31,14 @@ enum class WorkoutKind(val key: String, val label: String, val icon: String, val
     }
 }
 
+/** What a suggested plan can take into account: the server's key and the words on the button. */
+val LEVELS = listOf("new" to "New to it", "some" to "Some experience", "experienced" to "Experienced")
+val GOALS = listOf("strength" to "Get stronger", "stamina" to "Better stamina", "flexibility" to "More flexible", "weight" to "Lose weight", "energy" to "More energy", "moving" to "Just get moving")
+val EFFORTS = listOf("gentle" to "Gentle", "moderate" to "Moderate", "hard" to "Hard")
+const val NOTHING = "none"
+val EQUIPMENT = listOf("dumbbells" to "Dumbbells", "kettlebell" to "Kettlebell", "bands" to "Bands", "mat" to "Mat", "pullup" to "Pull-up bar", "gym" to "Gym", NOTHING to "Nothing")
+val EASY_ON = listOf("knees" to "Knees", "back" to "Back", "shoulders" to "Shoulders", "wrists" to "Wrists", "impact" to "Low impact only")
+
 const val WEIGHT = "weight"
 const val REPS = "reps"
 const val TIME = "time"
@@ -189,6 +197,17 @@ data class WorkoutPlace(
 @Serializable
 data class LastTime(val uid: String, val day: String, val seconds: Int = 0, val metres: Int = 0, val sets: List<WorkoutSet> = emptyList())
 
+/** What stays the same from one suggestion to the next. The server remembers it. */
+@Serializable
+data class WorkoutAbout(val levels: Map<String, String> = emptyMap(), val equipment: List<String> = emptyList(), val easy_on: List<String> = emptyList()) {
+    fun withLevel(kind: String, level: String) = copy(levels = if (levels[kind] == level) levels - kind else levels + (kind to level))
+    /** "Nothing" and the rest rule each other out. */
+    fun withEquipment(key: String) = copy(equipment = equipment.filter { (it == NOTHING) == (key == NOTHING) }.toggled(key))
+    fun withEasyOn(key: String) = copy(easy_on = easy_on.toggled(key))
+}
+
+fun List<String>.toggled(key: String) = if (key in this) this - key else this + key
+
 @Serializable
 data class WorkoutState(
     val routines: List<Routine> = emptyList(),
@@ -199,6 +218,7 @@ data class WorkoutState(
     val last_routines: Map<String, List<LastTime>> = emptyMap(),
     /** Whether the server has an AI to suggest a plan. */
     val ai: Boolean = false,
+    val about: WorkoutAbout = WorkoutAbout(),
 ) {
     fun on(day: LocalDate) = day.toString().let { d -> plan.filter { it.day == d } }
     val missed get() = plan.filter { it.missed }
@@ -253,6 +273,18 @@ data class KindProgress(val kind: String, val count: Int = 0, val seconds: Int =
 
 @Serializable
 data class WorkoutProgress(val exercises: List<ExerciseProgress> = emptyList(), val kinds: List<KindProgress> = emptyList())
+
+/** What to ask the AI for. */
+@Serializable
+data class SuggestAsk(
+    val kinds: List<String> = emptyList(),
+    val goals: List<String> = emptyList(),
+    val days: String = "024",
+    val minutes: Int = 30,
+    val effort: String = "",
+    val about: WorkoutAbout = WorkoutAbout(),
+    val wishes: String = "",
+)
 
 @Serializable
 data class WorkoutSuggestion(val summary: String = "", val routines: List<Routine> = emptyList())
@@ -314,6 +346,10 @@ object Workouts {
     /** Take the server's answer, with what it hasn't had yet on top. */
     @Synchronized
     fun set(fresh: WorkoutState) = save(_unsent.value.values.fold(fresh) { s, w -> s.with(w) })
+
+    /** What was just said along with a question to the AI, which the server remembers. */
+    @Synchronized
+    fun remember(about: WorkoutAbout) = save(_state.value.copy(about = about))
 
     /** Write a workout as it is now. Shown at once and sent with [flush]. */
     @Synchronized

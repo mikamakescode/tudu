@@ -4,7 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -391,7 +393,15 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun updateRoutine(id: Long, r: Routine): WorkoutState = json.decodeFromString(call("PUT", "/workouts/routines/$id", routineBody(r)))
     suspend fun deleteRoutine(id: Long): WorkoutState = json.decodeFromString(call("DELETE", "/workouts/routines/$id"))
     suspend fun workoutProgress(): WorkoutProgress = json.decodeFromString(call("GET", "/workouts/progress"))
-    suspend fun suggestWorkouts(ask: JsonObject): WorkoutSuggestion = json.decodeFromString(call("POST", "/workouts/suggest", ask, slow = true))
+    suspend fun suggestWorkouts(ask: SuggestAsk): WorkoutSuggestion = json.decodeFromString(call("POST", "/workouts/suggest", askBody(ask), slow = true))
+    /** Another idea for the routine at [index] of a suggested plan. */
+    suspend fun swapWorkout(ask: SuggestAsk, plan: List<Routine>, index: Int, turnedDown: List<String>): Routine =
+        json.decodeFromString(call("POST", "/workouts/suggest/swap", JsonObject(askBody(ask) + buildJsonObject {
+            put("routines", JsonArray(plan.map(::routineBody)))
+            put("index", index)
+            put("turned_down", JsonArray(turnedDown.map(::JsonPrimitive)))
+        }), slow = true))
+    private fun askBody(ask: SuggestAsk) = json.encodeToJsonElement(SuggestAsk.serializer(), ask) as JsonObject
     private fun routineBody(r: Routine) = JsonObject((json.encodeToJsonElement(Routine.serializer(), r) as JsonObject) - "id")
 
     // ---------- Kitchen ----------

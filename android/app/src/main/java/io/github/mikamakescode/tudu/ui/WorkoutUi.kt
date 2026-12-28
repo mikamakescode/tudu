@@ -69,11 +69,17 @@ import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.DONE
 import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.EASY_ON
+import io.github.mikamakescode.tudu.data.EFFORTS
+import io.github.mikamakescode.tudu.data.EQUIPMENT
+import io.github.mikamakescode.tudu.data.GOALS
+import io.github.mikamakescode.tudu.data.LEVELS
 import io.github.mikamakescode.tudu.data.REPS
 import io.github.mikamakescode.tudu.data.Routine
 import io.github.mikamakescode.tudu.data.RoutineExercise
 import io.github.mikamakescode.tudu.data.SKIPPED
 import io.github.mikamakescode.tudu.data.STARTED
+import io.github.mikamakescode.tudu.data.SuggestAsk
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.TIME
 import io.github.mikamakescode.tudu.data.WEEKDAYS
@@ -88,6 +94,7 @@ import io.github.mikamakescode.tudu.data.clockText
 import io.github.mikamakescode.tudu.data.json
 import io.github.mikamakescode.tudu.data.setText
 import io.github.mikamakescode.tudu.data.setsText
+import io.github.mikamakescode.tudu.data.toggled
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -501,6 +508,18 @@ fun RoutineScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Unit
 
 // ---------- A suggested plan ----------
 
+/** A question with answers to tap, none of them needed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Choices(label: String, list: List<Pair<String, String>>, on: (String) -> Boolean, pick: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, style = Type.small, color = LocalPaper.current.muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            list.forEach { (key, text) -> PaperButton(text, selected = on(key)) { pick(key) } }
+        }
+    }
+}
+
 /** Ask your own AI for a week of routines, and add the ones you like. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -513,18 +532,46 @@ fun SuggestScreen(status: SyncStatus, pending: Int, onBack: () -> Unit, found: W
     var days by rememberSaveable { mutableStateOf("024") }
     var minutes by rememberSaveable { mutableStateOf(30) }
     var wishes by rememberSaveable { mutableStateOf("") }
+    var goals by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var effort by rememberSaveable { mutableStateOf("") }
+    // Filled in from last time.
+    var about by remember { mutableStateOf(state.about) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var answer by remember { mutableStateOf(found) }
     var left by remember { mutableStateOf(setOf<Int>()) }
+    // The suggestion being swapped, and the names turned down in each place.
+    var swapping by remember { mutableStateOf<Int?>(null) }
+    var turnedDown by remember { mutableStateOf(mapOf<Int, List<String>>()) }
 
+    fun wanted() = SuggestAsk(kinds, goals, days, minutes.coerceAtLeast(5), effort, about, wishes)
+    fun swap(i: Int) {
+        val plan = answer ?: return
+        swapping = i
+        error = null
+        scope.launch {
+            try {
+                val other = Tudu.api.swapWorkout(wanted(), plan.routines, i, turnedDown[i].orEmpty().takeLast(20))
+                turnedDown = turnedDown + (i to turnedDown[i].orEmpty() + plan.routines[i].name)
+                answer = plan.copy(routines = plan.routines.mapIndexed { n, r -> if (n == i) other else r })
+                left = left - i
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message ?: "Couldn't reach the server"
+            }
+            swapping = null
+        }
+    }
     fun ask() {
         busy = true
         error = null
         scope.launch {
             try {
-                answer = Tudu.api.suggestWorkouts(body("kinds" to kinds, "days" to days, "minutes" to minutes.coerceAtLeast(5), "wishes" to wishes))
+                Workouts.remember(about)
+                answer = Tudu.api.suggestWorkouts(wanted())
                 left = emptySet()
+                turnedDown = emptyMap()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -555,13 +602,21 @@ fun SuggestScreen(status: SyncStatus, pending: Int, onBack: () -> Unit, found: W
                         PaperButton("${k.icon} ${k.label}", selected = k.key in kinds) { kinds = if (k.key in kinds) kinds - k.key else kinds + k.key }
                     }
                 }
+                WorkoutKind.entries.filter { it.key in kinds }.forEach { k ->
+                    Choices("Your level: ${k.label}", LEVELS, { about.levels[k.key] == it }) { about = about.withLevel(k.key, it) }
+                }
+                Choices("What is it for?", GOALS, { it in goals }) { goals = goals.toggled(it) }
                 Text("On which days?", style = Type.small, color = paper.muted)
                 DayPicker(days) { days = it }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     NumberBox(minutes.toDouble(), Num.Whole, "Minutes each time", max = 240) { minutes = it.toInt() }
                     Text(" minutes each time", style = Type.body, color = paper.text)
                 }
-                EmojiOutlinedField(wishes, { wishes = it.take(2000) }, Modifier.fillMaxWidth(), minLines = 2, label = { Text("Anything it should know?") }, placeholder = { Text("I'm new to the rebounder. I have two dumbbells at home.") }, keyboardOptions = SENTENCES)
+                Choices("How hard?", EFFORTS, { it == effort }) { effort = if (effort == it) "" else it }
+                Choices("What do you have?", EQUIPMENT, { it in about.equipment }) { about = about.withEquipment(it) }
+                Choices("Go easy on", EASY_ON, { it in about.easy_on }) { about = about.withEasyOn(it) }
+                Text("Only the days are needed. Your levels, what you have and what to go easy on are remembered for next time.", style = Type.small, color = paper.muted)
+                EmojiOutlinedField(wishes, { wishes = it.take(2000) }, Modifier.fillMaxWidth(), minLines = 2, label = { Text("Anything it should know?") }, placeholder = { Text("I'd like the evenings free, and I get bored of long runs.") }, keyboardOptions = SENTENCES)
                 error?.let { Text(it, style = Type.small, color = paper.danger) }
                 PaperButton(if (busy) "Thinking… this can take a minute or two" else "Suggest a plan", selected = true) { if (!busy && days.isNotEmpty()) ask() }
             }
@@ -583,6 +638,7 @@ fun SuggestScreen(status: SyncStatus, pending: Int, onBack: () -> Unit, found: W
                         Text("${x.name}: ${if (x.sets > 1) "${x.sets} × " else ""}${setText(x.measure, x.reps, x.weight, x.seconds)}${if (x.note.isNotEmpty()) ". ${x.note}" else ""}", style = Type.small, color = paper.muted)
                     }
                     if (r.link.isNotEmpty()) TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.link))) } }) { Text("Look for videos on YouTube", color = paper.text) }
+                    PaperButton(if (swapping == i) "Finding another…" else "Swap this one", modifier = Modifier.padding(top = 6.dp)) { if (swapping == null && !busy) swap(i) }
                 }
             }
             item("add") {
@@ -591,8 +647,8 @@ fun SuggestScreen(status: SyncStatus, pending: Int, onBack: () -> Unit, found: W
                     error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(bottom = 6.dp)) }
                     val chosen = a.routines.filterIndexed { i, _ -> i !in left }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (chosen.isNotEmpty()) PaperButton(if (busy) "Adding…" else if (chosen.size == 1) "Add this routine" else "Add these ${chosen.size}", selected = true) { if (!busy) add(chosen) }
-                        PaperButton("Ask again") { answer = null }
+                        if (chosen.isNotEmpty()) PaperButton(if (busy) "Adding…" else if (chosen.size == 1) "Add this routine" else "Add these ${chosen.size}", selected = true) { if (!busy && swapping == null) add(chosen) }
+                        PaperButton("Ask again") { if (swapping == null) { answer = null; error = null } }
                     }
                 }
             }

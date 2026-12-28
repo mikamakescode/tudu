@@ -22,8 +22,12 @@ nobody else sees it.
   [Healthline's advice for beginners](https://www.healthline.com/health/exercise-fitness/rebounding).
 - **Suggest a plan** asks your own AI server (`TUDU_AI_URL`, the same one as for plants) for a week
   of routines, from the kinds, days and minutes you choose, your own words, and the last four weeks
-  of workouts. Nothing is added until you choose which ones to keep. For classes it gives a YouTube
-  search, as models make up addresses of videos.
+  of workouts. If you like, also say what it is for, your level in each kind, how hard it may be,
+  what equipment you have and what to go easy on (knees, back, shoulders, wrists, or low impact
+  only). Your levels, equipment and what to go easy on are remembered for next time, in your
+  account only. *Swap this one* asks for another idea in place of a single suggestion, of the same
+  kind and on the same days. Nothing is added until you choose which ones to keep. For classes it
+  gives a YouTube search, as models make up addresses of videos.
 
 On Android, workouts can be opened and written without a connection; they are sent when there is
 one. Changing routines, progress and suggestions need the server.
@@ -35,7 +39,8 @@ workouts written in that time, and the last two times for each exercise and rout
 change below.
 
 `POST /api/workouts/routines` (a list), `PUT/DELETE /api/workouts/routines/{id}`,
-`PUT/DELETE /api/workouts/log/{uid}`, `GET /api/workouts/progress`, `POST /api/workouts/suggest`.
+`PUT/DELETE /api/workouts/log/{uid}`, `GET /api/workouts/progress`, `POST /api/workouts/suggest`,
+`POST /api/workouts/suggest/swap`.
 
 The uid of a planned workout is `{routine id}-{planned day}`, such as `3-2026-12-24`; for an extra
 one the app makes its own. `PUT` sends the whole workout, so sending it twice changes nothing.
