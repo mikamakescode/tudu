@@ -261,7 +261,7 @@
   :root[style*='--picture']:has(.side) body::before,
   :root[style*='--picture']:has(.side) body::after {
     left: 0;
-    bottom: 60px;
+    bottom: calc(60px + var(--tab-grow, 0px));
   }
   :root[style*='--picture'] .main {
     min-height: 0;

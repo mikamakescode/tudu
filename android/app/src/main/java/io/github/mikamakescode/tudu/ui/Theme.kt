@@ -95,6 +95,8 @@ data class Paper(
     val titleInk: Color = text,
     /** Tab pictures of the look's own, by tab key (see [ICON_PACKS]). */
     val icons: Map<String, Int> = emptyMap(),
+    /** The tab pictures are shown larger (see [ThemeMode.bigTabs]). */
+    val bigTabs: Boolean = false,
 ) {
     /** Highlighter as a soft wash behind selected things. */
     val hlSoft get() = if (analogue) Color(0x2E5A370F) else hl.copy(alpha = if (dark) 0.22f else 0.45f)
@@ -392,7 +394,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
         }
         (mode == ThemeMode.Auto || mode == ThemeMode.Dark) && dark -> colours.copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> colours
-    }.copy(icons = ICON_PACKS[mode].orEmpty())
+    }.copy(icons = ICON_PACKS[mode].orEmpty(), bigTabs = mode.bigTabs)
     val fonts = if (paper.analogue) DiaryFonts else PlannerFonts
     // Dark status bar icons on light paper, light ones at night.
     val view = LocalView.current

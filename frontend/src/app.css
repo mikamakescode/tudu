@@ -736,3 +736,16 @@ button.small {
     color: var(--side-text) !important;
   }
 }
+
+/* The playful themes show their tab pictures larger on phones (the sidebar's are in App.svelte). */
+:root[data-tabs='big'] {
+  --tab-w-bar: 45px;
+  --tab-w-more: 70px;
+  --tab-w-chat: 36px;
+}
+/* How much taller that makes the bottom bar, for what stands on top of it. */
+@media (max-width: 720px) {
+  :root[data-tabs='big'] {
+    --tab-grow: 10px;
+  }
+}

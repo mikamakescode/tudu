@@ -78,10 +78,10 @@
   }
   @media (max-width: 720px) {
     .toast {
-      bottom: calc(80px + env(safe-area-inset-bottom));
+      bottom: calc(80px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
     }
     .toast.raised {
-      bottom: calc(160px + env(safe-area-inset-bottom));
+      bottom: calc(160px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
     }
   }
 </style>

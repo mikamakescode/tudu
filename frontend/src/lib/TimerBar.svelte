@@ -141,7 +141,7 @@
       right: 12px;
       left: 12px;
       width: auto;
-      bottom: calc(72px + env(safe-area-inset-bottom));
+      bottom: calc(72px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
       transform: none;
     }
   }

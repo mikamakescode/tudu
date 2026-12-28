@@ -174,7 +174,7 @@
   <Login />
 {:else}
   <div class="shell">
-    <aside class="side">
+    <aside class="side" style:--tab-count={tabs.shown.length}>
       <div class="brand"><img src="./icon-192.png" alt="" width="30" height="30" />TUDU</div>
       <div class="scroll">
       <nav>
@@ -461,6 +461,16 @@
       gap: 12px;
     }
   }
+  /* Larger tab pictures: as large as the window's height has room for with every tab in view. */
+  @media (min-width: 721px) {
+    :global(:root[data-tabs='big']) .side {
+      --pic-w: clamp(30px, calc(((100dvh - 172px) / var(--tab-count) - 6px) * 11 / 12), 46px);
+    }
+    :global(:root[data-tabs='big']) .side a.tab {
+      padding-top: 2px;
+      padding-bottom: 2px;
+    }
+  }
   .mark {
     width: 20px;
     display: inline-flex;
@@ -524,7 +534,7 @@
       padding: 6px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
       flex-direction: row;
       z-index: 10;
-      --pic-w: 36px;
+      --pic-w: var(--tab-w-bar, 36px);
     }
     .scroll {
       display: contents;
@@ -568,9 +578,9 @@
     }
     /* More: the first few tabs behind it, in miniature. */
     .minis {
-      --pic-w: 15px;
-      width: 36px;
-      height: 39px;
+      --pic-w: calc(var(--tab-w-bar, 36px) * 5 / 12);
+      width: var(--tab-w-bar, 36px);
+      height: calc(var(--tab-w-bar, 36px) * 13 / 12);
       display: grid;
       grid-template-columns: 1fr 1fr;
       place-items: center;
@@ -600,11 +610,11 @@
       color: #fff;
     }
     .main {
-      padding: 20px 18px 96px;
+      padding: 20px 18px calc(96px + var(--tab-grow, 0px));
       position: relative;
     }
     .main.timing {
-      padding-bottom: 170px;
+      padding-bottom: calc(170px + var(--tab-grow, 0px));
     }
     .side .tab.phone-hidden {
       display: none;
@@ -617,7 +627,7 @@
       right: 50px;
       width: 40px;
       height: 40px;
-      --pic-w: 30px;
+      --pic-w: var(--tab-w-chat, 30px);
     }
     .phone-chat .dot {
       position: absolute;

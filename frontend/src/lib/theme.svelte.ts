@@ -91,6 +91,9 @@ function load(): string {
   return HIGHLIGHTERS[0].color
 }
 
+/** The playful themes, whose tab pictures are shown larger than the usual ones (see `data-tabs` in app.css). The plainer themes keep them small. */
+const BIG_TABS: Mode[] = ['moonstone', 'goose', 'cat', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas']
+
 /** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey, Steampunk in brass and Moonstone in pale blue. */
 const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2' }
 
@@ -156,6 +159,8 @@ class Theme {
     root.dataset.theme = this.baseOf(this.mode)
     if (look) root.dataset.look = look
     else delete root.dataset.look
+    if (BIG_TABS.includes(this.mode)) root.dataset.tabs = 'big'
+    else delete root.dataset.tabs
     if (this.picture) {
       root.style.setProperty('--picture', `url("${this.picture.url}")`)
       root.style.setProperty('--picture-wide', this.picture.wide ? `url("${this.picture.wide}")` : 'none')
