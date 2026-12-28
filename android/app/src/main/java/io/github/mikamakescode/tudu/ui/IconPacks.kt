@@ -108,6 +108,7 @@ val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
         "gather" to R.drawable.nav_spring_gather,
         "wishes" to R.drawable.nav_spring_wishes,
         "prepare" to R.drawable.nav_spring_prepare,
+        "chat" to R.drawable.nav_spring_chat,
     ),
     ThemeMode.Fall to mapOf(
         "today" to R.drawable.nav_fall_today,
