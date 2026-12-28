@@ -30,6 +30,9 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     /** Analogue, Black, Steampunk and Moonstone have their own marks, so the highlighter colour isn't used there. */
     val hasHighlighter get() = this != Analogue && this != Black && this != Steampunk && this != Moonstone
 
+    /** The playful themes, whose tab pictures are shown larger than the usual ones. The plainer themes keep them small. */
+    val bigTabs get() = group != "Classic" || this == Moonstone
+
     /** Light or dark like the phone. The others are always one of the two. */
     val followsPhone get() = this == Auto || this == Botanical
 }

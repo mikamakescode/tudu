@@ -27,7 +27,7 @@
 
 <style>
   dialog {
-    --pic-w: 54px;
+    --pic-w: var(--tab-w-more, 54px);
     margin: auto 0 0;
     width: 100%;
     max-width: none;

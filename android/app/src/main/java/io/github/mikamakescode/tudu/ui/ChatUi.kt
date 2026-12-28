@@ -98,13 +98,14 @@ fun ChatButton() {
     val news by Forum.news.collectAsState()
     // Unread chat messages, and topics you take part in with new replies.
     val unread = rooms.sumOf { if (it.muted) 0 else it.unread } + news.size
-    IconButton(onClick = open, modifier = Modifier.semantics { contentDescription = if (unread > 0) "Pigeon Post, $unread unread" else "Pigeon Post" }) {
+    val width = if (paper.bigTabs) 36.dp else 30.dp
+    IconButton(onClick = open, modifier = (if (paper.bigTabs) Modifier.size(48.dp) else Modifier).semantics { contentDescription = if (unread > 0) "Pigeon Post, $unread unread" else "Pigeon Post" }) {
         BadgedBox(badge = { if (unread > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$unread") } }) {
             // Over a picture, the pigeon gets a bit of paper behind it.
             val behind = if (paper.picture) paper.surface.copy(alpha = 0.78f) else Color.Transparent
             Image(
                 painterResource(pigeonIcon(paper)), null,
-                Modifier.background(behind, RoundedCornerShape(12.dp)).padding(horizontal = 5.dp, vertical = 3.75.dp).size(width = 30.dp, height = 32.5.dp),
+                Modifier.background(behind, RoundedCornerShape(12.dp)).padding(horizontal = 5.dp, vertical = 3.75.dp).size(width = width, height = width * 13 / 12),
             )
         }
     }

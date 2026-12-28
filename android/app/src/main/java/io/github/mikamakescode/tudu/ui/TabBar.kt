@@ -52,6 +52,9 @@ fun splitTabs(hidden: Set<String>): Pair<List<Tab>, List<Tab>> {
     return bar to shown.drop(bar.size)
 }
 
+/** How wide a tab's picture is in the bar. */
+private val Paper.tabWidth get() = if (bigTabs) 45.dp else 36.dp
+
 @Composable
 private fun TabPicture(t: Tab, width: Dp, modifier: Modifier = Modifier) {
     Image(painterResource(navIcon(t, LocalPaper.current)), null, modifier.size(width = width, height = width * 13 / 12))
@@ -65,7 +68,7 @@ private fun Tile(selected: Boolean, content: @Composable () -> Unit) {
     val ring = if (paper.analogue) Color(0xFFC99D4E) else paper.hl
     Box(
         Modifier
-            .size(width = 36.dp, height = 39.dp)
+            .size(width = paper.tabWidth, height = paper.tabWidth * 13 / 12)
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (selected) 1f else 0.88f }
             .then(if (selected) Modifier.border(2.dp, ring, RoundedCornerShape(9.dp)) else Modifier),
         contentAlignment = Alignment.Center,
@@ -93,7 +96,7 @@ fun TabBar(current: Tab?, hidden: Set<String>, badge: Int, onPick: (Tab) -> Unit
                 icon = {
                     BadgedBox(badge = {
                         if (t == Tab.Today && badge > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$badge") }
-                    }) { Tile(current == t) { TabPicture(t, 36.dp) } }
+                    }) { Tile(current == t) { TabPicture(t, paper.tabWidth) } }
                 },
                 label = { name(t.title) },
                 colors = colors,
@@ -119,15 +122,17 @@ fun TabBar(current: Tab?, hidden: Set<String>, badge: Int, onPick: (Tab) -> Unit
 /** The first few tabs behind More, in miniature. */
 @Composable
 private fun Minis(tabs: List<Tab>) {
+    val width = LocalPaper.current.tabWidth
+    val each = width * 5 / 12
     Column(
-        Modifier.size(width = 36.dp, height = 39.dp).clip(RoundedCornerShape(8.dp))
+        Modifier.size(width = width, height = width * 13 / 12).clip(RoundedCornerShape(8.dp))
             .background(Color.White.copy(alpha = 0.1f)).border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp)),
         verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         tabs.chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                row.forEach { TabPicture(it, 15.dp) }
-                if (row.size == 1) Spacer(Modifier.size(15.dp))
+                row.forEach { TabPicture(it, each) }
+                if (row.size == 1) Spacer(Modifier.size(each))
             }
         }
     }
@@ -147,7 +152,7 @@ fun MoreTabs(tabs: List<Tab>, current: Tab?, onPick: (Tab) -> Unit, onChoose: ()
                             .clickable { onPick(t) }.padding(vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        TabPicture(t, 54.dp)
+                        TabPicture(t, if (paper.bigTabs) 70.dp else 54.dp)
                         Spacer(Modifier.height(6.dp))
                         Text(t.title, style = Type.label, color = paper.text, maxLines = 1)
                     }
