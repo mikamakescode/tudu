@@ -202,11 +202,11 @@ class ScreenshotTest {
     @Test fun weekSteampunk() = shoot("week-steampunk", ThemeMode.Steampunk, tab = Tab.Week)
     @Test fun todayMoonstone() = shoot("today-moonstone", ThemeMode.Moonstone)
 
-    /** Looks with tab pictures of their own: every tab has one, and Spring keeps the usual pigeon. */
+    /** Looks with tab pictures of their own: every tab has one, and Pigeon Post too. */
     @Test fun iconPacks() {
         val keys = Tab.entries.map { it.key }.toSet()
         io.github.mikamakescode.tudu.ui.ICON_PACKS.forEach { (look, icons) ->
-            org.junit.Assert.assertEquals("$look", if (look == ThemeMode.Spring) keys else keys + "chat", icons.keys)
+            org.junit.Assert.assertEquals("$look", keys + "chat", icons.keys)
         }
     }
 
