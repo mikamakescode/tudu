@@ -1,14 +1,16 @@
 import type { Mode } from './theme.svelte'
 
 /**
- * Looks with a border that grows around the page, cut into pieces that hang on its edges, so the gaps between them
- * take up the difference on other screens and nothing is stretched. To give a look one, drop its pieces and
+ * Looks with a border that grows around the page, cut into pieces that hang on its edges, so the room between
+ * them takes up the difference on other screens and nothing is stretched. Behind them, `ground` runs along the bottom
+ * and repeats, so that whatever stands there stands on something. To give a look one, drop its pieces and
  * border.json in assets/borders/<look>/ (made by a script from one picture; small.webp is the preview for
  * Settings) and its colours in pictures.css. All sizes are in pixels of the picture.
  */
 export type Piece = {
   id: string
-  h: 'left' | 'right'
+  /** center: x is counted from the middle of the page. */
+  h: 'left' | 'right' | 'center'
   /** mid: on the side, at this share (`at`) of the room left over between the corners. */
   v: 'top' | 'mid' | 'bottom'
   at?: number
@@ -16,12 +18,17 @@ export type Piece = {
   y: number
   w: number
   height: number
-  /** Belongs to the top or the end of the page, over the text column, so it scrolls with it. */
-  with?: 'page'
-  /** Left out on phones. */
-  wide?: boolean
+  /** Where it shows: all around a narrow column, at the ends of a wide page (both are `wide`), or on phones. */
+  only?: 'around' | 'wide' | 'phone'
+  not?: 'ends'
 }
-export type Border = { height: number; pieces: Piece[] }
+export type Border = {
+  height: number
+  /** How far the left and the right side come in beside the text. */
+  reach: [number, number]
+  ground?: { w: number; height: number }
+  pieces: Piece[]
+}
 
 const files = import.meta.glob<string>('../assets/borders/*/*.webp', { eager: true, query: '?url', import: 'default' })
 const plans = import.meta.glob<Border>('../assets/borders/*/border.json', { eager: true, import: 'default' })

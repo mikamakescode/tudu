@@ -719,7 +719,11 @@
   }
   /* A narrow column between the two sides. */
   :root[data-border='around'] .main {
-    padding: calc(125 * var(--b)) calc(var(--b-right) + 12px) calc(245 * var(--b)) calc(var(--b-left) + 12px);
+    padding: calc(150 * var(--b)) calc(var(--b-right) + 12px) calc(260 * var(--b)) calc(var(--b-left) + 12px);
+  }
+  /* What gets the focus stops clear of the garland and the ground. */
+  :root[data-border='around'] {
+    scroll-padding: calc(150 * var(--b)) 0 calc(250 * var(--b));
   }
   :root[data-border='around'] .main > :not(.border) {
     margin-left: auto;
