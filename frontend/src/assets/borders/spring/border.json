@@ -1,102 +1,101 @@
 {
- "height": 990,
+ "height": 900,
  "pieces": [
   {
    "id": "corner-tl",
    "h": "left",
    "v": "top",
-   "w": 308,
-   "x": -5,
-   "y": 21,
-   "height": 385
-  },
-  {
-   "id": "corner-tr",
-   "h": "right",
-   "v": "top",
-   "w": 236,
-   "x": 2,
-   "y": 23,
-   "height": 242
+   "w": 280,
+   "x": -18,
+   "y": -36,
+   "height": 415
   },
   {
    "id": "sprig-l",
    "h": "left",
    "v": "top",
    "with": "page",
-   "w": 490,
-   "x": 251,
-   "y": -5,
-   "height": 168
+   "w": 385,
+   "x": 190,
+   "y": -34,
+   "height": 211
+  },
+  {
+   "id": "side-r",
+   "h": "right",
+   "v": "mid",
+   "at": 0,
+   "w": 298,
+   "x": -2,
+   "y": 212,
+   "height": 264
+  },
+  {
+   "id": "corner-tr",
+   "h": "right",
+   "v": "top",
+   "w": 192,
+   "x": -1,
+   "y": 16,
+   "height": 212
   },
   {
    "id": "sprig-r",
    "h": "right",
    "v": "top",
    "with": "page",
-   "wide": true,
-   "w": 408,
-   "x": 214,
-   "y": 12,
-   "height": 241
+   "w": 262,
+   "x": 159,
+   "y": 11,
+   "height": 152
   },
   {
    "id": "side-l",
    "h": "left",
    "v": "mid",
-   "at": 0.4,
-   "w": 226,
-   "x": -8,
-   "y": 381,
-   "height": 232
-  },
-  {
-   "id": "side-r",
-   "h": "right",
-   "v": "mid",
-   "at": 0.6,
-   "w": 371,
-   "x": -6,
-   "y": 235,
-   "height": 338
+   "at": 1,
+   "w": 199,
+   "x": -18,
+   "y": 331,
+   "height": 233
   },
   {
    "id": "corner-bl",
    "h": "left",
    "v": "bottom",
-   "w": 340,
-   "x": -21,
-   "y": -12,
-   "height": 423
+   "w": 275,
+   "x": -18,
+   "y": -33,
+   "height": 432
   },
   {
    "id": "corner-br",
    "h": "right",
    "v": "bottom",
-   "w": 398,
-   "x": -7,
-   "y": -14,
-   "height": 461
+   "w": 312,
+   "x": -2,
+   "y": -8,
+   "height": 488
   },
   {
    "id": "foot-l",
    "h": "left",
    "v": "bottom",
    "with": "page",
-   "w": 390,
-   "x": 299,
-   "y": -12,
-   "height": 264
+   "w": 293,
+   "x": 233,
+   "y": -29,
+   "height": 274
   },
   {
    "id": "foot-r",
    "h": "right",
    "v": "bottom",
    "with": "page",
-   "w": 464,
-   "x": 360,
-   "y": -13,
-   "height": 326
+   "w": 242,
+   "x": 266,
+   "y": -9,
+   "height": 264
   }
  ]
 }

@@ -668,6 +668,12 @@
 :root[data-bordered] body {
   background-image: none;
 }
+:root[data-bordered] body {
+  background: none;
+}
+:root[data-bordered] {
+  background: var(--bg) var(--b-cloth, none) 0 0 / 300px;
+}
 :root[data-bordered] .shell {
   position: relative;
 }
@@ -713,7 +719,7 @@
   }
   /* A narrow column between the two sides. */
   :root[data-border='around'] .main {
-    padding: calc(150 * var(--b)) calc(var(--b-right) + 12px) calc(270 * var(--b)) calc(var(--b-left) + 12px);
+    padding: calc(125 * var(--b)) calc(var(--b-right) + 12px) calc(245 * var(--b)) calc(var(--b-left) + 12px);
   }
   :root[data-border='around'] .main > :not(.border) {
     margin-left: auto;
@@ -721,7 +727,7 @@
   }
   /* A wide page: only the thin parts of the border beside it. */
   :root[data-border='ends'] .main {
-    padding: calc(270 * var(--b)) calc(235 * var(--b)) calc(520 * var(--b));
+    padding: calc(225 * var(--b)) calc(165 * var(--b)) calc(480 * var(--b));
   }
 }
 @media (max-width: 720px) {
@@ -730,11 +736,11 @@
   }
   :root[data-border] .main {
     min-height: 100dvh;
-    padding-top: calc(275 * var(--b));
-    padding-bottom: calc(620 * var(--b) + var(--b-foot));
+    padding-top: calc(245 * var(--b));
+    padding-bottom: calc(700 * var(--b) + var(--b-foot));
   }
   :root[data-border] :is(.phone-chat, .phone-settings) {
     z-index: 2;
-    top: calc(275 * var(--b) - 4px);
+    top: calc(245 * var(--b) - 4px);
   }
 }

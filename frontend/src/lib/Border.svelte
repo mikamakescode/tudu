@@ -27,12 +27,14 @@
         0,
         ...[...main.children].filter((c) => c !== el && getComputedStyle(c).display !== 'none').map((c) => parseFloat(getComputedStyle(c).maxWidth) || Infinity),
       )
-      const fits = Math.min((room - column - 24) / (reach('left') + reach('right')), innerHeight / border.height, 1)
-      around = !phone && fits >= 0.55
-      u = around ? fits : phone ? (0.39 * room) / 390 : 0.42
+      const fits = Math.min((room - column - 24) / (reach('left') + reach('right')), innerHeight / border.height, 1.1)
+      around = !phone && fits >= 0.58
+      u = around ? fits : phone ? room / 1000 : 0.6
       root.style.setProperty('--b', `${u}px`)
       root.style.setProperty('--b-left', `${reach('left') * u}px`)
       root.style.setProperty('--b-right', `${reach('right') * u}px`)
+      const cloth = pieceUrl(theme.mode, 'cloth')
+      root.style.setProperty('--b-cloth', cloth ? `url("${cloth}")` : 'none')
       root.dataset.border = around ? 'around' : 'ends'
     }
     const children = new MutationObserver(look)
@@ -43,7 +45,7 @@
       children.disconnect()
       removeEventListener('resize', look)
       delete root.dataset.border
-      for (const v of ['--b', '--b-left', '--b-right']) root.style.removeProperty(v)
+      for (const v of ['--b', '--b-left', '--b-right', '--b-cloth']) root.style.removeProperty(v)
     }
   })
 
@@ -75,15 +77,13 @@
     overflow: hidden;
     pointer-events: none;
     user-select: none;
-    z-index: 0;
+    /* Behind the cards of the page, on the cloth itself. */
+    z-index: -1;
   }
   img {
     position: absolute;
   }
   /* Held in place by the window. */
-  .around {
-    overflow: visible;
-  }
   .around img:not(.page) {
     position: fixed;
   }
@@ -96,8 +96,8 @@
     }
     /* Only the crown of the border fits above a phone page. */
     img.top {
-      -webkit-mask-image: linear-gradient(#000 calc(210 * var(--b)), transparent calc(265 * var(--b)));
-      mask-image: linear-gradient(#000 calc(210 * var(--b)), transparent calc(265 * var(--b)));
+      -webkit-mask-image: linear-gradient(#000 calc(200 * var(--b)), transparent calc(245 * var(--b)));
+      mask-image: linear-gradient(#000 calc(200 * var(--b)), transparent calc(245 * var(--b)));
     }
   }
 </style>
