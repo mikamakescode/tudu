@@ -453,6 +453,10 @@
 :root[data-look='christmas'] {
   --garland: 108px;
   --ground: 164px;
+  --mascot: 163px;
+  /* The pictures have snow of their own that runs on into the corner. */
+  --mascot-right: 0px;
+  --mascot-bottom: 0px;
 }
 :root[data-look='christmas'] .main :is(.card, .panel, .botanic section) {
   border-radius: 10px;
@@ -465,6 +469,7 @@
 }
 @media (max-width: 720px) {
   :root[data-look='christmas'] {
+    --mascot: 135px;
     --garland: 82px;
     --ground: 150px;
   }

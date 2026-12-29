@@ -46,8 +46,8 @@
 <style>
   .mascot {
     position: absolute;
-    right: 28px;
-    bottom: 14px;
+    right: var(--mascot-right, 28px);
+    bottom: var(--mascot-bottom, 14px);
     height: var(--mascot);
     pointer-events: none;
     user-select: none;
@@ -66,8 +66,8 @@
     content: '';
     position: absolute;
     z-index: -1;
-    right: -28px;
-    bottom: -14px;
+    right: calc(-1 * var(--mascot-right, 28px));
+    bottom: calc(-1 * var(--mascot-bottom, 14px));
     width: 260px;
     height: var(--ground);
     background: var(--corner-picture, none) right bottom / auto 100% no-repeat;
@@ -119,7 +119,7 @@
   }
   @media (max-width: 720px) {
     .mascot {
-      right: 18px;
+      right: var(--mascot-right, 18px);
       /* On top of the tab bar. */
       bottom: calc(82px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
     }
