@@ -24,7 +24,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Beach("Beach", "Seasons", "Shells, seagulls, deckchairs and the sea"),
     Fall("Fall", "Seasons", "Hedgehogs, pumpkins and red leaves"),
     Snow("Snow", "Seasons", "Owls, rabbits and lanterns in the snow"),
-    Christmas("Christmas", "Seasons", "Holly, lanterns, robins and presents"),
+    Christmas("Christmas", "Seasons", "Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone"),
     ;
 
     /** Analogue, Black, Steampunk and Moonstone have their own marks, so the highlighter colour isn't used there. */
@@ -39,7 +39,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
 
 /** What a figure is doing, by the tab it is on (the same as POSES in frontend/src/lib/theme.svelte.ts). */
 enum class Pose(vararg val tabs: String) {
-    Default, Book("journal", "notes"), Walk("workouts", "goals"), Water("plants"), Sleep("evening");
+    Default, Book("journal", "notes"), Walk("workouts", "goals"), Water("plants"), Sleep("evening"), Friends("gather", "wishes");
 
     companion object {
         fun on(tab: String) = entries.find { tab in it.tabs } ?: Default
@@ -61,6 +61,8 @@ enum class Mascot(
     val rightDp: Int = 18, val bottomDp: Int = 8,
     /** A grain in the paper. */
     @param:DrawableRes val grain: Int? = null,
+    /** Small lights over the garland, in two sets: the first one comes and goes. */
+    val lights: List<Int> = emptyList(),
 ) {
     Goose(
         ThemeMode.Goose, R.drawable.goose_garland, 64, R.drawable.goose_ground, 96, R.drawable.goose_mark,
@@ -72,6 +74,12 @@ enum class Mascot(
         mapOf(Pose.Default to R.drawable.cat_default, Pose.Book to R.drawable.cat_book, Pose.Walk to R.drawable.cat_walk,
             Pose.Water to R.drawable.cat_water, Pose.Sleep to R.drawable.cat_sleep), 124,
     ),
+    Christmas(
+        ThemeMode.Christmas, R.drawable.christmas_garland, 82, R.drawable.christmas_ground, 150, R.drawable.christmas_mark,
+        mapOf(Pose.Default to R.drawable.christmas_default, Pose.Walk to R.drawable.christmas_walk, Pose.Sleep to R.drawable.christmas_sleep,
+            Pose.Friends to R.drawable.christmas_friends), 124, grain = R.drawable.christmas_grain,
+        lights = listOf(R.drawable.christmas_twinkle, R.drawable.christmas_twinkle2),
+    ),
     ;
 
     companion object {
@@ -81,11 +89,6 @@ enum class Mascot(
 
 /** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */
 enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes val image: Int, @param:DrawableRes val wide: Int? = null) {
-    ChristmasGift(ThemeMode.Christmas, "Gift", R.drawable.christmas_gift, R.drawable.christmas_gift_wide),
-    ChristmasLantern(ThemeMode.Christmas, "Lantern", R.drawable.christmas_lantern, R.drawable.christmas_lantern_wide),
-    ChristmasPoinsettia(ThemeMode.Christmas, "Poinsettia", R.drawable.christmas_poinsettia, R.drawable.christmas_poinsettia_wide),
-    ChristmasRabbit(ThemeMode.Christmas, "Rabbit", R.drawable.christmas_rabbit, R.drawable.christmas_rabbit_wide),
-    ChristmasRobin(ThemeMode.Christmas, "Robin", R.drawable.christmas_robin, R.drawable.christmas_robin_wide),
     SnowFriends(ThemeMode.Snow, "Friends", R.drawable.snow_friends, R.drawable.snow_friends_wide),
     SnowHolly(ThemeMode.Snow, "Holly", R.drawable.snow_holly, R.drawable.snow_holly_wide),
     SnowOwl(ThemeMode.Snow, "Owl", R.drawable.snow_owl, R.drawable.snow_owl_wide),

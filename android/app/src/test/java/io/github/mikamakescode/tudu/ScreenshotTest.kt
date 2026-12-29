@@ -249,10 +249,13 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "+night") fun todayGooseNight() = shoot("mascot-goose-night", ThemeMode.Goose)
     @Test fun todayCat() = shoot("mascot-cat", ThemeMode.Cat)
     @Test @Config(qualifiers = "+night") fun todayCatNight() = shoot("mascot-cat-night", ThemeMode.Cat)
+    @Test fun todayChristmas() = shoot("mascot-christmas", ThemeMode.Christmas)
+    @Test @Config(qualifiers = "+night") fun todayChristmasNight() = shoot("mascot-christmas-night", ThemeMode.Christmas)
 
     /** Short pages: the figure stands on the bottom of the screen, doing what the page is about. */
     @Test fun journalCat() = shoot("mascot-cat-journal", ThemeMode.Cat, tab = Tab.Journal)
     @Test @Config(qualifiers = "+night") fun workoutsGoose() = shoot("mascot-goose-workouts", ThemeMode.Goose, tab = Tab.Workouts)
+    @Test @Config(qualifiers = "+night") fun wishesChristmas() = shoot("mascot-christmas-wishes", ThemeMode.Christmas, tab = Tab.Wishes)
 
     /** Scrolled to the end: the figure has room of its own below the last line. */
     private fun end(name: String, mode: ThemeMode) {
@@ -264,7 +267,7 @@ class ScreenshotTest {
     }
     @Test fun endGoose() = end("mascot-goose-end", ThemeMode.Goose)
     @Test @Config(qualifiers = "+night") fun endCat() = end("mascot-cat-end", ThemeMode.Cat)
-    @Test fun todayChristmas() = picture(Picture.ChristmasPoinsettia)
+    @Test @Config(qualifiers = "+night") fun endChristmas() = end("mascot-christmas-end", ThemeMode.Christmas)
     @Test fun todaySnow() = picture(Picture.SnowOwl)
     @Test fun todaySpring() = picture(Picture.SpringRabbit)
     @Test fun todaySummer() = picture(Picture.SummerHedgehog)
@@ -293,7 +296,7 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals(
             setOf(
                 ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone,
-                ThemeMode.Goose, ThemeMode.Cat,
+                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas,
             ),
             dark.filterValues { it }.keys,
         )

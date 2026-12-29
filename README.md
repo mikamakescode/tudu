@@ -21,7 +21,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Notes: private Markdown pages with checklists you tick on the page, [[links]] between notes, #tags, notebooks and a + task button; share one to read or to write in together, with both people's changes kept ([how](docs/notes.md))
 - Chat: an Everyone room for all the people on your TUDU, plus rooms for the people you pick ([how](docs/chat.md))
 - Recurring tasks, quick add and a built-in timer
-- Themes: Light, Dark or Auto (follows your device), Botanical, Analogue (an old diary), Black (all black with grey), Steampunk (black with brass), Moonstone (midnight blue with silver), Goose and Cat (a small companion in the corner, light or dark like your device), Spring, Summer, Beach, Fall, Snow and Christmas, plus your own highlighter colour
+- Themes: Light, Dark or Auto (follows your device), Botanical, Analogue (an old diary), Black (all black with grey), Steampunk (black with brass), Moonstone (midnight blue with silver), Goose, Cat and Christmas (a garland and a small companion in the corner, light or dark like your device), Spring, Summer, Beach, Fall and Snow, plus your own highlighter colour
 - Multiple users: the admin adds accounts, and each person's data is kept separate
 - Android app with Today, calendar and Projects widgets and a morning summary
 - Plants: add a plant with a photo, get Best and Good enough care plans from your own AI, and its watering and care land on your calendar, grouped into watering rounds (forgot to tick one off? note it later from the calendar's +), plus plant ideas that suit your rooms and pets ([how](docs/plants.md))

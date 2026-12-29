@@ -269,13 +269,23 @@ private fun catPaper(dark: Boolean, hl: Color) = if (dark) mascotPaper(
     hl = hl,
 )
 
-/** Christmas. Holly green and berry red. */
-private fun christmasPaper(hl: Color) = picturePaper(
-    bg = Color(0xFFFBE9CA), surface = Color(0xFFFFF7E6), surface2 = Color(0xFFF3E6C6),
-    border = Color(0xFFE3D0A5), borderStrong = Color(0xFFBDA877), rule = Color(0xFFE8D7B0),
-    text = Color(0xFF33291D), muted = Color(0xFF65563D), accent = Color(0xFFA02222),
-    side = Color(0xFF254632), sideText = Color(0xFFF6ECD2), sideMuted = Color(0xFFC3CFB4),
-    pen = Color(0xFFA02222), titleInk = Color(0xFFA02222), hl = hl,
+/** Christmas. Firelight, evergreen and dried orange. */
+private fun christmasPaper(dark: Boolean, hl: Color) = if (dark) mascotPaper(
+    dark = true,
+    bg = Color(0xFF1D1712), surface = Color(0xFF2A211A), surface2 = Color(0xFF362B21),
+    border = Color(0xFF45382B), borderStrong = Color(0xFF6B5842), rule = Color(0xFF3A2F24),
+    text = Color(0xFFF6E9D3), muted = Color(0xFFBDA98B), accent = Color(0xFFF0A850),
+    side = Color(0xFF121A14), sideText = Color(0xFFF6E9D3), sideMuted = Color(0xFFA3AB90),
+    pen = Color(0xFFF2A36B), titleInk = Color(0xFFF6BD6C), headInk = Color(0xFFB2C293),
+    onAccent = Color(0xFF2C1A07), onPen = Color(0xFF331606), hl = hl,
+) else mascotPaper(
+    dark = false,
+    bg = Color(0xFFEFE3CD), surface = Color(0xFFFBF4E6), surface2 = Color(0xFFE8D9BD),
+    border = Color(0xFFDBC9A7), borderStrong = Color(0xFFAE9772), rule = Color(0xFFE2D2B3),
+    text = Color(0xFF32281D), muted = Color(0xFF64543F), accent = Color(0xFF93450F),
+    side = Color(0xFF26372B), sideText = Color(0xFFF7ECD6), sideMuted = Color(0xFFC4C9AE),
+    pen = Color(0xFF96400F), titleInk = Color(0xFF2F4D38), headInk = Color(0xFF3D5836),
+    hl = hl,
 )
 
 /** Snow. Slate blue and winter berries. */
@@ -325,7 +335,6 @@ private fun fallPaper(hl: Color) = picturePaper(
 
 /** The colours of a look with a picture, or null for the other looks. */
 private fun picturePaper(mode: ThemeMode, hl: Color): Paper? = when (mode) {
-    ThemeMode.Christmas -> christmasPaper(hl)
     ThemeMode.Snow -> snowPaper(hl)
     ThemeMode.Spring -> springPaper(hl)
     ThemeMode.Summer -> summerPaper(hl)
@@ -344,6 +353,7 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Moonstone -> moonstonePaper()
     ThemeMode.Goose -> goosePaper(dark, hl)
     ThemeMode.Cat -> catPaper(dark, hl)
+    ThemeMode.Christmas -> christmasPaper(dark, hl)
     else -> picturePaper(mode, hl)!!
 }
 
