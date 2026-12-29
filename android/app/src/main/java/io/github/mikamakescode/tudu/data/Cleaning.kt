@@ -22,6 +22,9 @@ data class Chore(
     /** What a tick puts in your jar. */
     val stars: Int = 1,
     val due: String,
+    /** For the coming time only, gone once it's done: "HH:MM", and how long it takes. */
+    val time: String? = null,
+    val minutes: Int? = null,
     /** The latest days it was done, newest first. */
     val done: List<String> = emptyList(),
     /** Who did it on those days, when that wasn't you. */
@@ -100,6 +103,14 @@ data class Room(
 
 @Serializable
 data class CleaningPlan(val rooms: List<Room> = emptyList(), val stars: Int = 0) {
+    /** The chores of a day with their rooms: those still to do first, and of those the ones with a time. */
+    fun on(day: LocalDate, today: LocalDate = Dates.today()): List<Pair<Room, Chore>> =
+        rooms.flatMap { r -> r.chores.filter { it.isOn(day, today) }.map { r to it } }
+            .sortedWith(compareBy({ day.toString() in it.second.done }, { it.second.time ?: "99" }))
+
+    /** How many minutes the chores still to do on a day take, as far as they were given a length. */
+    fun minutesOn(day: LocalDate): Int = on(day).sumOf { (_, c) -> if (day.toString() in c.done) 0 else c.minutes ?: 0 }
+
     /** The same, with a chore done on a day, or not after all. */
     fun ticked(choreId: Long, day: String, on: Boolean): CleaningPlan {
         val c = rooms.firstNotNullOfOrNull { r -> r.chores.find { it.id == choreId } } ?: return this
@@ -108,7 +119,9 @@ data class CleaningPlan(val rooms: List<Room> = emptyList(), val stars: Int = 0)
         // An unticked chore may have been moved by hand before; the server knows.
         val due = if (done.firstOrNull() == c.done.firstOrNull()) c.due
             else Dates.parse(done.firstOrNull())?.plusDays(c.every_days.toLong())?.toString() ?: day
-        val new = c.copy(done = done, due = due, done_by = c.done_by - day)
+        // A time was for that one time only.
+        val same = done.firstOrNull() == c.done.firstOrNull()
+        val new = c.copy(done = done, due = due, done_by = c.done_by - day, time = c.time.takeIf { same }, minutes = c.minutes.takeIf { same })
         return copy(
             rooms = rooms.map { r -> if (r.id == c.room_id) r.copy(chores = r.chores.map { if (it.id == choreId) new else it }) else r },
             // Someone else's tick put the stars in their jar.

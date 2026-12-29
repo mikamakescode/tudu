@@ -2,9 +2,10 @@
 
 from datetime import date, datetime
 
+from pydantic import field_validator
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
-from .models import ChatPerson, utcnow
+from .models import ChatPerson, _check_time, utcnow
 
 MAX_DAYS = 730
 
@@ -40,6 +41,11 @@ class Chore(ChoreFields, table=True):
     # last done on moved_after (None: never), so ticking puts it aside and unticking brings it back.
     moved_to: date | None = None
     moved_after: date | None = None
+    # A time of day and a length in minutes for the coming time only. They count for as long as
+    # the chore was last done on once_after, like moved_to.
+    once_time: str | None = Field(default=None, max_length=5)
+    once_minutes: int | None = None
+    once_after: date | None = None
     added_on: date
     created_at: datetime = Field(default_factory=utcnow)
 
@@ -82,13 +88,25 @@ class RoomUpdate(SQLModel):
     icon: str | None = Field(default=None, max_length=32)
 
 
-class ChoreCreate(ChoreFields):
+class ChoreOnce(SQLModel):
+    """What counts for the coming time only, and is gone once the chore is done."""
+    time: str | None = Field(default=None, max_length=5)
+    minutes: int | None = Field(default=None, ge=1, le=24 * 60)
+
+    @field_validator("time")
+    @classmethod
+    def _v_time(cls, v):
+        return _check_time(v)
+
+
+class ChoreCreate(ChoreFields, ChoreOnce):
     room_id: int
     # The first time. Today when left out.
     due: date | None = None
 
 
-class ChoreUpdate(SQLModel):
+class ChoreUpdate(ChoreOnce):
+    """Leave out what stays the same. A time or minutes of null takes it away."""
     title: str | None = Field(default=None, min_length=1, max_length=120)
     every_days: int | None = Field(default=None, ge=1, le=MAX_DAYS)
     stars: int | None = Field(default=None, ge=0, le=5)
@@ -107,6 +125,9 @@ class ChoreRead(ChoreFields):
     id: int
     room_id: int
     due: date
+    # For the coming time only, HH:MM and how long it takes.
+    time: str | None = None
+    minutes: int | None = None
     # The latest days it was done, newest first.
     done: list[date]
     # Who did it on those days, when that wasn't you.

@@ -3,7 +3,7 @@
   import { flip } from 'svelte/animate'
   import { api } from '../lib/api'
   import { canUntick, cleaning, daysLate, dueText, everyText, lastText, roomState, sharedWith } from '../lib/cleaning.svelte'
-  import { today } from '../lib/dates'
+  import { durationLabel, timeLabel, today } from '../lib/dates'
   import { plainText } from '../lib/myEmoji'
   import { tabs } from '../lib/tabs.svelte'
   import ChoreForm from '../lib/ChoreForm.svelte'
@@ -110,7 +110,7 @@
                 <ChoreTick chore={c} day={t} locked={!canUntick(r, c, t)} />
                 <button type="button" class="name" aria-expanded={open === c.id} title="Change" onclick={() => (open = open === c.id ? null : c.id)}>
                   <span><EmojiText text={c.title} /></span>
-                  <small>{everyText(c.every_days)}, {lastText(c)}{#if c.people.length}{' · '}{sharedWith(c.people)}{/if}</small>
+                  <small>{everyText(c.every_days)}, {lastText(c)}{#if c.time || c.minutes}{' · '}next {[c.time && `at ${timeLabel(c.time)}`, c.minutes && `for ${durationLabel(c.minutes)}`].filter(Boolean).join(', ')}{/if}{#if c.people.length}{' · '}{sharedWith(c.people)}{/if}</small>
                 </button>
                 <span class="when" class:now={c.due === t} class:over={daysLate(c) > 0}>{dueText(c)}</span>
               </div>
@@ -257,7 +257,7 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 6px 0;
+    padding: 6px 4px;
   }
   .name {
     flex: 1;

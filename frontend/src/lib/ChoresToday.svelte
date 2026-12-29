@@ -1,22 +1,34 @@
 <script lang="ts">
   import { flip } from 'svelte/animate'
-  import { canUntick, cleaning, daysLate, dueText } from './cleaning.svelte'
-  import { today } from './dates'
+  import { api } from './api'
+  import { canUntick, choresOn, cleaning, daysLate, dueText } from './cleaning.svelte'
+  import { durationLabel, timeLabel, today, validMinutes } from './dates'
   import { doneLast } from './order'
   import ChoreTick from './ChoreTick.svelte'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
+  import TimeAndLength from './TimeAndLength.svelte'
+  import type { Chore } from './types'
 
-  /** The chores of a day: what's due (late ones wait in today), and what was done. */
   let { day }: { day: string } = $props()
 
   const isToday = $derived(day === today())
-  const list = $derived(
-    cleaning.data.rooms
-      .flatMap((room) => room.chores.map((chore) => ({ room, chore, done: chore.done.includes(day) })))
-      .filter(({ chore, done }) => done || (isToday ? chore.due <= day : day > today() && chore.due === day)),
-  )
+  const list = $derived(choresOn(day))
   const done = $derived(list.filter((x) => x.done).length)
+
+  /** The chore being given a time, for this one time. */
+  let open = $state<number | null>(null)
+  let time = $state('')
+  let minutes = $state<number | null>(null)
+
+  function toggle(c: Chore) {
+    open = open === c.id ? null : c.id
+    time = c.time ?? ''
+    minutes = c.minutes
+  }
+  async function save(id: number, set: { time: string | null; minutes: number | null }) {
+    if (await cleaning.run(() => api.updateChore(id, set))) open = null
+  }
 </script>
 
 {#if list.length}
@@ -27,13 +39,31 @@
     <ul>
       {#each doneLast(list, (x) => x.done) as { room, chore, done } (chore.id)}
         <li animate:flip={{ duration: 250 }}>
-          {#if day <= today()}<ChoreTick {chore} {day} locked={!canUntick(room, chore, day)} />{/if}
-          <span class="name" class:done>
-            <EmojiText text={chore.title} />
-            <small><Emoji icon={room.icon || '🧹'} /> <EmojiText text={room.name} />{#if room.owner}{' · '}shared by {room.owner}{/if}{#if chore.done_by[day]}{' · '}done by {chore.done_by[day]}{/if}{#if isToday && !done && daysLate(chore)}{' · '}<b>{dueText(chore)}</b>{/if}</small>
-          </span>
-          {#if isToday && !done}
-            <button class="ghost small" title="Move it to tomorrow" aria-label="{chore.title}: not today" onclick={() => cleaning.putOff(chore)}>Not today</button>
+          <div class="line">
+            <ChoreTick {chore} {day} locked={!canUntick(room, chore, day)} />
+            <span class="name" class:done>
+              {#if chore.time && !done}<span class="time">{timeLabel(chore.time)}</span>{/if}
+              <EmojiText text={chore.title} />
+              <small><Emoji icon={room.icon || '🧹'} /> <EmojiText text={room.name} />{#if chore.minutes && !done}{' · '}{durationLabel(chore.minutes)}{/if}{#if room.owner}{' · '}shared by {room.owner}{/if}{#if chore.done_by[day]}{' · '}done by {chore.done_by[day]}{/if}{#if isToday && !done && daysLate(chore)}{' · '}<b>{dueText(chore)}</b>{/if}</small>
+            </span>
+            {#if !done}
+              <button class="when" class:set={chore.time || chore.minutes} aria-expanded={open === chore.id} aria-label="{chore.title}: time and how long it takes" title="Set a time and how long it takes, just for this time" onclick={() => toggle(chore)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
+              </button>
+              {#if isToday}
+                <button class="ghost small" title="Move it to tomorrow" aria-label="{chore.title}: not today" onclick={() => cleaning.putOff(chore)}>Not today</button>
+              {/if}
+            {/if}
+          </div>
+          {#if open === chore.id && !done}
+            <form class="panel" onsubmit={(e) => (e.preventDefault(), save(chore.id, { time: time || null, minutes: validMinutes(minutes) }))}>
+              <TimeAndLength bind:time bind:minutes />
+              <p>Just for this time. Once it's done, it's gone.</p>
+              <span class="end">
+                {#if chore.time || chore.minutes}<button type="button" class="ghost small" onclick={() => save(chore.id, { time: null, minutes: null })}>Clear</button>{/if}
+                <button class="primary small">Set</button>
+              </span>
+            </form>
           {/if}
         </li>
       {/each}
@@ -58,11 +88,64 @@
     padding: 0;
   }
   li {
+    padding: 8px 4px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .line {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 8px 4px;
-    border-bottom: 1px solid var(--rule);
+  }
+  .time {
+    font-family: var(--font-hand);
+    font-weight: 600;
+    font-size: 1.15em;
+    color: var(--pen);
+    margin-right: 4px;
+  }
+  .when {
+    flex: none;
+    display: grid;
+    padding: 6px;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    color: var(--muted);
+  }
+  .when:hover,
+  .when[aria-expanded='true'] {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+  .when.set {
+    color: var(--pen);
+  }
+  .when svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 14px;
+    padding: 8px 0 6px 30px;
+  }
+  .panel p {
+    flex: 1;
+    min-width: 150px;
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .end {
+    display: flex;
+    gap: 6px;
   }
   .name {
     flex: 1;
@@ -81,7 +164,12 @@
   .done {
     color: var(--muted);
   }
-  li button.small {
+  .line button.small {
     flex: none;
+  }
+  @media (max-width: 560px) {
+    .panel {
+      padding-left: 0;
+    }
   }
 </style>

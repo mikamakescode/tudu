@@ -63,6 +63,38 @@ def test_counts_from_when_it_was_last_done(c):
     assert only(tick(c, x["id"], day(24), False))["due"] == day(29)
 
 
+def test_a_time_counts_once(c):
+    x = chore(c)
+    url = f"/api/cleaning/chores/{x['id']}"
+    assert (x["time"], x["minutes"]) == (None, None)
+
+    def now(answer):
+        got = only(answer)
+        return got["time"], got["minutes"], got["due"]
+
+    # Each can be set by itself, and doesn't touch the rhythm.
+    assert now(c.patch(url, json={"time": "14:30"}).json()) == ("14:30", None, day(0))
+    assert now(c.patch(url, json={"minutes": 45}).json()) == ("14:30", 45, day(0))
+    assert now(c.patch(url, json={"title": "Toilet"}).json()) == ("14:30", 45, day(0))
+    # Moved to tomorrow, it's still the same time to come.
+    assert now(c.patch(url, json={"due": day(1)}).json()) == ("14:30", 45, day(1))
+    # Done: gone. Not done after all: back.
+    assert now(tick(c, x["id"], day(0))) == (None, None, day(7))
+    assert now(tick(c, x["id"], day(0), False)) == ("14:30", 45, day(1))
+    tick(c, x["id"], day(0))
+    # The next time gets its own, without the old one coming along.
+    assert now(c.patch(url, json={"minutes": 10}).json()) == (None, 10, day(7))
+    assert now(c.patch(url, json={"minutes": None}).json()) == (None, None, day(7))
+    for bad in ({"time": "25:00"}, {"minutes": 0}, {"minutes": 1441}):
+        assert c.patch(url, json=bad).status_code == 422
+
+
+def test_a_new_chore_with_a_time(c):
+    x = chore(c, time="09:00", minutes=20, due=day(2))
+    assert (x["time"], x["minutes"], x["due"]) == ("09:00", 20, day(2))
+    assert only(tick(c, x["id"], day(0)))["time"] is None
+
+
 def test_a_new_rhythm_moves_the_next_time(c):
     x = chore(c)
     tick(c, x["id"], day(0))

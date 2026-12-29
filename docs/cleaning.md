@@ -1,7 +1,7 @@
 # Cleaning
 
 The **Cleaning** tab (web and Android, the pail) holds your chores, room by room. Due chores also
-show on **Today**, where they can be ticked. The schedule is yours alone
+show on **Today**, with the same checkboxes as tasks. The schedule is yours alone
 unless you share a room or a chore. Switch the tab off in Settings and it leaves Today too.
 
 - **Rooms to start from.** Kitchen, bathroom, cats and more come with common chores. Take away what
@@ -14,6 +14,11 @@ unless you share a room or a chore. Switch the tab off in Settings and it leaves
   Green is fresh, gold has something to do today, red has something late.
 - **Not today** (on Today) moves a chore to tomorrow. Open a chore in the tab to pick another day.
   After that it follows its rhythm again.
+- **A time, just this once.** The clock button beside a chore in Today (or the chore itself in the tab)
+  sets a time of day and how long it takes, for the coming time only. *Not today* takes them along to
+  tomorrow. Once the chore is done they're gone, and the rhythm never changes. The length counts in
+  the day's planned time.
+- **Done early?** Ticking a chore on the page of a day to come marks it as done today.
 - **Forgot to tick it?** Open the chore and pick the day. Tap a day there to take it away.
 - **Stars.** A tick puts the chore's stars (1 unless you change it, 0 to 5) in your own jar, the one
   from [Habits](habits.md), where they are spent on rewards. Unticking takes them out again.
@@ -28,7 +33,7 @@ Nothing is shared until you choose to, and only with people who have an account 
 - Shared chores show in their own Cleaning tab and Today. They get a notification, if they have those on.
 - **Done by one is done for everyone**, and the stars go to whoever did it. Tudu shows who that was.
   Only they, or the owner, can take the tick away.
-- They can tick and move a chore's next time (*Not today* counts for everyone). Only the owner can
+- They can tick, move a chore's next time and give it a time (*Not today* counts for everyone). Only the owner can
   change, add, delete and share.
 - Either side can stop. Stars already earned stay.
 
@@ -42,7 +47,8 @@ stars in your jar, and so does every change below.
 
 `GET /api/cleaning/ideas` (the ready-made rooms), `POST /api/cleaning/rooms` (with `chores` to start
 with), `PATCH/DELETE /api/cleaning/rooms/{id}`, `POST /api/cleaning/chores`,
-`PATCH/DELETE /api/cleaning/chores/{id}` (`due` moves the next time),
+`PATCH/DELETE /api/cleaning/chores/{id}` (`due` moves the next time; `time`, as HH:MM, and
+`minutes` are for the coming time only, null takes them away),
 `PUT /api/cleaning/chores/{id}/days/{YYYY-MM-DD}` with `{"done": true | false}`.
 
 Sharing: `PUT /api/cleaning/rooms/{id}/people` and `PUT /api/cleaning/chores/{id}/people` with

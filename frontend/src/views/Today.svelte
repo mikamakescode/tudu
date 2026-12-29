@@ -15,6 +15,7 @@
   import EveningCard from '../lib/EveningCard.svelte'
   import TooMuch from '../lib/TooMuch.svelte'
   import { tabs } from '../lib/tabs.svelte'
+  import { choreMinutes } from '../lib/cleaning.svelte'
 
   let { day }: { day?: string } = $props()
 
@@ -36,7 +37,8 @@
   const date = $derived(parse(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }))
 
   const total = $derived(todays.length + doneToday.length)
-  const planned = $derived(todays.reduce((sum, x) => sum + (x.duration_min ?? 0), 0))
+  const cleaning = $derived(tabs.on('cleaning') ? choreMinutes(t) : 0)
+  const planned = $derived(todays.reduce((sum, x) => sum + (x.duration_min ?? 0), 0) + cleaning)
   const note = $derived.by(() => {
     const d = doneToday.length
     if (!total) return ''
@@ -81,7 +83,7 @@
     {/if}
   </header>
 
-  <TooMuch tasks={[...overdue, ...todays]} day={t} />
+  <TooMuch tasks={[...overdue, ...todays]} day={t} extra={cleaning} />
   {#if isToday}<EveningCard />{/if}
 
   <Deadlines day={t} />

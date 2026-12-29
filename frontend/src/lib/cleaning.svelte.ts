@@ -66,7 +66,11 @@ class CleaningPlan {
     const before = c.done[0]
     c.done = done ? [...c.done, day].sort().reverse() : c.done.filter((d) => d !== day)
     // An unticked chore may have been moved by hand before; the server knows.
-    if (c.done[0] !== before) c.due = c.done[0] ? addDays(c.done[0], c.every_days) : day
+    if (c.done[0] !== before) {
+      c.due = c.done[0] ? addDays(c.done[0], c.every_days) : day
+      // A time was for that one time only.
+      c.time = c.minutes = null
+    }
     // Someone else's tick put the stars in their jar.
     if (done || !c.done_by[day]) this.data.stars += done ? c.stars : -c.stars
     if (!done) delete c.done_by[day]
@@ -105,6 +109,18 @@ class CleaningPlan {
 }
 
 export const cleaning = new CleaningPlan()
+
+/** The chores of a day: what's due (late ones wait in today), and what was done. Those with a time first. */
+export function choresOn(day: string): { room: Room; chore: Chore; done: boolean }[] {
+  const now = today()
+  return cleaning.data.rooms
+    .flatMap((room) => room.chores.map((chore) => ({ room, chore, done: chore.done.includes(day) })))
+    .filter(({ chore, done }) => done || (day === now ? chore.due <= day : day > now && chore.due === day))
+    .sort((a, b) => (a.chore.time ?? '99').localeCompare(b.chore.time ?? '99'))
+}
+
+/** How many minutes the chores still to do on a day take, as far as they were given a length. */
+export const choreMinutes = (day: string) => choresOn(day).reduce((sum, x) => sum + (x.done ? 0 : (x.chore.minutes ?? 0)), 0)
 
 const UNITS = [[365, 'year'], [30, 'month'], [7, 'week'], [1, 'day']] as const
 

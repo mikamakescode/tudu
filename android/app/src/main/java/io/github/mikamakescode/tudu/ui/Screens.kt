@@ -246,7 +246,8 @@ private fun DayPage(
     val todo = sortTasks(top.filter { !it.done && it.due_date == day.toString() })
     val done = top.filter { it.done && (it.due_date == day.toString() || (isToday && it.done_at?.let { d -> Dates.localDateTime(d)?.toLocalDate() == today } == true)) }
         .sortedByDescending { it.done_at }
-    val planned = (overdue + todo).sumOf { it.duration_min ?: 0 }
+    val chores = if ("cleaning" in hiddenTabs) 0 else cleaning.minutesOn(day)
+    val planned = (overdue + todo).sumOf { it.duration_min ?: 0 } + chores
     val left = overdue.size + todo.size
     val listState = rememberLazyListState()
     val drag = rememberListDrag(listState, "t", todo, actions)
@@ -284,7 +285,7 @@ private fun DayPage(
                 }
             }
         }
-        if (day >= Evening.day() && planned > evening.full_day_min) item("much") { TooMuch(planned, evening.full_day_min) }
+        if (day >= Evening.day() && planned > evening.full_day_min) item("much") { TooMuch(planned, evening.full_day_min, chores > 0) }
         if (isToday && Evening.late(evening, now)) item("evening") { EveningCard(data, evening, now) }
         val gatherings = gathered.filter { it.isOn(day) }
         if (gatherings.isNotEmpty()) item("gatherings") { GatheringFlags(gatherings) }
