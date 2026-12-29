@@ -224,25 +224,28 @@
   --plum: #f4583a;
   accent-color: #f2b632;
 }
-/* Beach: Sea blue and coral. */
+/* Beach: sea glass, beach rose and marram grass on black, for the mosaic. Always dark. */
 :is(:root, .mini)[data-look='beach'] {
-  --bg: #fae8cd;
-  --surface: #fff8ea;
-  --surface-2: #e3ebea;
-  --border: #d3d8d2;
-  --border-strong: #9db9c4;
-  --rule: #e3dcc5;
+  --bg: #000;
+  --surface: #080c0d;
+  --surface-2: #121a1b;
+  --border: #223033;
+  --border-strong: #4a6468;
+  --rule: #1b2628;
   --dots: transparent;
-  --text: #2b3e49;
-  --muted: #566469;
-  --accent: #1f6681;
-  --accent-strong: #164e64;
-  --side: #c9e1e9;
-  --side-text: #1f4557;
-  --side-muted: #3b6072;
-  --pen: #b23e28;
-  --leaf: #276a6a;
-  --plum: #b23e28;
+  --text: #eeefe9;
+  --muted: #9fadac;
+  --accent: #7fcabf;
+  --accent-strong: #a6e3d8;
+  --on-accent: #04211d;
+  --side: #030606;
+  --side-text: #e9ede8;
+  --side-muted: #91a1a1;
+  --pen: #8fb4f0;
+  --on-pen: #061226;
+  --leaf: #a3b06a;
+  --plum: #eeb0bf;
+  accent-color: #7fcabf;
 }
 /* Fall: Pumpkin, rust and bark. */
 :is(:root, .mini)[data-look='fall'] {
@@ -732,16 +735,16 @@
     top: calc(var(--b-over-room) - 4px);
   }
 }
-/* A narrow window that is wider than a phone: the glass grows with it, so the text steps aside. */
+/* A narrow window that is wider than a phone: the glass or the mosaic grows with it, so the text steps aside. */
 @media (min-width: 481px) and (max-width: 720px) {
-  :root[data-look='summer'][data-border] .main {
+  :root:is([data-look='summer'], [data-look='beach'])[data-border] .main {
     padding-left: calc(100 * var(--b));
     padding-right: calc(80 * var(--b));
   }
-  :root[data-look='summer'][data-border] .phone-settings {
+  :root:is([data-look='summer'], [data-look='beach'])[data-border] .phone-settings {
     right: calc(80 * var(--b));
   }
-  :root[data-look='summer'][data-border] .phone-chat {
+  :root:is([data-look='summer'], [data-look='beach'])[data-border] .phone-chat {
     right: calc(80 * var(--b) + 36px);
   }
 }

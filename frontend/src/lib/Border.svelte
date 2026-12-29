@@ -33,10 +33,14 @@
       )
       const [left, right] = border.reach
       const fits = Math.min((room - (column > 720 ? column : Math.min(column, 640)) - 24) / (left + right), innerHeight / border.height, 1.35)
-      const beside = !narrow && fits >= 0.58
-      let size = beside ? fits : narrow ? room / (border.phone?.width ?? 1000) : 0.6
+      const beside = !narrow && fits >= (border.smallest ?? 0.58)
+      let size = beside ? fits : narrow ? room / (border.phone?.width ?? 1000) : (border.scale ?? 0.6)
       // Corners that are joined up may not run into each other, and strips of one length only reach so far.
-      if (border.strips && !narrow) size = Math.min(Math.max(size, beside ? 0 : room / 2600), room / border.height, innerHeight / border.height)
+      if (border.strips && !narrow) {
+        const { top, left } = border.strips
+        const [across, down] = beside ? [border.height, border.height] : [(top.ends ?? top.from) + top.to, (left.ends ?? left.from) + left.to]
+        size = Math.min(Math.max(size, beside ? 0 : room / 2600), room / across, innerHeight / down)
+      }
       const [top, bottom, fade] = border.around ?? [168, 260, 250]
       const [head, side, foot] = border.ends ?? [225, 165, 480]
       const [over, under] = border.phone?.room ?? [245, 700]
@@ -98,7 +102,8 @@
   const strips = $derived(
     border?.strips && !phone && width && height
       ? SIDES.flatMap((side) => {
-          const strip = border.strips![side]
+          const all = border.strips![side]
+          const strip = { ...all, from: around ? all.from : (all.ends ?? all.from) }
           const gap = (side === 'top' || side === 'bottom' ? width : height) / u - strip.from - strip.to
           return fill(strip, gap).map((s) => ({ url: pieceUrl(theme.mode, `${side}-${s.length}`), style: lay(side, s) }))
         })

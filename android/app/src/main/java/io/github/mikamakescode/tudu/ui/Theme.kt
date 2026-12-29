@@ -343,13 +343,17 @@ private fun summerPaper(hl: Color) = Paper(
     hl = hl, onPen = Color(0xFF061226), black = true, titleInk = Color(0xFFF4583A), headInk = Color(0xFFB5C832),
 )
 
-/** Beach. Sea blue and coral. */
-private fun beachPaper(hl: Color) = picturePaper(
-    bg = Color(0xFFFAE8CD), surface = Color(0xFFFFF8EA), surface2 = Color(0xFFE3EBEA),
-    border = Color(0xFFD3D8D2), borderStrong = Color(0xFF9DB9C4), rule = Color(0xFFE3DCC5),
-    text = Color(0xFF2B3E49), muted = Color(0xFF566469), accent = Color(0xFF1F6681),
-    side = Color(0xFFC9E1E9), sideText = Color(0xFF1F4557), sideMuted = Color(0xFF3B6072),
-    pen = Color(0xFFB23E28), titleInk = Color(0xFFB23E28), hl = hl,
+/** Beach: sea glass, beach rose and marram grass on black, for the mosaic (data-look="beach"). */
+private fun beachPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF000000), surface = Color(0xFF080C0D), surface2 = Color(0xFF121A1B),
+    border = Color(0xFF223033), borderStrong = Color(0xFF4A6468), rule = Color(0xFF1B2628),
+    dots = Color.Transparent, text = Color(0xFFEEEFE9), muted = Color(0xFF9FADAC),
+    accent = Color(0xFF7FCABF), onAccent = Color(0xFF04211D),
+    side = Color(0xFF030606), sideText = Color(0xFFE9EDE8), sideMuted = Color(0xFF91A1A1),
+    pen = Color(0xFF8FB4F0), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = hl, onPen = Color(0xFF061226), black = true, titleInk = Color(0xFFEEB0BF), headInk = Color(0xFFA3B06A),
 )
 
 /** Fall. Pumpkin, rust and bark. */

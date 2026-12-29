@@ -293,7 +293,11 @@ class ScreenshotTest {
     @Test fun weekSummer() = shoot("summer-week", ThemeMode.Summer, tab = Tab.Week)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletSummer() = end("tablet-summer", ThemeMode.Summer)
-    @Test fun todayBeach() = picture(Picture.BeachBottle)
+    /** The mosaic of sea glass, made the same way. */
+    @Test fun todayBeach() = shoot("beach-today", ThemeMode.Beach)
+    @Test fun endBeach() = end("beach-end", ThemeMode.Beach)
+    @Test fun calendarBeach() = shoot("beach-calendar", ThemeMode.Beach, tab = Tab.Calendar)
+    @Test fun weekBeach() = shoot("beach-week", ThemeMode.Beach, tab = Tab.Week)
     @Test fun todayFall() = picture(Picture.FallRaven)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
@@ -304,10 +308,7 @@ class ScreenshotTest {
         shoot("tablet-cat", ThemeMode.Cat)
     }
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
-    @Test fun tabletBeach() {
-        Tudu.prefs.setPicture(Picture.BeachDeckchair)
-        shoot("tablet-beach", ThemeMode.Beach)
-    }
+    @Test fun tabletBeach() = end("tablet-beach", ThemeMode.Beach)
     @Test fun projectsGoose() = shoot("projects-goose", ThemeMode.Goose, tab = Tab.Projects)
 
     /** Themes with a picture, and Analogue, stay light on a phone that is dark; the ones with a mascot follow it. */
@@ -317,7 +318,7 @@ class ScreenshotTest {
         compose.waitForIdle()
         org.junit.Assert.assertEquals(
             setOf(
-                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer,
+                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer, ThemeMode.Beach,
                 ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas,
             ),
             dark.filterValues { it }.keys,

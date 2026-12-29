@@ -39,21 +39,21 @@ private fun unit(): Dp = if (wide()) 0.6.dp else (LocalConfiguration.current.scr
 
 /** Room a page keeps free above its first line. */
 @Composable
-fun borderTop(border: Border): Dp = border.glass?.let { glassUnit(it) * 290 } ?: (unit() * 245)
+fun borderTop(border: Border): Dp = border.glass?.let { glassUnit(it) * it.above } ?: (unit() * 245)
 
 /** Room a page keeps free below its last line. */
 @Composable
-fun borderBottom(border: Border): Dp = border.glass?.let { glassUnit(it) * 480 } ?: (unit() * 700)
+fun borderBottom(border: Border): Dp = border.glass?.let { glassUnit(it) * it.below } ?: (unit() * 700)
 
 /** Extra room beside the text: the strips of glass are wider on a wide screen. */
 @Composable
-fun borderSide(border: Border): Dp = border.glass?.let { if (wide()) glassUnit(it) * 50 else 2.dp } ?: 0.dp
+fun borderSide(border: Border): Dp = border.glass?.let { if (wide()) glassUnit(it) * (it.strip + 20) else it.beside.dp } ?: 0.dp
 
 /** The top and bottom that suit this screen. They are as wide as the page, so on a wide screen the one that comes out nearest the usual size. */
 @Composable
 private fun ends(glass: Glass): GlassEnds {
     val width = LocalConfiguration.current.screenWidthDp
-    return if (wide()) glass.ends.minBy { abs(width / it.width.toFloat() - 0.6f) } else glass.ends.first()
+    return if (wide()) glass.ends.minBy { abs(width / it.width.toFloat() - glass.scale) } else glass.ends.first()
 }
 
 @Composable
@@ -91,15 +91,15 @@ private fun Modifier.glassPage(glass: Glass, state: LazyListState): Modifier {
     val bottom = ImageBitmap.imageResource(ends.bottom)
     val left = ImageBitmap.imageResource(glass.left)
     val right = ImageBitmap.imageResource(glass.right)
-    val above = glassUnit(glass) * 290
-    val below = glassUnit(glass) * 480
+    val above = glassUnit(glass) * glass.above
+    val below = glassUnit(glass) * glass.below
     val seam = remember { Seam() }
     return nestedScroll(seam).drawWithCache {
         val u = size.width / ends.width
         val width = size.width.roundToInt()
         val topHeight = (top.height * size.width / top.width).roundToInt()
         val bottomHeight = (bottom.height * size.width / bottom.width).roundToInt()
-        val stripWidth = (STRIP_WIDTH * u).roundToInt()
+        val stripWidth = (glass.strip * u).roundToInt()
         val stripHeight = (stripWidth * left.height / left.width.toFloat()).roundToInt()
         onDrawBehind {
             val info = state.layoutInfo
@@ -131,9 +131,6 @@ private fun Modifier.glassPage(glass: Glass, state: LazyListState): Modifier {
         }
     }
 }
-
-/** How wide the strips down the sides are, in pixels of the picture. */
-private const val STRIP_WIDTH = 30
 
 /**
  * The top of the border above the first line of a list, and the ground with its animals after the last one. They scroll

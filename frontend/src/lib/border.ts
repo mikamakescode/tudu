@@ -21,7 +21,7 @@ export type Piece = {
   height: number
   /** Where it shows: all around a narrow column, at the ends of a wide page (both are `wide`), or on phones. */
   only?: 'around' | 'wide' | 'phone'
-  not?: 'ends'
+  not?: 'around' | 'ends'
 }
 export type Border = {
   height: number
@@ -31,6 +31,9 @@ export type Border = {
   around?: [number, number, number]
   /** Room for it above, beside and below a wide page. */
   ends?: [number, number, number]
+  /** The smallest size it may have around a narrow column (else it goes to the ends), and its size there. */
+  smallest?: number
+  scale?: number
   ground?: { w: number; height: number }
   pieces: Piece[]
   /** For a border that is joined all the way round: what goes between the corners. */
@@ -42,9 +45,10 @@ export const SIDES = ['top', 'bottom', 'left', 'right'] as const
 export type Side = (typeof SIDES)[number]
 /**
  * Strips in many lengths, <side>-<length>.webp, each made to meet the corners at both ends, `from` and `to` away from the
- * corners of the page. `depth` is their other measure, and the picture goes on by `margin` past both ends.
+ * corners of the page (`ends`: from, where another corner stands at the ends of a wide page). `depth` is their other measure, and
+ * the picture goes on by `margin` past both ends.
  */
-export type Strip = { from: number; to: number; depth: number; lengths: number[] }
+export type Strip = { from: number; to: number; ends?: number; depth: number; lengths: number[] }
 
 /** The strips that fill a gap between two corners, with where each starts and how much it is pulled: a few percent at most. */
 export function fill(strip: Pick<Strip, 'from' | 'lengths'>, gap: number): { length: number; at: number; pull: number }[] {
