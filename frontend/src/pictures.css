@@ -174,6 +174,30 @@
   --leaf: #4b6a22;
   --plum: #b03358;
 }
+/* Stargazer (night): blossom white and violet on a sky that is nearly black. Always dark. The scene itself is at the end of this file. */
+:is(:root, .mini)[data-look='night'] {
+  --on-hl: #0d0a22;
+  --bg: #00070f;
+  --surface: #07111c;
+  --surface-2: #111d2b;
+  --border: #1d2b3b;
+  --border-strong: #4a5a70;
+  --rule: #172433;
+  --dots: transparent;
+  --text: #ece9e4;
+  --muted: #9ba6b5;
+  --accent: #b3a6f5;
+  --accent-strong: #cec5fb;
+  --on-accent: #0d0a22;
+  --side: #000306;
+  --side-text: #e8e6e2;
+  --side-muted: #8f9aa9;
+  --pen: #c9a7e8;
+  --on-pen: #150a22;
+  --leaf: #a9c795;
+  --plum: #f6f1ea;
+  accent-color: #b3a6f5;
+}
 /* Summer: Oak green and foxglove purple. */
 :is(:root, .mini)[data-look='summer'] {
   --bg: #fbe9c7;
@@ -505,5 +529,113 @@
   }
   :root[data-mascot] .main:has(> .mascot:not(.beside)) {
     padding-bottom: calc(var(--mascot) + 108px + var(--tab-grow, 0px));
+  }
+}
+
+/* ---------- a scene in the corners instead of a garland ---------- */
+/* The moon top left, a branch top right, something small on the ground bottom right, and the same sky in between.
+   Pieces keep their size, so they are never stretched. --u is the size of one pixel of the picture, which is 1024 wide. */
+:root[data-scene] {
+  --u: 0.45px;
+  --garland: 172px;
+  --mascot: calc(210px * 0.74);
+  background: var(--bg) var(--stars-picture) 0 0 / 900px 900px;
+}
+:root[data-scene] body {
+  position: relative;
+  background: none;
+}
+/* Behind anything to read, the stars are only just there. */
+:root[data-scene] body::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(var(--garland) - 30px) 0 var(--mascot) 240px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 93%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 50px calc(100% - 60px), transparent);
+  mask-image: linear-gradient(transparent, #000 50px calc(100% - 60px), transparent);
+}
+:root[data-scene]:has(.mascot.beside) body::before {
+  right: 300px;
+  bottom: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 80px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 80px), transparent);
+}
+/* A page with a sheet of its own needs no such veil on larger screens. */
+@media (min-width: 721px) {
+  :root[data-scene]:has(.main > .page) body::before {
+    display: none;
+  }
+}
+:root[data-scene] .shell::before {
+  height: calc(470 * var(--u));
+  z-index: -1;
+  background:
+    var(--moon-picture) 0 calc(30 * var(--u)) / calc(206 * var(--u)) auto no-repeat,
+    var(--branch-picture) right calc(-40 * var(--u)) / calc(829 * var(--u)) auto no-repeat;
+}
+:root[data-scene] .shell::after {
+  display: none;
+}
+:root[data-scene] .mascot {
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+}
+:root[data-scene][data-theme='dark'] .mascot,
+:root[data-scene][data-theme='dark'] .shell::before {
+  filter: none;
+}
+/* With the right of the window free, the branch hangs there at a larger size, and only the moon is above the page. */
+:root[data-scene]:has(.mascot.beside) {
+  --garland: 108px;
+  --mascot: calc(210px * 0.85);
+}
+:root[data-scene]:has(.mascot.beside) .shell::before {
+  background: var(--moon-picture) 14px -26px / calc(206px * 0.72) auto no-repeat;
+}
+:root[data-scene] .main > .hanging {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  width: calc(829px * 0.85);
+  height: calc(470px * 0.85);
+  background: var(--branch-picture) right top / 100% auto no-repeat;
+}
+:root[data-scene] .main.timing > .beside {
+  bottom: 0;
+}
+@media (min-width: 721px) {
+  :root[data-look='night'] .page {
+    border-radius: 10px;
+  }
+  :root[data-look='night'] #app .side {
+    border-right: 1px solid var(--border);
+  }
+  /* The open page in the sidebar: dark with a violet edge, so its picture stands out. (On phones it's a ring.) */
+  :root[data-look='night'] #app .side a.active {
+    background: #15172e;
+    box-shadow: inset 3px 0 var(--accent);
+    color: var(--accent-strong);
+  }
+  :root[data-look='night'] #app .side a.active :is(.badge:not(.unread), .hash) {
+    color: var(--side-text) !important;
+  }
+}
+@media (max-width: 720px) {
+  :root[data-scene] {
+    /* It follows the width of the phone, up to the size it has on larger screens. */
+    --u: min(0.45px, 84vw / 1024);
+    --garland: calc(355 * var(--u));
+    --tabbar: calc(66px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
+  }
+  :root[data-scene] body::before {
+    left: 0;
+    bottom: calc(var(--mascot) + var(--tabbar));
+  }
+  :root[data-scene] .mascot {
+    bottom: var(--tabbar);
   }
 }

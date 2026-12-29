@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Mascot
+import io.github.mikamakescode.tudu.data.Scene
 import io.github.mikamakescode.tudu.data.ThemeMode
 
 /** The paper planner colours from the web app (frontend/src/app.css). */
@@ -92,6 +93,8 @@ data class Paper(
     val pictureWash: Float = 0.68f,
     /** A garland along the top and a figure at the end of the page (see [Page]). */
     val mascot: Mascot? = null,
+    /** A moon, a branch and a bit of ground in the corners of the page (see [Page]). */
+    val scene: Scene? = null,
     /** Colour of the big page titles (plum in the botanical look). */
     val titleInk: Color = text,
     /** Colour of the handwritten headings. */
@@ -203,6 +206,20 @@ fun moonstonePaper() = Paper(
     pen = Color(0xFFB9B4DC), danger = Color(0xFFF08A7A),
     prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
     hl = Color(0xFFA9C0F2), onHl = Color(0xFF0A0F1C), onPen = Color(0xFF0A0F1C), black = true, titleInk = Color(0xFFD5DAE4),
+)
+
+/** Stargazer: blossom white and violet on a sky that is nearly black (frontend/src/pictures.css, data-look="night"). */
+fun nightPaper() = Paper(
+    dark = true,
+    bg = Color(0xFF00070F), surface = Color(0xFF07111C), surface2 = Color(0xFF111D2B),
+    border = Color(0xFF1D2B3B), borderStrong = Color(0xFF4A5A70), rule = Color(0xFF172433),
+    dots = Color.Transparent, text = Color(0xFFECE9E4), muted = Color(0xFF9BA6B5),
+    accent = Color(0xFFB3A6F5), onAccent = Color(0xFF0D0A22),
+    side = Color(0xFF000306), sideText = Color(0xFFE8E6E2), sideMuted = Color(0xFF8F9AA9),
+    pen = Color(0xFFC9A7E8), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = Color(0xFFA99BF0), onHl = Color(0xFF0D0A22), onPen = Color(0xFF150A22), black = true,
+    titleInk = Color(0xFFF6F1EA), headInk = Color(0xFFA9C795),
 )
 
 /** What the looks with a picture share: light parchment, with the colours of the art (frontend/src/pictures.css). */
@@ -351,6 +368,7 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Black -> blackPaper()
     ThemeMode.Steampunk -> steampunkPaper()
     ThemeMode.Moonstone -> moonstonePaper()
+    ThemeMode.Night -> nightPaper()
     ThemeMode.Goose -> goosePaper(dark, hl)
     ThemeMode.Cat -> catPaper(dark, hl)
     ThemeMode.Christmas -> christmasPaper(dark, hl)
@@ -440,7 +458,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
         mascot != null -> colours.copy(mascot = mascot, paperTexture = mascot.grain?.let { ImageBitmap.imageResource(it) })
         (mode == ThemeMode.Auto || mode == ThemeMode.Dark) && dark -> colours.copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> colours
-    }.copy(icons = ICON_PACKS[mode].orEmpty(), bigTabs = mode.bigTabs)
+    }.copy(scene = Scene.of(mode), icons = ICON_PACKS[mode].orEmpty(), bigTabs = mode.bigTabs)
     val fonts = if (paper.analogue) DiaryFonts else PlannerFonts
     // Dark status bar icons on light paper, light ones at night.
     val view = LocalView.current

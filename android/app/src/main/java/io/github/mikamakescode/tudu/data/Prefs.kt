@@ -17,6 +17,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Black("Black", "Classic", "All black with grey, no pictures behind the page", dark = true),
     Steampunk("Steampunk", "Classic", "All black with brass details and brass tab pictures", dark = true),
     Moonstone("Moonstone", "Classic", "Midnight blue with silver details and moonstone tab pictures", dark = true),
+    Night("Stargazer", "Classic", "A full moon and stars, blossom with a wren on its nest, and a small mouse looking up", dark = true),
     Goose("Goose", "Animals", "A hand-sewn goose with patchwork, buttons and apples; light or dark, like your phone"),
     Cat("Cat", "Animals", "A small adventurer with gems, beetles and a baby dragon; light or dark, like your phone"),
     Spring("Spring", "Seasons", "Blossom, daffodils, rabbits and small birds"),
@@ -27,11 +28,11 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Christmas("Christmas", "Seasons", "Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone"),
     ;
 
-    /** Analogue, Black, Steampunk and Moonstone have their own marks, so the highlighter colour isn't used there. */
-    val hasHighlighter get() = this != Analogue && this != Black && this != Steampunk && this != Moonstone
+    /** Analogue, Black, Steampunk, Moonstone and Stargazer have their own marks, so the highlighter colour isn't used there. */
+    val hasHighlighter get() = this != Analogue && this != Black && this != Steampunk && this != Moonstone && this != Night
 
     /** The playful themes, whose tab pictures are shown larger than the usual ones. The plainer themes keep them small. */
-    val bigTabs get() = group != "Classic" || this == Moonstone
+    val bigTabs get() = group != "Classic" || this == Moonstone || this == Night
 
     /** Light or dark like the phone. The others are always one of the two. */
     val followsPhone get() = this == Auto || this == Botanical || Mascot.of(this) != null
@@ -80,6 +81,26 @@ enum class Mascot(
             Pose.Friends to R.drawable.christmas_friends), 124, grain = R.drawable.christmas_grain,
         lights = listOf(R.drawable.christmas_twinkle, R.drawable.christmas_twinkle2),
     ),
+    ;
+
+    companion object {
+        fun of(look: ThemeMode) = entries.find { it.look == look }
+    }
+}
+
+/**
+ * Looks with a scene in the corners of the page: a moon top left and a branch top right above the first line, and
+ * something small on the ground after the last one. Cut from one picture, 1024 pixels wide (see ui/SceneUi.kt).
+ */
+enum class Scene(
+    val look: ThemeMode,
+    @param:DrawableRes val moon: Int, @param:DrawableRes val branch: Int, @param:DrawableRes val ground: Int,
+    /** Repeats all over the open sky. */
+    @param:DrawableRes val stars: Int,
+    /** The whole picture, small, for Settings. */
+    @param:DrawableRes val small: Int,
+) {
+    Night(ThemeMode.Night, R.drawable.night_moon, R.drawable.night_branch, R.drawable.night_ground, R.drawable.night_stars, R.drawable.night_small),
     ;
 
     companion object {

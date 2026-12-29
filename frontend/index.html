@@ -17,7 +17,7 @@
         if (['planner', 'auto', 'light', 'dark'].indexOf(m) >= 0) m = localStorage.getItem('tudu-tone') || (m === 'planner' ? 'auto' : m)
         var mascot = ['goose', 'cat', 'christmas'].indexOf(m) >= 0
         var pictured = ['snow', 'spring', 'summer', 'beach', 'fall'].indexOf(m) >= 0
-        var black = ['black', 'steampunk', 'moonstone'].indexOf(m) >= 0
+        var black = ['black', 'steampunk', 'moonstone', 'night'].indexOf(m) >= 0
         var root = document.documentElement.dataset
         if (m === 'botanical' || mascot || black || pictured) root.look = m
         if (black) m = 'dark'

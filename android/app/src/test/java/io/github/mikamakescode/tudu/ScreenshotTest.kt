@@ -265,6 +265,12 @@ class ScreenshotTest {
         repeat(4) { compose.onRoot().performTouchInput { swipeUp(startY = height * 0.75f, endY = height * 0.1f) }; compose.waitForIdle() }
         compose.onRoot().captureRoboImage("$dir/$name.png")
     }
+    @Test fun todayStargazer() = shoot("stargazer-today", ThemeMode.Night)
+    @Test fun projectsStargazer() = shoot("stargazer-projects", ThemeMode.Night, tab = Tab.Projects)
+    @Test fun calendarStargazer() = shoot("stargazer-calendar", ThemeMode.Night, tab = Tab.Calendar)
+    @Test fun endStargazer() = end("stargazer-end", ThemeMode.Night)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletStargazer() = shoot("tablet-stargazer", ThemeMode.Night)
     @Test fun endGoose() = end("mascot-goose-end", ThemeMode.Goose)
     @Test @Config(qualifiers = "+night") fun endCat() = end("mascot-cat-end", ThemeMode.Cat)
     @Test @Config(qualifiers = "+night") fun endChristmas() = end("mascot-christmas-end", ThemeMode.Christmas)
@@ -295,7 +301,7 @@ class ScreenshotTest {
         compose.waitForIdle()
         org.junit.Assert.assertEquals(
             setOf(
-                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone,
+                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night,
                 ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas,
             ),
             dark.filterValues { it }.keys,
