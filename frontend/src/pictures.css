@@ -201,25 +201,28 @@
   --plum: #f6f1ea;
   accent-color: #b3a6f5;
 }
-/* Summer: Oak green and foxglove purple. */
+/* Summer: Poppy red, honey yellow and leaf green on black, for the stained glass. Always dark. */
 :is(:root, .mini)[data-look='summer'] {
-  --bg: #fbe9c7;
-  --surface: #fff7e4;
-  --surface-2: #eae8c3;
-  --border: #d8d3a5;
-  --border-strong: #a3ad72;
-  --rule: #e1d8ae;
+  --bg: #000;
+  --surface: #0a0d10;
+  --surface-2: #141a1f;
+  --border: #24303a;
+  --border-strong: #4c6472;
+  --rule: #1e272e;
   --dots: transparent;
-  --text: #2f3519;
-  --muted: #5c5d3c;
-  --accent: #46621d;
-  --accent-strong: #344a14;
-  --side: #38491d;
-  --side-text: #f3efd2;
-  --side-muted: #c8d0a4;
-  --pen: #8a3a7c;
-  --leaf: #46621d;
-  --plum: #8a3a7c;
+  --text: #f3efe2;
+  --muted: #a3adad;
+  --accent: #f2b632;
+  --accent-strong: #ffd166;
+  --on-accent: #1a1200;
+  --side: #030507;
+  --side-text: #f0ecdf;
+  --side-muted: #95a2a6;
+  --pen: #8ab8ff;
+  --on-pen: #061226;
+  --leaf: #b5c832;
+  --plum: #f4583a;
+  accent-color: #f2b632;
 }
 /* Beach: Sea blue and coral. */
 :is(:root, .mini)[data-look='beach'] {
@@ -687,7 +690,7 @@
   display: none;
 }
 @media (min-width: 721px) {
-  :root[data-look='spring'][data-bordered] #app .side {
+  :root[data-bordered] #app .side {
     border-right: 1px solid var(--border);
   }
   :root[data-bordered] .page {
@@ -700,11 +703,11 @@
   }
   /* A narrow column between the two sides. */
   :root[data-border='around'] .main {
-    padding: calc(168 * var(--b)) calc(var(--b-right) + 12px) calc(260 * var(--b)) calc(var(--b-left) + 12px);
+    padding: var(--b-top-room) calc(var(--b-right) + 12px) var(--b-bottom-room) calc(var(--b-left) + 12px);
   }
   /* What gets the focus stops clear of the garland and the ground. */
   :root[data-border='around'] {
-    scroll-padding: calc(168 * var(--b)) 0 calc(250 * var(--b));
+    scroll-padding: var(--b-top-room) 0 var(--b-fade-room);
   }
   :root[data-border='around'] .main > :not(.border) {
     margin-left: auto;
@@ -712,7 +715,7 @@
   }
   /* A wide page: only the thin parts of the border beside it. */
   :root[data-border='ends'] .main {
-    padding: calc(225 * var(--b)) calc(165 * var(--b)) calc(480 * var(--b));
+    padding: var(--b-head-room) var(--b-side-room) var(--b-foot-room);
   }
 }
 @media (max-width: 720px) {

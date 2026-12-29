@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { borderOf, pieceUrl, type Piece } from './border'
+  import { SIDES, borderOf, fill, pieceUrl, type Piece, type Side } from './border'
   import { theme } from './theme.svelte'
 
   /**
@@ -13,6 +13,9 @@
   let u = $state(0.5)
   let around = $state(false)
   let phone = $state(false)
+  /** The size of the frame, in pixels of the screen. */
+  let width = $state(0)
+  let height = $state(0)
 
   const mode = $derived(phone ? 'phone' : around ? 'around' : 'ends')
   const shown = $derived((border?.pieces ?? []).filter((p) => (!p.only || p.only === mode || (p.only === 'wide' && !phone)) && p.not !== mode))
@@ -22,22 +25,30 @@
     if (!main || !border) return
     const root = document.documentElement
     const look = () => {
-      phone = innerWidth <= 720
-      const room = root.clientWidth - (phone ? 0 : 240)
+      const narrow = innerWidth <= 720
+      const room = root.clientWidth - (narrow ? 0 : 240)
       const column = Math.max(
         0,
         ...[...main.children].filter((c) => c !== el && getComputedStyle(c).display !== 'none').map((c) => parseFloat(getComputedStyle(c).maxWidth) || Infinity),
       )
       const [left, right] = border.reach
       const fits = Math.min((room - (column > 720 ? column : Math.min(column, 640)) - 24) / (left + right), innerHeight / border.height, 1.35)
-      around = !phone && fits >= 0.58
-      u = around ? fits : phone ? room / 1000 : 0.6
-      root.style.setProperty('--b', `${u}px`)
-      root.style.setProperty('--b-left', `${left * u}px`)
-      root.style.setProperty('--b-right', `${right * u}px`)
+      const beside = !narrow && fits >= 0.58
+      let size = beside ? fits : narrow ? room / 1000 : 0.6
+      // Corners that are joined up may not run into each other, and strips of one length only reach so far.
+      if (border.strips && !narrow) size = Math.min(Math.max(size, beside ? 0 : room / 2600), room / border.height, innerHeight / border.height)
+      const [top, bottom, fade] = border.around ?? [168, 260, 250]
+      const [head, side, foot] = border.ends ?? [225, 165, 480]
+      for (const [name, n] of Object.entries({ top, bottom, fade, head, side, foot })) root.style.setProperty(`--b-${name}-room`, `${n * size}px`)
+      root.style.setProperty('--b', `${size}px`)
+      root.style.setProperty('--b-left', `${left * size}px`)
+      root.style.setProperty('--b-right', `${right * size}px`)
       const cloth = pieceUrl(theme.mode, 'cloth')
       root.style.setProperty('--b-cloth', cloth ? `url("${cloth}")` : 'none')
-      root.dataset.border = around ? 'around' : 'ends'
+      root.dataset.border = beside ? 'around' : 'ends'
+      phone = narrow
+      around = beside
+      u = size
     }
     const children = new MutationObserver(look)
     children.observe(main, { childList: true })
@@ -47,7 +58,7 @@
       children.disconnect()
       removeEventListener('resize', look)
       delete root.dataset.border
-      for (const v of ['--b', '--b-left', '--b-right', '--b-cloth']) root.style.removeProperty(v)
+      for (const v of ['--b', '--b-left', '--b-right', '--b-cloth', ...['top', 'bottom', 'fade', 'head', 'side', 'foot'].map((n) => `--b-${n}-room`)]) root.style.removeProperty(v)
     }
   })
 
@@ -60,10 +71,29 @@
     const x = p.h === 'center' ? `left: calc(50% + ${px(p.x - p.w / 2)})` : `${p.h}: ${px(p.x)}`
     return `${x}; width: ${px(p.w)}; height: ${px(p.height)}; ${y}`
   }
+
+  /** Where a strip goes, as part of the frame: along the top and bottom it starts from the left, down the sides from the top. */
+  function lay(side: Side, s: { length: number; at: number; pull: number }): string {
+    const { margin } = border!.strips!
+    const along = side === 'top' || side === 'bottom'
+    const start = (s.at - margin * s.pull) * u
+    const long = (s.length + 2 * margin) * s.pull * u
+    const deep = border!.strips![side].depth * u
+    return along ? `left: ${start}px; width: ${long}px; height: ${deep}px; ${side}: 0` : `top: ${start}px; height: ${long}px; width: ${deep}px; ${side}: 0`
+  }
+  const strips = $derived(
+    border?.strips && width && height
+      ? SIDES.flatMap((side) => {
+          const strip = border.strips![side]
+          const gap = (side === 'top' || side === 'bottom' ? width : height) / u - strip.from - strip.to
+          return fill(strip, gap).map((s) => ({ url: pieceUrl(theme.mode, `${side}-${s.length}`), style: lay(side, s) }))
+        })
+      : [],
+  )
 </script>
 
 {#if border}
-  <div class="border" class:around aria-hidden="true" bind:this={el}>
+  <div class="border" class:around aria-hidden="true" bind:this={el} bind:clientWidth={width} bind:clientHeight={height}>
     {#if around}
       <div class="veil top"></div>
       <div class="veil bottom"></div>
@@ -76,6 +106,9 @@
     {/if}
     {#each shown as p (p.id)}
       <img class={p.v} src={pieceUrl(theme.mode, p.id)} alt="" style={place(p)} />
+    {/each}
+    {#each strips as s (s.style)}
+      <img src={s.url} alt="" style={s.style} />
     {/each}
   </div>
 {/if}
@@ -111,14 +144,14 @@
   }
   .veil.top {
     top: 0;
-    height: calc(168 * var(--b));
+    height: var(--b-top-room);
     -webkit-mask-image: linear-gradient(#000 78%, transparent);
     mask-image: linear-gradient(#000 78%, transparent);
   }
   /* The flowers over the column are no taller than its solid part. */
   .veil.bottom {
     bottom: 0;
-    height: calc(250 * var(--b));
+    height: var(--b-fade-room);
     -webkit-mask-image: linear-gradient(transparent, #000 24%);
     mask-image: linear-gradient(transparent, #000 24%);
   }
