@@ -147,7 +147,11 @@ fun Page(
         },
         modifier = Modifier.fillMaxSize().dottedPaper(paper),
     ) {
-        LazyColumn(Modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 96.dp)) {
+        val mascot = paper.mascot
+        LazyColumn(
+            Modifier.fillMaxSize().then(if (mascot == null) Modifier else Modifier.mascotPage(mascot, paper.dark, state)), state = state,
+            contentPadding = PaddingValues(start = 18.dp, end = 10.dp, top = mascot?.top ?: 8.dp, bottom = mascot?.bottom ?: 96.dp),
+        ) {
             if (status.offline || status.error != null) {
                 item("status") {
                     Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {

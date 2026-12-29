@@ -17,8 +17,8 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Black("Black", "Classic", "All black with grey, no pictures behind the page", dark = true),
     Steampunk("Steampunk", "Classic", "All black with brass details and brass tab pictures", dark = true),
     Moonstone("Moonstone", "Classic", "Midnight blue with silver details and moonstone tab pictures", dark = true),
-    Goose("Goose", "Animals", "Geese in hats and bows, gingham, buttons and fruit"),
-    Cat("Cat", "Animals", "Royal cats with gems, roses and cakes"),
+    Goose("Goose", "Animals", "A hand-sewn goose with patchwork, buttons and apples; light or dark, like your phone"),
+    Cat("Cat", "Animals", "A small adventurer with gems, beetles and a baby dragon; light or dark, like your phone"),
     Spring("Spring", "Seasons", "Blossom, daffodils, rabbits and small birds"),
     Summer("Summer", "Seasons", "Squirrels, foxgloves and oak leaves"),
     Beach("Beach", "Seasons", "Shells, seagulls, deckchairs and the sea"),
@@ -34,21 +34,53 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     val bigTabs get() = group != "Classic" || this == Moonstone
 
     /** Light or dark like the phone. The others are always one of the two. */
-    val followsPhone get() = this == Auto || this == Botanical
+    val followsPhone get() = this == Auto || this == Botanical || Mascot.of(this) != null
+}
+
+/** What a figure is doing, by the tab it is on (the same as POSES in frontend/src/lib/theme.svelte.ts). */
+enum class Pose(vararg val tabs: String) {
+    Default, Book("journal", "notes"), Walk("workouts", "goals"), Water("plants"), Sleep("evening");
+
+    companion object {
+        fun on(tab: String) = entries.find { tab in it.tabs } ?: Default
+    }
+}
+
+/**
+ * Looks with a garland along the top and a small figure at the end of the page, instead of a picture behind it.
+ * The same pictures as on the web (frontend/src/assets/mascots). Sizes are heights in dp.
+ */
+enum class Mascot(
+    val look: ThemeMode,
+    @param:DrawableRes val garland: Int, val garlandDp: Int,
+    @param:DrawableRes val ground: Int, val groundDp: Int,
+    /** The small thing after the title of a page. */
+    @param:DrawableRes val mark: Int,
+    val figures: Map<Pose, Int>, val figureDp: Int,
+    /** Room between the figure and the edge of the screen. */
+    val rightDp: Int = 18, val bottomDp: Int = 8,
+    /** A grain in the paper. */
+    @param:DrawableRes val grain: Int? = null,
+) {
+    Goose(
+        ThemeMode.Goose, R.drawable.goose_garland, 64, R.drawable.goose_ground, 96, R.drawable.goose_mark,
+        mapOf(Pose.Default to R.drawable.goose_default, Pose.Book to R.drawable.goose_book, Pose.Walk to R.drawable.goose_walk,
+            Pose.Water to R.drawable.goose_water, Pose.Sleep to R.drawable.goose_sleep), 124, grain = R.drawable.goose_grain,
+    ),
+    Cat(
+        ThemeMode.Cat, R.drawable.cat_garland, 64, R.drawable.cat_ground, 158, R.drawable.cat_mark,
+        mapOf(Pose.Default to R.drawable.cat_default, Pose.Book to R.drawable.cat_book, Pose.Walk to R.drawable.cat_walk,
+            Pose.Water to R.drawable.cat_water, Pose.Sleep to R.drawable.cat_sleep), 124,
+    ),
+    ;
+
+    companion object {
+        fun of(look: ThemeMode) = entries.find { it.look == look }
+    }
 }
 
 /** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */
 enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes val image: Int, @param:DrawableRes val wide: Int? = null) {
-    GooseApples(ThemeMode.Goose, "Apples", R.drawable.goose_phone, R.drawable.goose_apples_wide),
-    GooseCherries(ThemeMode.Goose, "Cherries", R.drawable.goose_phone, R.drawable.goose_cherries_wide),
-    GooseDuckling(ThemeMode.Goose, "Duckling", R.drawable.goose_phone, R.drawable.goose_duckling_wide),
-    GooseHearts(ThemeMode.Goose, "Hearts", R.drawable.goose_phone, R.drawable.goose_hearts_wide),
-    GooseLemon(ThemeMode.Goose, "Lemon", R.drawable.goose_phone, R.drawable.goose_lemon_wide),
-    CatCakes(ThemeMode.Cat, "Cakes", R.drawable.cat_cakes, R.drawable.cat_cakes_wide),
-    CatCupcakes(ThemeMode.Cat, "Cupcakes", R.drawable.cat_cupcakes, R.drawable.cat_cupcakes_wide),
-    CatCushion(ThemeMode.Cat, "Cushion", R.drawable.cat_cushion, R.drawable.cat_cushion_wide),
-    CatDiamond(ThemeMode.Cat, "Diamond", R.drawable.cat_diamond, R.drawable.cat_diamond_wide),
-    CatTea(ThemeMode.Cat, "Tea", R.drawable.cat_tea, R.drawable.cat_tea_wide),
     ChristmasGift(ThemeMode.Christmas, "Gift", R.drawable.christmas_gift, R.drawable.christmas_gift_wide),
     ChristmasLantern(ThemeMode.Christmas, "Lantern", R.drawable.christmas_lantern, R.drawable.christmas_lantern_wide),
     ChristmasPoinsettia(ThemeMode.Christmas, "Poinsettia", R.drawable.christmas_poinsettia, R.drawable.christmas_poinsettia_wide),

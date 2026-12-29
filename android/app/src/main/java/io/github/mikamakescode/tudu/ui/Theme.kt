@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.Mascot
 import io.github.mikamakescode.tudu.data.ThemeMode
 
 /** The paper planner colours from the web app (frontend/src/app.css). */
@@ -85,14 +86,16 @@ data class Paper(
     val black: Boolean = false,
     /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
-    /** A picture the person chose stands behind the page, such as the geese. It is [frameImage]. */
+    /** A picture the person chose stands behind the page, such as the snowy owl. It is [frameImage]. */
     val picture: Boolean = false,
     /** How strong the wash of paper over the picture is: stronger for dark or tall pictures. */
     val pictureWash: Float = 0.68f,
-    /** The upright picture has a border down both sides: where its two copies meet, they change over quickly. */
-    val pictureBorder: Boolean = false,
-    /** Colour of the big page titles (plum in the botanical look, rose in Goose). */
+    /** A garland along the top and a figure at the end of the page (see [Page]). */
+    val mascot: Mascot? = null,
+    /** Colour of the big page titles (plum in the botanical look). */
     val titleInk: Color = text,
+    /** Colour of the handwritten headings. */
+    val headInk: Color = muted,
     /** Tab pictures of the look's own, by tab key (see [ICON_PACKS]). */
     val icons: Map<String, Int> = emptyMap(),
     /** The tab pictures are shown larger (see [ThemeMode.bigTabs]). */
@@ -214,22 +217,56 @@ private fun picturePaper(
     hl = hl, picture = true, titleInk = titleInk,
 )
 
-/** Goose. Geese, gingham blue and cherry red. */
-private fun goosePaper(hl: Color) = picturePaper(
-    bg = Color(0xFFFEFAEE), surface = Color(0xFFFFFEFA), surface2 = Color(0xFFF3F1E3),
-    border = Color(0xFFE6DFC9), borderStrong = Color(0xFFAEBDC9), rule = Color(0xFFEBE5D2),
-    text = Color(0xFF2F3D52), muted = Color(0xFF59606A), accent = Color(0xFF2F5F8C),
-    side = Color(0xFFCFE0F0), sideText = Color(0xFF27435F), sideMuted = Color(0xFF436079),
-    pen = Color(0xFFA8323F), titleInk = Color(0xFFA8323F), hl = hl,
+/** What the looks with a mascot share: plain paper in the colours of the art, light or dark (frontend/src/pictures.css). */
+private fun mascotPaper(
+    dark: Boolean, bg: Color, surface: Color, surface2: Color, border: Color, borderStrong: Color, rule: Color, text: Color, muted: Color,
+    accent: Color, side: Color, sideText: Color, sideMuted: Color, pen: Color, titleInk: Color, headInk: Color, hl: Color,
+    onAccent: Color = Color.White, onPen: Color = Color.White,
+) = Paper(
+    dark = dark, bg = bg, surface = surface, surface2 = surface2, border = border, borderStrong = borderStrong, rule = rule,
+    dots = Color.Transparent, text = text, muted = muted, accent = accent, onAccent = onAccent,
+    side = side, sideText = sideText, sideMuted = sideMuted, pen = pen, danger = if (dark) Color(0xFFF08A7A) else Color(0xFFB4352A),
+    prio = if (dark) listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A))
+        else listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
+    hl = hl, onPen = onPen, titleInk = titleInk, headInk = headInk,
 )
 
-/** Cat. Lavender, rose and gems. */
-private fun catPaper(hl: Color) = picturePaper(
-    bg = Color(0xFFFBEBCC), surface = Color(0xFFFFF8EA), surface2 = Color(0xFFF3E8DD),
-    border = Color(0xFFE4D3C3), borderStrong = Color(0xFFC3AAC6), rule = Color(0xFFE8D9C4),
-    text = Color(0xFF42304F), muted = Color(0xFF675870), accent = Color(0xFF74479A),
-    side = Color(0xFFE4D3EC), sideText = Color(0xFF4A2F63), sideMuted = Color(0xFF654A7D),
-    pen = Color(0xFFA5305F), titleInk = Color(0xFF74479A), hl = hl,
+/** Goose. Olive, cherry red and mustard. */
+private fun goosePaper(dark: Boolean, hl: Color) = if (dark) mascotPaper(
+    dark = true,
+    bg = Color(0xFF1D1F14), surface = Color(0xFF272A1C), surface2 = Color(0xFF303423),
+    border = Color(0xFF3B3F2B), borderStrong = Color(0xFF5A5F41), rule = Color(0xFF343826),
+    text = Color(0xFFF1E8D0), muted = Color(0xFFB3AB8C), accent = Color(0xFFE8B04A),
+    side = Color(0xFF14160E), sideText = Color(0xFFF1E8D0), sideMuted = Color(0xFFA49D80),
+    pen = Color(0xFFEE8B78), titleInk = Color(0xFFEE8B78), headInk = Color(0xFFB9C07F),
+    onAccent = Color(0xFF26210F), onPen = Color(0xFF2A120D), hl = hl,
+) else mascotPaper(
+    dark = false,
+    bg = Color(0xFFF1E4C4), surface = Color(0xFFFBF4E1), surface2 = Color(0xFFEADCB8),
+    border = Color(0xFFD9C9A0), borderStrong = Color(0xFFAD9D6E), rule = Color(0xFFDFD0AA),
+    text = Color(0xFF38331F), muted = Color(0xFF615938), accent = Color(0xFF9C2B2B),
+    side = Color(0xFF575C33), sideText = Color(0xFFFBF3DE), sideMuted = Color(0xFFD9D3AE),
+    pen = Color(0xFFA8322F), titleInk = Color(0xFF9C2B2B), headInk = Color(0xFF586026),
+    hl = hl,
+)
+
+/** Cat. Violet, turquoise, raspberry and gold. */
+private fun catPaper(dark: Boolean, hl: Color) = if (dark) mascotPaper(
+    dark = true,
+    bg = Color(0xFF1D1540), surface = Color(0xFF281E54), surface2 = Color(0xFF33276A),
+    border = Color(0xFF41347E), borderStrong = Color(0xFF6857AD), rule = Color(0xFF372B6C),
+    text = Color(0xFFF3EDFF), muted = Color(0xFFB9ACDE), accent = Color(0xFF5DDCCF),
+    side = Color(0xFF140D30), sideText = Color(0xFFF3EDFF), sideMuted = Color(0xFFA698D2),
+    pen = Color(0xFFFF8DC0), titleInk = Color(0xFFFFD36B), headInk = Color(0xFF6FE0D3),
+    onAccent = Color(0xFF0C2B2C), onPen = Color(0xFF3A0A22), hl = hl,
+) else mascotPaper(
+    dark = false,
+    bg = Color(0xFFECE5FA), surface = Color(0xFFFBF9FF), surface2 = Color(0xFFE3DAF5),
+    border = Color(0xFFD3C6EC), borderStrong = Color(0xFFA592CF), rule = Color(0xFFDDD2F0),
+    text = Color(0xFF2C2150), muted = Color(0xFF5F5385), accent = Color(0xFF6636B3),
+    side = Color(0xFF46288C), sideText = Color(0xFFF6F0FF), sideMuted = Color(0xFFCDBDF0),
+    pen = Color(0xFFB01E68), titleInk = Color(0xFF6636B3), headInk = Color(0xFF0B6A70),
+    hl = hl,
 )
 
 /** Christmas. Holly green and berry red. */
@@ -288,8 +325,6 @@ private fun fallPaper(hl: Color) = picturePaper(
 
 /** The colours of a look with a picture, or null for the other looks. */
 private fun picturePaper(mode: ThemeMode, hl: Color): Paper? = when (mode) {
-    ThemeMode.Goose -> goosePaper(hl)
-    ThemeMode.Cat -> catPaper(hl)
     ThemeMode.Christmas -> christmasPaper(hl)
     ThemeMode.Snow -> snowPaper(hl)
     ThemeMode.Spring -> springPaper(hl)
@@ -307,6 +342,8 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Black -> blackPaper()
     ThemeMode.Steampunk -> steampunkPaper()
     ThemeMode.Moonstone -> moonstonePaper()
+    ThemeMode.Goose -> goosePaper(dark, hl)
+    ThemeMode.Cat -> catPaper(dark, hl)
     else -> picturePaper(mode, hl)!!
 }
 
@@ -372,6 +409,7 @@ fun isDark(mode: ThemeMode): Boolean = mode.dark || mode.followsPhone && isSyste
 fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Unit) {
     val dark = isDark(mode)
     val colours = paperOf(mode, dark, Color(highlighter))
+    val mascot = Mascot.of(mode)
     val paper = when {
         mode == ThemeMode.Analogue -> colours.copy(
             paperTexture = ImageBitmap.imageResource(R.drawable.analogue_paper),
@@ -387,11 +425,9 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
             val picture = pictures.getValue(mode)
             val image = if (upright) picture.image else picture.wide
-            colours.copy(frameImage = image?.let { ImageBitmap.imageResource(it) }).let {
-                // The geese on phones are pale, so they need less paper over them.
-                if (upright && mode == ThemeMode.Goose) it.copy(pictureBorder = true, pictureWash = 0.45f) else it
-            }
+            colours.copy(frameImage = image?.let { ImageBitmap.imageResource(it) })
         }
+        mascot != null -> colours.copy(mascot = mascot, paperTexture = mascot.grain?.let { ImageBitmap.imageResource(it) })
         (mode == ThemeMode.Auto || mode == ThemeMode.Dark) && dark -> colours.copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> colours
     }.copy(icons = ICON_PACKS[mode].orEmpty(), bigTabs = mode.bigTabs)
@@ -479,6 +515,7 @@ fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.p
 } else if (paper.botanic && paper.frameImage != null) botanicPaper(paper)
 else if (paper.black) this.background(paper.bg)
 else if (paper.picture) picturePage(paper)
+else if (paper.mascot != null) grainPaper(paper)
 else if (paper.dark && paper.frameImage != null) nightFoliage(paper)
 else paperDots(paper)
 
@@ -491,7 +528,7 @@ private fun cover(img: ImageBitmap, size: Size): Triple<ImageBitmap, IntOffset, 
 }
 
 /**
- * Looks with a picture, such as Goose: it stands on the bottom of the page, under a thin wash of paper so a list that
+ * Looks with a picture, such as Snow: it stands on the bottom of the page, under a thin wash of paper so a list that
  * scrolls over it stays easy to read. Phones differ a lot in height, so rather than cropping the sides, an upright
  * picture keeps the width of the screen and is laid down twice: standing on the bottom, and hanging from the top,
  * fading out before halfway. The two meet in its plain middle, above the animals.
@@ -504,8 +541,8 @@ private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper
         else cover(img, size)
     val fade = Brush.verticalGradient(
         listOf(Color.Black, Color.Transparent),
-        startY = if (paper.pictureBorder) minOf(size.height * 0.47f, size.width * 0.86f) else minOf(size.height * 0.30f, size.width * 0.60f),
-        endY = if (paper.pictureBorder) minOf(size.height * 0.50f, size.width * 0.92f) else minOf(size.height * 0.43f, size.width * 0.85f),
+        startY = minOf(size.height * 0.30f, size.width * 0.60f),
+        endY = minOf(size.height * 0.43f, size.width * 0.85f),
     )
     val layer = Paint()
     onDrawBehind {
@@ -519,6 +556,16 @@ private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper
         drawRect(paper.bg, alpha = paper.pictureWash)
     }
 }
+
+/** Plain paper with a grain in it. */
+private fun Modifier.grainPaper(paper: Paper): Modifier = if (paper.paperTexture == null) this.background(paper.bg) else
+    this.background(paper.bg).drawWithCache {
+        val shader = ImageShader(paper.paperTexture, TileMode.Repeated, TileMode.Repeated).apply {
+            setLocalMatrix(android.graphics.Matrix().apply { setScale(density / 2, density / 2) })
+        }
+        val brush = ShaderBrush(shader)
+        onDrawBehind { drawRect(brush) }
+    }
 
 /** Dark mode: the leaves from the plant pages, dimmed towards the middle so text stays easy to read. */
 private fun Modifier.nightFoliage(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {
