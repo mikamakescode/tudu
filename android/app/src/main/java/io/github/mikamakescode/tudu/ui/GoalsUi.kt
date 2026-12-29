@@ -458,7 +458,7 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
             }
         } else {
             item("stepshead") { SectionHead("Steps") }
-            item("add") { QuickAdd("Add a step") { actions.quickAdd(it, goalId = goalId) } }
+            item("add") { TaskQuickAdd("Add a step", askDate = true) { t, picked -> actions.quickAdd(t, goalId = goalId, picked = picked) } }
             taskItems(open, data, h, showDate = true, keyPrefix = "o")
             if (open.isEmpty()) item("nosteps") {
                 Text("No open steps. Add the next small thing you can do.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 8.dp))

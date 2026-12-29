@@ -247,14 +247,25 @@ fun TaskRow(
 
 /** "+ Write a task" line at the top of a list. */
 @Composable
-fun QuickAdd(placeholder: String, onAdd: (String) -> Unit) {
+fun QuickAdd(
+    placeholder: String,
+    /** Something at the end of the line, given what's written so far. */
+    end: (@Composable (String) -> Unit)? = null,
+    /** Something under the line. */
+    below: (@Composable (String) -> Unit)? = null,
+    onAdded: () -> Unit = {},
+    onAdd: (String) -> Unit,
+) {
     val paper = LocalPaper.current
     var text by remember { mutableStateOf("") }
     fun submit() {
-        if (text.isNotBlank()) onAdd(text)
+        if (text.isNotBlank()) {
+            onAdd(text)
+            onAdded()
+        }
         text = ""
     }
-    Row(
+    Column(
         Modifier
             .fillMaxWidth()
             .drawBehind {
@@ -264,32 +275,36 @@ fun QuickAdd(placeholder: String, onAdd: (String) -> Unit) {
                 )
             }
             .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = ::submit) { Icon(Icons.Outlined.Add, "Add", tint = paper.pen) }
-        EmojiBasicField(
-            value = text,
-            onValueChange = { v ->
-                // Several lines pasted at once become several tasks.
-                if (v.contains('\n')) {
-                    v.lines().filter { it.isNotBlank() }.forEach(onAdd)
-                    text = ""
-                } else text = v
-            },
-            textStyle = Type.body.copy(color = paper.text),
-            cursorBrush = SolidColor(paper.pen),
-            singleLine = false,
-            maxLines = 3,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { submit() }),
-            modifier = Modifier.weight(1f).padding(vertical = 10.dp),
-            decorationBox = { inner ->
-                Box {
-                    if (text.isEmpty()) Text(placeholder, style = Type.body, color = paper.muted)
-                    inner()
-                }
-            },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = ::submit) { Icon(Icons.Outlined.Add, "Add", tint = paper.pen) }
+            EmojiBasicField(
+                value = text,
+                onValueChange = { v ->
+                    // Several lines pasted at once become several tasks.
+                    if (v.contains('\n')) {
+                        v.lines().filter { it.isNotBlank() }.forEach(onAdd)
+                        onAdded()
+                        text = ""
+                    } else text = v
+                },
+                textStyle = Type.body.copy(color = paper.text),
+                cursorBrush = SolidColor(paper.pen),
+                singleLine = false,
+                maxLines = 3,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.weight(1f).padding(vertical = 10.dp),
+                decorationBox = { inner ->
+                    Box {
+                        if (text.isEmpty()) Text(placeholder, style = Type.body, color = paper.muted)
+                        inner()
+                    }
+                },
+            )
+            end?.invoke(text)
+        }
+        below?.let { Box(Modifier.padding(start = 12.dp, end = 4.dp, bottom = 6.dp)) { it(text) } }
     }
 }
 

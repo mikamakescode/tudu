@@ -308,7 +308,7 @@ internal fun LazyListScope.todoPart(p: GatherEditor, showDone: Boolean, onShowDo
     val done = tasks.filter { it.done }.sortedByDescending { it.done_at }
     val all = tasks.size + g.others_tasks.size
     item("todohead") { SectionHead(if (all == 0) "To do" else "To do · ${done.size + g.others_tasks.count { it.done }} of $all done") }
-    item("todoadd") { QuickAdd("Add something to do") { p.actions.quickAdd(it, gatheringId = g.id) } }
+    item("todoadd") { TaskQuickAdd("Add something to do", askDate = true) { t, picked -> p.actions.quickAdd(t, gatheringId = g.id, picked = picked) } }
     taskItems(open, p.data, p.h, showDate = true, showProject = false, keyPrefix = "o")
     if (done.isNotEmpty()) item("tododone") {
         Text(

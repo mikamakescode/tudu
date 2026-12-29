@@ -304,7 +304,7 @@ fun CalendarScreen(
     h: RowHandlers,
     onEvent: (EventEdit) -> Unit,
     onSettings: () -> Unit,
-    onQuickAdd: (String, LocalDate) -> Unit = { _, _ -> },
+    onQuickAdd: (String, LocalDate, Picked) -> Unit = { _, _, _ -> },
     /** Say something at the bottom of the screen, with Undo when there's something to undo. */
     say: (String, (() -> Unit)?) -> Unit = { _, _ -> },
 ) {
@@ -453,7 +453,7 @@ fun CalendarScreen(
             item("tasks") { SectionHead("Tasks") }
             taskItems(dayTasks, data, h, keyPrefix = "t")
         }
-        item("add$day") { QuickAdd("Add a task for ${Dates.dayName(day)}") { onQuickAdd(it, day) } }
+        item("add$day") { TaskQuickAdd("Add a task for ${Dates.dayName(day)}") { t, picked -> onQuickAdd(t, day, picked) } }
     }
 }
 

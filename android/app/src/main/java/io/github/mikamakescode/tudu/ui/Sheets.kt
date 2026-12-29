@@ -101,6 +101,7 @@ private fun MenuLine(icon: ImageVector, text: String, hint: String? = null, onCl
 fun DateSheet(
     task: Task,
     onMove: (LocalDate?) -> Unit,
+    onChange: (io.github.mikamakescode.tudu.data.Fields) -> Unit,
     onDismiss: () -> Unit,
     onSnooze: ((Int) -> Unit)? = null,
     onPlant: (() -> Unit)? = null,
@@ -112,7 +113,7 @@ fun DateSheet(
     val today = Dates.today()
     val due = Dates.parse(task.due_date)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalPaper.current.surface) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
             EmojiText(task.title, style = Type.heading, color = LocalPaper.current.text, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), maxLines = 2)
             fun go(d: LocalDate?) { onMove(d); onDismiss() }
             MenuLine(Icons.Outlined.Today, "Today", Dates.shortDay(today)) { go(today) }
@@ -122,6 +123,12 @@ fun DateSheet(
             if (due != null) MenuLine(Icons.Outlined.Redo, "One day later", Dates.shortMonthDay(due.plusDays(1))) { go(due.plusDays(1)) }
             MenuLine(Icons.Outlined.Inbox, "Someday", "No date") { go(null) }
             MenuLine(Icons.Outlined.CalendarMonth, "Pick a date…") { pickDate(context, due) { go(it) } }
+            Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
+                Text("Time", style = Type.handSmall, color = LocalPaper.current.muted)
+                TimeChips(task.due_time) { onChange(fields("due_time" to it)) }
+                Text("How long it takes", style = Type.handSmall, color = LocalPaper.current.muted)
+                DurationChips(task.duration_min) { onChange(fields("duration_min" to it)) }
+            }
             if (roundPlants.isNotEmpty() && !task.done && onSnoozeOne != null) {
                 Text("Skip one, soil still wet? (+2 days)", style = Type.handSmall, color = LocalPaper.current.muted, modifier = Modifier.padding(start = 24.dp, top = 10.dp))
                 androidx.compose.foundation.layout.FlowRow(
@@ -262,21 +269,14 @@ fun TaskEditor(
                     PaperChip(if (other) Dates.relative(date!!) else "Pick a date…", other) { pickDate(context, date) { date = it } }
                 }
             }
-            if (date != null) {
-                Field("Time") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PaperChip("Any time", time == null) { time = null }
-                        PaperChip(time?.let { Dates.time(it.toString().take(5)) } ?: "Set a time…", time != null) { pickTime(context, time) { time = it } }
-                    }
+            Field("Time") {
+                TimeChips(time?.toString()?.take(5)) { t ->
+                    time = t?.let { LocalTime.parse(it) }
+                    // A time needs a day: today, until another is picked.
+                    if (t != null && date == null) date = Dates.today()
                 }
             }
-            Field("How long") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperChip("—", duration == null) { duration = null }
-                    listOf(15, 30, 45, 60, 90, 120).forEach { m -> PaperChip(Dates.duration(m)!!, duration == m) { duration = m } }
-                    duration?.takeIf { it !in listOf(15, 30, 45, 60, 90, 120) }?.let { PaperChip(Dates.duration(it)!!, true) {} }
-                }
-            }
+            Field("How long it takes") { DurationChips(duration) { duration = it } }
             Field("Timer") {
                 val all by Tudu.store.data.collectAsState()
                 val live = all.tasks.find { it.id == task.id } ?: task
