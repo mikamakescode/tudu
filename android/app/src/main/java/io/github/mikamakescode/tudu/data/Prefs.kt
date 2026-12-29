@@ -20,7 +20,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Night("Stargazer", "Classic", "A full moon and stars, blossom with a wren on its nest, and a small mouse looking up", dark = true),
     Goose("Goose", "Animals", "A hand-sewn goose with patchwork, buttons and apples; light or dark, like your phone"),
     Cat("Cat", "Animals", "A small adventurer with gems, beetles and a baby dragon; light or dark, like your phone"),
-    Spring("Spring", "Seasons", "Blossom, daffodils, rabbits and small birds"),
+    Spring("Spring", "Seasons", "Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog", dark = true),
     Summer("Summer", "Seasons", "Squirrels, foxgloves and oak leaves"),
     Beach("Beach", "Seasons", "Shells, seagulls, deckchairs and the sea"),
     Fall("Fall", "Seasons", "Hedgehogs, pumpkins and red leaves"),
@@ -108,6 +108,35 @@ enum class Scene(
     }
 }
 
+/**
+ * Looks with a border that grows around the page: the top corners above the first line, and the bottom ones with their
+ * animals after the last one. Cut from the same picture as on the web, where 1006 of its pixels are the width of a
+ * phone (see ui/BorderUi.kt). Made by a script from the pieces in frontend/src/assets/borders.
+ */
+enum class Border(
+    val look: ThemeMode,
+    @param:DrawableRes val topLeft: Int, @param:DrawableRes val topRight: Int,
+    @param:DrawableRes val bottomLeft: Int, @param:DrawableRes val bottomRight: Int,
+    /** What stands between the bottom corners: on a phone, and on a wide screen. */
+    @param:DrawableRes val middle: Int, @param:DrawableRes val foot: Int,
+    /** Runs along the bottom of a wide screen and repeats. */
+    @param:DrawableRes val ground: Int,
+    /** The cloth it is all sewn on, which repeats too. */
+    @param:DrawableRes val cloth: Int,
+    /** The whole picture, small, for Settings. */
+    @param:DrawableRes val small: Int,
+) {
+    Spring(
+        ThemeMode.Spring, R.drawable.spring_top_left, R.drawable.spring_top_right, R.drawable.spring_bottom_left, R.drawable.spring_bottom_right,
+        R.drawable.spring_bottom_middle, R.drawable.spring_foot, R.drawable.spring_ground, R.drawable.spring_cloth, R.drawable.spring_small,
+    ),
+    ;
+
+    companion object {
+        fun of(look: ThemeMode) = entries.find { it.look == look }
+    }
+}
+
 /** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */
 enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes val image: Int, @param:DrawableRes val wide: Int? = null) {
     SnowFriends(ThemeMode.Snow, "Friends", R.drawable.snow_friends, R.drawable.snow_friends_wide),
@@ -115,11 +144,6 @@ enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes va
     SnowOwl(ThemeMode.Snow, "Owl", R.drawable.snow_owl, R.drawable.snow_owl_wide),
     SnowRabbit(ThemeMode.Snow, "Rabbit", R.drawable.snow_rabbit, R.drawable.snow_rabbit_wide),
     SnowSnowman(ThemeMode.Snow, "Snowman", R.drawable.snow_snowman, R.drawable.snow_snowman_wide),
-    SpringBirdhouse(ThemeMode.Spring, "Birdhouse", R.drawable.spring_birdhouse, R.drawable.spring_birdhouse_wide),
-    SpringBlossom(ThemeMode.Spring, "Blossom", R.drawable.spring_blossom, R.drawable.spring_blossom_wide),
-    SpringDaffodils(ThemeMode.Spring, "Daffodils", R.drawable.spring_daffodils, R.drawable.spring_daffodils_wide),
-    SpringNest(ThemeMode.Spring, "Nest", R.drawable.spring_nest, R.drawable.spring_nest_wide),
-    SpringRabbit(ThemeMode.Spring, "Rabbit", R.drawable.spring_rabbit, R.drawable.spring_rabbit_wide),
     SummerAcorn(ThemeMode.Summer, "Acorn", R.drawable.summer_acorn, R.drawable.summer_acorn_wide),
     SummerBerries(ThemeMode.Summer, "Berries", R.drawable.summer_berries, R.drawable.summer_berries_wide),
     SummerFoxglove(ThemeMode.Summer, "Foxglove", R.drawable.summer_foxglove, R.drawable.summer_foxglove_wide),

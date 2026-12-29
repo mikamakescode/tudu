@@ -51,6 +51,7 @@ import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Mascot
 import io.github.mikamakescode.tudu.data.Picture
 import io.github.mikamakescode.tudu.data.Pose
+import io.github.mikamakescode.tudu.data.Border
 import io.github.mikamakescode.tudu.data.Scene
 import io.github.mikamakescode.tudu.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -132,7 +133,7 @@ private fun ThemeMini(mode: ThemeMode) {
     val pictures by Tudu.prefs.pictures.collectAsState()
     val look = paperOf(mode, dark, Color(hl))
     val mascot = Mascot.of(mode)
-    val scene = Scene.of(mode)
+    val small = Scene.of(mode)?.small ?: Border.of(mode)?.small
     val planner = mode == ThemeMode.Auto || mode == ThemeMode.Light || mode == ThemeMode.Dark
     val line = RoundedCornerShape(2.dp)
     Column(
@@ -148,7 +149,7 @@ private fun ThemeMini(mode: ThemeMode) {
                     Box(Modifier.fillMaxSize().background(Color(0x8C0E1411)))
                 }
                 mode == ThemeMode.Analogue -> Thumb(R.drawable.analogue_paper)
-                scene != null -> Thumb(scene.small)
+                small != null -> Thumb(small)
                 mascot != null -> Thumb(mascot.figures.getValue(Pose.Default), 0.5f)
                 planner -> Box(Modifier.fillMaxSize().dottedPaper(look))
             }

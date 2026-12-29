@@ -28,7 +28,7 @@ export const MODES = [
   { id: 'night', name: 'Stargazer', group: 'Classic', dark: true, hint: 'A full moon and stars, blossom with a wren on its nest, and a small mouse looking up' },
   { id: 'goose', name: 'Goose', group: 'Animals', hint: 'A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark' },
   { id: 'cat', name: 'Cat', group: 'Animals', hint: 'A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark' },
-  { id: 'spring', name: 'Spring', group: 'Seasons', hint: 'Blossom, daffodils, rabbits and small birds; embroidered flowers and animals on black linen when your device is dark' },
+  { id: 'spring', name: 'Spring', group: 'Seasons', dark: true, hint: 'Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog' },
   { id: 'summer', name: 'Summer', group: 'Seasons', hint: 'Squirrels, foxgloves and oak leaves' },
   { id: 'beach', name: 'Beach', group: 'Seasons', hint: 'Shells, seagulls, deckchairs and the sea' },
   { id: 'fall', name: 'Fall', group: 'Seasons', hint: 'Hedgehogs, pumpkins and red leaves' },
@@ -138,20 +138,16 @@ class Theme {
     })
   }
 
-  /** What a theme builds on right now. Auto, Botanical and themes with a mascot are light or dark like the device, and themes with a picture are light. */
+  /** What a theme builds on right now. Auto, Botanical and themes with a mascot or a border are light or dark like the device, unless MODES says they are always dark, and themes with a picture are light. */
   baseOf(mode: Mode): 'light' | 'dark' | 'analogue' {
     if (mode === 'analogue') return mode
-    if (mode === 'auto' || mode === 'botanical' || (mascotOf(mode) && !MODES.some((m) => m.id === mode && 'dark' in m)) || borderOf(mode)) return this.deviceDark ? 'dark' : 'light'
+    if (mode === 'auto' || mode === 'botanical' || ((mascotOf(mode) || borderOf(mode)) && !MODES.some((m) => m.id === mode && 'dark' in m))) return this.deviceDark ? 'dark' : 'light'
     return MODES.some((m) => m.id === mode && 'dark' in m) ? 'dark' : 'light'
   }
 
-  /** The theme's border shows now. So far borders are only for the night; by day these themes keep their pictures. */
+  /** The theme has a border around the page (see border.ts). */
   get bordered(): boolean {
-    return this.hasBorder(this.mode)
-  }
-
-  hasBorder(mode: Mode): boolean {
-    return !!borderOf(mode) && this.deviceDark
+    return !!borderOf(this.mode)
   }
 
   /** The look's own name for the colours laid over that, for themes that have any. */
@@ -161,7 +157,7 @@ class Theme {
 
   /** The pictures to choose from in this look; empty for looks without any. */
   get pictures(): Picture[] {
-    return this.bordered ? [] : PICTURES[this.mode] ?? []
+    return PICTURES[this.mode] ?? []
   }
 
   /** The look has one upright picture, so there is only something to choose on wide screens. */
@@ -204,7 +200,7 @@ class Theme {
     if (BIG_TABS.includes(this.mode)) root.dataset.tabs = 'big'
     else delete root.dataset.tabs
     root.toggleAttribute('data-bordered', this.bordered)
-    if (this.picture && !this.bordered) {
+    if (this.picture) {
       root.style.setProperty('--picture', `url("${this.picture.url}")`)
       root.style.setProperty('--picture-wide', this.picture.wide ? `url("${this.picture.wide}")` : 'none')
     } else {

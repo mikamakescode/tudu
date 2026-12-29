@@ -154,28 +154,9 @@
   --leaf: #3b6370;
   --plum: #2f5478;
 }
-/* Spring: Leaf green and tulip pink. */
+/* Spring: embroidery on black linen. Primrose, moss and violet. Always dark, until there is a light picture. */
 :is(:root, .mini)[data-look='spring'] {
-  --bg: #fbe9c9;
-  --surface: #fff8e6;
-  --surface-2: #eeebc9;
-  --border: #ddd8ac;
-  --border-strong: #adb87c;
-  --rule: #e4dbb3;
   --dots: transparent;
-  --text: #35381f;
-  --muted: #5f6040;
-  --accent: #4d6b22;
-  --accent-strong: #3a5318;
-  --side: #dde6b8;
-  --side-text: #37491c;
-  --side-muted: #55662f;
-  --pen: #b03358;
-  --leaf: #4b6a22;
-  --plum: #b03358;
-}
-/* Spring by night: embroidery on black linen. Primrose, moss and violet. */
-:is(:root, .mini)[data-look='spring'][data-theme='dark'] {
   --bg: #000001;
   --surface: #0c0d09;
   --surface-2: #181a12;

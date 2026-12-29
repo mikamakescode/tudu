@@ -149,16 +149,19 @@ fun Page(
     ) {
         val mascot = paper.mascot
         val scene = paper.scene
+        val sewn = paper.sewn
         val corners = when {
             mascot != null -> Modifier.mascotPage(mascot, paper.dark, state)
             scene != null -> Modifier.scenePage(scene, paper.bg, state)
+            sewn != null -> Modifier.borderPage(sewn, state)
             else -> Modifier
         }
         LazyColumn(
             Modifier.fillMaxSize().then(corners), state = state,
             contentPadding = PaddingValues(
                 start = 18.dp, end = 10.dp,
-                top = mascot?.top ?: scene?.let { sceneTop() } ?: 8.dp, bottom = mascot?.bottom ?: scene?.let { SCENE_BOTTOM } ?: 96.dp,
+                top = mascot?.top ?: scene?.let { sceneTop() } ?: sewn?.let { borderTop() } ?: 8.dp,
+                bottom = mascot?.bottom ?: scene?.let { SCENE_BOTTOM } ?: sewn?.let { borderBottom() } ?: 96.dp,
             ),
         ) {
             if (status.offline || status.error != null) {

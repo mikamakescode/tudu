@@ -5,7 +5,8 @@ import type { Mode } from './theme.svelte'
  * them takes up the difference on other screens and nothing is stretched. Behind them, `ground` runs along the bottom
  * and repeats, so that whatever stands there stands on something. To give a look one, drop its pieces and
  * border.json in assets/borders/<look>/ (made by a script from one picture; small.webp is the preview for
- * Settings) and its colours in pictures.css. All sizes are in pixels of the picture.
+ * Settings) and its colours in pictures.css.
+ * So far a look has one border, for the dark; give it `dark: true` in MODES until there is a light one too. All sizes are in pixels of the picture.
  */
 export type Piece = {
   id: string

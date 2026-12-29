@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Mascot
+import io.github.mikamakescode.tudu.data.Border
 import io.github.mikamakescode.tudu.data.Scene
 import io.github.mikamakescode.tudu.data.ThemeMode
 
@@ -95,6 +96,8 @@ data class Paper(
     val mascot: Mascot? = null,
     /** A moon, a branch and a bit of ground in the corners of the page (see [Page]). */
     val scene: Scene? = null,
+    /** A border around the page, on cloth (see [Page]). */
+    val sewn: Border? = null,
     /** Colour of the big page titles (plum in the botanical look). */
     val titleInk: Color = text,
     /** Colour of the handwritten headings. */
@@ -314,13 +317,17 @@ private fun snowPaper(hl: Color) = picturePaper(
     pen = Color(0xFFA52C33), titleInk = Color(0xFF2F5478), hl = hl,
 )
 
-/** Spring. Leaf green and tulip pink. */
-private fun springPaper(hl: Color) = picturePaper(
-    bg = Color(0xFFFBE9C9), surface = Color(0xFFFFF8E6), surface2 = Color(0xFFEEEBC9),
-    border = Color(0xFFDDD8AC), borderStrong = Color(0xFFADB87C), rule = Color(0xFFE4DBB3),
-    text = Color(0xFF35381F), muted = Color(0xFF5F6040), accent = Color(0xFF4D6B22),
-    side = Color(0xFFDDE6B8), sideText = Color(0xFF37491C), sideMuted = Color(0xFF55662F),
-    pen = Color(0xFFB03358), titleInk = Color(0xFFB03358), hl = hl,
+/** Spring: primrose, moss and violet on black linen (frontend/src/pictures.css, data-look="spring"). */
+private fun springPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF000001), surface = Color(0xFF0C0D09), surface2 = Color(0xFF181A12),
+    border = Color(0xFF2B2E1F), borderStrong = Color(0xFF5D6140), rule = Color(0xFF23261A),
+    dots = Color.Transparent, text = Color(0xFFF0EADB), muted = Color(0xFFA8A68F),
+    accent = Color(0xFFB9C65C), onAccent = Color(0xFF14170A),
+    side = Color(0xFF080906), sideText = Color(0xFFECE6D6), sideMuted = Color(0xFF9C9A84),
+    pen = Color(0xFFB7A2E6), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = hl, onPen = Color(0xFF150C28), black = true, titleInk = Color(0xFFF3D06A), headInk = Color(0xFFB9C65C),
 )
 
 /** Summer. Oak green and foxglove purple. */
@@ -353,7 +360,6 @@ private fun fallPaper(hl: Color) = picturePaper(
 /** The colours of a look with a picture, or null for the other looks. */
 private fun picturePaper(mode: ThemeMode, hl: Color): Paper? = when (mode) {
     ThemeMode.Snow -> snowPaper(hl)
-    ThemeMode.Spring -> springPaper(hl)
     ThemeMode.Summer -> summerPaper(hl)
     ThemeMode.Beach -> beachPaper(hl)
     ThemeMode.Fall -> fallPaper(hl)
@@ -369,6 +375,7 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Steampunk -> steampunkPaper()
     ThemeMode.Moonstone -> moonstonePaper()
     ThemeMode.Night -> nightPaper()
+    ThemeMode.Spring -> springPaper(hl)
     ThemeMode.Goose -> goosePaper(dark, hl)
     ThemeMode.Cat -> catPaper(dark, hl)
     ThemeMode.Christmas -> christmasPaper(dark, hl)
@@ -438,6 +445,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
     val dark = isDark(mode)
     val colours = paperOf(mode, dark, Color(highlighter))
     val mascot = Mascot.of(mode)
+    val sewn = Border.of(mode)
     val paper = when {
         mode == ThemeMode.Analogue -> colours.copy(
             paperTexture = ImageBitmap.imageResource(R.drawable.analogue_paper),
@@ -455,6 +463,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             val image = if (upright) picture.image else picture.wide
             colours.copy(frameImage = image?.let { ImageBitmap.imageResource(it) })
         }
+        sewn != null -> colours.copy(sewn = sewn, paperTexture = ImageBitmap.imageResource(sewn.cloth))
         mascot != null -> colours.copy(mascot = mascot, paperTexture = mascot.grain?.let { ImageBitmap.imageResource(it) })
         (mode == ThemeMode.Auto || mode == ThemeMode.Dark) && dark -> colours.copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> colours
@@ -541,6 +550,7 @@ fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.p
         }
     }
 } else if (paper.botanic && paper.frameImage != null) botanicPaper(paper)
+else if (paper.sewn != null) grainPaper(paper, 0.75f)
 else if (paper.black) this.background(paper.bg)
 else if (paper.picture) picturePage(paper)
 else if (paper.mascot != null) grainPaper(paper)
@@ -586,10 +596,10 @@ private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper
 }
 
 /** Plain paper with a grain in it. */
-private fun Modifier.grainPaper(paper: Paper): Modifier = if (paper.paperTexture == null) this.background(paper.bg) else
+private fun Modifier.grainPaper(paper: Paper, scale: Float = 0.5f): Modifier = if (paper.paperTexture == null) this.background(paper.bg) else
     this.background(paper.bg).drawWithCache {
         val shader = ImageShader(paper.paperTexture, TileMode.Repeated, TileMode.Repeated).apply {
-            setLocalMatrix(android.graphics.Matrix().apply { setScale(density / 2, density / 2) })
+            setLocalMatrix(android.graphics.Matrix().apply { setScale(density * scale, density * scale) })
         }
         val brush = ShaderBrush(shader)
         onDrawBehind { drawRect(brush) }

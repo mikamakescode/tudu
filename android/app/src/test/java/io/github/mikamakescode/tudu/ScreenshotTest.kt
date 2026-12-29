@@ -275,7 +275,15 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "+night") fun endCat() = end("mascot-cat-end", ThemeMode.Cat)
     @Test @Config(qualifiers = "+night") fun endChristmas() = end("mascot-christmas-end", ThemeMode.Christmas)
     @Test fun todaySnow() = picture(Picture.SnowOwl)
-    @Test fun todaySpring() = picture(Picture.SpringRabbit)
+    /** The embroidered border, always dark. */
+    @Test fun todaySpring() = shoot("spring-today", ThemeMode.Spring)
+    @Test fun endSpring() = end("spring-end", ThemeMode.Spring)
+    @Test fun wishesSpring() = shoot("spring-wishes", ThemeMode.Spring, tab = Tab.Wishes)
+    @Test fun projectsSpring() = shoot("spring-projects", ThemeMode.Spring, tab = Tab.Projects)
+    @Test fun calendarSpring() = shoot("spring-calendar", ThemeMode.Spring, tab = Tab.Calendar)
+    @Test fun plantsSpring() = shoot("spring-plants", ThemeMode.Spring, tab = Tab.Plants)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletSpring() = end("tablet-spring", ThemeMode.Spring)
     @Test fun todaySummer() = picture(Picture.SummerHedgehog)
     @Test fun todayBeach() = picture(Picture.BeachBottle)
     @Test fun todayFall() = picture(Picture.FallRaven)
@@ -301,7 +309,7 @@ class ScreenshotTest {
         compose.waitForIdle()
         org.junit.Assert.assertEquals(
             setOf(
-                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night,
+                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring,
                 ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas,
             ),
             dark.filterValues { it }.keys,
