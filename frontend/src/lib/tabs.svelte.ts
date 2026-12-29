@@ -33,7 +33,9 @@ const PHONE_PLACES = 5
 const art = import.meta.glob('../assets/nav/**/*.webp', { eager: true, import: 'default' }) as Record<string, string>
 export const tabPicture = (key: string, v: 'light' | 'dark') => art[`../assets/nav/${key}-${v}.webp`]
 /** The tab's picture in a look with its own, or undefined. */
-export const lookPicture = (key: string, look: string): string | undefined => art[`../assets/nav/${look}/${key}.webp`]
+/** Looks that borrow another look's tab pictures until they have their own. */
+const BORROWED: Record<string, string> = { night: 'spring' }
+export const lookPicture = (key: string, look: string): string | undefined => art[`../assets/nav/${BORROWED[look] ?? look}/${key}.webp`]
 
 const KEY = 'tudu-hidden-tabs'
 

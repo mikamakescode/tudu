@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Mascot
+import io.github.mikamakescode.tudu.data.Scene
 import io.github.mikamakescode.tudu.data.ThemeMode
 
 /** The paper planner colours from the web app (frontend/src/app.css). */
@@ -92,6 +93,8 @@ data class Paper(
     val pictureWash: Float = 0.68f,
     /** A garland along the top and a figure at the end of the page (see [Page]). */
     val mascot: Mascot? = null,
+    /** A moon, a branch and a bit of ground in the corners of the page (see [Page]). */
+    val scene: Scene? = null,
     /** Colour of the big page titles (plum in the botanical look). */
     val titleInk: Color = text,
     /** Colour of the handwritten headings. */
@@ -205,6 +208,20 @@ fun moonstonePaper() = Paper(
     hl = Color(0xFFA9C0F2), onHl = Color(0xFF0A0F1C), onPen = Color(0xFF0A0F1C), black = true, titleInk = Color(0xFFD5DAE4),
 )
 
+/** Stargazer: blossom white and violet on a sky that is nearly black (frontend/src/pictures.css, data-look="night"). */
+fun nightPaper() = Paper(
+    dark = true,
+    bg = Color(0xFF00070F), surface = Color(0xFF07111C), surface2 = Color(0xFF111D2B),
+    border = Color(0xFF1D2B3B), borderStrong = Color(0xFF4A5A70), rule = Color(0xFF172433),
+    dots = Color.Transparent, text = Color(0xFFECE9E4), muted = Color(0xFF9BA6B5),
+    accent = Color(0xFFB3A6F5), onAccent = Color(0xFF0D0A22),
+    side = Color(0xFF000306), sideText = Color(0xFFE8E6E2), sideMuted = Color(0xFF8F9AA9),
+    pen = Color(0xFFC9A7E8), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = Color(0xFFA99BF0), onHl = Color(0xFF0D0A22), onPen = Color(0xFF150A22), black = true,
+    titleInk = Color(0xFFF6F1EA), headInk = Color(0xFFA9C795),
+)
+
 /** What the looks with a picture share: light parchment, with the colours of the art (frontend/src/pictures.css). */
 private fun picturePaper(
     bg: Color, surface: Color, surface2: Color, border: Color, borderStrong: Color, rule: Color, text: Color, muted: Color,
@@ -269,13 +286,23 @@ private fun catPaper(dark: Boolean, hl: Color) = if (dark) mascotPaper(
     hl = hl,
 )
 
-/** Christmas. Holly green and berry red. */
-private fun christmasPaper(hl: Color) = picturePaper(
-    bg = Color(0xFFFBE9CA), surface = Color(0xFFFFF7E6), surface2 = Color(0xFFF3E6C6),
-    border = Color(0xFFE3D0A5), borderStrong = Color(0xFFBDA877), rule = Color(0xFFE8D7B0),
-    text = Color(0xFF33291D), muted = Color(0xFF65563D), accent = Color(0xFFA02222),
-    side = Color(0xFF254632), sideText = Color(0xFFF6ECD2), sideMuted = Color(0xFFC3CFB4),
-    pen = Color(0xFFA02222), titleInk = Color(0xFFA02222), hl = hl,
+/** Christmas. Firelight, evergreen and dried orange. */
+private fun christmasPaper(dark: Boolean, hl: Color) = if (dark) mascotPaper(
+    dark = true,
+    bg = Color(0xFF1D1712), surface = Color(0xFF2A211A), surface2 = Color(0xFF362B21),
+    border = Color(0xFF45382B), borderStrong = Color(0xFF6B5842), rule = Color(0xFF3A2F24),
+    text = Color(0xFFF6E9D3), muted = Color(0xFFBDA98B), accent = Color(0xFFF0A850),
+    side = Color(0xFF121A14), sideText = Color(0xFFF6E9D3), sideMuted = Color(0xFFA3AB90),
+    pen = Color(0xFFF2A36B), titleInk = Color(0xFFF6BD6C), headInk = Color(0xFFB2C293),
+    onAccent = Color(0xFF2C1A07), onPen = Color(0xFF331606), hl = hl,
+) else mascotPaper(
+    dark = false,
+    bg = Color(0xFFEFE3CD), surface = Color(0xFFFBF4E6), surface2 = Color(0xFFE8D9BD),
+    border = Color(0xFFDBC9A7), borderStrong = Color(0xFFAE9772), rule = Color(0xFFE2D2B3),
+    text = Color(0xFF32281D), muted = Color(0xFF64543F), accent = Color(0xFF93450F),
+    side = Color(0xFF26372B), sideText = Color(0xFFF7ECD6), sideMuted = Color(0xFFC4C9AE),
+    pen = Color(0xFF96400F), titleInk = Color(0xFF2F4D38), headInk = Color(0xFF3D5836),
+    hl = hl,
 )
 
 /** Snow. Slate blue and winter berries. */
@@ -325,7 +352,6 @@ private fun fallPaper(hl: Color) = picturePaper(
 
 /** The colours of a look with a picture, or null for the other looks. */
 private fun picturePaper(mode: ThemeMode, hl: Color): Paper? = when (mode) {
-    ThemeMode.Christmas -> christmasPaper(hl)
     ThemeMode.Snow -> snowPaper(hl)
     ThemeMode.Spring -> springPaper(hl)
     ThemeMode.Summer -> summerPaper(hl)
@@ -342,8 +368,10 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Black -> blackPaper()
     ThemeMode.Steampunk -> steampunkPaper()
     ThemeMode.Moonstone -> moonstonePaper()
+    ThemeMode.Night -> nightPaper()
     ThemeMode.Goose -> goosePaper(dark, hl)
     ThemeMode.Cat -> catPaper(dark, hl)
+    ThemeMode.Christmas -> christmasPaper(dark, hl)
     else -> picturePaper(mode, hl)!!
 }
 
@@ -430,7 +458,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
         mascot != null -> colours.copy(mascot = mascot, paperTexture = mascot.grain?.let { ImageBitmap.imageResource(it) })
         (mode == ThemeMode.Auto || mode == ThemeMode.Dark) && dark -> colours.copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> colours
-    }.copy(icons = ICON_PACKS[mode].orEmpty(), bigTabs = mode.bigTabs)
+    }.copy(scene = Scene.of(mode), icons = ICON_PACKS[mode].orEmpty(), bigTabs = mode.bigTabs)
     val fonts = if (paper.analogue) DiaryFonts else PlannerFonts
     // Dark status bar icons on light paper, light ones at night.
     val view = LocalView.current

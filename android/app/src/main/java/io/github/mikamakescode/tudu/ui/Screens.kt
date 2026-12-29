@@ -148,9 +148,18 @@ fun Page(
         modifier = Modifier.fillMaxSize().dottedPaper(paper),
     ) {
         val mascot = paper.mascot
+        val scene = paper.scene
+        val corners = when {
+            mascot != null -> Modifier.mascotPage(mascot, paper.dark, state)
+            scene != null -> Modifier.scenePage(scene, paper.bg, state)
+            else -> Modifier
+        }
         LazyColumn(
-            Modifier.fillMaxSize().then(if (mascot == null) Modifier else Modifier.mascotPage(mascot, paper.dark, state)), state = state,
-            contentPadding = PaddingValues(start = 18.dp, end = 10.dp, top = mascot?.top ?: 8.dp, bottom = mascot?.bottom ?: 96.dp),
+            Modifier.fillMaxSize().then(corners), state = state,
+            contentPadding = PaddingValues(
+                start = 18.dp, end = 10.dp,
+                top = mascot?.top ?: scene?.let { sceneTop() } ?: 8.dp, bottom = mascot?.bottom ?: scene?.let { SCENE_BOTTOM } ?: 96.dp,
+            ),
         ) {
             if (status.offline || status.error != null) {
                 item("status") {

@@ -302,7 +302,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
-        // What the figure of Goose and Cat is doing: it goes by the page that is open.
+        // What the figure of Goose, Cat and Christmas is doing: it goes by the page that is open.
         io.github.mikamakescode.tudu.ui.LocalPose provides io.github.mikamakescode.tudu.data.Pose.on(
             when {
                 settings || chatOpen || projectId != null && plantId == null && goalId == null && gatheringId == null -> ""
