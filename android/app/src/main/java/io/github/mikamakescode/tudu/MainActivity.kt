@@ -302,6 +302,17 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     }
 
     androidx.compose.runtime.CompositionLocalProvider(
+        // What the figure of Goose, Cat and Christmas is doing: it goes by the page that is open.
+        io.github.mikamakescode.tudu.ui.LocalPose provides io.github.mikamakescode.tudu.data.Pose.on(
+            when {
+                settings || chatOpen || projectId != null && plantId == null && goalId == null && gatheringId == null -> ""
+                plantId != null -> "plants"
+                goalId != null -> "goals"
+                gatheringId != null -> "gather"
+                tab == Tab.Today && evening -> "evening"
+                else -> tab.key
+            },
+        ),
         io.github.mikamakescode.tudu.ui.LocalOpenProject provides { id -> projectId = id },
         io.github.mikamakescode.tudu.ui.LocalOpenNote provides { uid -> tab = Tab.Notes; noteUid = uid; projectId = null },
         io.github.mikamakescode.tudu.ui.LocalOpenChat provides { chatOpen = true; chatRoom = null },

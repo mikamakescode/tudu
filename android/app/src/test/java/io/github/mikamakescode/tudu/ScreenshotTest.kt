@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -243,9 +244,30 @@ class ScreenshotTest {
         Tudu.prefs.setPicture(picture)
         shoot("today-${picture.name}", picture.look)
     }
-    @Test fun todayGoose() = picture(Picture.GooseDuckling)
-    @Test fun todayCat() = picture(Picture.CatCupcakes)
-    @Test fun todayChristmas() = picture(Picture.ChristmasPoinsettia)
+    /** The looks with a garland and a figure at the end of the page, light and dark. */
+    @Test fun todayGoose() = shoot("mascot-goose", ThemeMode.Goose)
+    @Test @Config(qualifiers = "+night") fun todayGooseNight() = shoot("mascot-goose-night", ThemeMode.Goose)
+    @Test fun todayCat() = shoot("mascot-cat", ThemeMode.Cat)
+    @Test @Config(qualifiers = "+night") fun todayCatNight() = shoot("mascot-cat-night", ThemeMode.Cat)
+    @Test fun todayChristmas() = shoot("mascot-christmas", ThemeMode.Christmas)
+    @Test @Config(qualifiers = "+night") fun todayChristmasNight() = shoot("mascot-christmas-night", ThemeMode.Christmas)
+
+    /** Short pages: the figure stands on the bottom of the screen, doing what the page is about. */
+    @Test fun journalCat() = shoot("mascot-cat-journal", ThemeMode.Cat, tab = Tab.Journal)
+    @Test @Config(qualifiers = "+night") fun workoutsGoose() = shoot("mascot-goose-workouts", ThemeMode.Goose, tab = Tab.Workouts)
+    @Test @Config(qualifiers = "+night") fun wishesChristmas() = shoot("mascot-christmas-wishes", ThemeMode.Christmas, tab = Tab.Wishes)
+
+    /** Scrolled to the end: the figure has room of its own below the last line. */
+    private fun end(name: String, mode: ThemeMode) {
+        Tudu.prefs.setTheme(mode)
+        compose.setContent { TuduTheme(mode, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0) } }
+        compose.waitForIdle()
+        repeat(4) { compose.onRoot().performTouchInput { swipeUp(startY = height * 0.75f, endY = height * 0.1f) }; compose.waitForIdle() }
+        compose.onRoot().captureRoboImage("$dir/$name.png")
+    }
+    @Test fun endGoose() = end("mascot-goose-end", ThemeMode.Goose)
+    @Test @Config(qualifiers = "+night") fun endCat() = end("mascot-cat-end", ThemeMode.Cat)
+    @Test @Config(qualifiers = "+night") fun endChristmas() = end("mascot-christmas-end", ThemeMode.Christmas)
     @Test fun todaySnow() = picture(Picture.SnowOwl)
     @Test fun todaySpring() = picture(Picture.SpringRabbit)
     @Test fun todaySummer() = picture(Picture.SummerHedgehog)
@@ -253,12 +275,10 @@ class ScreenshotTest {
     @Test fun todayFall() = picture(Picture.FallRaven)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
-        Tudu.prefs.setPicture(Picture.GooseCherries)
         shoot("tablet-goose", ThemeMode.Goose)
     }
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletCat() {
-        Tudu.prefs.setPicture(Picture.CatCushion)
         shoot("tablet-cat", ThemeMode.Cat)
     }
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
@@ -268,21 +288,19 @@ class ScreenshotTest {
     }
     @Test fun projectsGoose() = shoot("projects-goose", ThemeMode.Goose, tab = Tab.Projects)
 
-    /** Themes with a picture, and Analogue, stay light on a phone that is dark. */
+    /** Themes with a picture, and Analogue, stay light on a phone that is dark; the ones with a mascot follow it. */
     @Test @Config(qualifiers = "+night") fun lightOnADarkPhone() {
         var dark: Map<ThemeMode, Boolean> = emptyMap()
         compose.setContent { dark = ThemeMode.entries.associateWith { io.github.mikamakescode.tudu.ui.isDark(it) } }
         compose.waitForIdle()
         org.junit.Assert.assertEquals(
-            setOf(ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone),
+            setOf(
+                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone,
+                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas,
+            ),
             dark.filterValues { it }.keys,
         )
     }
-    @Test @Config(qualifiers = "+night") fun nightCat() {
-        Tudu.prefs.setPicture(Picture.CatCupcakes)
-        shoot("night-cat", ThemeMode.Cat)
-    }
-
     /** The theme picker in Settings. The small pictures load on their own thread, so it waits for those. */
     private fun picker(name: String, mode: ThemeMode) {
         Tudu.prefs.setTheme(mode)

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { theme, type Mode } from '../theme.svelte'
+  import { mascotOf, theme, type Mode } from '../theme.svelte'
 
   /** A tiny page in a theme's own colours. They come from the same blocks in app.css and pictures.css as the real page. */
   let { mode }: { mode: Mode } = $props()
@@ -17,6 +17,7 @@
   <span class="bar"><i></i><i></i><i></i></span>
   <span class="paper">
     {#if picture}<img src={picture.small ?? picture.wide ?? picture.url} alt="" loading="lazy" />{/if}
+    {#if mascotOf(mode)}<img class="figure" src={mascotOf(mode)} alt="" loading="lazy" />{/if}
     <span class="sheet"><b></b><i></i><i class="short"></i></span>
   </span>
 </span>
@@ -65,6 +66,11 @@
     height: 100%;
     object-fit: cover;
     object-position: bottom;
+  }
+  .figure {
+    inset: auto 6% 0 auto;
+    width: auto;
+    height: 62%;
   }
   [data-theme='dark']:not([data-look]) .paper,
   [data-look='botanical'][data-theme='dark'] .paper {

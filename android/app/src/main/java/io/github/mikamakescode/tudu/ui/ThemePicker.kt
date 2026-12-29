@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,7 +48,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.Mascot
 import io.github.mikamakescode.tudu.data.Picture
+import io.github.mikamakescode.tudu.data.Pose
 import io.github.mikamakescode.tudu.data.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -127,6 +130,7 @@ private fun ThemeMini(mode: ThemeMode) {
     val hl by Tudu.prefs.highlighter.collectAsState()
     val pictures by Tudu.prefs.pictures.collectAsState()
     val look = paperOf(mode, dark, Color(hl))
+    val mascot = Mascot.of(mode)
     val planner = mode == ThemeMode.Auto || mode == ThemeMode.Light || mode == ThemeMode.Dark
     val line = RoundedCornerShape(2.dp)
     Column(
@@ -142,6 +146,7 @@ private fun ThemeMini(mode: ThemeMode) {
                     Box(Modifier.fillMaxSize().background(Color(0x8C0E1411)))
                 }
                 mode == ThemeMode.Analogue -> Thumb(R.drawable.analogue_paper)
+                mascot != null -> Thumb(mascot.figures.getValue(Pose.Default), 0.5f)
                 planner -> Box(Modifier.fillMaxSize().dottedPaper(look))
             }
             Column(
@@ -164,12 +169,15 @@ private fun ThemeMini(mode: ThemeMode) {
     }
 }
 
-/** A small version of one of the app's pictures; the full ones are too big to have a dozen of open at once. */
+/** A small version of one of the app's pictures; the full ones are too big to have a dozen of open at once. A [part] of the height stands in the corner. */
 @Composable
-private fun Thumb(@DrawableRes id: Int) {
+private fun Thumb(@DrawableRes id: Int, part: Float? = null) {
     val res = LocalContext.current.resources
     val small by produceState(thumbs[id], id) { value = withContext(Dispatchers.IO) { loadThumb(res, id) } }
-    small?.let { Image(it, null, Modifier.fillMaxSize(), Alignment.BottomCenter, ContentScale.Crop) }
+    small?.let {
+        if (part == null) Image(it, null, Modifier.fillMaxSize(), Alignment.BottomCenter, ContentScale.Crop)
+        else Box(Modifier.fillMaxSize(), Alignment.BottomEnd) { Image(it, null, Modifier.fillMaxHeight(part).padding(end = 4.dp), Alignment.BottomEnd) }
+    }
 }
 
 private val thumbs = ConcurrentHashMap<Int, ImageBitmap>()

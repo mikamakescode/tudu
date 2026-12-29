@@ -23,14 +23,14 @@ export const MODES = [
   { id: 'black', name: 'Black', group: 'Classic', dark: true, hint: 'All black with grey, no pictures behind the page' },
   { id: 'steampunk', name: 'Steampunk', group: 'Classic', dark: true, hint: 'All black with brass details and brass tab pictures' },
   { id: 'moonstone', name: 'Moonstone', group: 'Classic', dark: true, hint: 'Midnight blue with silver details and moonstone tab pictures' },
-  { id: 'goose', name: 'Goose', group: 'Animals', hint: 'Geese in hats and bows, gingham, buttons and fruit' },
-  { id: 'cat', name: 'Cat', group: 'Animals', hint: 'Royal cats with gems, roses and cakes' },
+  { id: 'goose', name: 'Goose', group: 'Animals', hint: 'A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark' },
+  { id: 'cat', name: 'Cat', group: 'Animals', hint: 'A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark' },
   { id: 'spring', name: 'Spring', group: 'Seasons', hint: 'Blossom, daffodils, rabbits and small birds' },
   { id: 'summer', name: 'Summer', group: 'Seasons', hint: 'Squirrels, foxgloves and oak leaves' },
   { id: 'beach', name: 'Beach', group: 'Seasons', hint: 'Shells, seagulls, deckchairs and the sea' },
   { id: 'fall', name: 'Fall', group: 'Seasons', hint: 'Hedgehogs, pumpkins and red leaves' },
   { id: 'snow', name: 'Snow', group: 'Seasons', hint: 'Owls, rabbits and lanterns in the snow' },
-  { id: 'christmas', name: 'Christmas', group: 'Seasons', hint: 'Holly, lanterns, robins and presents' },
+  { id: 'christmas', name: 'Christmas', group: 'Seasons', hint: 'Evergreen, dried orange, candles and snowmen, with small lights; firelight when your device is dark' },
 ] as const satisfies readonly { id: string; name: string; group: string; hint: string; dark?: boolean }[]
 export type Mode = (typeof MODES)[number]['id']
 
@@ -54,6 +54,25 @@ for (const [path, url] of Object.entries(files)) {
   if (id === 'phone' || file !== (own ? `${id}.webp` : `${id}-wide.webp`)) continue
   ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url: own ?? at('phone') ?? url, wide: at(`${id}-wide`), small: at(`${id}-small`) })
 }
+
+/**
+ * Looks with a small figure in the corner of the page and a garland along the top, instead of a picture behind
+ * the page. To give a look one, drop its files in assets/mascots/<look>/:
+ * garland.webp, which repeats sideways, and the poses, all drawn to the same scale and standing on the bottom
+ * edge. default.webp is needed; without one of the others, default.webp stands there too.
+ * Optional: ground (repeats sideways at the end of the page), corner (a piece of ground for the corner of the
+ * window), hanging (hangs from the garland beside a page), mark (after page titles), pin (on a corner of the
+ * sheet) and grain (repeats all over the paper), twinkle and twinkle2
+ * (lights that fit exactly over the garland and take turns).
+ * These looks are light or dark like the device, so pictures.css needs both sets of colours.
+ */
+const mascots = import.meta.glob<string>('../assets/mascots/*/*.webp', { eager: true, query: '?url', import: 'default' })
+const mascotFile = (look: Mode, name: string): string | undefined => mascots[`../assets/mascots/${look}/${name}.webp`]
+const MASCOT_EXTRAS = ['garland', 'ground', 'corner', 'hanging', 'mark', 'pin', 'grain', 'twinkle', 'twinkle2']
+/** The pose for each page; default on the rest. */
+const POSES: Record<string, string> = { journal: 'book', notes: 'book', workouts: 'walk', goals: 'walk', plants: 'water', evening: 'sleep', gather: 'friends', wishes: 'friends' }
+export const mascotOf = (look: Mode, page = ''): string | undefined => mascotFile(look, POSES[page] ?? 'default') ?? mascotFile(look, 'default')
+
 const pictureKey = (look: Mode) => `tudu-picture-${look}`
 
 function loadPictures(): Partial<Record<Mode, string>> {
@@ -110,10 +129,10 @@ class Theme {
     })
   }
 
-  /** What a theme builds on right now. Auto and Botanical are light or dark like the device, and themes with a picture are light. */
+  /** What a theme builds on right now. Auto, Botanical and themes with a mascot are light or dark like the device, and themes with a picture are light. */
   baseOf(mode: Mode): 'light' | 'dark' | 'analogue' {
     if (mode === 'analogue') return mode
-    if (mode === 'auto' || mode === 'botanical') return this.deviceDark ? 'dark' : 'light'
+    if (mode === 'auto' || mode === 'botanical' || mascotOf(mode)) return this.deviceDark ? 'dark' : 'light'
     return MODES.some((m) => m.id === mode && 'dark' in m) ? 'dark' : 'light'
   }
 
@@ -142,6 +161,11 @@ class Theme {
     return all.find((p) => p.id === this.chosen[mode]) ?? all[0]
   }
 
+  /** The theme's garland has small lights on it. */
+  get twinkles(): boolean {
+    return !!mascotFile(this.mode, 'twinkle')
+  }
+
   /** Analogue, Black, Steampunk and Moonstone have their own marks, so the highlighter colour isn't used there. */
   get hasHighlighter(): boolean {
     return !(this.mode in OWN_MARKS)
@@ -167,6 +191,12 @@ class Theme {
     } else {
       root.style.removeProperty('--picture')
       root.style.removeProperty('--picture-wide')
+    }
+    root.toggleAttribute('data-mascot', !!mascotOf(this.mode))
+    for (const name of MASCOT_EXTRAS) {
+      const url = mascotFile(this.mode, name)
+      if (url) root.style.setProperty(`--${name}-picture`, `url("${url}")`)
+      else root.style.removeProperty(`--${name}-picture`)
     }
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--side').trim())
   }

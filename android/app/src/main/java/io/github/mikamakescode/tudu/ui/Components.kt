@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,11 +51,15 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Task
+import kotlin.math.roundToInt
 
 fun parseColor(hex: String, fallback: Color = Color(0xFF6366F1)): Color = try {
     Color(android.graphics.Color.parseColor(hex))
@@ -66,16 +71,26 @@ fun parseColor(hex: String, fallback: Color = Color(0xFF6366F1)): Color = try {
 @Composable
 fun Highlighted(text: String, style: TextStyle = Type.title) {
     val paper = LocalPaper.current
+    val mark = paper.mascot?.let { ImageBitmap.imageResource(it.mark) }
     EmojiText(
         text,
         style = style,
         color = paper.titleInk,
-        modifier = if (paper.analogue) Modifier else Modifier.drawBehind {
+        modifier = if (paper.analogue) Modifier else (if (mark == null) Modifier else Modifier.titleMark(mark)).drawBehind {
             val top = size.height * 0.48f
             drawRect(paper.hl.copy(alpha = if (paper.dark) 0.32f else 1f), Offset(-6.dp.toPx(), top), size.copy(width = size.width + 12.dp.toPx(), height = size.height * 0.42f))
         },
     )
 }
+
+/** A small picture after a title, with room for it. */
+private fun Modifier.titleMark(img: ImageBitmap) = this.drawBehind {
+    val side = 28.dp.toPx()
+    val scale = side / maxOf(img.width, img.height)
+    val w = (img.width * scale).roundToInt()
+    val h = (img.height * scale).roundToInt()
+    drawImage(img, dstOffset = IntOffset((size.width - side + (side - w) / 2).roundToInt(), ((size.height - h) / 2).roundToInt()), dstSize = IntSize(w, h))
+}.padding(end = 40.dp)
 
 /** A page's name with its date or year beside it; on a narrow screen the date moves to the next line. */
 @Composable
@@ -88,7 +103,7 @@ fun TitleLine(title: String, beside: String) {
 
 @Composable
 fun SectionHead(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = Type.hand, color = LocalPaper.current.muted, modifier = modifier.padding(top = 18.dp, bottom = 4.dp))
+    Text(text, style = Type.hand, color = LocalPaper.current.headInk, modifier = modifier.padding(top = 18.dp, bottom = 4.dp))
 }
 
 /** The square tick box from the paper planner. */

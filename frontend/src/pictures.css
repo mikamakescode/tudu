@@ -8,65 +8,131 @@
  * --picture-wide to the one the person chose. The colours also dress the
  * small preview in Settings (.mini).
  * ------------------------------------------------------------------ */
-/* Goose: Geese, gingham blue and cherry red. */
+/* Goose: olive, cherry red and mustard. No picture behind the page: a garland along the top and a small
+   goose in the corner (lib/Mascot.svelte). Light or dark like the device. */
 :is(:root, .mini)[data-look='goose'] {
-  --bg: #fefaee;
-  --surface: #fffefa;
-  --surface-2: #f3f1e3;
-  --border: #e6dfc9;
-  --border-strong: #aebdc9;
-  --rule: #ebe5d2;
+  --bg: #f1e4c4;
+  --surface: #fbf4e1;
+  --surface-2: #eadcb8;
+  --border: #d9c9a0;
+  --border-strong: #ad9d6e;
+  --rule: #dfd0aa;
   --dots: transparent;
-  --text: #2f3d52;
-  --muted: #59606a;
-  --accent: #2f5f8c;
-  --accent-strong: #234a70;
-  --side: #cfe0f0;
-  --side-text: #27435f;
-  --side-muted: #436079;
-  --pen: #a8323f;
-  --leaf: #44672f;
-  --plum: #a8323f;
+  --text: #38331f;
+  --muted: #615938;
+  --accent: #9c2b2b;
+  --accent-strong: #7b1f20;
+  --side: #575c33;
+  --side-text: #fbf3de;
+  --side-muted: #d9d3ae;
+  --pen: #a8322f;
+  --leaf: #586026;
+  --plum: #9c2b2b;
 }
-/* Cat: Lavender, rose and gems. */
+:is(:root, .mini)[data-look='goose'][data-theme='dark'] {
+  --bg: #1d1f14;
+  --surface: #272a1c;
+  --surface-2: #303423;
+  --border: #3b3f2b;
+  --border-strong: #5a5f41;
+  --rule: #343826;
+  --dots: transparent;
+  --text: #f1e8d0;
+  --muted: #b3ab8c;
+  --accent: #e8b04a;
+  --accent-strong: #f4c566;
+  --on-accent: #26210f;
+  --side: #14160e;
+  --side-text: #f1e8d0;
+  --side-muted: #a49d80;
+  --pen: #ee8b78;
+  --on-pen: #2a120d;
+  --leaf: #b9c07f;
+  --plum: #ee8b78;
+}
+/* Cat: violet, turquoise, raspberry and gold. A garland of gems and beetles along the top and a small
+   adventurer in the corner. Light or dark like the device. */
 :is(:root, .mini)[data-look='cat'] {
-  --bg: #fbebcc;
-  --surface: #fff8ea;
-  --surface-2: #f3e8dd;
-  --border: #e4d3c3;
-  --border-strong: #c3aac6;
-  --rule: #e8d9c4;
+  --bg: #ece5fa;
+  --surface: #fbf9ff;
+  --surface-2: #e3daf5;
+  --border: #d3c6ec;
+  --border-strong: #a592cf;
+  --rule: #ddd2f0;
   --dots: transparent;
-  --text: #42304f;
-  --muted: #675870;
-  --accent: #74479a;
-  --accent-strong: #59327b;
-  --side: #e4d3ec;
-  --side-text: #4a2f63;
-  --side-muted: #654a7d;
-  --pen: #a5305f;
-  --leaf: #5a4a8c;
-  --plum: #74479a;
+  --text: #2c2150;
+  --muted: #5f5385;
+  --accent: #6636b3;
+  --accent-strong: #4f2592;
+  --side: #46288c;
+  --side-text: #f6f0ff;
+  --side-muted: #cdbdf0;
+  --pen: #b01e68;
+  --leaf: #0b6a70;
+  --plum: #6636b3;
 }
-/* Christmas: Holly green and berry red. */
-:is(:root, .mini)[data-look='christmas'] {
-  --bg: #fbe9ca;
-  --surface: #fff7e6;
-  --surface-2: #f3e6c6;
-  --border: #e3d0a5;
-  --border-strong: #bda877;
-  --rule: #e8d7b0;
+:is(:root, .mini)[data-look='cat'][data-theme='dark'] {
+  --bg: #1d1540;
+  --surface: #281e54;
+  --surface-2: #33276a;
+  --border: #41347e;
+  --border-strong: #6857ad;
+  --rule: #372b6c;
   --dots: transparent;
-  --text: #33291d;
-  --muted: #65563d;
-  --accent: #a02222;
-  --accent-strong: #7d1717;
-  --side: #254632;
-  --side-text: #f6ecd2;
-  --side-muted: #c3cfb4;
-  --pen: #a02222;
-  --leaf: #2f5e39;
-  --plum: #a02222;
+  --text: #f3edff;
+  --muted: #b9acde;
+  --accent: #5ddccf;
+  --accent-strong: #8aeee4;
+  --on-accent: #0c2b2c;
+  --side: #140d30;
+  --side-text: #f3edff;
+  --side-muted: #a698d2;
+  --pen: #ff8dc0;
+  --on-pen: #3a0a22;
+  --leaf: #6fe0d3;
+  --plum: #ffd36b;
+}
+/* Christmas: firelight, evergreen and dried orange. An evergreen garland with small lights along the top, and
+   beeswax candles or a snowman in the snow. Light or dark like the device. */
+:is(:root, .mini)[data-look='christmas'] {
+  --bg: #efe3cd;
+  --surface: #fbf4e6;
+  --surface-2: #e8d9bd;
+  --border: #dbc9a7;
+  --border-strong: #ae9772;
+  --rule: #e2d2b3;
+  --dots: transparent;
+  --text: #32281d;
+  --muted: #64543f;
+  --accent: #93450f;
+  --accent-strong: #733409;
+  --side: #26372b;
+  --side-text: #f7ecd6;
+  --side-muted: #c4c9ae;
+  --pen: #96400f;
+  --leaf: #3d5836;
+  --plum: #2f4d38;
+}
+:is(:root, .mini)[data-look='christmas'][data-theme='dark'] {
+  --bg: #1d1712;
+  --surface: #2a211a;
+  --surface-2: #362b21;
+  --border: #45382b;
+  --border-strong: #6b5842;
+  --rule: #3a2f24;
+  --dots: transparent;
+  --text: #f6e9d3;
+  --muted: #bda98b;
+  --accent: #f0a850;
+  --accent-strong: #ffc37a;
+  --on-accent: #2c1a07;
+  --side: #121a14;
+  --side-text: #f6e9d3;
+  --side-muted: #a3ab90;
+  --pen: #f2a36b;
+  --on-pen: #331606;
+  --leaf: #b2c293;
+  --plum: #f6bd6c;
 }
 /* Snow: Slate blue and winter berries. */
 :is(:root, .mini)[data-look='snow'] {
@@ -229,13 +295,6 @@
     -webkit-mask-image: linear-gradient(#000 var(--join-from, min(30%, 60vw)), transparent var(--join-to, min(43%, 85vw)));
     mask-image: linear-gradient(#000 var(--join-from, min(30%, 60vw)), transparent var(--join-to, min(43%, 85vw)));
   }
-  /* Goose has a flower border all the way down, so the two copies meet in a short fade just above the goose
-     instead of showing the flowers double. Its picture is pale too, so it needs less paper over it. */
-  :root[data-look='goose'] {
-    --join-from: min(47%, 86vw);
-    --join-to: min(50%, 92vw);
-    --wash-strength: 45%;
-  }
   :root[style*='--picture']:has(.side) body::after {
     left: 240px;
   }
@@ -267,5 +326,184 @@
     min-height: 0;
     margin-bottom: 200px;
     padding-bottom: 40px;
+  }
+}
+
+/* ---------- a mascot instead of a picture ---------- */
+:root[data-mascot] {
+  background-image: none;
+}
+:root[data-mascot] h1 {
+  color: var(--plum);
+}
+:root[data-mascot] .hand,
+:root[data-mascot] .section-head h2 {
+  color: var(--leaf);
+}
+:where(:root[data-mascot] a) {
+  color: var(--accent);
+}
+/* The garland hangs over the top of the page and scrolls away with it; the page starts below it. */
+:root[data-mascot] {
+  --garland: 84px;
+  --mascot: 150px;
+  --ground: 113px;
+}
+:root[data-mascot] .shell {
+  position: relative;
+}
+:root[data-mascot] .shell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 240px;
+  right: 0;
+  height: var(--garland);
+  pointer-events: none;
+  background: var(--garland-picture) -8px 0 / auto 100% repeat-x;
+}
+:root[data-mascot] .main {
+  position: relative;
+  padding-top: calc(var(--garland) + 8px);
+}
+/* Room at the end of the page for the mascot and the ground it stands on, so nothing is ever on top of them or
+   under them. Beside a narrow page they stand in the corner of the window instead (.beside, see Mascot.svelte). */
+:root[data-mascot] .main:has(> .mascot:not(.beside)) {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--mascot) + 44px);
+}
+/* The end of the page has a strip of ground all the way across; the figures on it are part of the picture. */
+:root[data-mascot] .shell:has(.mascot:not(.beside))::after {
+  content: '';
+  position: absolute;
+  left: 240px;
+  right: 0;
+  bottom: 0;
+  height: var(--ground);
+  pointer-events: none;
+  background: var(--ground-picture, none) right bottom / auto 100% repeat-x;
+}
+/* A grain in the paper, so it isn't one flat colour. */
+:root[data-mascot] body {
+  background-image: var(--grain-picture, none);
+  background-size: 128px 128px;
+}
+/* A small thing after the title of the page, and one pinned to the corner of a sheet. */
+:root[data-mascot] .main h1::after {
+  content: '';
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  /* Takes up no room, so it never pushes anything to the next line. */
+  margin: 0 -1.05em 0 0.3em;
+  vertical-align: -0.08em;
+  background: var(--mark-picture, none) center / contain no-repeat;
+}
+@media (min-width: 721px) {
+  :root[data-mascot] .page {
+    position: relative;
+  }
+  :root[data-mascot] .page::after {
+    content: '';
+    position: absolute;
+    top: -20px;
+    right: -20px;
+    width: 58px;
+    height: 58px;
+    pointer-events: none;
+    background: var(--pin-picture, none) center / contain no-repeat;
+  }
+}
+/* Goose: sheets and cards cut by hand, a little crooked, with running stitches along the edge. */
+@media (min-width: 721px) {
+  :root[data-look='goose'] .page {
+    border-radius: 14px 5px 18px 7px / 6px 16px 5px 14px;
+    outline: 1.5px dashed color-mix(in srgb, var(--pen) 55%, transparent);
+    outline-offset: -8px;
+  }
+}
+:root[data-look='goose'] .main :is(.card, .panel, .botanic section) {
+  border-radius: 14px 5px 18px 7px / 6px 16px 5px 14px;
+  outline: 1.5px dashed color-mix(in srgb, var(--leaf) 45%, transparent);
+  outline-offset: -5px;
+}
+/* Cat: a thin gold line inside the edge, like the pages of an old book of spells. */
+:root[data-look='cat'] {
+  --ground: 186px;
+  --gold: #c99a35;
+}
+@media (max-width: 720px) {
+  :root[data-look='cat'] {
+    --ground: 158px;
+  }
+}
+:root[data-look='cat'] .main :is(.card, .panel, .botanic section) {
+  border-radius: 12px;
+  outline: 1px solid color-mix(in srgb, var(--gold) 70%, transparent);
+  outline-offset: -5px;
+}
+@media (min-width: 721px) {
+  :root[data-look='cat'] .page {
+    border-radius: 12px;
+    outline: 1px solid color-mix(in srgb, var(--gold) 80%, transparent);
+    outline-offset: -8px;
+  }
+}
+/* Christmas: a fuller garland, a soft edge of candlelight round the cards, and lights that twinkle slowly in turns. */
+:root[data-look='christmas'] {
+  --garland: 108px;
+  --ground: 164px;
+}
+:root[data-look='christmas'] .main :is(.card, .panel, .botanic section) {
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e2a04a 22%, transparent), 0 6px 20px rgb(80 45 10 / 0.1);
+}
+@media (min-width: 721px) {
+  :root[data-look='christmas'] .page {
+    border-radius: 10px;
+  }
+}
+@media (max-width: 720px) {
+  :root[data-look='christmas'] {
+    --garland: 82px;
+    --ground: 150px;
+  }
+}
+/* The Plants pages have panels of their own colours, made for the leaves behind them. */
+:root[data-mascot][data-look] .botanic.botanic {
+  --glass: var(--surface);
+}
+:root[data-mascot][data-look]:not([data-look='goose']) .botanic.botanic section {
+  background-image: none;
+}
+/* The Plants pages end with a cat under the moon, which belongs to the other themes. */
+:root[data-mascot] .botanic .night {
+  display: none;
+}
+:root[data-mascot][data-theme='dark'] .shell::before,
+:root[data-mascot][data-theme='dark'] .shell::after,
+:root[data-mascot][data-theme='dark'] .mascot {
+  filter: brightness(0.9);
+}
+@media (max-width: 720px) {
+  :root[data-mascot] {
+    --garland: 64px;
+    --mascot: 124px;
+    --ground: 96px;
+  }
+  :root[data-mascot] .shell::before,
+  :root[data-mascot] .shell:has(.mascot:not(.beside))::after {
+    left: 0;
+  }
+  :root[data-mascot] .shell:has(.mascot:not(.beside))::after {
+    /* On top of the tab bar. */
+    bottom: calc(74px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
+  }
+  :root[data-mascot] :is(.phone-chat, .phone-settings) {
+    z-index: 2;
+    top: calc(var(--garland) + 2px);
+  }
+  :root[data-mascot] .main:has(> .mascot:not(.beside)) {
+    padding-bottom: calc(var(--mascot) + 108px + var(--tab-grow, 0px));
   }
 }
