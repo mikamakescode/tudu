@@ -59,7 +59,7 @@ class CleaningShotTest {
 
     private val today = LocalDate.now()
     private fun day(n: Int) = today.plusDays(n.toLong()).toString()
-    private fun chore(id: Long, room: Long, title: String, every: Int, last: Int, stars: Int = 1) = Chore(id, room, title, every, stars, day(every - last), listOf(day(-last)))
+    private fun chore(id: Long, room: Long, title: String, every: Int, last: Int, stars: Int = 1) = Chore(id, room, title, every, stars, day(every - last), done = listOf(day(-last)))
 
     private val plan = CleaningPlan(
         listOf(
@@ -116,6 +116,49 @@ class CleaningShotTest {
         // From Today to the tab.
         compose.onNodeWithText("Cleaning · 2 of 4").performClick()
         compose.onAllNodesWithText("+ Chore")[0].assertExists()
+    }
+
+    @Test fun aTimeJustOnce() {
+        MockWebServer().use { server ->
+            val sent = java.util.concurrent.LinkedBlockingQueue<String>()
+            val timed = plan.copy(rooms = plan.rooms.map { r -> r.copy(chores = r.chores.map { if (it.id == 2L) it.copy(time = "14:30", minutes = 45) else it }) })
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.method != "GET") sent.add("${request.method} ${request.path} ${request.body.readUtf8()}")
+                    return MockResponse().setBody(json.encodeToString(CleaningPlan.serializer(), timed))
+                }
+            }
+            server.start()
+            Tudu.prefs.server = server.url("/").toString()
+            show(Tab.Today)
+            compose.onNodeWithContentDescription("Clean the sink and mirror: time and how long it takes").performClick()
+            compose.onNodeWithText("45 min").performClick()
+            compose.waitForIdle()
+            captureScreenRoboImage("build/screenshots/cleaning/time.png")
+            compose.onNodeWithText("Save").performClick()
+            assertEquals("""PATCH /api/cleaning/chores/2 {"time":null,"minutes":45}""", sent.poll(10, java.util.concurrent.TimeUnit.SECONDS))
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Save").fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithText(" · 45 min").assertExists()
+            shoot("today-timed")
+            // The one with a time comes first, and its length counts until it's done.
+            assertEquals(2L, timed.on(today)[0].second.id)
+            assertEquals(45, timed.minutesOn(today))
+            val done = timed.ticked(2, day(0), true)
+            assertEquals(0, done.minutesOn(today))
+            assertNull(done.rooms[0].chores[1].time)
+        }
+    }
+
+    @Test fun doneEarlyFromADayToCome() {
+        show(Tab.Today)
+        repeat(5) { compose.onNodeWithContentDescription("Next day").performClick() }
+        compose.waitForIdle()
+        shoot("day-to-come")
+        compose.onNodeWithContentDescription("Vacuum").performClick()
+        compose.waitForIdle()
+        val vacuum = Cleaning.plan.value.rooms[1].chores[0]
+        assertEquals(day(0), vacuum.done[0])
+        assertEquals(day(7), vacuum.due)
     }
 
     @Test fun changeChore() {

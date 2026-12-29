@@ -55,6 +55,12 @@ def due_day(chore: Chore, last: date | None) -> date:
     return last + timedelta(days=chore.every_days) if last else chore.added_on
 
 
+def once(chore: Chore, last: date | None) -> dict:
+    """The time and minutes set for the coming time, unless it was done since."""
+    fits = chore.once_after == last
+    return {"time": chore.once_time if fits else None, "minutes": chore.once_minutes if fits else None}
+
+
 def _visible(user: User):
     """Your own chores, and those shared with you."""
     return (
@@ -87,8 +93,9 @@ def _chores(session: Session, user: User) -> list[ChoreRead]:
     for c in session.exec(select(Chore).where(_visible(user)).order_by(col(Chore.id))).all():
         by = done.get(c.id, {})
         days = list(by)
+        last = days[0] if days else None
         chores.append(ChoreRead(
-            **c.model_dump(), due=due_day(c, days[0] if days else None), done=days[:HISTORY],
+            **c.model_dump(), due=due_day(c, last), **once(c, last), done=days[:HISTORY],
             done_by={d: by[d] for d in days[:HISTORY] if by[d]}, people=people.get(c.id, []),
         ))
     return chores
@@ -234,23 +241,32 @@ def leave_room(room_id: int, c: Context = Depends()):
 @cleaning_api.post("/chores", response_model=Cleaning, status_code=201)
 def add_chore(body: ChoreCreate, c: Context = Depends()):
     c.get(Room, body.room_id, "Room")
-    c.session.add(Chore(**body.model_dump(exclude={"due"}), user_id=c.user.id, added_on=c.today, moved_to=body.due))
+    c.session.add(Chore(
+        **body.model_dump(exclude={"due", "time", "minutes"}), user_id=c.user.id, added_on=c.today,
+        moved_to=body.due, once_time=body.time, once_minutes=body.minutes,
+    ))
     return c.saved()
 
 
 @cleaning_api.patch("/chores/{chore_id}", response_model=Cleaning)
 def update_chore(chore_id: int, body: ChoreUpdate, c: Context = Depends()):
-    """Change a chore. Someone it is shared with can only move its next time."""
+    """Change a chore. Someone it is shared with can only move its next time, or give it a time."""
     chore = c.chore(chore_id)
-    changes = body.model_dump(exclude_none=True)
+    timing = body.model_dump(include={"time", "minutes"}, exclude_unset=True)
+    changes = body.model_dump(exclude={"time", "minutes"}, exclude_none=True)
     if chore.user_id != c.user.id and changes.keys() - {"due"}:
         raise HTTPException(403, "Only the owner can change this chore")
     if "room_id" in changes:
         c.get(Room, changes["room_id"], "Room")
     due = changes.pop("due", None)
+    last = c.session.exec(select(func.max(ChoreDone.day)).where(ChoreDone.chore_id == chore.id)).one()
     if due is not None:
         chore.moved_to = due
-        chore.moved_after = c.session.exec(select(func.max(ChoreDone.day)).where(ChoreDone.chore_id == chore.id)).one()
+        chore.moved_after = last
+    if timing:
+        # Only one of the two may be sent: the other stays as it is now.
+        now = once(chore, last) | timing
+        chore.once_time, chore.once_minutes, chore.once_after = now["time"], now["minutes"], last
     chore.sqlmodel_update(changes)
     c.session.add(chore)
     return c.saved()

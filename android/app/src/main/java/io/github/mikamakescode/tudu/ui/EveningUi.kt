@@ -83,10 +83,10 @@ fun rememberEveningTime(): State<LocalDateTime> = produceState(Evening.now()) {
 
 /** A gentle word when a day's tasks take longer than a full day. */
 @Composable
-fun TooMuch(minutes: Int, full: Int) {
+fun TooMuch(minutes: Int, full: Int, cleaning: Boolean = false) {
     val paper = LocalPaper.current
     Text(
-        "That's a lot for one day. These tasks take ${Dates.duration(minutes)}, and a full day for you is ${Dates.duration(full)}. What can wait?",
+        "That's a lot for one day. These tasks${if (cleaning) " and the cleaning" else ""} take ${Dates.duration(minutes)}, and a full day for you is ${Dates.duration(full)}. What can wait?",
         style = Type.small, color = paper.text,
         modifier = Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.hlSoft).padding(12.dp),
     )
@@ -262,9 +262,10 @@ fun EveningScreen(
                 }
             }
             else -> {
-                val minutes = ahead.sumOf { it.duration_min ?: 0 }
+                val chores = if ("cleaning" in hiddenTabs) 0 else cleaning.minutesOn(next)
+                val minutes = ahead.sumOf { it.duration_min ?: 0 } + chores
                 val untimed = ahead.count { it.duration_min == null }
-                if (minutes > evening.full_day_min) item("much") { TooMuch(minutes, evening.full_day_min) }
+                if (minutes > evening.full_day_min) item("much") { TooMuch(minutes, evening.full_day_min, chores > 0) }
                 projectFlags(data, next, "pf")
                 val coming = events(next)
                 if (coming.isNotEmpty()) {
@@ -344,7 +345,7 @@ private fun EveningRow(t: Task, data: Snapshot, day: LocalDate, h: RowHandlers, 
     val paper = LocalPaper.current
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (onDone != null) Box(Modifier.semantics { contentDescription = "${t.title}: done" }) { TickBox(false, t.priority, onDone) }
+            if (onDone != null) Box(Modifier.semantics { contentDescription = "${t.title}: done" }) { TickBox(false, t.priority, onToggle = onDone) }
             Column(Modifier.weight(1f).clickable { h.open(t) }.padding(vertical = 6.dp, horizontal = 2.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Dates.time(t.due_time)?.let {

@@ -25,10 +25,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -76,21 +80,21 @@ val LocalOpenCleaning = compositionLocalOf<() -> Unit> { {} }
 
 private val FRESH = Color(0xFF4F9A5B)
 
+/** The same box as for a task. On the page of a day to come, a tick means it was done early: today. */
 @Composable
 private fun ChoreTick(room: Room, c: Chore, day: LocalDate) {
-    val paper = LocalPaper.current
     val context = LocalContext.current
+    val today = Dates.today()
     val on = day.toString() in c.done
-    // The circle is small, the place to tap is not.
-    Box(
-        Modifier.size(48.dp).clip(CircleShape).clickable(enabled = room.canUntick(c, day.toString()), role = Role.Checkbox) { Tudu.tickChore(context, c, day, !on) }
-            .semantics { contentDescription = c.title + if (on) ", done" else ""; selected = on },
-        contentAlignment = Alignment.Center,
+    val ahead = day > today
+    // Done today already, and due again on that day.
+    val early = ahead && today.toString() in c.done
+    TickBox(
+        on, 0, Modifier.semantics { contentDescription = c.title + if (on) ", done" else ""; selected = on },
+        enabled = !early && room.canUntick(c, day.toString()),
     ) {
-        Box(
-            Modifier.size(28.dp).clip(CircleShape).background(if (on) paper.text else Color.Transparent).border(1.8.dp, paper.text, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Text("✓", style = Type.label, color = if (on) paper.bg else paper.text.copy(alpha = 0.2f)) }
+        Tudu.tickChore(context, c, if (ahead) today else day, !on)
+        if (ahead) Toast.makeText(context, "Done today: ${MyEmoji.plainText(context, c.title)}", Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -99,30 +103,42 @@ private fun ChoreTick(room: Room, c: Chore, day: LocalDate) {
 /** The chores of a day: what's due (late ones wait in today), and what was done. */
 fun LazyListScope.choreItems(plan: CleaningPlan, day: LocalDate) {
     val today = Dates.today()
-    val list = plan.rooms.flatMap { r -> r.chores.filter { it.isOn(day, today) }.map { r to it } }
+    val list = plan.on(day, today)
     if (list.isEmpty()) return
     item("chores-head") {
         val open = LocalOpenCleaning.current
         val done = list.count { day.toString() in it.second.done }
         SectionHead(if (day > today) "Cleaning · ${list.size}" else "Cleaning · $done of ${list.size}", Modifier.clickable { open() })
     }
-    items(list.sortedBy { day.toString() in it.second.done }, key = { tickKey("ch", it.second.id, day.toString() in it.second.done) }) { (room, c) ->
+    items(list, key = { tickKey("ch", it.second.id, day.toString() in it.second.done) }) { (room, c) ->
         val paper = LocalPaper.current
         val context = LocalContext.current
         val done = day.toString() in c.done
+        var timing by remember { mutableStateOf(false) }
+        if (timing) ChoreTimeDialog(c) { timing = false }
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (day <= today) ChoreTick(room, c, day)
+                ChoreTick(room, c, day)
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
-                    EmojiText(c.title, style = Type.body, color = if (done) paper.muted else paper.text)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        if (!done) Dates.time(c.time)?.let {
+                            Text(it, style = Type.handSmall, color = paper.pen)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        EmojiText(c.title, style = Type.body, color = if (done) paper.muted else paper.text)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         EmojiIcon(room.icon.ifEmpty { "🧹" }, 12.sp)
                         Spacer(Modifier.width(5.dp))
                         EmojiText(room.name, style = Type.small, color = paper.muted)
+                        if (!done) Dates.duration(c.minutes)?.let { Text(" · $it", style = Type.small, color = paper.muted) }
                         val who = c.done_by[day.toString()]?.let { "done by $it" } ?: room.owner.takeIf { it.isNotEmpty() }?.let { "shared by $it" }
                         if (who != null) Text(" · $who", style = Type.small, color = paper.muted)
                         if (!done && day == today && c.daysLate(today) > 0) Text(" · ${c.dueText(today)}", style = Type.small, color = paper.danger)
                     }
+                }
+                if (!done) IconButton(onClick = { timing = true }) {
+                    Icon(Icons.Outlined.Schedule, "${c.title}: time and how long it takes", tint = if (c.time == null && c.minutes == null) paper.muted else paper.pen, modifier = Modifier.size(20.dp))
                 }
                 if (day == today && !done) TextButton(
                     onClick = {
@@ -261,7 +277,7 @@ private fun RoomCard(r: Room, today: LocalDate, onRoom: () -> Unit, onShare: (()
                 Row(Modifier.weight(1f).clickable(onClickLabel = "Change this chore") { onChore(c) }.padding(start = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         EmojiText(c.title, style = Type.body, color = paper.text)
-                        Text(listOfNotNull("${everyText(c.every_days)}, ${c.lastText(today)}", sharedWith(c.people)).joinToString(" · "), style = Type.small, color = paper.muted)
+                        Text(listOfNotNull("${everyText(c.every_days)}, ${c.lastText(today)}", c.onceText(), sharedWith(c.people)).joinToString(" · "), style = Type.small, color = paper.muted)
                     }
                     Spacer(Modifier.width(8.dp))
                     val now = c.due <= today.toString()
@@ -324,6 +340,33 @@ private fun CleaningDialog(
     )
 }
 
+/** What was set for the coming time only: "next at 14:30, for 45 min". */
+private fun Chore.onceText(): String? =
+    listOfNotNull(Dates.time(time)?.let { "at $it" }, Dates.duration(minutes)?.let { "for $it" }).takeIf { it.isNotEmpty() }?.joinToString(", ", "next ")
+
+@Composable
+private fun OncePicks(time: String?, minutes: Int?, onTime: (String?) -> Unit, onMinutes: (Int?) -> Unit) {
+    val paper = LocalPaper.current
+    Column(Modifier.fillMaxWidth()) {
+        Text("Time", style = Type.handSmall, color = paper.muted)
+        TimeChips(time, onTime)
+        Text("How long it takes", style = Type.handSmall, color = paper.muted)
+        DurationChips(minutes, onMinutes)
+        Text("Just for this time. Once it's done, it's gone.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** A time and a length for a chore, for the coming time only. */
+@Composable
+private fun ChoreTimeDialog(c: Chore, onDismiss: () -> Unit) {
+    var time by remember { mutableStateOf(c.time) }
+    var minutes by remember { mutableStateOf(c.minutes) }
+    CleaningDialog(
+        MyEmoji.plainText(LocalContext.current, c.title), true, onDismiss,
+        save = { Tudu.api.saveInCleaning("chores", c.id, body("time" to time, "minutes" to minutes)) },
+    ) { OncePicks(time, minutes, { time = it }, { minutes = it }) }
+}
+
 private val UNITS = listOf(1 to "day", 7 to "week", 30 to "month")
 
 /** "every 2 weeks": tap − and + for the number, and the word to go from days to weeks to months. */
@@ -370,13 +413,18 @@ private fun ChoreDialog(room: Room, c: Chore?, idea: RoomIdea?, others: List<Cha
     var stars by remember { mutableStateOf(c?.stars ?: 1) }
     // Only a day picked here: otherwise it follows from the last time.
     var due by remember { mutableStateOf<LocalDate?>(null) }
+    // These are for the coming time only. A tick in here changes which time that is.
+    var time by remember(c?.time) { mutableStateOf(c?.time) }
+    var minutes by remember(c?.minutes) { mutableStateOf(c?.minutes) }
     var ideaNo by remember { mutableStateOf(0) }
     val fields = body("title" to title.trim(), "every_days" to every, "stars" to stars)
-    val all = JsonObject(fields + (due?.let { body("due" to it.toString()) } ?: emptyMap()) + if (c == null) body("room_id" to room.id) else emptyMap())
+    val next = (due?.let { body("due" to it.toString()) } ?: emptyMap()) +
+        if (time != c?.time || minutes != c?.minutes) body("time" to time, "minutes" to minutes) else emptyMap()
+    val all = JsonObject(fields + next + if (c == null) body("room_id" to room.id) else emptyMap())
     CleaningDialog(
         if (c == null) "New chore" else if (theirs) MyEmoji.plainText(context, c.title) else "Chore", title.isNotBlank(), onDismiss,
         save = {
-            if (theirs) due?.let { Tudu.api.saveInCleaning("chores", c?.id, body("due" to it.toString())) } ?: Cleaning.plan.value
+            if (theirs) if (next.isEmpty()) Cleaning.plan.value else Tudu.api.saveInCleaning("chores", c?.id, JsonObject(next))
             else {
                 val saved = Tudu.api.saveInCleaning("chores", c?.id, all)
                 if (c == null || picked == sharers) saved else Tudu.api.shareInCleaning("chores", c.id, picked.toList())
@@ -399,6 +447,8 @@ private fun ChoreDialog(room: Room, c: Chore?, idea: RoomIdea?, others: List<Cha
             val shown = due ?: Dates.parse(c?.due) ?: today
             PaperButton(Dates.relative(shown)) { pickDate(context, shown) { due = it } }
         }
+        Spacer(Modifier.height(8.dp))
+        OncePicks(time, minutes, { time = it }, { minutes = it })
         if (!theirs) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Stars", style = Type.small, color = paper.muted, modifier = Modifier.width(60.dp))
             (0..5).forEach { n ->

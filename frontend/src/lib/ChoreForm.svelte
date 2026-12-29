@@ -1,10 +1,11 @@
 <script lang="ts">
   import { api } from './api'
   import { canUntick, cleaning, sharedWith } from './cleaning.svelte'
-  import { shortDate, today, addDays } from './dates'
+  import { shortDate, today, addDays, validMinutes } from './dates'
   import { plainText } from './myEmoji'
   import EveryInput from './EveryInput.svelte'
   import PeoplePick from './PeoplePick.svelte'
+  import TimeAndLength from './TimeAndLength.svelte'
   import type { Chore, Room, RoomIdea } from './types'
 
   /** Adding a chore to a room, or changing one. In someone else's room, only its days can be changed. */
@@ -16,6 +17,9 @@
   let every = $state(from?.every_days ?? 7)
   let stars = $state(from?.stars ?? 1)
   let due = $state(from?.due ?? today())
+  /** For the coming time only. */
+  let time = $state(from?.time ?? '')
+  let minutes = $state<number | null>(from?.minutes ?? null)
   let doneOn = $state('')
   let saving = $state(false)
   /** A new rhythm needs a new row of inputs when an idea is picked. */
@@ -30,8 +34,11 @@
     e.preventDefault()
     if (!title.trim() || saving) return
     saving = true
+    const once = { time: time || null, minutes: validMinutes(minutes) }
+    // Only what you changed: otherwise it follows from the last time.
+    const next = { ...(chore && due && due !== chore.due ? { due } : {}), ...(once.time !== (chore?.time ?? null) || once.minutes !== (chore?.minutes ?? null) ? once : {}) }
     if (from && theirs) {
-      const ok = !due || due === from.due || (await cleaning.run(() => api.updateChore(from.id, { due })))
+      const ok = !Object.keys(next).length || (await cleaning.run(() => api.updateChore(from.id, next)))
       saving = false
       if (ok) onclose()
       return
@@ -39,9 +46,8 @@
     const fields = { title: title.trim(), every_days: every, stars }
     const ok = await cleaning.run(() =>
       from
-        // Only a day you changed: otherwise it follows from the last time.
-        ? api.updateChore(from.id, due && due !== from.due ? { ...fields, due } : fields)
-        : api.addChore({ ...fields, room_id: room.id, due: due || today() }),
+        ? api.updateChore(from.id, { ...fields, ...next })
+        : api.addChore({ ...fields, ...once, room_id: room.id, due: due || today() }),
     )
     saving = false
     if (ok) onclose()
@@ -55,11 +61,18 @@
   async function addDay() {
     if (chore && doneOn) await cleaning.tick(chore, doneOn, true)
     doneOn = ''
-    if (chore) due = chore.due
+    follow()
   }
   async function dropDay(day: string) {
     if (chore) await cleaning.tick(chore, day, false)
-    if (chore) due = chore.due
+    follow()
+  }
+  /** A tick changes the next time, and what was set for it. */
+  function follow() {
+    if (!chore) return
+    due = chore.due
+    time = chore.time ?? ''
+    minutes = chore.minutes
   }
 </script>
 
@@ -86,6 +99,10 @@
       </select>
     </label>
     {/if}
+  </div>
+  <div class="row once">
+    <TimeAndLength bind:time bind:minutes />
+    <p>The time and length are only for {from ? 'the next time' : 'the first time'}. Once it's done, they're gone.</p>
   </div>
   {#if chore}
     <div class="row history">
@@ -146,6 +163,9 @@
     margin: 0;
     font-size: 14px;
     color: var(--muted);
+  }
+  .once {
+    align-items: flex-end;
   }
   .history {
     font-size: 14px;

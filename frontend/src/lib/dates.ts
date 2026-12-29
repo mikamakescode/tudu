@@ -136,3 +136,6 @@ export function shortDuration(min: number): string {
   if (!h) return `${m}m`
   return m ? `${h}h ${m}m` : `${h}h`
 }
+
+/** Minutes typed into a field, made whole and at most a day. Empty or 0: null. */
+export const validMinutes = (m: number | null) => (m && m > 0 ? Math.min(1440, Math.max(1, Math.round(m))) : null)

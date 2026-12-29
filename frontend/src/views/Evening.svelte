@@ -9,6 +9,7 @@
   import { tabs } from '../lib/tabs.svelte'
   import { minuteClock } from '../lib/tick.svelte'
   import ChoresToday from '../lib/ChoresToday.svelte'
+  import { choreMinutes } from '../lib/cleaning.svelte'
   import Deadlines from '../lib/Deadlines.svelte'
   import DinnerToday from '../lib/DinnerToday.svelte'
   import Emoji from '../lib/Emoji.svelte'
@@ -39,7 +40,8 @@
 
   const done = $derived(store.planned.filter((t) => t.done && t.done_at && localDate(t.done_at) === day))
   const ahead = $derived(sortTasks(store.planned.filter((t) => !t.done && t.due_date === next)))
-  const minutes = $derived(minutesOf(ahead))
+  const cleaning = $derived(tabs.on('cleaning') ? choreMinutes(next) : 0)
+  const minutes = $derived(minutesOf(ahead) + cleaning)
   const untimed = $derived(ahead.filter((t) => !t.duration_min).length)
 
   const showEvents = $derived(calendar.configured && calendar.showInPlanner)
@@ -129,7 +131,7 @@
       <button class="primary" onclick={() => show(2)}>Next</button>
     </footer>
   {:else}
-    <TooMuch tasks={ahead} day={next} />
+    <TooMuch tasks={ahead} day={next} extra={cleaning} />
     <Deadlines day={next} />
     {#if coming.length}
       <section><EventList events={coming} day={next} /></section>

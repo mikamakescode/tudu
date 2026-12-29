@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -106,7 +107,6 @@ fun SectionHead(text: String, modifier: Modifier = Modifier) {
     Text(text, style = Type.hand, color = LocalPaper.current.headInk, modifier = modifier.padding(top = 18.dp, bottom = 4.dp))
 }
 
-/** The square tick box from the paper planner. */
 /**
  * The key of a line with a box in a list where ticked lines go to the bottom.
  * It changes with the tick: a list keeps its first line in view by its key,
@@ -114,15 +114,17 @@ fun SectionHead(text: String, modifier: Modifier = Modifier) {
  */
 fun tickKey(list: String, id: Any, done: Boolean) = if (done) "$list-done-$id" else "$list$id"
 
+/** The square tick box from the paper planner. */
 @Composable
-fun TickBox(done: Boolean, priority: Int, onToggle: () -> Unit) {
+fun TickBox(done: Boolean, priority: Int, modifier: Modifier = Modifier, enabled: Boolean = true, onToggle: () -> Unit) {
     val paper = LocalPaper.current
     val edge = if (priority > 0) paper.prio[priority] else paper.text.copy(alpha = 0.75f)
     Box(
-        Modifier
+        modifier
             .size(44.dp)
+            .alpha(if (enabled) 1f else 0.5f)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Checkbox, onClickLabel = if (done) "Not done" else "Done", onClick = onToggle),
+            .clickable(enabled = enabled, role = Role.Checkbox, onClickLabel = if (done) "Not done" else "Done", onClick = onToggle),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -178,7 +180,7 @@ fun TaskRow(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        TickBox(task.done, task.priority, onToggle)
+        TickBox(task.done, task.priority, onToggle = onToggle)
         Column(Modifier.weight(1f).padding(top = 10.dp, bottom = 8.dp, start = 2.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 val time = Dates.time(task.due_time)

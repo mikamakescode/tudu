@@ -306,6 +306,9 @@ export interface ChoreInput {
   stars?: number
   /** Move the next time to this day. */
   due?: string
+  /** For the coming time only: "HH:MM" and how long it takes. null takes it away. */
+  time?: string | null
+  minutes?: number | null
 }
 
 export interface Chore {
@@ -315,6 +318,9 @@ export interface Chore {
   every_days: number
   stars: number
   due: string
+  /** For the coming time only, gone once it's done. */
+  time: string | null
+  minutes: number | null
   /** The latest days it was done, newest first. */
   done: string[]
   /** Who did it on those days, when that wasn't you. */

@@ -271,7 +271,7 @@ private fun LazyListScope.proposals(talk: HelperTalk) {
             val off = i in talk.left
             fun flip() { talk.left = if (off) talk.left - i else talk.left + i }
             Line(onClick = ::flip) {
-                TickBox(!off, 0, ::flip)
+                TickBox(!off, 0, onToggle = ::flip)
                 Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
                     val what = when (p.op) { "change" -> "Change: "; "remove" -> "Remove: "; else -> "" }
                     EmojiText(what + p.text, style = Type.body, color = if (off) paper.muted else if (p.op == "remove") paper.danger else paper.text)

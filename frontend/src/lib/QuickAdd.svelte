@@ -2,7 +2,8 @@
   import { store } from './store.svelte'
   import { parseQuick, splitLines } from './quickparse'
   import { HIGHLIGHTERS } from './theme.svelte'
-  import { durationLabel, relativeLabel, shortDuration, timeLabel } from './dates'
+  import { durationLabel, relativeLabel, timeLabel, validMinutes } from './dates'
+  import TimeAndLength from './TimeAndLength.svelte'
 
   let {
     due_date = null,
@@ -17,7 +18,6 @@
   let busy = $state(false)
 
   // Picked with the clock button, for those who don't type "14:30 45m". A pick wins over what's typed.
-  const DURATIONS = [5, 10, 15, 30, 45, 60, 90, 120, 180]
   let open = $state(false)
   let words: HTMLInputElement | undefined = $state()
   let date = $state('')
@@ -29,10 +29,6 @@
   const says = $derived(
     [!due_date && date ? relativeLabel(date) : '', at ? timeLabel(at) : '', takes ? durationLabel(takes) : ''].filter(Boolean).join(' · '),
   )
-
-  function validMinutes(m: number | null): number | null {
-    return m && m > 0 ? Math.min(1440, Math.max(1, Math.round(m))) : null
-  }
 
   function clearPicks() {
     date = ''
@@ -136,21 +132,7 @@
           <input type="date" bind:value={date} />
         </label>
       {/if}
-      <label class="part">
-        <span class="label">Time</span>
-        <input type="time" bind:value={() => at, (v) => (time = v)} />
-      </label>
-      <div class="part long">
-        <span class="label">How long it takes</span>
-        <div class="row">
-          {#each DURATIONS as d (d)}
-            <button type="button" class="pill" class:on={takes === d} aria-pressed={takes === d} onclick={() => (minutes = minutes === d ? null : d)}>
-              {shortDuration(d)}
-            </button>
-          {/each}
-          <span class="own"><input type="number" min="1" max="1440" bind:value={minutes} aria-label="Minutes" placeholder="–" /> min</span>
-        </div>
-      </div>
+      <TimeAndLength bind:time={() => at, (v) => (time = v)} bind:minutes {takes} />
       <button type="submit" class="primary add">Add</button>
     </div>
   {/if}
@@ -275,25 +257,6 @@
   .label {
     font-size: 12px;
     color: var(--muted);
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-  }
-  .pill.on {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    font-weight: 600;
-  }
-  .own {
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .part .own input {
-    width: 4.2em;
-    padding: 5px 6px;
   }
   .add {
     margin-left: auto;
