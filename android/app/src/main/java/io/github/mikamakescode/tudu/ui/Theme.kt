@@ -356,13 +356,17 @@ private fun beachPaper(hl: Color) = Paper(
     hl = hl, onPen = Color(0xFF061226), black = true, titleInk = Color(0xFFEEB0BF), headInk = Color(0xFFA3B06A),
 )
 
-/** Fall. Pumpkin, rust and bark. */
-private fun fallPaper(hl: Color) = picturePaper(
-    bg = Color(0xFFFBE8C6), surface = Color(0xFFFFF6E4), surface2 = Color(0xFFF5E2C0),
-    border = Color(0xFFE6CFA6), borderStrong = Color(0xFFC9A36C), rule = Color(0xFFECD6AE),
-    text = Color(0xFF3D2A1C), muted = Color(0xFF6B5238), accent = Color(0xFF9A4A12),
-    side = Color(0xFF3A1D0E), sideText = Color(0xFFFBE9CD), sideMuted = Color(0xFFE2C39B),
-    pen = Color(0xFFA2360F), titleInk = Color(0xFF8A3A10), hl = hl,
+/** Fall: gold leaf, rust and moss on black, for the manuscript border (data-look="fall"). */
+private fun fallPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF000000), surface = Color(0xFF0D0A07), surface2 = Color(0xFF1C150D),
+    border = Color(0xFF3A2B19), borderStrong = Color(0xFF7D6136), rule = Color(0xFF2A2015),
+    dots = Color.Transparent, text = Color(0xFFF3EAD8), muted = Color(0xFFB5A587),
+    accent = Color(0xFFE0AD4A), onAccent = Color(0xFF241703),
+    side = Color(0xFF060402), sideText = Color(0xFFEFE5D2), sideMuted = Color(0xFFA89878),
+    pen = Color(0xFFE08A72), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = hl, onPen = Color(0xFF260A04), black = true, titleInk = Color(0xFFE9BD62), headInk = Color(0xFFA9AD5A),
 )
 
 /** The colours of a look with a picture, or null for the other looks. */

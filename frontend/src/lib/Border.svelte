@@ -18,7 +18,7 @@
   let height = $state(0)
 
   const mode = $derived(phone ? 'phone' : around ? 'around' : 'ends')
-  const shown = $derived((border?.pieces ?? []).filter((p) => !(phone && border?.phone) && (!p.only || p.only === mode || (p.only === 'wide' && !phone)) && p.not !== mode))
+  const shown = $derived((border?.pieces ?? []).filter((p) => !(phone && border?.phone) && (!p.only || p.only === mode || (p.only === 'wide' && !phone)) && p.not !== mode && !(p.least && width / u < p.least)))
 
   $effect(() => {
     const main = el?.parentElement
@@ -38,8 +38,8 @@
       // Corners that are joined up may not run into each other, and strips of one length only reach so far.
       if (border.strips && !narrow) {
         const { top, left } = border.strips
-        const [across, down] = beside ? [border.height, border.height] : [(top.ends ?? top.from) + top.to, (left.ends ?? left.from) + left.to]
-        size = Math.min(Math.max(size, beside ? 0 : room / 2600), room / across, innerHeight / down)
+        const [across, down] = beside ? [border.height, border.height] : (border.least ?? [(top.ends ?? top.from) + top.to, (left.ends ?? left.from) + left.to])
+        size = Math.min(Math.max(size, beside ? 0 : room / (border.widest ?? 2600)), room / across, innerHeight / down)
       }
       const [top, bottom, fade] = border.around ?? [168, 260, 250]
       const [head, side, foot] = border.ends ?? [225, 165, 480]

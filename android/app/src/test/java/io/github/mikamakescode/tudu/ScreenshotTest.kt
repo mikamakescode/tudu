@@ -298,7 +298,13 @@ class ScreenshotTest {
     @Test fun endBeach() = end("beach-end", ThemeMode.Beach)
     @Test fun calendarBeach() = shoot("beach-calendar", ThemeMode.Beach, tab = Tab.Calendar)
     @Test fun weekBeach() = shoot("beach-week", ThemeMode.Beach, tab = Tab.Week)
-    @Test fun todayFall() = picture(Picture.FallRaven)
+    /** The manuscript border, made the same way. */
+    @Test fun todayFall() = shoot("fall-today", ThemeMode.Fall)
+    @Test fun endFall() = end("fall-end", ThemeMode.Fall)
+    @Test fun calendarFall() = shoot("fall-calendar", ThemeMode.Fall, tab = Tab.Calendar)
+    @Test fun weekFall() = shoot("fall-week", ThemeMode.Fall, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletFall() = end("tablet-fall", ThemeMode.Fall)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
         shoot("tablet-goose", ThemeMode.Goose)
@@ -318,7 +324,7 @@ class ScreenshotTest {
         compose.waitForIdle()
         org.junit.Assert.assertEquals(
             setOf(
-                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer, ThemeMode.Beach,
+                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer, ThemeMode.Beach, ThemeMode.Fall,
                 ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas,
             ),
             dark.filterValues { it }.keys,

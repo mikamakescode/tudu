@@ -22,6 +22,8 @@ export type Piece = {
   /** Where it shows: all around a narrow column, at the ends of a wide page (both are `wide`), or on phones. */
   only?: 'around' | 'wide' | 'phone'
   not?: 'around' | 'ends'
+  /** Only on pages at least this wide. */
+  least?: number
 }
 export type Border = {
   height: number
@@ -34,6 +36,10 @@ export type Border = {
   /** The smallest size it may have around a narrow column (else it goes to the ends), and its size there. */
   smallest?: number
   scale?: number
+  /** The width and height its corners and figures need on a wide page. */
+  least?: [number, number]
+  /** It grows with a page that is wider than this. */
+  widest?: number
   ground?: { w: number; height: number }
   pieces: Piece[]
   /** For a border that is joined all the way round: what goes between the corners. */

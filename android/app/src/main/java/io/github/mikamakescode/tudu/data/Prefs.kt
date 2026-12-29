@@ -23,7 +23,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Spring("Spring", "Seasons", "Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog", dark = true),
     Summer("Summer", "Seasons", "Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog", dark = true),
     Beach("Beach", "Seasons", "A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish", dark = true),
-    Fall("Fall", "Seasons", "Hedgehogs, pumpkins and red leaves"),
+    Fall("Fall", "Seasons", "A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre", dark = true),
     Snow("Snow", "Seasons", "Owls, rabbits and lanterns in the snow"),
     Christmas("Christmas", "Seasons", "Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone"),
     ;
@@ -151,6 +151,18 @@ enum class Border(
             R.drawable.beach_left, R.drawable.beach_right, strip = 54, above = 385, below = 700, scale = 0.5f, beside = 5,
         ),
     ),
+    /** A vine from the margins of a manuscript, made the same way. */
+    Fall(
+        ThemeMode.Fall, R.drawable.fall_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1258, R.drawable.fall_top_1258, R.drawable.fall_bottom_1258),
+                GlassEnds(1800, R.drawable.fall_top_1800, R.drawable.fall_bottom_1800),
+                GlassEnds(2400, R.drawable.fall_top_2400, R.drawable.fall_bottom_2400),
+            ),
+            R.drawable.fall_left, R.drawable.fall_right, strip = 84, above = 495, below = 520, scale = 0.45f, beside = 12,
+        ),
+    ),
     ;
 
     companion object {
@@ -188,12 +200,7 @@ enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes va
     SnowHolly(ThemeMode.Snow, "Holly", R.drawable.snow_holly, R.drawable.snow_holly_wide),
     SnowOwl(ThemeMode.Snow, "Owl", R.drawable.snow_owl, R.drawable.snow_owl_wide),
     SnowRabbit(ThemeMode.Snow, "Rabbit", R.drawable.snow_rabbit, R.drawable.snow_rabbit_wide),
-    SnowSnowman(ThemeMode.Snow, "Snowman", R.drawable.snow_snowman, R.drawable.snow_snowman_wide),
-    FallHedgehog(ThemeMode.Fall, "Hedgehog", R.drawable.fall_hedgehog, R.drawable.fall_hedgehog_wide),
-    FallPumpkins(ThemeMode.Fall, "Pumpkins", R.drawable.fall_pumpkins, R.drawable.fall_pumpkins_wide),
-    FallRaven(ThemeMode.Fall, "Raven", R.drawable.fall_raven, R.drawable.fall_raven_wide),
-    FallRobin(ThemeMode.Fall, "Robin", R.drawable.fall_robin, R.drawable.fall_robin_wide),
-    FallSquirrel(ThemeMode.Fall, "Squirrel", R.drawable.fall_squirrel, R.drawable.fall_squirrel_wide);
+    SnowSnowman(ThemeMode.Snow, "Snowman", R.drawable.snow_snowman, R.drawable.snow_snowman_wide);
 
     companion object {
         fun of(look: ThemeMode) = entries.filter { it.look == look }
