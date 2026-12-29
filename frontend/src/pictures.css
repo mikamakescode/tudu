@@ -154,25 +154,28 @@
   --leaf: #3b6370;
   --plum: #2f5478;
 }
-/* Spring: Leaf green and tulip pink. */
+/* Spring: embroidery on black linen. Primrose, moss and violet. Always dark, until there is a light picture. */
 :is(:root, .mini)[data-look='spring'] {
-  --bg: #fbe9c9;
-  --surface: #fff8e6;
-  --surface-2: #eeebc9;
-  --border: #ddd8ac;
-  --border-strong: #adb87c;
-  --rule: #e4dbb3;
   --dots: transparent;
-  --text: #35381f;
-  --muted: #5f6040;
-  --accent: #4d6b22;
-  --accent-strong: #3a5318;
-  --side: #dde6b8;
-  --side-text: #37491c;
-  --side-muted: #55662f;
-  --pen: #b03358;
-  --leaf: #4b6a22;
-  --plum: #b03358;
+  --bg: #000001;
+  --surface: #0c0d09;
+  --surface-2: #181a12;
+  --border: #2b2e1f;
+  --border-strong: #5d6140;
+  --rule: #23261a;
+  --text: #f0eadb;
+  --muted: #a8a68f;
+  --accent: #b9c65c;
+  --accent-strong: #d3de82;
+  --on-accent: #14170a;
+  --side: #080906;
+  --side-text: #ece6d6;
+  --side-muted: #9c9a84;
+  --pen: #b7a2e6;
+  --on-pen: #150c28;
+  --leaf: #b9c65c;
+  --plum: #f3d06a;
+  accent-color: #b9c65c;
 }
 /* Stargazer (night): blossom white and violet on a sky that is nearly black. Always dark. The scene itself is at the end of this file. */
 :is(:root, .mini)[data-look='night'] {
@@ -637,5 +640,92 @@
   }
   :root[data-scene] .mascot {
     bottom: var(--tabbar);
+  }
+}
+
+/* ---------- a border growing around the page (lib/Border.svelte) ---------- */
+/* --b is the size of one pixel of the picture; --b-left and --b-right how far the border reaches in from the sides. */
+:root[data-bordered],
+:root[data-bordered] body {
+  background-image: none;
+}
+:root[data-bordered] body {
+  background: none;
+}
+:root[data-bordered] {
+  background: var(--bg) var(--b-cloth, none) 0 0 / 300px;
+}
+:root[data-bordered] .shell {
+  position: relative;
+}
+:root[data-bordered] h1 {
+  color: var(--plum);
+}
+:root[data-bordered] .hand,
+:root[data-bordered] .section-head h2 {
+  color: var(--leaf);
+}
+:where(:root[data-bordered] a) {
+  color: var(--accent);
+}
+/* The whole page is one cloth, so its sheet has no edge of its own. */
+:root[data-bordered] .page {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+:root[data-bordered] .page::before {
+  display: none;
+}
+:root[data-bordered] .botanic.botanic {
+  --glass: var(--surface);
+}
+:root[data-bordered] .botanic.botanic section {
+  background-image: none;
+}
+:root[data-bordered] .botanic .night {
+  display: none;
+}
+@media (min-width: 721px) {
+  :root[data-look='spring'][data-bordered] #app .side {
+    border-right: 1px solid var(--border);
+  }
+  :root[data-bordered] .page {
+    max-width: 680px;
+    padding: 0 8px;
+  }
+  :root[data-border] .main {
+    max-width: none;
+    min-height: 100dvh;
+  }
+  /* A narrow column between the two sides. */
+  :root[data-border='around'] .main {
+    padding: calc(168 * var(--b)) calc(var(--b-right) + 12px) calc(260 * var(--b)) calc(var(--b-left) + 12px);
+  }
+  /* What gets the focus stops clear of the garland and the ground. */
+  :root[data-border='around'] {
+    scroll-padding: calc(168 * var(--b)) 0 calc(250 * var(--b));
+  }
+  :root[data-border='around'] .main > :not(.border) {
+    margin-left: auto;
+    margin-right: auto;
+  }
+  /* A wide page: only the thin parts of the border beside it. */
+  :root[data-border='ends'] .main {
+    padding: calc(225 * var(--b)) calc(165 * var(--b)) calc(480 * var(--b));
+  }
+}
+@media (max-width: 720px) {
+  :root[data-border] {
+    --b-foot: calc(66px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
+  }
+  :root[data-border] .main {
+    min-height: 100dvh;
+    padding-top: calc(245 * var(--b));
+    padding-bottom: calc(700 * var(--b) + var(--b-foot));
+  }
+  :root[data-border] :is(.phone-chat, .phone-settings) {
+    z-index: 2;
+    top: calc(245 * var(--b) - 4px);
   }
 }
