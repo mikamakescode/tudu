@@ -24,7 +24,7 @@ export const MODES = [
   { id: 'steampunk', name: 'Steampunk', group: 'Classic', dark: true, hint: 'All black with brass details and brass tab pictures' },
   { id: 'moonstone', name: 'Moonstone', group: 'Classic', dark: true, hint: 'Midnight blue with silver details and moonstone tab pictures' },
   { id: 'goose', name: 'Goose', group: 'Animals', hint: 'A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark' },
-  { id: 'cat', name: 'Cat', group: 'Animals', hint: 'Royal cats with gems, roses and cakes' },
+  { id: 'cat', name: 'Cat', group: 'Animals', hint: 'A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark' },
   { id: 'spring', name: 'Spring', group: 'Seasons', hint: 'Blossom, daffodils, rabbits and small birds' },
   { id: 'summer', name: 'Summer', group: 'Seasons', hint: 'Squirrels, foxgloves and oak leaves' },
   { id: 'beach', name: 'Beach', group: 'Seasons', hint: 'Shells, seagulls, deckchairs and the sea' },

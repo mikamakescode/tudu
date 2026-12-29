@@ -50,25 +50,47 @@
   --leaf: #b9c07f;
   --plum: #ee8b78;
 }
-/* Cat: Lavender, rose and gems. */
+/* Cat: violet, turquoise, raspberry and gold. A garland of gems and beetles along the top and a small
+   adventurer in the corner. Light or dark like the device. */
 :is(:root, .mini)[data-look='cat'] {
-  --bg: #fbebcc;
-  --surface: #fff8ea;
-  --surface-2: #f3e8dd;
-  --border: #e4d3c3;
-  --border-strong: #c3aac6;
-  --rule: #e8d9c4;
+  --bg: #ece5fa;
+  --surface: #fbf9ff;
+  --surface-2: #e3daf5;
+  --border: #d3c6ec;
+  --border-strong: #a592cf;
+  --rule: #ddd2f0;
   --dots: transparent;
-  --text: #42304f;
-  --muted: #675870;
-  --accent: #74479a;
-  --accent-strong: #59327b;
-  --side: #e4d3ec;
-  --side-text: #4a2f63;
-  --side-muted: #654a7d;
-  --pen: #a5305f;
-  --leaf: #5a4a8c;
-  --plum: #74479a;
+  --text: #2c2150;
+  --muted: #5f5385;
+  --accent: #6636b3;
+  --accent-strong: #4f2592;
+  --side: #46288c;
+  --side-text: #f6f0ff;
+  --side-muted: #cdbdf0;
+  --pen: #b01e68;
+  --leaf: #0b6a70;
+  --plum: #6636b3;
+}
+:is(:root, .mini)[data-look='cat'][data-theme='dark'] {
+  --bg: #1d1540;
+  --surface: #281e54;
+  --surface-2: #33276a;
+  --border: #41347e;
+  --border-strong: #6857ad;
+  --rule: #372b6c;
+  --dots: transparent;
+  --text: #f3edff;
+  --muted: #b9acde;
+  --accent: #5ddccf;
+  --accent-strong: #8aeee4;
+  --on-accent: #0c2b2c;
+  --side: #140d30;
+  --side-text: #f3edff;
+  --side-muted: #a698d2;
+  --pen: #ff8dc0;
+  --on-pen: #3a0a22;
+  --leaf: #6fe0d3;
+  --plum: #ffd36b;
 }
 /* Christmas: Holly green and berry red. */
 :is(:root, .mini)[data-look='christmas'] {
@@ -382,6 +404,35 @@
   border-radius: 14px 5px 18px 7px / 6px 16px 5px 14px;
   outline: 1.5px dashed color-mix(in srgb, var(--leaf) 45%, transparent);
   outline-offset: -5px;
+}
+/* Cat: a thin gold line inside the edge, like the pages of an old book of spells. */
+:root[data-look='cat'] {
+  --ground: 186px;
+  --gold: #c99a35;
+}
+@media (max-width: 720px) {
+  :root[data-look='cat'] {
+    --ground: 158px;
+  }
+}
+:root[data-look='cat'] .main :is(.card, .panel, .botanic section) {
+  border-radius: 12px;
+  outline: 1px solid color-mix(in srgb, var(--gold) 70%, transparent);
+  outline-offset: -5px;
+}
+@media (min-width: 721px) {
+  :root[data-look='cat'] .page {
+    border-radius: 12px;
+    outline: 1px solid color-mix(in srgb, var(--gold) 80%, transparent);
+    outline-offset: -8px;
+  }
+}
+/* The Plants pages have panels of their own colours, made for the leaves behind them. */
+:root[data-mascot][data-look] .botanic.botanic {
+  --glass: var(--surface);
+}
+:root[data-mascot][data-look]:not([data-look='goose']) .botanic.botanic section {
+  background-image: none;
 }
 /* The Plants pages end with a cat under the moon, which belongs to the other themes. */
 :root[data-mascot] .botanic .night {

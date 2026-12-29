@@ -15,13 +15,14 @@
       try {
         var m = localStorage.getItem('tudu-theme') || 'auto'
         if (['planner', 'auto', 'light', 'dark'].indexOf(m) >= 0) m = localStorage.getItem('tudu-tone') || (m === 'planner' ? 'auto' : m)
-        var pictured = ['cat', 'christmas', 'snow', 'spring', 'summer', 'beach', 'fall'].indexOf(m) >= 0
+        var mascot = ['goose', 'cat'].indexOf(m) >= 0
+        var pictured = ['christmas', 'snow', 'spring', 'summer', 'beach', 'fall'].indexOf(m) >= 0
         var black = ['black', 'steampunk', 'moonstone'].indexOf(m) >= 0
         var root = document.documentElement.dataset
-        if (m === 'botanical' || m === 'goose' || black || pictured) root.look = m
+        if (m === 'botanical' || mascot || black || pictured) root.look = m
         if (black) m = 'dark'
         if (pictured) m = 'light'
-        if (m === 'auto' || m === 'botanical' || m === 'goose') m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        if (m === 'auto' || m === 'botanical' || mascot) m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         root.theme = m
       } catch (e) {}
     </script>
