@@ -1,0 +1,102 @@
+{
+ "height": 990,
+ "pieces": [
+  {
+   "id": "corner-tl",
+   "h": "left",
+   "v": "top",
+   "w": 308,
+   "x": -5,
+   "y": 21,
+   "height": 385
+  },
+  {
+   "id": "corner-tr",
+   "h": "right",
+   "v": "top",
+   "w": 236,
+   "x": 2,
+   "y": 23,
+   "height": 242
+  },
+  {
+   "id": "sprig-l",
+   "h": "left",
+   "v": "top",
+   "with": "page",
+   "w": 490,
+   "x": 251,
+   "y": -5,
+   "height": 168
+  },
+  {
+   "id": "sprig-r",
+   "h": "right",
+   "v": "top",
+   "with": "page",
+   "wide": true,
+   "w": 408,
+   "x": 214,
+   "y": 12,
+   "height": 241
+  },
+  {
+   "id": "side-l",
+   "h": "left",
+   "v": "mid",
+   "at": 0.4,
+   "w": 226,
+   "x": -8,
+   "y": 381,
+   "height": 232
+  },
+  {
+   "id": "side-r",
+   "h": "right",
+   "v": "mid",
+   "at": 0.6,
+   "w": 371,
+   "x": -6,
+   "y": 235,
+   "height": 338
+  },
+  {
+   "id": "corner-bl",
+   "h": "left",
+   "v": "bottom",
+   "w": 340,
+   "x": -21,
+   "y": -12,
+   "height": 423
+  },
+  {
+   "id": "corner-br",
+   "h": "right",
+   "v": "bottom",
+   "w": 398,
+   "x": -7,
+   "y": -14,
+   "height": 461
+  },
+  {
+   "id": "foot-l",
+   "h": "left",
+   "v": "bottom",
+   "with": "page",
+   "w": 390,
+   "x": 299,
+   "y": -12,
+   "height": 264
+  },
+  {
+   "id": "foot-r",
+   "h": "right",
+   "v": "bottom",
+   "with": "page",
+   "w": 464,
+   "x": 360,
+   "y": -13,
+   "height": 326
+  }
+ ]
+}

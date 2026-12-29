@@ -1,3 +1,5 @@
+import { borderOf } from './border'
+
 /** Highlighter colours the person can pick in Settings. Stored on this device. */
 export const HIGHLIGHTERS = [
   { name: 'Yellow', color: '#ffe36e' },
@@ -139,8 +141,17 @@ class Theme {
   /** What a theme builds on right now. Auto, Botanical and themes with a mascot are light or dark like the device, and themes with a picture are light. */
   baseOf(mode: Mode): 'light' | 'dark' | 'analogue' {
     if (mode === 'analogue') return mode
-    if (mode === 'auto' || mode === 'botanical' || (mascotOf(mode) && !MODES.some((m) => m.id === mode && 'dark' in m))) return this.deviceDark ? 'dark' : 'light'
+    if (mode === 'auto' || mode === 'botanical' || (mascotOf(mode) && !MODES.some((m) => m.id === mode && 'dark' in m)) || borderOf(mode)) return this.deviceDark ? 'dark' : 'light'
     return MODES.some((m) => m.id === mode && 'dark' in m) ? 'dark' : 'light'
+  }
+
+  /** The theme's border shows now. So far borders are only for the night; by day these themes keep their pictures. */
+  get bordered(): boolean {
+    return this.hasBorder(this.mode)
+  }
+
+  hasBorder(mode: Mode): boolean {
+    return !!borderOf(mode) && this.deviceDark
   }
 
   /** The look's own name for the colours laid over that, for themes that have any. */
@@ -150,7 +161,7 @@ class Theme {
 
   /** The pictures to choose from in this look; empty for looks without any. */
   get pictures(): Picture[] {
-    return PICTURES[this.mode] ?? []
+    return this.bordered ? [] : PICTURES[this.mode] ?? []
   }
 
   /** The look has one upright picture, so there is only something to choose on wide screens. */
@@ -192,7 +203,8 @@ class Theme {
     else delete root.dataset.look
     if (BIG_TABS.includes(this.mode)) root.dataset.tabs = 'big'
     else delete root.dataset.tabs
-    if (this.picture) {
+    root.toggleAttribute('data-bordered', this.bordered)
+    if (this.picture && !this.bordered) {
       root.style.setProperty('--picture', `url("${this.picture.url}")`)
       root.style.setProperty('--picture-wide', this.picture.wide ? `url("${this.picture.wide}")` : 'none')
     } else {

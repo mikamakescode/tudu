@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { pieceUrl } from '../border'
   import { mascotOf, previewOf, theme, type Mode } from '../theme.svelte'
 
   /** A tiny page in a theme's own colours. They come from the same blocks in app.css and pictures.css as the real page. */
   let { mode }: { mode: Mode } = $props()
 
+  const border = $derived(theme.hasBorder(mode) ? pieceUrl(mode, 'small') : undefined)
   const picture = $derived(theme.pictureOf(mode))
 </script>
 
@@ -16,7 +18,7 @@
 >
   <span class="bar"><i></i><i></i><i></i></span>
   <span class="paper">
-    {#if picture}<img src={picture.small ?? picture.wide ?? picture.url} alt="" loading="lazy" />{/if}
+    {#if border}<img src={border} alt="" loading="lazy" />{:else if picture}<img src={picture.small ?? picture.wide ?? picture.url} alt="" loading="lazy" />{/if}
     {#if previewOf(mode)}<img src={previewOf(mode)} alt="" loading="lazy" />{:else if mascotOf(mode)}<img class="figure" src={mascotOf(mode)} alt="" loading="lazy" />{/if}
     <span class="sheet"><b></b><i></i><i class="short"></i></span>
   </span>
