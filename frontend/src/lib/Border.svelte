@@ -18,7 +18,7 @@
   let height = $state(0)
 
   const mode = $derived(phone ? 'phone' : around ? 'around' : 'ends')
-  const shown = $derived((border?.pieces ?? []).filter((p) => (!p.only || p.only === mode || (p.only === 'wide' && !phone)) && p.not !== mode))
+  const shown = $derived((border?.pieces ?? []).filter((p) => !(phone && border?.phone) && (!p.only || p.only === mode || (p.only === 'wide' && !phone)) && p.not !== mode))
 
   $effect(() => {
     const main = el?.parentElement
@@ -34,12 +34,14 @@
       const [left, right] = border.reach
       const fits = Math.min((room - (column > 720 ? column : Math.min(column, 640)) - 24) / (left + right), innerHeight / border.height, 1.35)
       const beside = !narrow && fits >= 0.58
-      let size = beside ? fits : narrow ? room / 1000 : 0.6
+      let size = beside ? fits : narrow ? room / (border.phone?.width ?? 1000) : 0.6
       // Corners that are joined up may not run into each other, and strips of one length only reach so far.
       if (border.strips && !narrow) size = Math.min(Math.max(size, beside ? 0 : room / 2600), room / border.height, innerHeight / border.height)
       const [top, bottom, fade] = border.around ?? [168, 260, 250]
       const [head, side, foot] = border.ends ?? [225, 165, 480]
-      for (const [name, n] of Object.entries({ top, bottom, fade, head, side, foot })) root.style.setProperty(`--b-${name}-room`, `${n * size}px`)
+      const [over, under] = border.phone?.room ?? [245, 700]
+      const least = border.phone ? border.phone.top + border.phone.bottom : 0
+      for (const [name, n] of Object.entries({ top, bottom, fade, head, side, foot, over, under, least })) root.style.setProperty(`--b-${name}-room`, `${n * size}px`)
       root.style.setProperty('--b', `${size}px`)
       root.style.setProperty('--b-left', `${left * size}px`)
       root.style.setProperty('--b-right', `${right * size}px`)
@@ -58,7 +60,7 @@
       children.disconnect()
       removeEventListener('resize', look)
       delete root.dataset.border
-      for (const v of ['--b', '--b-left', '--b-right', '--b-cloth', ...['top', 'bottom', 'fade', 'head', 'side', 'foot'].map((n) => `--b-${n}-room`)]) root.style.removeProperty(v)
+      for (const v of ['--b', '--b-left', '--b-right', '--b-cloth', ...['top', 'bottom', 'fade', 'head', 'side', 'foot', 'over', 'under', 'least'].map((n) => `--b-${n}-room`)]) root.style.removeProperty(v)
     }
   })
 
@@ -81,8 +83,20 @@
     const deep = border!.strips![side].depth * u
     return along ? `left: ${start}px; width: ${long}px; height: ${deep}px; ${side}: 0` : `top: ${start}px; height: ${long}px; width: ${deep}px; ${side}: 0`
   }
+  /** On a phone: the sides, under the ends of the top and the bottom. */
+  const slim = $derived.by(() => {
+    const p = border?.phone
+    if (!p || !phone || !height) return []
+    return (['left', 'right'] as const).flatMap((side) =>
+      fill({ from: p.top, lengths: p.lengths }, height / u - p.top - p.bottom).map((s) => ({
+        url: pieceUrl(theme.mode, `phone_${side}-${s.length}`),
+        // Half a pixel over, so that no line shows between two of them.
+        style: `top: ${s.at * u}px; height: ${s.length * s.pull * u + 0.5}px; width: ${p.depth * u}px; ${side}: 0`,
+      })),
+    )
+  })
   const strips = $derived(
-    border?.strips && width && height
+    border?.strips && !phone && width && height
       ? SIDES.flatMap((side) => {
           const strip = border.strips![side]
           const gap = (side === 'top' || side === 'bottom' ? width : height) / u - strip.from - strip.to
@@ -93,7 +107,7 @@
 </script>
 
 {#if border}
-  <div class="border" class:around aria-hidden="true" bind:this={el} bind:clientWidth={width} bind:clientHeight={height}>
+  <div class="border" class:around class:joined={phone && !!border.phone} aria-hidden="true" bind:this={el} bind:clientWidth={width} bind:clientHeight={height}>
     {#if around}
       <div class="veil top"></div>
       <div class="veil bottom"></div>
@@ -107,7 +121,11 @@
     {#each shown as p (p.id)}
       <img class={p.v} src={pieceUrl(theme.mode, p.id)} alt="" style={place(p)} />
     {/each}
-    {#each strips as s (s.style)}
+    {#if phone && border.phone}
+      <img src={pieceUrl(theme.mode, 'phone_top')} alt="" style="top: 0; width: 100%" />
+      <img src={pieceUrl(theme.mode, 'phone_bottom')} alt="" style="bottom: 0; width: 100%" />
+    {/if}
+    {#each [...strips, ...slim] as s (s.url + s.style)}
       <img src={s.url} alt="" style={s.style} />
     {/each}
   </div>
@@ -158,6 +176,10 @@
   @media (max-width: 720px) {
     .border {
       left: 0;
+    }
+    /* Joined all the way round, it ends above the tab bar. */
+    .border.joined {
+      bottom: var(--b-foot);
     }
     /* Only the crown of the border fits above a phone page. */
     img.top {

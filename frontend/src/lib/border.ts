@@ -35,6 +35,8 @@ export type Border = {
   pieces: Piece[]
   /** For a border that is joined all the way round: what goes between the corners. */
   strips?: { margin: number } & Record<Side, Strip>
+  /** That border on a phone: phone_top and phone_bottom are as wide as the page, and phone_<side>-<length> are slim strips down the sides. `room` is kept free above and below the text. */
+  phone?: { width: number; top: number; bottom: number; depth: number; lengths: number[]; room: [number, number] }
 }
 export const SIDES = ['top', 'bottom', 'left', 'right'] as const
 export type Side = (typeof SIDES)[number]
@@ -45,7 +47,7 @@ export type Side = (typeof SIDES)[number]
 export type Strip = { from: number; to: number; depth: number; lengths: number[] }
 
 /** The strips that fill a gap between two corners, with where each starts and how much it is pulled: a few percent at most. */
-export function fill(strip: Strip, gap: number): { length: number; at: number; pull: number }[] {
+export function fill(strip: Pick<Strip, 'from' | 'lengths'>, gap: number): { length: number; at: number; pull: number }[] {
   if (gap <= 0) return []
   const all = strip.lengths
   const n = Math.max(1, Math.ceil(gap / (all[all.length - 1] * 1.08)))

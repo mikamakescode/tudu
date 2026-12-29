@@ -723,12 +723,25 @@
     --b-foot: calc(66px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
   }
   :root[data-border] .main {
-    min-height: 100dvh;
-    padding-top: calc(245 * var(--b));
-    padding-bottom: calc(700 * var(--b) + var(--b-foot));
+    min-height: max(100dvh, calc(var(--b-least-room) + var(--b-foot)));
+    padding-top: var(--b-over-room);
+    padding-bottom: calc(var(--b-under-room) + var(--b-foot));
   }
   :root[data-border] :is(.phone-chat, .phone-settings) {
     z-index: 2;
-    top: calc(245 * var(--b) - 4px);
+    top: calc(var(--b-over-room) - 4px);
+  }
+}
+/* A narrow window that is wider than a phone: the glass grows with it, so the text steps aside. */
+@media (min-width: 481px) and (max-width: 720px) {
+  :root[data-look='summer'][data-border] .main {
+    padding-left: calc(100 * var(--b));
+    padding-right: calc(80 * var(--b));
+  }
+  :root[data-look='summer'][data-border] .phone-settings {
+    right: calc(80 * var(--b));
+  }
+  :root[data-look='summer'][data-border] .phone-chat {
+    right: calc(80 * var(--b) + 36px);
   }
 }

@@ -21,7 +21,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Goose("Goose", "Animals", "A hand-sewn goose with patchwork, buttons and apples; light or dark, like your phone"),
     Cat("Cat", "Animals", "A small adventurer with gems, beetles and a baby dragon; light or dark, like your phone"),
     Spring("Spring", "Seasons", "Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog", dark = true),
-    Summer("Summer", "Seasons", "Squirrels, foxgloves and oak leaves"),
+    Summer("Summer", "Seasons", "Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog", dark = true),
     Beach("Beach", "Seasons", "Shells, seagulls, deckchairs and the sea"),
     Fall("Fall", "Seasons", "Hedgehogs, pumpkins and red leaves"),
     Snow("Snow", "Seasons", "Owls, rabbits and lanterns in the snow"),
@@ -109,26 +109,35 @@ enum class Scene(
 }
 
 /**
- * Looks with a border that grows around the page: the top corners above the first line, and the bottom ones with their
- * animals after the last one. Cut from the same picture as on the web, where 1006 of its pixels are the width of a
- * phone (see ui/BorderUi.kt). Made by a script from the pieces in frontend/src/assets/borders.
+ * Looks with a border that grows around the page: its top above the first line, and its bottom with the animals after the
+ * last one (see ui/BorderUi.kt). Made by scripts from the same pictures as on the web, in frontend/src/assets/borders.
  */
 enum class Border(
     val look: ThemeMode,
-    @param:DrawableRes val topLeft: Int, @param:DrawableRes val topRight: Int,
-    @param:DrawableRes val bottomLeft: Int, @param:DrawableRes val bottomRight: Int,
-    /** What stands between the bottom corners: on a phone, and on a wide screen. */
-    @param:DrawableRes val middle: Int, @param:DrawableRes val foot: Int,
-    /** Runs along the bottom of a wide screen and repeats. */
-    @param:DrawableRes val ground: Int,
-    /** The cloth it is all sewn on, which repeats too. */
-    @param:DrawableRes val cloth: Int,
     /** The whole picture, small, for Settings. */
     @param:DrawableRes val small: Int,
+    /** The cloth it is all sewn on, which repeats. */
+    @param:DrawableRes val cloth: Int? = null,
+    val sewn: Sewn? = null,
+    val glass: Glass? = null,
 ) {
     Spring(
-        ThemeMode.Spring, R.drawable.spring_top_left, R.drawable.spring_top_right, R.drawable.spring_bottom_left, R.drawable.spring_bottom_right,
-        R.drawable.spring_bottom_middle, R.drawable.spring_foot, R.drawable.spring_ground, R.drawable.spring_cloth, R.drawable.spring_small,
+        ThemeMode.Spring, R.drawable.spring_small, R.drawable.spring_cloth,
+        sewn = Sewn(
+            R.drawable.spring_top_left, R.drawable.spring_top_right, R.drawable.spring_bottom_left, R.drawable.spring_bottom_right,
+            R.drawable.spring_bottom_middle, R.drawable.spring_foot, R.drawable.spring_ground,
+        ),
+    ),
+    Summer(
+        ThemeMode.Summer, R.drawable.summer_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1176, R.drawable.summer_top_1176, R.drawable.summer_bottom_1176),
+                GlassEnds(1405, R.drawable.summer_top_1405, R.drawable.summer_bottom_1405),
+                GlassEnds(1828, R.drawable.summer_top_1828, R.drawable.summer_bottom_1828),
+            ),
+            R.drawable.summer_left, R.drawable.summer_right,
+        ),
     ),
     ;
 
@@ -137,6 +146,22 @@ enum class Border(
     }
 }
 
+/** A border of pieces that stand in the corners. 1006 of its pixels are the width of a phone. */
+class Sewn(
+    @param:DrawableRes val topLeft: Int, @param:DrawableRes val topRight: Int,
+    @param:DrawableRes val bottomLeft: Int, @param:DrawableRes val bottomRight: Int,
+    /** What stands between the bottom corners: on a phone, and on a wide screen. */
+    @param:DrawableRes val middle: Int, @param:DrawableRes val foot: Int,
+    /** Runs along the bottom of a wide screen and repeats. */
+    @param:DrawableRes val ground: Int,
+)
+
+/** A border that is joined all the way round: a top and a bottom as wide as the page (the first ones for phones), and slim strips that repeat down the sides between them. */
+class Glass(val ends: List<GlassEnds>, @param:DrawableRes val left: Int, @param:DrawableRes val right: Int)
+
+/** [width]: how many of the picture's own pixels make up the width of the page, whatever size the file is. */
+class GlassEnds(val width: Int, @param:DrawableRes val top: Int, @param:DrawableRes val bottom: Int)
+
 /** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */
 enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes val image: Int, @param:DrawableRes val wide: Int? = null) {
     SnowFriends(ThemeMode.Snow, "Friends", R.drawable.snow_friends, R.drawable.snow_friends_wide),
@@ -144,11 +169,6 @@ enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes va
     SnowOwl(ThemeMode.Snow, "Owl", R.drawable.snow_owl, R.drawable.snow_owl_wide),
     SnowRabbit(ThemeMode.Snow, "Rabbit", R.drawable.snow_rabbit, R.drawable.snow_rabbit_wide),
     SnowSnowman(ThemeMode.Snow, "Snowman", R.drawable.snow_snowman, R.drawable.snow_snowman_wide),
-    SummerAcorn(ThemeMode.Summer, "Acorn", R.drawable.summer_acorn, R.drawable.summer_acorn_wide),
-    SummerBerries(ThemeMode.Summer, "Berries", R.drawable.summer_berries, R.drawable.summer_berries_wide),
-    SummerFoxglove(ThemeMode.Summer, "Foxglove", R.drawable.summer_foxglove, R.drawable.summer_foxglove_wide),
-    SummerHedgehog(ThemeMode.Summer, "Hedgehog", R.drawable.summer_hedgehog, R.drawable.summer_hedgehog_wide),
-    SummerSquirrel(ThemeMode.Summer, "Squirrel", R.drawable.summer_squirrel, R.drawable.summer_squirrel_wide),
     BeachBottle(ThemeMode.Beach, "Bottle", R.drawable.beach_bottle, R.drawable.beach_bottle_wide),
     BeachDeckchair(ThemeMode.Beach, "Deckchair", R.drawable.beach_deckchair, R.drawable.beach_deckchair_wide),
     BeachLighthouse(ThemeMode.Beach, "Lighthouse", R.drawable.beach_lighthouse, R.drawable.beach_lighthouse_wide),
