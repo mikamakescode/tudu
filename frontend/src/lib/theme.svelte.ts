@@ -23,7 +23,7 @@ export const MODES = [
   { id: 'black', name: 'Black', group: 'Classic', dark: true, hint: 'All black with grey, no pictures behind the page' },
   { id: 'steampunk', name: 'Steampunk', group: 'Classic', dark: true, hint: 'All black with brass details and brass tab pictures' },
   { id: 'moonstone', name: 'Moonstone', group: 'Classic', dark: true, hint: 'Midnight blue with silver details and moonstone tab pictures' },
-  { id: 'goose', name: 'Goose', group: 'Animals', hint: 'Geese in hats and bows, gingham, buttons and fruit' },
+  { id: 'goose', name: 'Goose', group: 'Animals', hint: 'A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark' },
   { id: 'cat', name: 'Cat', group: 'Animals', hint: 'Royal cats with gems, roses and cakes' },
   { id: 'spring', name: 'Spring', group: 'Seasons', hint: 'Blossom, daffodils, rabbits and small birds' },
   { id: 'summer', name: 'Summer', group: 'Seasons', hint: 'Squirrels, foxgloves and oak leaves' },
@@ -54,6 +54,20 @@ for (const [path, url] of Object.entries(files)) {
   if (id === 'phone' || file !== (own ? `${id}.webp` : `${id}-wide.webp`)) continue
   ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url: own ?? at('phone') ?? url, wide: at(`${id}-wide`), small: at(`${id}-small`) })
 }
+
+/**
+ * Looks with a small figure in the corner of the page and a garland along the top, instead of a picture behind
+ * the page. To give a look one, drop its files in assets/mascots/<look>/:
+ * garland.webp, which repeats sideways, and the poses, all drawn to the same scale and standing on the bottom
+ * edge. default.webp is needed; without one of the others, default.webp stands there too.
+ * These looks are light or dark like the device, so pictures.css needs both sets of colours.
+ */
+const mascots = import.meta.glob<string>('../assets/mascots/*/*.webp', { eager: true, query: '?url', import: 'default' })
+const mascotFile = (look: Mode, name: string): string | undefined => mascots[`../assets/mascots/${look}/${name}.webp`]
+/** The pose for each page; default on the rest. */
+const POSES: Record<string, string> = { journal: 'book', notes: 'book', workouts: 'walk', goals: 'walk', plants: 'water', evening: 'sleep' }
+export const mascotOf = (look: Mode, page = ''): string | undefined => mascotFile(look, POSES[page] ?? 'default') ?? mascotFile(look, 'default')
+
 const pictureKey = (look: Mode) => `tudu-picture-${look}`
 
 function loadPictures(): Partial<Record<Mode, string>> {
@@ -110,10 +124,10 @@ class Theme {
     })
   }
 
-  /** What a theme builds on right now. Auto and Botanical are light or dark like the device, and themes with a picture are light. */
+  /** What a theme builds on right now. Auto, Botanical and themes with a mascot are light or dark like the device, and themes with a picture are light. */
   baseOf(mode: Mode): 'light' | 'dark' | 'analogue' {
     if (mode === 'analogue') return mode
-    if (mode === 'auto' || mode === 'botanical') return this.deviceDark ? 'dark' : 'light'
+    if (mode === 'auto' || mode === 'botanical' || mascotOf(mode)) return this.deviceDark ? 'dark' : 'light'
     return MODES.some((m) => m.id === mode && 'dark' in m) ? 'dark' : 'light'
   }
 
@@ -167,6 +181,14 @@ class Theme {
     } else {
       root.style.removeProperty('--picture')
       root.style.removeProperty('--picture-wide')
+    }
+    const garland = mascotFile(this.mode, 'garland')
+    if (garland) {
+      root.dataset.mascot = ''
+      root.style.setProperty('--garland-picture', `url("${garland}")`)
+    } else {
+      delete root.dataset.mascot
+      root.style.removeProperty('--garland-picture')
     }
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--side').trim())
   }

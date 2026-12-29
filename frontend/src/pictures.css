@@ -8,25 +8,47 @@
  * --picture-wide to the one the person chose. The colours also dress the
  * small preview in Settings (.mini).
  * ------------------------------------------------------------------ */
-/* Goose: Geese, gingham blue and cherry red. */
+/* Goose: olive, cherry red and mustard. No picture behind the page: a garland along the top and a small
+   goose in the corner (lib/Mascot.svelte). Light or dark like the device. */
 :is(:root, .mini)[data-look='goose'] {
-  --bg: #fefaee;
-  --surface: #fffefa;
-  --surface-2: #f3f1e3;
-  --border: #e6dfc9;
-  --border-strong: #aebdc9;
-  --rule: #ebe5d2;
+  --bg: #fbf3de;
+  --surface: #fffbf0;
+  --surface-2: #f3ead2;
+  --border: #e6dbbd;
+  --border-strong: #c3b78f;
+  --rule: #eadfc2;
   --dots: transparent;
-  --text: #2f3d52;
-  --muted: #59606a;
-  --accent: #2f5f8c;
-  --accent-strong: #234a70;
-  --side: #cfe0f0;
-  --side-text: #27435f;
-  --side-muted: #436079;
-  --pen: #a8323f;
-  --leaf: #44672f;
-  --plum: #a8323f;
+  --text: #38331f;
+  --muted: #68603f;
+  --accent: #9c2b2b;
+  --accent-strong: #7b1f20;
+  --side: #575c33;
+  --side-text: #fbf3de;
+  --side-muted: #d9d3ae;
+  --pen: #a8322f;
+  --leaf: #586026;
+  --plum: #9c2b2b;
+}
+:is(:root, .mini)[data-look='goose'][data-theme='dark'] {
+  --bg: #1d1f14;
+  --surface: #272a1c;
+  --surface-2: #303423;
+  --border: #3b3f2b;
+  --border-strong: #5a5f41;
+  --rule: #343826;
+  --dots: transparent;
+  --text: #f1e8d0;
+  --muted: #b3ab8c;
+  --accent: #e8b04a;
+  --accent-strong: #f4c566;
+  --on-accent: #26210f;
+  --side: #14160e;
+  --side-text: #f1e8d0;
+  --side-muted: #a49d80;
+  --pen: #ee8b78;
+  --on-pen: #2a120d;
+  --leaf: #b9c07f;
+  --plum: #ee8b78;
 }
 /* Cat: Lavender, rose and gems. */
 :is(:root, .mini)[data-look='cat'] {
@@ -229,13 +251,6 @@
     -webkit-mask-image: linear-gradient(#000 var(--join-from, min(30%, 60vw)), transparent var(--join-to, min(43%, 85vw)));
     mask-image: linear-gradient(#000 var(--join-from, min(30%, 60vw)), transparent var(--join-to, min(43%, 85vw)));
   }
-  /* Goose has a flower border all the way down, so the two copies meet in a short fade just above the goose
-     instead of showing the flowers double. Its picture is pale too, so it needs less paper over it. */
-  :root[data-look='goose'] {
-    --join-from: min(47%, 86vw);
-    --join-to: min(50%, 92vw);
-    --wash-strength: 45%;
-  }
   :root[style*='--picture']:has(.side) body::after {
     left: 240px;
   }
@@ -267,5 +282,69 @@
     min-height: 0;
     margin-bottom: 200px;
     padding-bottom: 40px;
+  }
+}
+
+/* ---------- a mascot instead of a picture ---------- */
+:root[data-mascot],
+:root[data-mascot] body {
+  background-image: none;
+}
+:root[data-mascot] h1 {
+  color: var(--plum);
+}
+:root[data-mascot] .hand,
+:root[data-mascot] .section-head h2 {
+  color: var(--leaf);
+}
+:where(:root[data-mascot] a) {
+  color: var(--accent);
+}
+/* The garland hangs over the top of the page and scrolls away with it; the page starts below it. */
+:root[data-mascot] {
+  --garland: 84px;
+  --mascot: 150px;
+}
+:root[data-mascot] .shell {
+  position: relative;
+}
+:root[data-mascot] .shell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 240px;
+  right: 0;
+  height: var(--garland);
+  pointer-events: none;
+  background: var(--garland-picture) -8px 0 / auto 100% repeat-x;
+}
+:root[data-mascot] .main {
+  position: relative;
+  padding-top: calc(var(--garland) + 8px);
+}
+/* Room at the end of the page for the mascot, so nothing is ever on top of it or under it. Beside a narrow
+   page it stands in the corner of the window instead (.beside, see Mascot.svelte) and needs no room. */
+:root[data-mascot] .main:has(> .mascot:not(.beside)) {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--mascot) + 28px);
+}
+:root[data-mascot][data-theme='dark'] .shell::before,
+:root[data-mascot][data-theme='dark'] .mascot {
+  filter: brightness(0.9);
+}
+@media (max-width: 720px) {
+  :root[data-mascot] {
+    --garland: 64px;
+    --mascot: 124px;
+  }
+  :root[data-mascot] .shell::before {
+    left: 0;
+  }
+  :root[data-mascot] :is(.phone-chat, .phone-settings) {
+    z-index: 2;
+    top: calc(var(--garland) + 2px);
+  }
+  :root[data-mascot] .main:has(> .mascot:not(.beside)) {
+    padding-bottom: calc(var(--mascot) + 84px + var(--tab-grow, 0px));
   }
 }

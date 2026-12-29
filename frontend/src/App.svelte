@@ -54,6 +54,7 @@
   import { forum } from './lib/forum.svelte'
   import { tabs } from './lib/tabs.svelte'
   import TabPicture from './lib/TabPicture.svelte'
+  import Mascot from './lib/Mascot.svelte'
   import MoreTabs from './lib/MoreTabs.svelte'
 
   const SYNC_MS = 30_000
@@ -301,6 +302,7 @@
       {:else}
         <Today day={router.route.name === 'today' ? router.route.date : undefined} />
       {/if}
+      {#if store.loaded && !['chat', 'boards'].includes(router.route.name)}<Mascot page={router.route.name === 'evening' ? 'evening' : active} />{/if}
     </main>
   </div>
   <MoreTabs bind:open={more} {active} />
