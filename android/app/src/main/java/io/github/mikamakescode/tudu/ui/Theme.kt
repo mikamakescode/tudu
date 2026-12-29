@@ -96,8 +96,8 @@ data class Paper(
     val mascot: Mascot? = null,
     /** A moon, a branch and a bit of ground in the corners of the page (see [Page]). */
     val scene: Scene? = null,
-    /** A border around the page, on cloth (see [Page]). */
-    val sewn: Border? = null,
+    /** A border around the page (see [Page]). */
+    val frame: Border? = null,
     /** Colour of the big page titles (plum in the botanical look). */
     val titleInk: Color = text,
     /** Colour of the handwritten headings. */
@@ -330,13 +330,17 @@ private fun springPaper(hl: Color) = Paper(
     hl = hl, onPen = Color(0xFF150C28), black = true, titleInk = Color(0xFFF3D06A), headInk = Color(0xFFB9C65C),
 )
 
-/** Summer. Oak green and foxglove purple. */
-private fun summerPaper(hl: Color) = picturePaper(
-    bg = Color(0xFFFBE9C7), surface = Color(0xFFFFF7E4), surface2 = Color(0xFFEAE8C3),
-    border = Color(0xFFD8D3A5), borderStrong = Color(0xFFA3AD72), rule = Color(0xFFE1D8AE),
-    text = Color(0xFF2F3519), muted = Color(0xFF5C5D3C), accent = Color(0xFF46621D),
-    side = Color(0xFF38491D), sideText = Color(0xFFF3EFD2), sideMuted = Color(0xFFC8D0A4),
-    pen = Color(0xFF8A3A7C), titleInk = Color(0xFF8A3A7C), hl = hl,
+/** Summer: poppy red, honey yellow and leaf green on black, for the stained glass (data-look="summer"). */
+private fun summerPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF000000), surface = Color(0xFF0A0D10), surface2 = Color(0xFF141A1F),
+    border = Color(0xFF24303A), borderStrong = Color(0xFF4C6472), rule = Color(0xFF1E272E),
+    dots = Color.Transparent, text = Color(0xFFF3EFE2), muted = Color(0xFFA3ADAD),
+    accent = Color(0xFFF2B632), onAccent = Color(0xFF1A1200),
+    side = Color(0xFF030507), sideText = Color(0xFFF0ECDF), sideMuted = Color(0xFF95A2A6),
+    pen = Color(0xFF8AB8FF), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = hl, onPen = Color(0xFF061226), black = true, titleInk = Color(0xFFF4583A), headInk = Color(0xFFB5C832),
 )
 
 /** Beach. Sea blue and coral. */
@@ -445,7 +449,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
     val dark = isDark(mode)
     val colours = paperOf(mode, dark, Color(highlighter))
     val mascot = Mascot.of(mode)
-    val sewn = Border.of(mode)
+    val frame = Border.of(mode)
     val paper = when {
         mode == ThemeMode.Analogue -> colours.copy(
             paperTexture = ImageBitmap.imageResource(R.drawable.analogue_paper),
@@ -463,7 +467,7 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
             val image = if (upright) picture.image else picture.wide
             colours.copy(frameImage = image?.let { ImageBitmap.imageResource(it) })
         }
-        sewn != null -> colours.copy(sewn = sewn, paperTexture = ImageBitmap.imageResource(sewn.cloth))
+        frame != null -> colours.copy(frame = frame, paperTexture = frame.cloth?.let { ImageBitmap.imageResource(it) })
         mascot != null -> colours.copy(mascot = mascot, paperTexture = mascot.grain?.let { ImageBitmap.imageResource(it) })
         (mode == ThemeMode.Auto || mode == ThemeMode.Dark) && dark -> colours.copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
         else -> colours
@@ -550,7 +554,7 @@ fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.p
         }
     }
 } else if (paper.botanic && paper.frameImage != null) botanicPaper(paper)
-else if (paper.sewn != null) grainPaper(paper, 0.75f)
+else if (paper.frame != null) grainPaper(paper, 0.75f)
 else if (paper.black) this.background(paper.bg)
 else if (paper.picture) picturePage(paper)
 else if (paper.mascot != null) grainPaper(paper)

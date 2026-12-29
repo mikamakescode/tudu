@@ -29,7 +29,7 @@ export const MODES = [
   { id: 'goose', name: 'Goose', group: 'Animals', hint: 'A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark' },
   { id: 'cat', name: 'Cat', group: 'Animals', hint: 'A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark' },
   { id: 'spring', name: 'Spring', group: 'Seasons', dark: true, hint: 'Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog' },
-  { id: 'summer', name: 'Summer', group: 'Seasons', hint: 'Squirrels, foxgloves and oak leaves' },
+  { id: 'summer', name: 'Summer', group: 'Seasons', dark: true, hint: 'Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog' },
   { id: 'beach', name: 'Beach', group: 'Seasons', hint: 'Shells, seagulls, deckchairs and the sea' },
   { id: 'fall', name: 'Fall', group: 'Seasons', hint: 'Hedgehogs, pumpkins and red leaves' },
   { id: 'snow', name: 'Snow', group: 'Seasons', hint: 'Owls, rabbits and lanterns in the snow' },

@@ -284,7 +284,15 @@ class ScreenshotTest {
     @Test fun plantsSpring() = shoot("spring-plants", ThemeMode.Spring, tab = Tab.Plants)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletSpring() = end("tablet-spring", ThemeMode.Spring)
-    @Test fun todaySummer() = picture(Picture.SummerHedgehog)
+    /** The stained glass, always dark too, and joined all the way round. */
+    @Test fun todaySummer() = shoot("summer-today", ThemeMode.Summer)
+    @Test fun endSummer() = end("summer-end", ThemeMode.Summer)
+    @Test fun wishesSummer() = shoot("summer-wishes", ThemeMode.Summer, tab = Tab.Wishes)
+    @Test fun calendarSummer() = shoot("summer-calendar", ThemeMode.Summer, tab = Tab.Calendar)
+    @Test fun plantsSummer() = shoot("summer-plants", ThemeMode.Summer, tab = Tab.Plants)
+    @Test fun weekSummer() = shoot("summer-week", ThemeMode.Summer, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletSummer() = end("tablet-summer", ThemeMode.Summer)
     @Test fun todayBeach() = picture(Picture.BeachBottle)
     @Test fun todayFall() = picture(Picture.FallRaven)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
@@ -309,7 +317,7 @@ class ScreenshotTest {
         compose.waitForIdle()
         org.junit.Assert.assertEquals(
             setOf(
-                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring,
+                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer,
                 ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas,
             ),
             dark.filterValues { it }.keys,
