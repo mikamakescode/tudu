@@ -25,7 +25,7 @@ export const MODES = [
   { id: 'moonstone', name: 'Moonstone', group: 'Classic', dark: true, hint: 'Midnight blue with silver details and moonstone tab pictures' },
   { id: 'goose', name: 'Goose', group: 'Animals', hint: 'A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark' },
   { id: 'cat', name: 'Cat', group: 'Animals', hint: 'A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark' },
-  { id: 'spring', name: 'Spring', group: 'Seasons', hint: 'Blossom, daffodils, rabbits and small birds' },
+  { id: 'spring', name: 'Spring', group: 'Seasons', dark: true, hint: 'A spring night: blackthorn in flower, a wren on its nest and a mouse under the full moon' },
   { id: 'summer', name: 'Summer', group: 'Seasons', hint: 'Squirrels, foxgloves and oak leaves' },
   { id: 'beach', name: 'Beach', group: 'Seasons', hint: 'Shells, seagulls, deckchairs and the sea' },
   { id: 'fall', name: 'Fall', group: 'Seasons', hint: 'Hedgehogs, pumpkins and red leaves' },
@@ -63,14 +63,19 @@ for (const [path, url] of Object.entries(files)) {
  * Optional: ground (repeats sideways at the end of the page), corner (a piece of ground for the corner of the
  * window), hanging (hangs from the garland beside a page), mark (after page titles), pin (on a corner of the
  * sheet) and grain (repeats all over the paper).
+ * A look can have a scene instead of a garland: moon.webp (top left), branch.webp (top right), stars.webp (repeats
+ * all over the sky), with default.webp for the ground in the bottom right corner and small.webp for the preview
+ * in Settings.
  * These looks are light or dark like the device, so pictures.css needs both sets of colours.
  */
 const mascots = import.meta.glob<string>('../assets/mascots/*/*.webp', { eager: true, query: '?url', import: 'default' })
 const mascotFile = (look: Mode, name: string): string | undefined => mascots[`../assets/mascots/${look}/${name}.webp`]
-const MASCOT_EXTRAS = ['garland', 'ground', 'corner', 'hanging', 'mark', 'pin', 'grain']
+const MASCOT_EXTRAS = ['garland', 'ground', 'corner', 'hanging', 'mark', 'pin', 'grain', 'moon', 'branch', 'stars']
 /** The pose for each page; default on the rest. */
 const POSES: Record<string, string> = { journal: 'book', notes: 'book', workouts: 'walk', goals: 'walk', plants: 'water', evening: 'sleep' }
 export const mascotOf = (look: Mode, page = ''): string | undefined => mascotFile(look, POSES[page] ?? 'default') ?? mascotFile(look, 'default')
+
+export const previewOf = (look: Mode): string | undefined => mascotFile(look, 'small')
 
 const pictureKey = (look: Mode) => `tudu-picture-${look}`
 
@@ -113,7 +118,7 @@ function load(): string {
 const BIG_TABS: Mode[] = ['moonstone', 'goose', 'cat', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas']
 
 /** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey, Steampunk in brass and Moonstone in pale blue. */
-const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2' }
+const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2', spring: '#a99bf0' }
 
 class Theme {
   highlighter = $state(load())
@@ -131,7 +136,7 @@ class Theme {
   /** What a theme builds on right now. Auto, Botanical and themes with a mascot are light or dark like the device, and themes with a picture are light. */
   baseOf(mode: Mode): 'light' | 'dark' | 'analogue' {
     if (mode === 'analogue') return mode
-    if (mode === 'auto' || mode === 'botanical' || mascotOf(mode)) return this.deviceDark ? 'dark' : 'light'
+    if (mode === 'auto' || mode === 'botanical' || (mascotOf(mode) && !MODES.some((m) => m.id === mode && 'dark' in m))) return this.deviceDark ? 'dark' : 'light'
     return MODES.some((m) => m.id === mode && 'dark' in m) ? 'dark' : 'light'
   }
 
@@ -187,6 +192,7 @@ class Theme {
       root.style.removeProperty('--picture-wide')
     }
     root.toggleAttribute('data-mascot', !!mascotOf(this.mode))
+    root.toggleAttribute('data-scene', !!mascotFile(this.mode, 'branch'))
     for (const name of MASCOT_EXTRAS) {
       const url = mascotFile(this.mode, name)
       if (url) root.style.setProperty(`--${name}-picture`, `url("${url}")`)
