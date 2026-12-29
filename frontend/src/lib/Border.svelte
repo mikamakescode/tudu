@@ -111,15 +111,16 @@
   }
   .veil.top {
     top: 0;
-    height: calc(150 * var(--b));
-    -webkit-mask-image: linear-gradient(#000 60%, transparent);
-    mask-image: linear-gradient(#000 60%, transparent);
+    height: calc(168 * var(--b));
+    -webkit-mask-image: linear-gradient(#000 78%, transparent);
+    mask-image: linear-gradient(#000 78%, transparent);
   }
+  /* The flowers over the column are no taller than its solid part. */
   .veil.bottom {
     bottom: 0;
     height: calc(250 * var(--b));
-    -webkit-mask-image: linear-gradient(transparent, #000 45%);
-    mask-image: linear-gradient(transparent, #000 45%);
+    -webkit-mask-image: linear-gradient(transparent, #000 24%);
+    mask-image: linear-gradient(transparent, #000 24%);
   }
   @media (max-width: 720px) {
     .border {
