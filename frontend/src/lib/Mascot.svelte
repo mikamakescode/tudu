@@ -17,13 +17,13 @@
     const look = () => {
       const free = document.documentElement.clientWidth - 280
       beside =
-        innerWidth > 720 && [...main.children].every((c) => c === img || c.classList.contains('hanging') || c.getBoundingClientRect().right <= free)
+        innerWidth > 720 && [...main.children].every((c) => c === img || c.matches('.hanging, .lights') || c.getBoundingClientRect().right <= free)
     }
     const sizes = new ResizeObserver(look)
     const watch = () => {
       sizes.disconnect()
       sizes.observe(main)
-      for (const c of main.children) if (c !== img && !c.classList.contains('hanging')) sizes.observe(c)
+      for (const c of main.children) if (c !== img && !c.matches('.hanging, .lights')) sizes.observe(c)
     }
     const children = new MutationObserver(watch)
     children.observe(main, { childList: true })
@@ -39,6 +39,7 @@
   <div class="mascot" class:beside aria-hidden="true" bind:this={img}>
     <img src={url} alt="" />
   </div>
+  {#if theme.twinkles}<div class="lights" aria-hidden="true"></div>{/if}
   {#if beside}<div class="hanging" aria-hidden="true"></div>{/if}
 {/if}
 
@@ -70,6 +71,35 @@
     width: 260px;
     height: var(--ground);
     background: var(--corner-picture, none) right bottom / auto 100% no-repeat;
+  }
+  /* The garland's lights, over the garland itself (see .shell::before in pictures.css). */
+  .lights,
+  .lights::after {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--garland);
+    pointer-events: none;
+    background: var(--twinkle-picture) -8px 0 / auto 100% repeat-x;
+    animation: twinkle 3.6s ease-in-out infinite alternate;
+  }
+  .lights::after {
+    content: '';
+    background-image: var(--twinkle2-picture);
+    animation: none;
+  }
+  @keyframes twinkle {
+    from {
+      opacity: 0.15;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lights {
+      animation: none;
+      opacity: 0.7;
+    }
   }
   .hanging {
     position: absolute;

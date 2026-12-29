@@ -92,25 +92,47 @@
   --leaf: #6fe0d3;
   --plum: #ffd36b;
 }
-/* Christmas: Holly green and berry red. */
+/* Christmas: firelight, evergreen and dried orange. An evergreen garland with small lights along the top, and
+   beeswax candles or a snowman in the snow. Light or dark like the device. */
 :is(:root, .mini)[data-look='christmas'] {
-  --bg: #fbe9ca;
-  --surface: #fff7e6;
-  --surface-2: #f3e6c6;
-  --border: #e3d0a5;
-  --border-strong: #bda877;
-  --rule: #e8d7b0;
+  --bg: #efe3cd;
+  --surface: #fbf4e6;
+  --surface-2: #e8d9bd;
+  --border: #dbc9a7;
+  --border-strong: #ae9772;
+  --rule: #e2d2b3;
   --dots: transparent;
-  --text: #33291d;
-  --muted: #65563d;
-  --accent: #a02222;
-  --accent-strong: #7d1717;
-  --side: #254632;
-  --side-text: #f6ecd2;
-  --side-muted: #c3cfb4;
-  --pen: #a02222;
-  --leaf: #2f5e39;
-  --plum: #a02222;
+  --text: #32281d;
+  --muted: #64543f;
+  --accent: #93450f;
+  --accent-strong: #733409;
+  --side: #26372b;
+  --side-text: #f7ecd6;
+  --side-muted: #c4c9ae;
+  --pen: #96400f;
+  --leaf: #3d5836;
+  --plum: #2f4d38;
+}
+:is(:root, .mini)[data-look='christmas'][data-theme='dark'] {
+  --bg: #1d1712;
+  --surface: #2a211a;
+  --surface-2: #362b21;
+  --border: #45382b;
+  --border-strong: #6b5842;
+  --rule: #3a2f24;
+  --dots: transparent;
+  --text: #f6e9d3;
+  --muted: #bda98b;
+  --accent: #f0a850;
+  --accent-strong: #ffc37a;
+  --on-accent: #2c1a07;
+  --side: #121a14;
+  --side-text: #f6e9d3;
+  --side-muted: #a3ab90;
+  --pen: #f2a36b;
+  --on-pen: #331606;
+  --leaf: #b2c293;
+  --plum: #f6bd6c;
 }
 /* Snow: Slate blue and winter berries. */
 :is(:root, .mini)[data-look='snow'] {
@@ -425,6 +447,26 @@
     border-radius: 12px;
     outline: 1px solid color-mix(in srgb, var(--gold) 80%, transparent);
     outline-offset: -8px;
+  }
+}
+/* Christmas: a fuller garland, a soft edge of candlelight round the cards, and lights that twinkle slowly in turns. */
+:root[data-look='christmas'] {
+  --garland: 108px;
+  --ground: 164px;
+}
+:root[data-look='christmas'] .main :is(.card, .panel, .botanic section) {
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e2a04a 22%, transparent), 0 6px 20px rgb(80 45 10 / 0.1);
+}
+@media (min-width: 721px) {
+  :root[data-look='christmas'] .page {
+    border-radius: 10px;
+  }
+}
+@media (max-width: 720px) {
+  :root[data-look='christmas'] {
+    --garland: 82px;
+    --ground: 150px;
   }
 }
 /* The Plants pages have panels of their own colours, made for the leaves behind them. */
