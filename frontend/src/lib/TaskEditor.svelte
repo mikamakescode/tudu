@@ -325,7 +325,7 @@
       </section>
 
       <section class="field">
-        <span class="label">Takes</span>
+        <span class="label">How long it takes</span>
         <div class="row">
           {#each DURATIONS as d (d)}
             <button type="button" class="pill" class:on={duration === d} onclick={() => (duration = duration === d ? null : d)}>

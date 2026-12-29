@@ -274,7 +274,7 @@ fun EveningScreen(
                 item("next-head") {
                     SectionHead(listOfNotNull(Dates.dayName(next), if (ahead.isEmpty()) null else count(ahead.size, "task"), Dates.duration(minutes.takeIf { it > 0 })).joinToString(" · "))
                 }
-                item("add") { QuickAdd("Something else for ${nextName.lowercase()}") { actions.quickAdd(it, date = next) } }
+                item("add") { TaskQuickAdd("Something else for ${nextName.lowercase()}") { t, picked -> actions.quickAdd(t, date = next, picked = picked) } }
                 items(ahead, key = { "n${it.id}" }) { t ->
                     val later = next.plusDays(1)
                     EveningRow(t, data, day, h, null) {

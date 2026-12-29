@@ -294,7 +294,7 @@ private fun DayPage(
             item("ev-head") { SectionHead("Appointments") }
             eventItems(events, day, "e") { onEvent(EventEdit.Existing(it)) }
         }
-        item("add") { QuickAdd(if (isToday) "Write a task for today" else "Write a task for ${Dates.dayName(day)}") { actions.quickAdd(it, date = day) } }
+        item("add") { TaskQuickAdd(if (isToday) "Write a task for today" else "Write a task for ${Dates.dayName(day)}") { t, picked -> actions.quickAdd(t, date = day, picked = picked) } }
         if (overdue.isNotEmpty()) {
             item("overdue-head") { SectionHead("Overdue") }
             taskItems(overdue, data, h, showDate = true, keyPrefix = "o")
@@ -326,7 +326,7 @@ private fun DayPage(
                 }
             }
             if (somedayOpen) {
-                item("someday-add") { QuickAdd("Write something down for later") { actions.quickAdd(it) } }
+                item("someday-add") { TaskQuickAdd("Write something down for later", askDate = true) { t, picked -> actions.quickAdd(t, picked = picked) } }
                 taskItems(someday, data, h, keyPrefix = "s", rowModifier = { Modifier.draggableTask(somedayDrag, it, "s${it.id}") })
             }
         }
@@ -440,7 +440,7 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
                 eventItems(evs, d, "we$d") { onEvent(EventEdit.Existing(it)) }
             }
             taskItems(list, data, h, keyPrefix = "w$d", rowModifier = { Modifier.draggableTask(drag, it, "w$d${it.id}") })
-            item("add$d") { QuickAdd("Add to ${Dates.dayName(d)}") { actions.quickAdd(it, date = d) } }
+            item("add$d") { TaskQuickAdd("Add to ${Dates.dayName(d)}") { t, picked -> actions.quickAdd(t, date = d, picked = picked) } }
         }
         val undated = sortTasks(top.filter { !it.done && it.due_date == null })
         if (undated.isNotEmpty() || drag.active) {
@@ -545,7 +545,7 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
                 ProjectDate(project, actions)
             }
         }
-        item("add") { QuickAdd("Add to ${project.name}") { actions.quickAdd(it, projectId = project.id) } }
+        item("add") { TaskQuickAdd("Add to ${project.name}", askDate = true) { t, picked -> actions.quickAdd(t, projectId = project.id, picked = picked) } }
         taskItems(open, data, h, showDate = true, showProject = false, keyPrefix = "o", rowModifier = { Modifier.draggableTask(drag, it, "o${it.id}") })
         if (done.isNotEmpty()) {
             item("done") { SectionHead("Done") }

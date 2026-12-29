@@ -29,7 +29,7 @@ talks to the same JSON API as the web app.
 - **Analogue** look: an old leather diary on yellowed paper, besides Light,
   Dark and Auto.
 - Share text from another app to TUDU: each line becomes a task under Someday, at the bottom of Today.
-- Typing shortcuts work like on the web: `Dentist 14:30 45m #health`.
+- Typing shortcuts work like on the web: `Dentist 14:30 45m #health`. Or tap the clock on the line to pick the time and how long it takes.
 
 Not in the app yet: labels editing. It stays available in the web app.
 

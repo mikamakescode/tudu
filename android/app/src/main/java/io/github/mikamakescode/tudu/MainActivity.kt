@@ -363,7 +363,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     )
                     tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Week -> WeekScreen(data, status, actions, h, onEvent) { settings = true }
-                    tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d -> actions.quickAdd(text, date = d) }, say = { said, undo ->
+                    tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d, picked -> actions.quickAdd(text, date = d, picked = picked) }, say = { said, undo ->
                         scope.launch {
                             snack.currentSnackbarData?.dismiss()
                             val r = snack.showSnackbar(said, actionLabel = if (undo != null) "Undo" else null, duration = SnackbarDuration.Short)
@@ -421,6 +421,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         else DateSheet(
             t,
             onMove = { actions.move(t.id, it) },
+            onChange = { actions.update(t.id, it) },
             onDismiss = { dating = null },
             onSnooze = { days ->
                 scope.launch {

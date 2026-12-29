@@ -24,7 +24,9 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -53,6 +55,8 @@ import io.github.mikamakescode.tudu.ui.EmojiBasicField
 import io.github.mikamakescode.tudu.ui.Actions
 import io.github.mikamakescode.tudu.ui.LocalPaper
 import io.github.mikamakescode.tudu.ui.PaperButton
+import io.github.mikamakescode.tudu.ui.Picked
+import io.github.mikamakescode.tudu.ui.WhenPicks
 import io.github.mikamakescode.tudu.ui.TuduTheme
 import io.github.mikamakescode.tudu.ui.Type
 
@@ -77,10 +81,10 @@ class QuickAddActivity : ComponentActivity() {
             val hl by Tudu.prefs.highlighter.collectAsState()
             TuduTheme(mode, hl) {
                 QuickAddSheet(
-                    onAdd = { text, day ->
+                    onAdd = { text, day, picked ->
                         val actions = Actions(this)
                         val lines = splitLines(text)
-                        lines.forEach { actions.quickAdd(it, day, project?.id) }
+                        lines.forEach { actions.quickAdd(it, day, project?.id, picked = picked) }
                         Toast.makeText(this, if (lines.size == 1) "Added" else "Added ${lines.size} tasks", Toast.LENGTH_SHORT).show()
                         finish()
                     },
@@ -101,7 +105,7 @@ enum class AddTo(val label: String) { Today("Today"), Tomorrow("Tomorrow"), Some
 
 @Composable
 fun QuickAddSheet(
-    onAdd: (String, java.time.LocalDate?) -> Unit,
+    onAdd: (String, java.time.LocalDate?, Picked) -> Unit,
     onClose: () -> Unit,
     autoFocus: Boolean = true,
     /** Adding to a project: no date unless one is picked, and the title says where it goes. */
@@ -110,6 +114,7 @@ fun QuickAddSheet(
     val paper = LocalPaper.current
     var text by rememberSaveable { mutableStateOf("") }
     var to by rememberSaveable { mutableStateOf(if (project != null) AddTo.Someday else AddTo.Today) }
+    var picked by remember { mutableStateOf(Picked()) }
     val focus = remember { FocusRequester() }
     if (autoFocus) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     fun submit() {
@@ -119,7 +124,7 @@ fun QuickAddSheet(
             AddTo.Tomorrow -> Dates.today().plusDays(1)
             AddTo.Someday -> null
         }
-        onAdd(text, day)
+        onAdd(text, day, picked)
     }
 
     Box(
@@ -137,6 +142,7 @@ fun QuickAddSheet(
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .navigationBarsPadding()
                 .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             Text(if (project != null) "Add to $project" else "Add a task", style = Type.heading, color = paper.text)
@@ -170,7 +176,8 @@ fun QuickAddSheet(
                     PaperButton(label, selected = to == it) { to = it }
                 }
             }
-            Spacer(Modifier.width(1.dp))
+            Spacer(Modifier.height(10.dp))
+            WhenPicks(text, picked, { picked = it })
         }
     }
 }

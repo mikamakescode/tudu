@@ -120,7 +120,7 @@ class WidgetShotTest {
         seed()
         compose.setContent {
             TuduTheme(ThemeMode.Auto, Tudu.prefs.highlighter.value) {
-                QuickAddSheet(onAdd = { _, _ -> }, onClose = {}, autoFocus = false, project = "Garden shed")
+                QuickAddSheet(onAdd = { _, _, _ -> }, onClose = {}, autoFocus = false, project = "Garden shed")
             }
         }
         compose.onRoot().captureRoboImage("$dir/quick-add-project.png")
@@ -130,7 +130,7 @@ class WidgetShotTest {
         seed()
         compose.setContent {
             TuduTheme(ThemeMode.Auto, Tudu.prefs.highlighter.value) {
-                QuickAddSheet(onAdd = { _, _ -> }, onClose = {}, autoFocus = false)
+                QuickAddSheet(onAdd = { _, _, _ -> }, onClose = {}, autoFocus = false)
             }
         }
         compose.onRoot().captureRoboImage("$dir/quick-add.png")

@@ -165,7 +165,7 @@
       </label>
     </div>
     <div class="mini block">
-      <span>Takes</span>
+      <span>How long it takes</span>
       <div class="chips">
         {#each DURATIONS as d (d)}
           <button class="chip" class:sel={task.duration_min === d} aria-pressed={task.duration_min === d} onclick={() => setDuration(d)}>
