@@ -11,15 +11,15 @@
 /* Goose: olive, cherry red and mustard. No picture behind the page: a garland along the top and a small
    goose in the corner (lib/Mascot.svelte). Light or dark like the device. */
 :is(:root, .mini)[data-look='goose'] {
-  --bg: #fbf3de;
-  --surface: #fffbf0;
-  --surface-2: #f3ead2;
-  --border: #e6dbbd;
-  --border-strong: #c3b78f;
-  --rule: #eadfc2;
+  --bg: #f1e4c4;
+  --surface: #fbf4e1;
+  --surface-2: #eadcb8;
+  --border: #d9c9a0;
+  --border-strong: #ad9d6e;
+  --rule: #dfd0aa;
   --dots: transparent;
   --text: #38331f;
-  --muted: #68603f;
+  --muted: #615938;
   --accent: #9c2b2b;
   --accent-strong: #7b1f20;
   --side: #575c33;
@@ -286,8 +286,7 @@
 }
 
 /* ---------- a mascot instead of a picture ---------- */
-:root[data-mascot],
-:root[data-mascot] body {
+:root[data-mascot] {
   background-image: none;
 }
 :root[data-mascot] h1 {
@@ -304,6 +303,7 @@
 :root[data-mascot] {
   --garland: 84px;
   --mascot: 150px;
+  --ground: 113px;
 }
 :root[data-mascot] .shell {
   position: relative;
@@ -322,13 +322,73 @@
   position: relative;
   padding-top: calc(var(--garland) + 8px);
 }
-/* Room at the end of the page for the mascot, so nothing is ever on top of it or under it. Beside a narrow
-   page it stands in the corner of the window instead (.beside, see Mascot.svelte) and needs no room. */
+/* Room at the end of the page for the mascot and the ground it stands on, so nothing is ever on top of them or
+   under them. Beside a narrow page they stand in the corner of the window instead (.beside, see Mascot.svelte). */
 :root[data-mascot] .main:has(> .mascot:not(.beside)) {
   min-height: 100dvh;
-  padding-bottom: calc(var(--mascot) + 28px);
+  padding-bottom: calc(var(--mascot) + 44px);
+}
+/* The end of the page has a strip of ground all the way across; the figures on it are part of the picture. */
+:root[data-mascot] .shell:has(.mascot:not(.beside))::after {
+  content: '';
+  position: absolute;
+  left: 240px;
+  right: 0;
+  bottom: 0;
+  height: var(--ground);
+  pointer-events: none;
+  background: var(--ground-picture, none) right bottom / auto 100% repeat-x;
+}
+/* A grain in the paper, so it isn't one flat colour. */
+:root[data-mascot] body {
+  background-image: var(--grain-picture, none);
+  background-size: 128px 128px;
+}
+/* A small thing after the title of the page, and one pinned to the corner of a sheet. */
+:root[data-mascot] .main h1::after {
+  content: '';
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  /* Takes up no room, so it never pushes anything to the next line. */
+  margin: 0 -1.05em 0 0.3em;
+  vertical-align: -0.08em;
+  background: var(--mark-picture, none) center / contain no-repeat;
+}
+@media (min-width: 721px) {
+  :root[data-mascot] .page {
+    position: relative;
+  }
+  :root[data-mascot] .page::after {
+    content: '';
+    position: absolute;
+    top: -20px;
+    right: -20px;
+    width: 58px;
+    height: 58px;
+    pointer-events: none;
+    background: var(--pin-picture, none) center / contain no-repeat;
+  }
+}
+/* Goose: sheets and cards cut by hand, a little crooked, with running stitches along the edge. */
+@media (min-width: 721px) {
+  :root[data-look='goose'] .page {
+    border-radius: 14px 5px 18px 7px / 6px 16px 5px 14px;
+    outline: 1.5px dashed color-mix(in srgb, var(--pen) 55%, transparent);
+    outline-offset: -8px;
+  }
+}
+:root[data-look='goose'] .main :is(.card, .panel, .botanic section) {
+  border-radius: 14px 5px 18px 7px / 6px 16px 5px 14px;
+  outline: 1.5px dashed color-mix(in srgb, var(--leaf) 45%, transparent);
+  outline-offset: -5px;
+}
+/* The Plants pages end with a cat under the moon, which belongs to the other themes. */
+:root[data-mascot] .botanic .night {
+  display: none;
 }
 :root[data-mascot][data-theme='dark'] .shell::before,
+:root[data-mascot][data-theme='dark'] .shell::after,
 :root[data-mascot][data-theme='dark'] .mascot {
   filter: brightness(0.9);
 }
@@ -336,15 +396,21 @@
   :root[data-mascot] {
     --garland: 64px;
     --mascot: 124px;
+    --ground: 96px;
   }
-  :root[data-mascot] .shell::before {
+  :root[data-mascot] .shell::before,
+  :root[data-mascot] .shell:has(.mascot:not(.beside))::after {
     left: 0;
+  }
+  :root[data-mascot] .shell:has(.mascot:not(.beside))::after {
+    /* On top of the tab bar. */
+    bottom: calc(74px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
   }
   :root[data-mascot] :is(.phone-chat, .phone-settings) {
     z-index: 2;
     top: calc(var(--garland) + 2px);
   }
   :root[data-mascot] .main:has(> .mascot:not(.beside)) {
-    padding-bottom: calc(var(--mascot) + 84px + var(--tab-grow, 0px));
+    padding-bottom: calc(var(--mascot) + 108px + var(--tab-grow, 0px));
   }
 }

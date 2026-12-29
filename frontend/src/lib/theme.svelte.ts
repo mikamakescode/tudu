@@ -60,10 +60,14 @@ for (const [path, url] of Object.entries(files)) {
  * the page. To give a look one, drop its files in assets/mascots/<look>/:
  * garland.webp, which repeats sideways, and the poses, all drawn to the same scale and standing on the bottom
  * edge. default.webp is needed; without one of the others, default.webp stands there too.
+ * Optional: ground (repeats sideways at the end of the page), corner (a piece of ground for the corner of the
+ * window), hanging (hangs from the garland beside a page), mark (after page titles), pin (on a corner of the
+ * sheet) and grain (repeats all over the paper).
  * These looks are light or dark like the device, so pictures.css needs both sets of colours.
  */
 const mascots = import.meta.glob<string>('../assets/mascots/*/*.webp', { eager: true, query: '?url', import: 'default' })
 const mascotFile = (look: Mode, name: string): string | undefined => mascots[`../assets/mascots/${look}/${name}.webp`]
+const MASCOT_EXTRAS = ['garland', 'ground', 'corner', 'hanging', 'mark', 'pin', 'grain']
 /** The pose for each page; default on the rest. */
 const POSES: Record<string, string> = { journal: 'book', notes: 'book', workouts: 'walk', goals: 'walk', plants: 'water', evening: 'sleep' }
 export const mascotOf = (look: Mode, page = ''): string | undefined => mascotFile(look, POSES[page] ?? 'default') ?? mascotFile(look, 'default')
@@ -182,13 +186,11 @@ class Theme {
       root.style.removeProperty('--picture')
       root.style.removeProperty('--picture-wide')
     }
-    const garland = mascotFile(this.mode, 'garland')
-    if (garland) {
-      root.dataset.mascot = ''
-      root.style.setProperty('--garland-picture', `url("${garland}")`)
-    } else {
-      delete root.dataset.mascot
-      root.style.removeProperty('--garland-picture')
+    root.toggleAttribute('data-mascot', !!mascotOf(this.mode))
+    for (const name of MASCOT_EXTRAS) {
+      const url = mascotFile(this.mode, name)
+      if (url) root.style.setProperty(`--${name}-picture`, `url("${url}")`)
+      else root.style.removeProperty(`--${name}-picture`)
     }
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--side').trim())
   }

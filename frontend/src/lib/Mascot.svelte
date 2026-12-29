@@ -8,22 +8,22 @@
   let { page }: { page: string } = $props()
 
   const url = $derived(mascotOf(theme.mode, page))
-  let img = $state<HTMLImageElement>()
+  let img = $state<HTMLElement>()
   let beside = $state(false)
 
   $effect(() => {
     const main = img?.parentElement
     if (!main) return
     const look = () => {
-      const free = document.documentElement.clientWidth - 160
+      const free = document.documentElement.clientWidth - 280
       beside =
-        innerWidth > 720 && [...main.children].every((c) => c === img || c.getBoundingClientRect().right <= free)
+        innerWidth > 720 && [...main.children].every((c) => c === img || c.classList.contains('hanging') || c.getBoundingClientRect().right <= free)
     }
     const sizes = new ResizeObserver(look)
     const watch = () => {
       sizes.disconnect()
       sizes.observe(main)
-      for (const c of main.children) if (c !== img) sizes.observe(c)
+      for (const c of main.children) if (c !== img && !c.classList.contains('hanging')) sizes.observe(c)
     }
     const children = new MutationObserver(watch)
     children.observe(main, { childList: true })
@@ -35,7 +35,12 @@
   })
 </script>
 
-{#if url}<img class="mascot" class:beside src={url} alt="" bind:this={img} />{/if}
+{#if url}
+  <div class="mascot" class:beside aria-hidden="true" bind:this={img}>
+    <img src={url} alt="" />
+  </div>
+  {#if beside}<div class="hanging" aria-hidden="true"></div>{/if}
+{/if}
 
 <style>
   .mascot {
@@ -43,22 +48,50 @@
     right: 28px;
     bottom: 14px;
     height: var(--mascot);
-    width: auto;
     pointer-events: none;
     user-select: none;
+    z-index: 1;
+  }
+  .mascot img {
+    display: block;
+    height: 100%;
+    width: auto;
   }
   .beside {
     position: fixed;
+  }
+  /* A piece of ground under it, running out of the corner of the window. */
+  .beside::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    right: -28px;
+    bottom: -14px;
+    width: 260px;
+    height: var(--ground);
+    background: var(--corner-picture, none) right bottom / auto 100% no-repeat;
+  }
+  .hanging {
+    position: absolute;
+    top: 14px;
+    right: 24px;
+    width: 220px;
+    height: 280px;
+    pointer-events: none;
+    background: var(--hanging-picture, none) center / contain no-repeat;
   }
   /* Clear of the timer in that corner. */
   :global(.main.timing) > .beside {
     bottom: 110px;
   }
+  :global(.main.timing) > .beside::before {
+    display: none;
+  }
   @media (max-width: 720px) {
     .mascot {
       right: 18px;
       /* On top of the tab bar. */
-      bottom: calc(76px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
+      bottom: calc(82px + var(--tab-grow, 0px) + env(safe-area-inset-bottom));
     }
   }
 </style>
