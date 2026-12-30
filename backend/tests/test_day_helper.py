@@ -191,6 +191,22 @@ def test_the_sums_are_ours(client, says):
     assert _to(fit) == {"Two": (DAY, "15:00"), "One": (NEXT, "16:00"), "Walk": (DAY, "14:30")}
 
 
+def test_words_of_warning(client, says):
+    _task(client, "Report", time="14:30", minutes=60)
+    _task(client, "Parcel", time="16:00", minutes=30)
+    dentist = {**DENTIST, "start": "17:00", "end": "17:45"}
+    a = says(client, {"say": "Ok", "later": {"minutes": 45, "from": "15:00"}, "add": [{"title": "Walk", "time": "14:30", "minutes": 20}]}, busy=[dentist])
+    assert {p["title"]: (p["to"]["time"], p["note"]) for p in a["proposals"]} == {
+        "Parcel": ("17:45", "Moved further, to after Dentist"),
+        "Walk": ("14:30", "At the same time as Report"),
+    }
+    # Both move, so they are no longer in each other's way.
+    a = says(client, {"say": "Ok", "later": {"minutes": 60}, "add": [{"title": "Walk", "time": "14:30", "minutes": 20}]})
+    assert all(not p["note"] for p in a["proposals"])
+    quick = _ask(client, quick="later", minutes=45, busy=[dentist])["proposals"]
+    assert [p["note"] for p in quick] == ["", "Moved further, to after Dentist"]
+
+
 def test_someday_that_does_not_fit_stays(client, says):
     a = _task(client, "Shed", day=None, minutes=600)
     assert says(client, {"say": "Too big.", "fit": [f"T{a}"]})["proposals"] == []

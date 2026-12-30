@@ -112,7 +112,7 @@ Rules:
 - add: only what they ask for, one entry for each thing, with a short title that has no day or time in it. Without a day they mention, use today; "someday" if they say it has no hurry. "time" only if they give one, "minutes" only if they say how long. "remind" is minutes before the time, only if they ask to be reminded. Never add what is already there.
 - change: only the fields that get another value. "day" can be "someday". "time" can be "none" to take the time off.
 - later: when they run late or everything must shift. It moves everything with a time by that many minutes (below zero for earlier), so don't list those under change. "from" only if just the things after a certain time must move, "day" only if it isn't today.
-- fit: when they want things planned into what is left of the day. Give the codes in the best order, urgent and important first. The app finds the free times around the appointments, and what doesn't fit goes to the next day. Never work out those times yourself.
+- fit: when they want things planned into what is left of the day. Give the codes in the best order, urgent and important first. The app finds the free times around the appointments, and what doesn't fit goes to the next day. Never work out those times yourself. To plan the whole rest of the day, give every code under Late and Today.
 - done: what they say they have already done.
 - If the day is too full, suggest moving what can wait: low priority, no fixed time. Leave high priority and things with a time where they are, unless asked. Say why in "say".
 - Appointments are fixed: you can't add, change or remove them, nor delete tasks. If they ask for that, say so kindly; for a task, suggest "someday" or ticking it.
@@ -210,10 +210,40 @@ class Suggest:
         return sorted(out, key=lambda p: (p.to.day or date.max, p.to.time or "99"))
 
 
+    def pushed(self, found: list[DayProposal], by: int, day: date) -> None:
+        """Say so when something moved further than asked, because of an appointment."""
+        for p in found:
+            if p.op != "change" or p.was.day != day or p.to.day != day or not p.was.time or not p.to.time:
+                continue
+            at = minutes(p.to.time)
+            if at <= max(minutes(p.was.time) + by, self.since(day) + 5) or p.note:
+                continue
+            for b in self.busy:
+                if b.day == day and (s := self._span(b)) and 0 <= at - s[1] < 5:
+                    p.note = f"Moved further, to after {b.title or 'an appointment'}"[:500]
+                    break
+
+    def together(self, found: list[DayProposal]) -> None:
+        """Say so when something lands on top of another task, going by where everything ends up."""
+        ends_up: list[tuple[str, Spot]] = []
+        moved = {(p.kind, p.id) for p in found if p.id is not None}
+        ends_up += [(i.title, _spot(i.when)) for i in self.items.values() if (i.kind, i.id) not in moved]
+        ends_up += [(p.title, p.to) for p in found if p.op != "done"]
+        placed = [(title, to, When(to.day, minutes(to.time), to.minutes).span) for title, to in ends_up if to.day and to.time]
+        for p in found:
+            if p.op == "done" or p.note or not p.to.day or not p.to.time:
+                continue
+            mine = When(p.to.day, minutes(p.to.time), p.to.minutes).span
+            same = [title for title, to, span in placed if to is not p.to and to.day == p.to.day and day_plan.overlaps(span, mine)]
+            if same:
+                p.note = f"At the same time as {' and '.join(same[:3])}"[:500]
+
+
 def _quick(ask: DayAsk, s: Suggest) -> DayAnswer:
     items, today = list(s.items.values()), s.today
     if ask.quick == "later":
         found = s.changes(day_plan.later(items, ask.minutes, today, s.now, s.taken(today)))
+        s.pushed(found, ask.minutes, today)
         return DayAnswer(say="Everything with a time moves along." if found else "Nothing with a time is left today, so there is nothing to move.", proposals=found)
     if ask.quick == "tomorrow":
         found = s.changes(day_plan.next_day(items, today))
@@ -317,6 +347,7 @@ def read(raw: Any, s: Suggest, projects: list[Project]) -> DayAnswer:
     done = [c for c in _codes(raw.get("done")) if c in s.items]
     left = [i for i in s.items.values() if i.code not in done]
     plan: Plan = {}
+    shift: tuple[int, date] | None = None
 
     move = raw.get("later")
     if isinstance(move, (int, float)):
@@ -324,6 +355,7 @@ def read(raw: Any, s: Suggest, projects: list[Project]) -> DayAnswer:
     if isinstance(move, dict) and (by := ai._int(move.get("minutes"), -720, 720, 0)):
         day, since = _day_of(move, today), _clock(move.get("from"))
         plan |= day_plan.later(left, by, day, s.since(day), s.taken(day), minutes(since) if since else 0)
+        shift = by, day
 
     for c in _dicts(raw.get("change")):
         code = line(c.get("code"), 20).upper()
@@ -361,6 +393,9 @@ def read(raw: Any, s: Suggest, projects: list[Project]) -> DayAnswer:
 
     ticked = [DayProposal(op="done", kind=s.items[c].kind, id=s.items[c].id, title=s.items[c].title, was=_spot(s.items[c].when)) for c in done]
     found = [*ticked, *s.changes(plan), *added]
+    if shift:
+        s.pushed(found, *shift)
+    s.together(found)
     say = line(raw.get("say"), 1500)
     if not say and not found:
         raise ai.AIError("The AI didn't come up with anything this time. Try again, or say it another way.")

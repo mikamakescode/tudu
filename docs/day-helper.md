@@ -20,7 +20,8 @@ Android app, *Help me with today* opens it. It only suggests: you see each chang
 - "I only have an hour left. What can wait?"
 - "The laundry is done, and the bike can wait until someday"
 
-Answer it to change what it suggests: "make the gym Saturday".
+When something lands on top of an appointment or another task, or moves further than you asked to get past an
+appointment, the suggestion says so. Answer it to change what it suggests: "make the gym Saturday".
 
 It can't change appointments or delete anything. The task whose timer is running stays where it is. A reminder moves along
 with its task. *Undo* doesn't untick a task that repeats, because its next one has already been made.
