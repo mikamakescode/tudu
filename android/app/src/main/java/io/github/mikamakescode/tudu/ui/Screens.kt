@@ -434,7 +434,7 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
                     Spacer(Modifier.width(10.dp))
                     val mins = list.filter { !it.done }.sumOf { it.duration_min ?: 0 }
                     Text(
-                        listOfNotNull(if (isToday) "today" else null, Dates.duration(mins.takeIf { it > 0 })).joinToString(" · "),
+                        listOfNotNull(if (isToday) tr("today") else null, Dates.duration(mins.takeIf { it > 0 })).joinToString(" · "),
                         style = Type.handSmall, color = paper.pen,
                     )
                 }

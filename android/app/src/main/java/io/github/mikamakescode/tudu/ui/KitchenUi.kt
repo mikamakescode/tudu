@@ -84,6 +84,14 @@ fun ToShopping(items: List<ShopLine>, source: String, label: String, modifier: M
     if (kitchen.connected && "kitchen" !in hidden && items.isNotEmpty()) PaperButton("🛒 $label", modifier = modifier) { toShopping(context, items, source) }
 }
 
+private fun slotName(slot: String) = when (slot) {
+    "breakfast" -> tr("breakfast##meal")
+    "lunch" -> tr("lunch##meal")
+    "dinner" -> tr("dinner##meal")
+    "snack" -> tr("snack##meal")
+    else -> slot
+}.replaceFirstChar { it.uppercase() }
+
 /** One planned meal: what, how long it takes and what isn't in the house. */
 @Composable
 private fun MealLine(m: Meal, kitchen: KitchenState, slot: Boolean = false) {
@@ -95,7 +103,7 @@ private fun MealLine(m: Meal, kitchen: KitchenState, slot: Boolean = false) {
         val open = if (m.url.isEmpty()) Modifier else Modifier.clickable(onClickLabel = tr("Open the recipe in PantryNanny")) { runCatching { uri.openUri(m.url) } }
         Column(Modifier.weight(1f).then(open).padding(horizontal = 4.dp)) {
             EmojiText(m.title, style = Type.body, color = if (m.cooked) paper.muted else paper.text)
-            val facts = listOfNotNull(m.slot.replaceFirstChar { it.uppercase() }.takeIf { slot }, Dates.duration(m.minutes), "cooked".takeIf { m.cooked }, m.note.takeIf { it.isNotBlank() })
+            val facts = listOfNotNull(slotName(m.slot).takeIf { slot }, Dates.duration(m.minutes), tr("cooked").takeIf { m.cooked }, m.note.takeIf { it.isNotBlank() })
             if (facts.isNotEmpty()) EmojiText(facts.joinToString(" · "), style = Type.small, color = paper.muted)
             if (buy.isNotEmpty()) Text(tr("Not in the house: {buy}", "buy" to buy.joinToString(tr(", "))), style = Type.small, color = paper.muted)
             else if (m.missing.isNotEmpty() && !m.cooked) Text(tr("What's missing is on the shopping list"), style = Type.small, color = paper.muted)

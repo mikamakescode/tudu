@@ -689,7 +689,8 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                     data.projects.find { it.id == note.project_id }?.let { p -> MetaChip((p.icon.ifEmpty { "●" }) + " " + p.name) }
                     if (note.mine && note.shares.isNotEmpty()) MetaChip("👥 " + note.shares.joinToString(", ") { it.username + if (it.can_edit) "" else " " + tr("(reads)") }) { sharing = true }
                     Text(
-                        tr("Edited {updated_at}", "updated_at" to ago(note.updated_at)) + if (note.updated_by.isNotEmpty() && note.updated_by != note.owner) " " + tr("by {done_by}", "done_by" to note.updated_by) else "",
+                        if (note.updated_by.isNotEmpty() && note.updated_by != note.owner) tr("Edited {updated_at} by {updated_by}", "updated_at" to ago(note.updated_at), "updated_by" to note.updated_by)
+                        else tr("Edited {updated_at}", "updated_at" to ago(note.updated_at)),
                         style = Type.small.copy(fontSize = 12.sp), color = paper.muted, modifier = Modifier.padding(vertical = 3.dp),
                     )
                 }

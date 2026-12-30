@@ -106,7 +106,7 @@ private fun whenLabel(g: Goal): String {
         left == 0L -> tr("target today")
         left < 0 -> tr("target was {monthDay}", "monthDay" to Dates.monthDay(d))
         left < 60 -> if (left == 1L) tr("{left} day left", "left" to left) else tr("{left} days left", "left" to left)
-        else -> tr("by {done_by}", "done_by" to Dates.monthDay(d))
+        else -> tr("by {day}##date", "day" to Dates.monthDay(d))
     }
 }
 

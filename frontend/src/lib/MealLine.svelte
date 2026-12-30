@@ -9,6 +9,7 @@
   let { meal, slot = false }: { meal: Meal; slot?: boolean } = $props()
 
   const buy = $derived(meal.cooked ? [] : kitchen.toBuy(meal))
+  const SLOTS: Record<string, string> = { breakfast: tr('breakfast##meal'), lunch: tr('lunch##meal'), dinner: tr('dinner##meal'), snack: tr('snack##meal') }
   let busy = $state(false)
 
   async function add() {
@@ -20,7 +21,7 @@
 
 <div class="meal" class:cooked={meal.cooked}>
   <span class="what">
-    {#if slot}<span class="slot">{meal.slot}</span>{/if}
+    {#if slot}<span class="slot">{SLOTS[meal.slot] ?? meal.slot}</span>{/if}
     {#if meal.url}<a href={meal.url} target="_blank" rel="noopener noreferrer" title={tr('Open the recipe in PantryNanny')}><EmojiText text={meal.title} /></a>{:else}<EmojiText text={meal.title} />{/if}
     <small>
       {[meal.minutes ? durationLabel(meal.minutes) : '', meal.cooked ? tr('cooked') : '', meal.note].filter(Boolean).join(' · ')}

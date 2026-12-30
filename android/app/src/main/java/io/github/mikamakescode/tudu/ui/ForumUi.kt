@@ -106,7 +106,6 @@ fun ChatSides(boards: Boolean, onPick: (Boolean) -> Unit) {
     }
 }
 
-private fun plural(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
 
 private fun stamp(utc: String): String {
     val d = ChatTime.day(utc) ?: return ""
@@ -175,7 +174,9 @@ private fun BoardRow(b: ForumBoard, onClick: () -> Unit) {
                 Text(b.description, style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
-                listOfNotNull(plural(b.topics, "topic"), plural(b.posts, "post"), b.last?.let { stamp(it.created_at) }).joinToString(" · "),
+                listOfNotNull(
+                    if (b.topics == 1) tr("1 topic") else tr("{n} topics", "n" to b.topics), if (b.posts == 1) tr("1 post") else tr("{n} posts", "n" to b.posts),
+                    b.last?.let { stamp(it.created_at) }).joinToString(" · "),
                 style = Type.small.copy(fontSize = 12.sp), color = paper.muted,
             )
         }

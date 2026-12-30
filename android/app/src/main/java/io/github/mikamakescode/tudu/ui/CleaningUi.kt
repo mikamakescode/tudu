@@ -200,7 +200,7 @@ fun CleaningScreen(status: SyncStatus, pending: Int, onSettings: () -> Unit) {
                 if ("goals" !in hiddenTabs) Row(
                     Modifier.padding(top = 5.dp).clip(RoundedCornerShape(50)).background(GOLD_LIGHT.copy(alpha = 0.28f)).border(1.dp, GOLD, RoundedCornerShape(50))
                         .clickable(onClickLabel = tr("Your jar, with its rewards")) { openHabits(0) }.padding(horizontal = 12.dp, vertical = 6.dp),
-                ) { EmojiText("⭐ ${plan.stars}", style = Type.label, color = paper.text) }
+                ) { EmojiText("⭐ ${plan.stars}", style = Type.label, color = paper.text, softWrap = false) }
             }, onSettings = onSettings)
         }
         item("head") {
