@@ -1,0 +1,193 @@
+{
+ "height": 1870,
+ "reach": [
+  330,
+  330
+ ],
+ "smallest": 0.38,
+ "scale": 0.5,
+ "least": [
+  1696,
+  1870
+ ],
+ "widest": 2700,
+ "around": [
+  290,
+  400,
+  400
+ ],
+ "ends": [
+  335,
+  285,
+  520
+ ],
+ "pieces": [
+  {
+   "id": "top_left",
+   "h": "left",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 776,
+   "height": 816,
+   "only": "wide"
+  },
+  {
+   "id": "top_right",
+   "h": "right",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 771,
+   "height": 600,
+   "only": "wide"
+  },
+  {
+   "id": "bottom_left",
+   "h": "left",
+   "v": "bottom",
+   "x": 0,
+   "y": 0,
+   "w": 736,
+   "height": 740,
+   "only": "wide"
+  },
+  {
+   "id": "bottom_right",
+   "h": "right",
+   "v": "bottom",
+   "x": 0,
+   "y": 0,
+   "w": 811,
+   "height": 956,
+   "only": "wide"
+  },
+  {
+   "id": "ruby",
+   "h": "right",
+   "v": "top",
+   "x": 195,
+   "y": 495,
+   "w": 215,
+   "height": 162,
+   "only": "wide",
+   "not": "ends"
+  },
+  {
+   "id": "violet",
+   "h": "left",
+   "v": "bottom",
+   "x": 205,
+   "y": 262,
+   "w": 240,
+   "height": 215,
+   "only": "wide",
+   "not": "ends"
+  },
+  {
+   "id": "week_ruby",
+   "h": "right",
+   "v": "top",
+   "x": 409,
+   "y": 135,
+   "w": 205,
+   "height": 154,
+   "only": "wide",
+   "not": "around"
+  },
+  {
+   "id": "week_violet",
+   "h": "left",
+   "v": "bottom",
+   "x": 205,
+   "y": 262,
+   "w": 240,
+   "height": 215,
+   "only": "wide",
+   "not": "around"
+  }
+ ],
+ "strips": {
+  "margin": 8,
+  "top": {
+   "from": 768,
+   "to": 763,
+   "depth": 250,
+   "lengths": [
+    160,
+    192,
+    232,
+    280,
+    344,
+    416,
+    504,
+    616,
+    752,
+    920,
+    1120,
+    1368,
+    1672
+   ]
+  },
+  "bottom": {
+   "from": 728,
+   "to": 803,
+   "depth": 400,
+   "lengths": [
+    160,
+    192,
+    232,
+    280,
+    344,
+    416,
+    504,
+    616,
+    752,
+    920,
+    1120,
+    1368,
+    1672
+   ]
+  },
+  "left": {
+   "from": 808,
+   "to": 732,
+   "depth": 330,
+   "lengths": [
+    344,
+    416,
+    504,
+    616,
+    752,
+    920
+   ]
+  },
+  "right": {
+   "from": 592,
+   "to": 948,
+   "depth": 330,
+   "lengths": [
+    344,
+    416,
+    504,
+    616,
+    752,
+    920
+   ]
+  }
+ },
+ "phone": {
+  "width": 1000,
+  "top": 640,
+  "bottom": 760,
+  "depth": 84,
+  "lengths": [
+   560,
+   648
+  ],
+  "room": [
+   400,
+   560
+  ]
+ }
+}
