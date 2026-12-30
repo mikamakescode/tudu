@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -58,6 +59,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,7 +82,10 @@ import io.github.mikamakescode.tudu.data.ChatPerson
 import io.github.mikamakescode.tudu.data.ChatRoom
 import io.github.mikamakescode.tudu.data.ChatTime
 import io.github.mikamakescode.tudu.data.Forum
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.time.Instant
 import io.github.mikamakescode.tudu.tr
@@ -226,8 +231,37 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
     var picking by remember { mutableStateOf(false) }
     var acting by remember { mutableStateOf<ChatMessage?>(null) }
     var editing by remember { mutableStateOf<ChatMessage?>(null) }
-    val list = rememberLazyListState()
+    val list = rememberLazyListState((messages.size - 1).coerceAtLeast(0))
     val isAdmin = rooms.any { it.is_default && it.can_manage }
+
+    // Whether you're at the newest message, and so want to see the next one too. Set it to go there.
+    var follow by remember(roomId) { mutableStateOf(true) }
+
+    // Follow along when anything changes height: new messages, reactions, the writing box, the keyboard.
+    // Only scrolling up lets go. Told by message id, as the index moves when older messages load.
+    // All following happens here: the list can't take two scrolls before it's first drawn.
+    LaunchedEffect(roomId) {
+        var seen = Long.MIN_VALUE to 0
+        snapshotFlow {
+            val first = list.layoutInfo.visibleItemsInfo.firstOrNull()?.key as? Long
+            Triple(first?.let { it to list.firstVisibleItemScrollOffset }, list.canScrollForward to follow, list.layoutInfo)
+        }.collect { (now, state) ->
+            if (now == null) return@collect
+            val (more, following) = state
+            val up = now.first < seen.first || (now.first == seen.first && now.second < seen.second)
+            seen = now
+            if (!more) follow = true
+            else if (up) follow = false
+            else if (following) try {
+                list.scrollToItem(list.layoutInfo.totalItemsCount - 1)
+                // On to its end, when it's taller than the screen.
+                list.scrollBy(100_000f)
+            } catch (_: CancellationException) {
+                // A finger took over the list; stop only if the room was closed.
+                currentCoroutineContext().ensureActive()
+            }
+        }
+    }
 
     fun merge(more: List<ChatMessage>) {
         if (more.isEmpty()) return
@@ -247,14 +281,13 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
     LaunchedEffect(roomId) {
         if (room == null) Chat.refresh(Tudu.api)
         var checkedAt = Instant.now().toString()
-        if (messages.isNotEmpty()) list.scrollToItem(messages.size - 1)
         try {
             val first = Tudu.api.chatMessages(roomId)
             messages = first
             Chat.cache[roomId] = first
             hasOlder = first.size >= 60
             loaded = true
-            if (first.isNotEmpty()) list.scrollToItem(first.size - 1)
+            follow = true
             markRead()
         } catch (e: Exception) {
             error = e.message ?: tr("Couldn't reach the server")
@@ -269,16 +302,10 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                 val last = messages.lastOrNull()?.id
                 val fresh = Tudu.api.chatMessages(roomId, after = last)
                 val changed = Tudu.api.chatChanges(roomId, since)
-                val atBottom = !list.canScrollForward
                 merge(changed)
                 merge(fresh)
                 error = null
-                // A reaction on the last message makes it taller: stay at the bottom.
-                if (fresh.isEmpty() && changed.isNotEmpty() && atBottom) list.scrollToItem(messages.size - 1)
-                if (fresh.isNotEmpty()) {
-                    if (atBottom) list.animateScrollToItem(messages.size - 1)
-                    if (fresh.any { !it.mine }) markRead()
-                }
+                if (fresh.any { !it.mine }) markRead()
             } catch (_: Exception) {
                 // Try again on the next round.
             }
@@ -308,7 +335,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                 merge(listOf(m))
                 text = ""
                 room?.let { Chat.put(it.copy(last_message = m, last_at = m.created_at, last_read_id = m.id)) }
-                list.animateScrollToItem(messages.size - 1)
+                follow = true
             } catch (e: Exception) {
                 error = e.message ?: tr("Couldn't send")
             } finally {
@@ -320,9 +347,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
     fun react(m: ChatMessage, emoji: String, on: Boolean) {
         scope.launch {
             try {
-                val atBottom = !list.canScrollForward
                 merge(listOf(Tudu.api.reactChat(roomId, m.id, emoji, on)))
-                if (atBottom) list.scrollToItem(messages.size - 1)
             } catch (e: Exception) {
                 android.widget.Toast.makeText(context, e.message ?: tr("Couldn't reach the server"), android.widget.Toast.LENGTH_SHORT).show()
             }
