@@ -296,6 +296,29 @@
   --plum: #ffd27a;
   accent-color: #f2c14e;
 }
+/* Hummingbird: summer flowers on deep teal, with sunny yellow, coral and pink. Always dark. */
+:is(:root, .mini)[data-look='hummingbird'] {
+  --bg: #00445b;
+  --surface: #053b4e;
+  --surface-2: #0b4d63;
+  --border: #23657a;
+  --border-strong: #6ba3b0;
+  --rule: #1b5a6f;
+  --dots: transparent;
+  --text: #fff6e6;
+  --muted: #b5d0d3;
+  --accent: #ffb38f;
+  --accent-strong: #ffd0b5;
+  --on-accent: #33130a;
+  --side: #00303f;
+  --side-text: #fbf1df;
+  --side-muted: #a2c1c6;
+  --pen: #a5e3a0;
+  --on-pen: #0a2a14;
+  --leaf: #ffa9c8;
+  --plum: #ffd35c;
+  accent-color: #ffb38f;
+}
 
 /* ---------- a mascot in the corner ---------- */
 :root[data-mascot] {
@@ -672,37 +695,37 @@
 }
 /* On a phone the vine and the garland take a little more room than glass or stones. */
 @media (max-width: 480px) {
-  :root:is([data-look='fall'], [data-look='snow'])[data-border] .main {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .main {
     padding-left: 26px;
     padding-right: 26px;
   }
-  :root:is([data-look='fall'], [data-look='snow'])[data-border] .phone-settings {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-settings {
     right: 24px;
   }
-  :root:is([data-look='fall'], [data-look='snow'])[data-border] .phone-chat {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-chat {
     right: 62px;
   }
   /* Today starts with a row of buttons, so these two go beside the name of the day. */
-  :root:is([data-look='fall'], [data-look='snow'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 48px);
   }
 }
 /* On the smallest phones a long day name needs its whole line, so they go beside the date. */
 @media (max-width: 359px) {
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 102px);
   }
 }
 /* A narrow window that is wider than a phone: the border grows with it, so the text steps aside. */
 @media (min-width: 481px) and (max-width: 720px) {
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border] .main {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .main {
     padding-left: calc(100 * var(--b));
     padding-right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border] .phone-settings {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-settings {
     right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border] .phone-chat {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-chat {
     right: calc(80 * var(--b) + 36px);
   }
   :root[data-look='snow'][data-border] .main {

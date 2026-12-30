@@ -20,6 +20,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Night("Stargazer", "Classic", "A full moon and stars, blossom with a wren on its nest, and a small mouse looking up", dark = true),
     Goose("Goose", "Animals", "A hand-sewn goose with patchwork, buttons and apples; light or dark, like your phone"),
     Cat("Cat", "Animals", "A small adventurer with gems, beetles and a baby dragon; light or dark, like your phone"),
+    Hummingbird("Hummingbird", "Animals", "Summer flowers in bright colours on deep teal, painted like an old manuscript, with two hummingbirds", dark = true),
     Spring("Spring", "Seasons", "Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog", dark = true),
     Summer("Summer", "Seasons", "Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog", dark = true),
     Beach("Beach", "Seasons", "A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish", dark = true),
@@ -186,6 +187,18 @@ enum class Border(
                 GlassEnds(2400, R.drawable.newyear_top_2400, R.drawable.newyear_bottom_2400),
             ),
             R.drawable.newyear_left, R.drawable.newyear_right, strip = 50, above = 345, below = 350, scale = 0.5f, beside = 5, lead = 0f,
+        ),
+    ),
+    /** Summer flowers on teal, made the same way. */
+    Hummingbird(
+        ThemeMode.Hummingbird, R.drawable.hummingbird_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1000, R.drawable.hummingbird_top_1000, R.drawable.hummingbird_bottom_1000),
+                GlassEnds(1800, R.drawable.hummingbird_top_1800, R.drawable.hummingbird_bottom_1800),
+                GlassEnds(2400, R.drawable.hummingbird_top_2400, R.drawable.hummingbird_bottom_2400),
+            ),
+            R.drawable.hummingbird_left, R.drawable.hummingbird_right, strip = 84, above = 400, below = 560, scale = 0.5f, beside = 12, lead = 0f,
         ),
     ),
     ;

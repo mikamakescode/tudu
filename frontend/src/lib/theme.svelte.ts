@@ -28,6 +28,7 @@ export const MODES = [
   { id: 'night', name: 'Stargazer', group: 'Classic', dark: true, hint: 'A full moon and stars, blossom with a wren on its nest, and a small mouse looking up' },
   { id: 'goose', name: 'Goose', group: 'Animals', hint: 'A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark' },
   { id: 'cat', name: 'Cat', group: 'Animals', hint: 'A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark' },
+  { id: 'hummingbird', name: 'Hummingbird', group: 'Animals', dark: true, hint: 'Summer flowers in bright colours on deep teal, painted like an old manuscript, with two hummingbirds' },
   { id: 'spring', name: 'Spring', group: 'Seasons', dark: true, hint: 'Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog' },
   { id: 'summer', name: 'Summer', group: 'Seasons', dark: true, hint: 'Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog' },
   { id: 'beach', name: 'Beach', group: 'Seasons', dark: true, hint: 'A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish' },
@@ -87,7 +88,7 @@ function load(): string {
 }
 
 /** The playful themes, whose tab pictures are shown larger than the usual ones (see `data-tabs` in app.css). The plainer themes keep them small. */
-const BIG_TABS: Mode[] = ['moonstone', 'night', 'goose', 'cat', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas', 'newyear']
+const BIG_TABS: Mode[] = ['moonstone', 'night', 'goose', 'cat', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas', 'newyear']
 
 /** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey, Steampunk in brass, Moonstone in pale blue and Stargazer in violet. */
 const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2', night: '#a99bf0' }
