@@ -31,12 +31,13 @@ import java.time.LocalDate
 import java.util.Locale
 
 /**
- * Tudu in another language, and the way back. It runs on its own Android version, because lists of
- * texts are made once and would otherwise stay in Japanese for the other tests.
+ * Tudu in another language, and the way back. The package named in instrumentedPackages doesn't
+ * exist: it only makes Robolectric load the app's classes afresh for this test. Lists of texts are
+ * made once, and would otherwise stay in Japanese for the other tests.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(application = Application::class, sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi")
+@Config(application = Application::class, sdk = [35], instrumentedPackages = ["tudu.languagetest"], qualifiers = "w400dp-h860dp-xxhdpi")
 @OptIn(ExperimentalRoborazziApi::class)
 class LanguageTest {
     @get:Rule val compose = createComposeRule()
