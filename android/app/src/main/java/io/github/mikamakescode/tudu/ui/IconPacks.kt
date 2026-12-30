@@ -142,7 +142,7 @@ val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
         "gather" to R.drawable.nav_hummingbird_gather,
         "wishes" to R.drawable.nav_hummingbird_wishes,
         "prepare" to R.drawable.nav_hummingbird_prepare,
-        "chat" to R.drawable.nav_chat_dark, // the usual pigeon, until there is a painted one
+        "chat" to R.drawable.nav_hummingbird_chat,
     ),
     ThemeMode.Snow to mapOf(
         "today" to R.drawable.nav_snow_today,
