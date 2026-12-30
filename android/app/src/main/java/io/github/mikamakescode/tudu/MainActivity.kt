@@ -274,6 +274,14 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         }
     }
 
+    /** What was just done, with a way back. */
+    fun sayUndo(said: String, undo: () -> Unit) {
+        scope.launch {
+            snack.currentSnackbarData?.dismiss()
+            if (snack.showSnackbar(said, actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undo()
+        }
+    }
+
     val h = RowHandlers(
         toggle = { actions.toggle(it) },
         open = { editing = it.id },
@@ -352,16 +360,11 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     project != null -> ProjectScreen(project, data, status, actions, h, onBack = { projectId = null }, onEdit = { editProject = project.id })
                     tab == Tab.Today && evening -> io.github.mikamakescode.tudu.ui.EveningScreen(
                         data, status, actions, h, onEvent,
-                        say = { said, undo ->
-                            scope.launch {
-                                snack.currentSnackbarData?.dismiss()
-                                if (snack.showSnackbar(said, actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undo()
-                            }
-                        },
+                        say = ::sayUndo,
                         onClose = { evening = false },
                         onJournal = { d -> evening = false; journalDay = d.toString(); tab = Tab.Journal },
                     )
-                    tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent) { settings = true }
+                    tab == Tab.Today -> TodayScreen(data, status, actions, h, onEvent, ::sayUndo) { settings = true }
                     tab == Tab.Week -> WeekScreen(data, status, actions, h, onEvent) { settings = true }
                     tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d, picked -> actions.quickAdd(text, date = d, picked = picked) }, say = { said, undo ->
                         scope.launch {

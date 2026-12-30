@@ -6,7 +6,6 @@
   let { mode }: { mode: Mode } = $props()
 
   const border = $derived(pieceUrl(mode, 'small'))
-  const picture = $derived(theme.pictureOf(mode))
 </script>
 
 <span
@@ -19,7 +18,6 @@
   <span class="bar"><i></i><i></i><i></i></span>
   <span class="paper">
     {#if border}<img src={border} alt="" loading="lazy" />{/if}
-    {#if picture}<img src={picture.small ?? picture.wide ?? picture.url} alt="" loading="lazy" />{/if}
     {#if previewOf(mode)}<img src={previewOf(mode)} alt="" loading="lazy" />{:else if mascotOf(mode)}<img class="figure" src={mascotOf(mode)} alt="" loading="lazy" />{/if}
     <span class="sheet"><b></b><i></i><i class="short"></i></span>
   </span>

@@ -31,7 +31,6 @@ import io.github.mikamakescode.tudu.data.Guest
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.Task
-import io.github.mikamakescode.tudu.data.Picture
 import io.github.mikamakescode.tudu.data.ThemeMode
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -240,10 +239,6 @@ class ScreenshotTest {
     @Test fun calendarBotanical() = shoot("calendar-botanical", ThemeMode.Botanical, tab = Tab.Calendar)
     @Test @Config(qualifiers = "+night") fun todayBotanicalNight() = shoot("today-botanical-night", ThemeMode.Botanical)
 
-    private fun picture(picture: Picture) {
-        Tudu.prefs.setPicture(picture)
-        shoot("today-${picture.name}", picture.look)
-    }
     /** The looks with a garland and a figure at the end of the page, light and dark. */
     @Test fun todayGoose() = shoot("mascot-goose", ThemeMode.Goose)
     @Test @Config(qualifiers = "+night") fun todayGooseNight() = shoot("mascot-goose-night", ThemeMode.Goose)
@@ -274,7 +269,6 @@ class ScreenshotTest {
     @Test fun endGoose() = end("mascot-goose-end", ThemeMode.Goose)
     @Test @Config(qualifiers = "+night") fun endCat() = end("mascot-cat-end", ThemeMode.Cat)
     @Test @Config(qualifiers = "+night") fun endChristmas() = end("mascot-christmas-end", ThemeMode.Christmas)
-    @Test fun todaySnow() = picture(Picture.SnowOwl)
     /** The embroidered border, always dark. */
     @Test fun todaySpring() = shoot("spring-today", ThemeMode.Spring)
     @Test fun endSpring() = end("spring-end", ThemeMode.Spring)
@@ -305,6 +299,13 @@ class ScreenshotTest {
     @Test fun weekFall() = shoot("fall-week", ThemeMode.Fall, tab = Tab.Week)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletFall() = end("tablet-fall", ThemeMode.Fall)
+    /** The garland of glass, made the same way. */
+    @Test fun todaySnow() = shoot("snow-today", ThemeMode.Snow)
+    @Test fun endSnow() = end("snow-end", ThemeMode.Snow)
+    @Test fun calendarSnow() = shoot("snow-calendar", ThemeMode.Snow, tab = Tab.Calendar)
+    @Test fun weekSnow() = shoot("snow-week", ThemeMode.Snow, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletSnow() = end("tablet-snow", ThemeMode.Snow)
     /** Fireworks and glitter, made the same way. */
     @Test fun todayNewYear() = shoot("newyear-today", ThemeMode.NewYear)
     @Test fun endNewYear() = end("newyear-end", ThemeMode.NewYear)
@@ -324,14 +325,14 @@ class ScreenshotTest {
     @Test fun tabletBeach() = end("tablet-beach", ThemeMode.Beach)
     @Test fun projectsGoose() = shoot("projects-goose", ThemeMode.Goose, tab = Tab.Projects)
 
-    /** Themes with a picture, and Analogue, stay light on a phone that is dark; the ones with a mascot follow it. */
+    /** Analogue stays light on a phone that is dark; the themes with a mascot follow it. */
     @Test @Config(qualifiers = "+night") fun lightOnADarkPhone() {
         var dark: Map<ThemeMode, Boolean> = emptyMap()
         compose.setContent { dark = ThemeMode.entries.associateWith { io.github.mikamakescode.tudu.ui.isDark(it) } }
         compose.waitForIdle()
         org.junit.Assert.assertEquals(
             setOf(
-                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer, ThemeMode.Beach, ThemeMode.Fall,
+                ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer, ThemeMode.Beach, ThemeMode.Fall, ThemeMode.Snow,
                 ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas, ThemeMode.NewYear,
             ),
             dark.filterValues { it }.keys,

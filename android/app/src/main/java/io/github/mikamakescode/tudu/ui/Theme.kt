@@ -1,10 +1,5 @@
 package io.github.mikamakescode.tudu.ui
 
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.platform.LocalConfiguration
-import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -28,8 +23,6 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
 import androidx.core.view.WindowCompat
 import android.app.Activity
@@ -46,7 +39,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.R
-import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Mascot
 import io.github.mikamakescode.tudu.data.Border
 import io.github.mikamakescode.tudu.data.Scene
@@ -88,10 +80,6 @@ data class Paper(
     val black: Boolean = false,
     /** The drawing behind every page: the botanical frame, or dark foliage at night (Dark, Analogue and Botanical). */
     val frameImage: ImageBitmap? = null,
-    /** A picture the person chose stands behind the page, such as the snowy owl. It is [frameImage]. */
-    val picture: Boolean = false,
-    /** How strong the wash of paper over the picture is: stronger for dark or tall pictures. */
-    val pictureWash: Float = 0.68f,
     /** A garland along the top and a figure at the end of the page (see [Page]). */
     val mascot: Mascot? = null,
     /** A moon, a branch and a bit of ground in the corners of the page (see [Page]). */
@@ -225,18 +213,6 @@ fun nightPaper() = Paper(
     titleInk = Color(0xFFF6F1EA), headInk = Color(0xFFA9C795),
 )
 
-/** What the looks with a picture share: light parchment, with the colours of the art (frontend/src/pictures.css). */
-private fun picturePaper(
-    bg: Color, surface: Color, surface2: Color, border: Color, borderStrong: Color, rule: Color, text: Color, muted: Color,
-    accent: Color, side: Color, sideText: Color, sideMuted: Color, pen: Color, titleInk: Color, hl: Color,
-) = Paper(
-    dark = false, bg = bg, surface = surface, surface2 = surface2, border = border, borderStrong = borderStrong, rule = rule,
-    dots = Color.Transparent, text = text, muted = muted, accent = accent, onAccent = Color.White,
-    side = side, sideText = sideText, sideMuted = sideMuted, pen = pen, danger = Color(0xFFB4352A),
-    prio = listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
-    hl = hl, picture = true, titleInk = titleInk,
-)
-
 /** What the looks with a mascot share: plain paper in the colours of the art, light or dark (frontend/src/pictures.css). */
 private fun mascotPaper(
     dark: Boolean, bg: Color, surface: Color, surface2: Color, border: Color, borderStrong: Color, rule: Color, text: Color, muted: Color,
@@ -308,13 +284,17 @@ private fun christmasPaper(dark: Boolean, hl: Color) = if (dark) mascotPaper(
     hl = hl,
 )
 
-/** Snow. Slate blue and winter berries. */
-private fun snowPaper(hl: Color) = picturePaper(
-    bg = Color(0xFFF9ECD4), surface = Color(0xFFFFF9EE), surface2 = Color(0xFFE9EBEA),
-    border = Color(0xFFD5D8D9), borderStrong = Color(0xFFA3B4C4), rule = Color(0xFFDFDFD6),
-    text = Color(0xFF29394A), muted = Color(0xFF53616F), accent = Color(0xFF33608A),
-    side = Color(0xFF1D3450), sideText = Color(0xFFE6EFF8), sideMuted = Color(0xFFA9C0D8),
-    pen = Color(0xFFA52C33), titleInk = Color(0xFF2F5478), hl = hl,
+/** Snow: ice blue, silver and night violet on black, for the garland of glass (data-look="snow"). */
+private fun snowPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF000000), surface = Color(0xFF080A10), surface2 = Color(0xFF121722),
+    border = Color(0xFF242D40), borderStrong = Color(0xFF56678A), rule = Color(0xFF1C2332),
+    dots = Color.Transparent, text = Color(0xFFEEF2F8), muted = Color(0xFF9FABC0),
+    accent = Color(0xFF8FC7EA), onAccent = Color(0xFF06202F),
+    side = Color(0xFF030408), sideText = Color(0xFFE8EEF6), sideMuted = Color(0xFF929EB4),
+    pen = Color(0xFFA9A5F2), danger = Color(0xFFF0899A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = hl, onPen = Color(0xFF0F0B2A), black = true, titleInk = Color(0xFFCFE0F7), headInk = Color(0xFF8FD0D6),
 )
 
 /** Spring: primrose, moss and violet on black linen (frontend/src/pictures.css, data-look="spring"). */
@@ -382,16 +362,6 @@ private fun newYearPaper(hl: Color) = Paper(
     hl = hl, onPen = Color(0xFF04211F), black = true, titleInk = Color(0xFFFFD27A), headInk = Color(0xFFFF86B8),
 )
 
-/** The colours of a look with a picture, or null for the other looks. */
-private fun picturePaper(mode: ThemeMode, hl: Color): Paper? = when (mode) {
-    ThemeMode.Snow -> snowPaper(hl)
-    ThemeMode.Summer -> summerPaper(hl)
-    ThemeMode.Beach -> beachPaper(hl)
-    ThemeMode.Fall -> fallPaper(hl)
-    ThemeMode.NewYear -> newYearPaper(hl)
-    else -> null
-}
-
 /** The colours of a theme, without its pictures: also what the small previews in Settings are drawn with. */
 fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Auto, ThemeMode.Light, ThemeMode.Dark -> if (dark) darkPaper(hl) else lightPaper(hl)
@@ -405,7 +375,11 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Goose -> goosePaper(dark, hl)
     ThemeMode.Cat -> catPaper(dark, hl)
     ThemeMode.Christmas -> christmasPaper(dark, hl)
-    else -> picturePaper(mode, hl)!!
+    ThemeMode.Summer -> summerPaper(hl)
+    ThemeMode.Beach -> beachPaper(hl)
+    ThemeMode.Fall -> fallPaper(hl)
+    ThemeMode.NewYear -> newYearPaper(hl)
+    ThemeMode.Snow -> snowPaper(hl)
 }
 
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }
@@ -482,13 +456,6 @@ fun TuduTheme(mode: ThemeMode, highlighter: Long, content: @Composable () -> Uni
         mode == ThemeMode.Botanical -> colours.copy(
             frameImage = ImageBitmap.imageResource(if (dark) R.drawable.botanic_foliage else R.drawable.botanic_frame),
         )
-        colours.picture -> {
-            val pictures by Tudu.prefs.pictures.collectAsState()
-            val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
-            val picture = pictures.getValue(mode)
-            val image = if (upright) picture.image else picture.wide
-            colours.copy(frameImage = image?.let { ImageBitmap.imageResource(it) })
-        }
         frame != null -> colours.copy(frame = frame, paperTexture = frame.cloth?.let { ImageBitmap.imageResource(it) })
         mascot != null -> colours.copy(mascot = mascot, paperTexture = mascot.grain?.let { ImageBitmap.imageResource(it) })
         (mode == ThemeMode.Auto || mode == ThemeMode.Dark) && dark -> colours.copy(frameImage = ImageBitmap.imageResource(R.drawable.botanic_foliage))
@@ -578,7 +545,6 @@ fun Modifier.dottedPaper(paper: Paper): Modifier = if (paper.analogue && paper.p
 } else if (paper.botanic && paper.frameImage != null) botanicPaper(paper)
 else if (paper.frame != null) grainPaper(paper, 0.75f)
 else if (paper.black) this.background(paper.bg)
-else if (paper.picture) picturePage(paper)
 else if (paper.mascot != null) grainPaper(paper)
 else if (paper.dark && paper.frameImage != null) nightFoliage(paper)
 else paperDots(paper)
@@ -589,36 +555,6 @@ private fun cover(img: ImageBitmap, size: Size): Triple<ImageBitmap, IntOffset, 
     val w = img.width * scale
     val h = img.height * scale
     return Triple(img, IntOffset(((size.width - w) / 2).toInt(), ((size.height - h) / 2).toInt()), IntSize(w.toInt(), h.toInt()))
-}
-
-/**
- * Looks with a picture, such as Snow: it stands on the bottom of the page, under a thin wash of paper so a list that
- * scrolls over it stays easy to read. Phones differ a lot in height, so rather than cropping the sides, an upright
- * picture keeps the width of the screen and is laid down twice: standing on the bottom, and hanging from the top,
- * fading out before halfway. The two meet in its plain middle, above the animals.
- */
-private fun Modifier.picturePage(paper: Paper): Modifier = this.background(paper.bg).drawWithCache {
-    val img = paper.frameImage ?: return@drawWithCache onDrawBehind {}
-    val upright = img.height > img.width
-    val (_, offset, dst) =
-        if (upright) Triple(img, IntOffset.Zero, IntSize(size.width.toInt(), (size.width * img.height / img.width).toInt()))
-        else cover(img, size)
-    val fade = Brush.verticalGradient(
-        listOf(Color.Black, Color.Transparent),
-        startY = minOf(size.height * 0.30f, size.width * 0.60f),
-        endY = minOf(size.height * 0.43f, size.width * 0.85f),
-    )
-    val layer = Paint()
-    onDrawBehind {
-        drawImage(img, dstOffset = offset.copy(y = size.height.toInt() - dst.height), dstSize = dst)
-        if (upright) {
-            drawContext.canvas.saveLayer(Rect(Offset.Zero, size), layer)
-            drawImage(img, dstSize = dst)
-            drawRect(fade, blendMode = BlendMode.DstIn)
-            drawContext.canvas.restore()
-        }
-        drawRect(paper.bg, alpha = paper.pictureWash)
-    }
 }
 
 /** Plain paper with a grain in it. */

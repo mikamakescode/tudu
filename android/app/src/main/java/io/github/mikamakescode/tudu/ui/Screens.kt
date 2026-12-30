@@ -200,7 +200,7 @@ private const val CENTER = PAGES / 2
 
 /** Today, with the days before and after a swipe away. */
 @Composable
-fun TodayScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onEvent: (EventEdit) -> Unit, onSettings: () -> Unit) {
+fun TodayScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandlers, onEvent: (EventEdit) -> Unit, say: (String, () -> Unit) -> Unit, onSettings: () -> Unit) {
     val today = Dates.today()
     val pager = rememberPagerState(initialPage = CENTER) { PAGES }
     val scope = rememberCoroutineScope()
@@ -209,7 +209,7 @@ fun TodayScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHand
     }
     HorizontalPager(state = pager, beyondViewportPageCount = 0, key = { it }) { page ->
         val day = today.plusDays((page - CENTER).toLong())
-        DayPage(day, data, status, actions, h, onEvent, onSettings, ::go)
+        DayPage(day, data, status, actions, h, onEvent, say, onSettings, ::go)
     }
 }
 
@@ -221,6 +221,7 @@ private fun DayPage(
     actions: Actions,
     h: RowHandlers,
     onEvent: (EventEdit) -> Unit,
+    say: (String, () -> Unit) -> Unit,
     onSettings: () -> Unit,
     go: (LocalDate) -> Unit,
 ) {
@@ -285,6 +286,7 @@ private fun DayPage(
                 }
             }
         }
+        if (isToday) item("helper") { DayHelperPart(actions, say) }
         if (day >= Evening.day() && planned > evening.full_day_min) item("much") { TooMuch(planned, evening.full_day_min, chores > 0) }
         if (isToday && Evening.late(evening, now)) item("evening") { EveningCard(data, evening, now) }
         val gatherings = gathered.filter { it.isOn(day) }

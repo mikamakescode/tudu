@@ -1,12 +1,11 @@
 /* ------------------------------------------------------------------
- * Looks with a picture behind the page, such as Goose, Cat and the seasons.
- * Set as data-look on top of data-theme, which is always light for these.
+ * Looks with art of their own, such as Goose, Cat and the seasons: a
+ * mascot, a scene or a border. Set as data-look on top of data-theme.
  *
  * To add a look: a block of colours here, its name in MODES in
- * lib/theme.svelte.ts and in index.html, and its pictures in
- * assets/pictures/<look>/. theme.svelte.ts sets --picture and
- * --picture-wide to the one the person chose. The colours also dress the
- * small preview in Settings (.mini).
+ * lib/theme.svelte.ts (and in index.html), and its art in
+ * assets/mascots/<look>/ or assets/borders/<look>/. The colours also
+ * dress the small preview in Settings (.mini).
  * ------------------------------------------------------------------ */
 /* Goose: olive, cherry red and mustard. No picture behind the page: a garland along the top and a small
    goose in the corner (lib/Mascot.svelte). Light or dark like the device. */
@@ -134,25 +133,29 @@
   --leaf: #b2c293;
   --plum: #f6bd6c;
 }
-/* Snow: Slate blue and winter berries. */
+/* Snow: ice blue, silver and night violet on black, for the garland of glass. Always dark. */
 :is(:root, .mini)[data-look='snow'] {
-  --bg: #f9ecd4;
-  --surface: #fff9ee;
-  --surface-2: #e9ebea;
-  --border: #d5d8d9;
-  --border-strong: #a3b4c4;
-  --rule: #dfdfd6;
+  --bg: #000;
+  --surface: #080a10;
+  --surface-2: #121722;
+  --border: #242d40;
+  --border-strong: #56678a;
+  --rule: #1c2332;
   --dots: transparent;
-  --text: #29394a;
-  --muted: #53616f;
-  --accent: #33608a;
-  --accent-strong: #254a6d;
-  --side: #1d3450;
-  --side-text: #e6eff8;
-  --side-muted: #a9c0d8;
-  --pen: #a52c33;
-  --leaf: #3b6370;
-  --plum: #2f5478;
+  --text: #eef2f8;
+  --muted: #9fabc0;
+  --accent: #8fc7ea;
+  --accent-strong: #b9dff6;
+  --on-accent: #06202f;
+  --side: #030408;
+  --side-text: #e8eef6;
+  --side-muted: #929eb4;
+  --pen: #a9a5f2;
+  --on-pen: #0f0b2a;
+  --leaf: #8fd0d6;
+  --plum: #cfe0f7;
+  --danger: #f0899a;
+  accent-color: #8fc7ea;
 }
 /* Spring: embroidery on black linen. Primrose, moss and violet. Always dark, until there is a light picture. */
 :is(:root, .mini)[data-look='spring'] {
@@ -294,101 +297,7 @@
   accent-color: #f2c14e;
 }
 
-/* ---------- every look with a picture ---------- */
-:root[style*='--picture'],
-:root[style*='--picture'] body {
-  background-image: none;
-}
-:root[style*='--picture'] h1 {
-  color: var(--plum);
-}
-:root[style*='--picture'] .hand,
-:root[style*='--picture'] .section-head h2 {
-  color: var(--leaf);
-}
-/* Plain links are the browser's blue otherwise; links with a style of their own keep it. */
-:where(:root[style*='--picture'] a) {
-  color: var(--accent);
-}
-
-/* Each picture is drawn twice: upright for phones and upright tablets, and wide for the rest. */
-:root[style*='--picture'] body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background: var(--picture-wide) center bottom / cover no-repeat;
-}
-:root[style*='--picture']:has(.side) body::before {
-  left: 240px;
-}
-:root[style*='--picture'] #app {
-  position: relative;
-  z-index: 1;
-}
-/* A thin wash of paper behind the page, so a list that scrolls over the picture stays easy to read.
-   It fades out where the page ends, with room below for the picture to stand clear. */
-:root[style*='--picture'] .main {
-  --wash: color-mix(in srgb, var(--bg) var(--wash-strength, 68%), transparent);
-  /* A border image, because it can reach past the page's widest width to the edge of the window. */
-  border-image: linear-gradient(color-mix(in srgb, var(--bg) 40%, transparent), var(--wash) 90px calc(100% - 90px), transparent) fill 0 / 0 / 0 100vw 0 0;
-}
-:root[style*='--picture'] .main:not(:has(.page)) {
-  margin-bottom: 200px;
-}
-@media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
-  /* Phones differ a lot in height, so rather than cropping the sides, the picture keeps the width of
-     the screen and is laid down twice: standing on the bottom, and hanging from the top, fading out
-     before halfway. The two meet in its plain middle, above the animals. */
-  :root[style*='--picture'] body::before {
-    background: var(--picture) center bottom / 100% auto no-repeat;
-  }
-  :root[style*='--picture'] body::after {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    background: var(--picture) center top / 100% auto no-repeat;
-    -webkit-mask-image: linear-gradient(#000 var(--join-from, min(30%, 60vw)), transparent var(--join-to, min(43%, 85vw)));
-    mask-image: linear-gradient(#000 var(--join-from, min(30%, 60vw)), transparent var(--join-to, min(43%, 85vw)));
-  }
-  :root[style*='--picture']:has(.side) body::after {
-    left: 240px;
-  }
-}
-@media (min-width: 721px) {
-  /* Pages with a sheet of their own let the picture through it instead. */
-  :root[style*='--picture'] .main:has(.page) {
-    border-image-source: none;
-  }
-  :root[style*='--picture'] .page {
-    background-color: color-mix(in srgb, var(--surface) 78%, transparent);
-  }
-}
-/* A wide picture has a border all the way round. Where the window's shape is close to the picture's, fit it
-   exactly rather than cropping the garland off the top; the slight stretch doesn't show. */
-@media (min-aspect-ratio: 3/2) and (max-aspect-ratio: 21/10) and (min-width: 901px) {
-  :root[style*='--picture'] body::before {
-    background-size: 100% 100%;
-  }
-}
-@media (max-width: 720px) {
-  /* The tab bar covers the bottom of the window; stand the picture on top of it. */
-  :root[style*='--picture']:has(.side) body::before,
-  :root[style*='--picture']:has(.side) body::after {
-    left: 0;
-    bottom: calc(60px + var(--tab-grow, 0px));
-  }
-  :root[style*='--picture'] .main {
-    min-height: 0;
-    margin-bottom: 200px;
-    padding-bottom: 40px;
-  }
-}
-
-/* ---------- a mascot instead of a picture ---------- */
+/* ---------- a mascot in the corner ---------- */
 :root[data-mascot] {
   background-image: none;
 }
@@ -761,33 +670,43 @@
     top: calc(var(--b-over-room) - 4px);
   }
 }
-/* On a phone the vine takes a little more room than glass or stones. */
+/* On a phone the vine and the garland take a little more room than glass or stones. */
 @media (max-width: 480px) {
-  :root[data-look='fall'][data-border] .main {
+  :root:is([data-look='fall'], [data-look='snow'])[data-border] .main {
     padding-left: 26px;
     padding-right: 26px;
   }
-  :root[data-look='fall'][data-border] .phone-settings {
+  :root:is([data-look='fall'], [data-look='snow'])[data-border] .phone-settings {
     right: 24px;
   }
-  :root[data-look='fall'][data-border] .phone-chat {
+  :root:is([data-look='fall'], [data-look='snow'])[data-border] .phone-chat {
     right: 62px;
   }
   /* Today starts with a row of buttons, so these two go beside the name of the day. */
-  :root[data-look='fall'][data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 48px);
   }
 }
-/* A narrow window that is wider than a phone: the glass, the mosaic or the vine grows with it, so the text steps aside. */
+/* On the smallest phones a long day name needs its whole line, so they go beside the date. */
+@media (max-width: 359px) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+    top: calc(var(--b-over-room) + 102px);
+  }
+}
+/* A narrow window that is wider than a phone: the border grows with it, so the text steps aside. */
 @media (min-width: 481px) and (max-width: 720px) {
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='newyear'])[data-border] .main {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border] .main {
     padding-left: calc(100 * var(--b));
     padding-right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='newyear'])[data-border] .phone-settings {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border] .phone-settings {
     right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='newyear'])[data-border] .phone-chat {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border] .phone-chat {
     right: calc(80 * var(--b) + 36px);
+  }
+  :root[data-look='snow'][data-border] .main {
+    padding-left: calc(118 * var(--b));
+    padding-right: calc(118 * var(--b));
   }
 }

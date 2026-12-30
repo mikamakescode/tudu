@@ -15,7 +15,7 @@ const MODE_KEY = 'tudu-theme'
 /** For a while, light or dark was a choice next to the theme, kept here. Only read to carry it over. */
 const TONE_KEY = 'tudu-tone'
 
-/** The themes, in the groups Settings shows them in. The ones that are always dark or have pictures are also listed in index.html. */
+/** The themes, in the groups Settings shows them in. The ones that are always dark are also listed in index.html. */
 export const MODES = [
   { id: 'auto', name: 'Auto', group: 'Classic', hint: 'Light or dark, like your device' },
   { id: 'light', name: 'Light', group: 'Classic', hint: 'Dotted planner paper' },
@@ -32,36 +32,14 @@ export const MODES = [
   { id: 'summer', name: 'Summer', group: 'Seasons', dark: true, hint: 'Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog' },
   { id: 'beach', name: 'Beach', group: 'Seasons', dark: true, hint: 'A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish' },
   { id: 'fall', name: 'Fall', group: 'Seasons', dark: true, hint: 'A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre' },
-  { id: 'snow', name: 'Snow', group: 'Seasons', hint: 'Owls, rabbits and lanterns in the snow' },
+  { id: 'snow', name: 'Snow', group: 'Seasons', dark: true, hint: 'A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow' },
   { id: 'christmas', name: 'Christmas', group: 'Seasons', hint: 'Evergreen, dried orange, candles and snowmen, with small lights; firelight when your device is dark' },
   { id: 'newyear', name: "New Year's Eve", group: 'Seasons', dark: true, hint: 'Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers' },
 ] as const satisfies readonly { id: string; name: string; group: string; hint: string; dark?: boolean }[]
 export type Mode = (typeof MODES)[number]['id']
 
 /**
- * Pictures that can stand behind the page, by look: every assets/pictures/<look>/<name>.webp (upright,
- * for phones) with its <name>-wide.webp (for wide screens, which get plain paper without one) and
- * <name>-small.webp (the wide one again, tiny, to choose from in Settings).
- * A look with one upright picture for all its wide ones has it as phone.webp.
- * To add one, drop the files in; it shows up in Settings under its file name.
- * The colours of each look are in pictures.css.
- */
-export type Picture = { id: string; name: string; url: string; wide?: string; small?: string }
-const PICTURES: Partial<Record<Mode, Picture[]>> = {}
-const files = import.meta.glob<string>('../assets/pictures/*/*.webp', { eager: true, query: '?url', import: 'default' })
-for (const [path, url] of Object.entries(files)) {
-  const [look, file] = path.split('/').slice(-2)
-  const id = file.replace(/(-wide|-small)?\.webp$/, '')
-  const at = (name: string) => files[path.replace(file, `${name}.webp`)]
-  const own = at(id)
-  // Each picture once: by its upright file, or by its wide one where the look shares phone.webp.
-  if (id === 'phone' || file !== (own ? `${id}.webp` : `${id}-wide.webp`)) continue
-  ;(PICTURES[look as Mode] ??= []).push({ id, name: id[0].toUpperCase() + id.slice(1), url: own ?? at('phone') ?? url, wide: at(`${id}-wide`), small: at(`${id}-small`) })
-}
-
-/**
- * Looks with a small figure in the corner of the page and a garland along the top, instead of a picture behind
- * the page. To give a look one, drop its files in assets/mascots/<look>/:
+ * Looks with a small figure in the corner of the page and a garland along the top. To give a look one, drop its files in assets/mascots/<look>/:
  * garland.webp, which repeats sideways, and the poses, all drawn to the same scale and standing on the bottom
  * edge. default.webp is needed; without one of the others, default.webp stands there too.
  * Optional: ground (repeats sideways at the end of the page), corner (a piece of ground for the corner of the
@@ -82,18 +60,6 @@ const POSES: Record<string, string> = { journal: 'book', notes: 'book', workouts
 export const mascotOf = (look: Mode, page = ''): string | undefined => mascotFile(look, POSES[page] ?? 'default') ?? mascotFile(look, 'default')
 
 export const previewOf = (look: Mode): string | undefined => mascotFile(look, 'small')
-
-const pictureKey = (look: Mode) => `tudu-picture-${look}`
-
-function loadPictures(): Partial<Record<Mode, string>> {
-  const chosen: Partial<Record<Mode, string>> = {}
-  try {
-    for (const look of Object.keys(PICTURES) as Mode[]) chosen[look] = localStorage.getItem(pictureKey(look)) ?? undefined
-  } catch {
-    /* storage unavailable: use the first picture */
-  }
-  return chosen
-}
 
 function loadMode(): Mode {
   try {
@@ -130,7 +96,6 @@ class Theme {
   highlighter = $state(load())
   mode = $state<Mode>(loadMode())
   private deviceDark = $state(darkQuery?.matches ?? false)
-  private chosen = $state(loadPictures())
 
   constructor() {
     darkQuery?.addEventListener('change', (e) => {
@@ -139,7 +104,7 @@ class Theme {
     })
   }
 
-  /** What a theme builds on right now. Auto, Botanical and themes with a mascot or a border are light or dark like the device, unless MODES says they are always dark, and themes with a picture are light. */
+  /** What a theme builds on right now. Auto, Botanical and themes with a mascot or a border are light or dark like the device, unless MODES says they are always dark. */
   baseOf(mode: Mode): 'light' | 'dark' | 'analogue' {
     if (mode === 'analogue') return mode
     if (mode === 'auto' || mode === 'botanical' || ((mascotOf(mode) || borderOf(mode)) && !MODES.some((m) => m.id === mode && 'dark' in m))) return this.deviceDark ? 'dark' : 'light'
@@ -154,26 +119,6 @@ class Theme {
   /** The look's own name for the colours laid over that, for themes that have any. */
   lookOf(mode: Mode): Mode | undefined {
     return ['auto', 'light', 'dark', 'analogue'].includes(mode) ? undefined : mode
-  }
-
-  /** The pictures to choose from in this look; empty for looks without any. */
-  get pictures(): Picture[] {
-    return PICTURES[this.mode] ?? []
-  }
-
-  /** The look has one upright picture, so there is only something to choose on wide screens. */
-  get onePhonePicture(): boolean {
-    return new Set(this.pictures.map((p) => p.url)).size === 1
-  }
-
-  /** The chosen picture, or the first one. */
-  get picture(): Picture | undefined {
-    return this.pictureOf(this.mode)
-  }
-
-  pictureOf(mode: Mode): Picture | undefined {
-    const all = PICTURES[mode] ?? []
-    return all.find((p) => p.id === this.chosen[mode]) ?? all[0]
   }
 
   /** The theme's garland has small lights on it. */
@@ -201,13 +146,6 @@ class Theme {
     if (BIG_TABS.includes(this.mode)) root.dataset.tabs = 'big'
     else delete root.dataset.tabs
     root.toggleAttribute('data-bordered', this.bordered)
-    if (this.picture) {
-      root.style.setProperty('--picture', `url("${this.picture.url}")`)
-      root.style.setProperty('--picture-wide', this.picture.wide ? `url("${this.picture.wide}")` : 'none')
-    } else {
-      root.style.removeProperty('--picture')
-      root.style.removeProperty('--picture-wide')
-    }
     root.toggleAttribute('data-mascot', !!mascotOf(this.mode))
     root.toggleAttribute('data-scene', !!mascotFile(this.mode, 'branch'))
     for (const name of MASCOT_EXTRAS) {
@@ -224,16 +162,6 @@ class Theme {
     try {
       localStorage.setItem(MODE_KEY, mode)
       localStorage.removeItem(TONE_KEY)
-    } catch {
-      /* ignore */
-    }
-  }
-
-  setPicture(id: string) {
-    this.chosen[this.mode] = id
-    this.apply()
-    try {
-      localStorage.setItem(pictureKey(this.mode), id)
     } catch {
       /* ignore */
     }
