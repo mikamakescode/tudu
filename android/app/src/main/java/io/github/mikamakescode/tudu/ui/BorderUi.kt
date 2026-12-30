@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -94,6 +93,7 @@ private fun Modifier.glassPage(glass: Glass, state: LazyListState): Modifier {
     val above = glassUnit(glass) * glass.above
     val below = glassUnit(glass) * glass.below
     val seam = remember { Seam() }
+    val ground = LocalPaper.current.bg
     return nestedScroll(seam).drawWithCache {
         val u = size.width / ends.width
         val width = size.width.roundToInt()
@@ -123,8 +123,8 @@ private fun Modifier.glassPage(glass: Glass, state: LazyListState): Modifier {
                 if (end < size.height) {
                     // The strips end wherever they are by now, so what is left of them under the bottom goes, and lead covers the cut in glass.
                     val lead = glass.lead * u
-                    drawRect(Color.Black, Offset(0f, end - lead), Size(stripWidth.toFloat(), size.height))
-                    drawRect(Color.Black, Offset(size.width - stripWidth, end - lead), Size(stripWidth.toFloat(), size.height))
+                    drawRect(ground, Offset(0f, end - lead), Size(stripWidth.toFloat(), size.height))
+                    drawRect(ground, Offset(size.width - stripWidth, end - lead), Size(stripWidth.toFloat(), size.height))
                     drawImage(bottom, dstOffset = IntOffset(0, end), dstSize = IntSize(width, bottomHeight))
                 }
             }
