@@ -974,6 +974,42 @@ export interface HelperAnswer {
   proposals: Proposal[]
 }
 
+/** When something is, as the helper in Today sends it. No day: someday. */
+export interface DaySpot {
+  day: string | null
+  time: string | null
+  minutes: number | null
+}
+
+/** A change to the day that the helper in Today suggests. */
+export interface DayProposal {
+  op: 'add' | 'change' | 'done'
+  kind: 'task' | 'chore'
+  id: number | null
+  title: string
+  was: DaySpot
+  to: DaySpot
+  /** The reminder that goes with the new time. */
+  remind_at: string | null
+  priority: number
+  project_id: number | null
+  repeat: Recurrence | null
+  /** For something new: minutes before its time. */
+  remind_before: number | null
+  /** Something to watch out for, such as an appointment at the same time. */
+  note: string
+}
+
+export interface DayAsk {
+  quick?: 'later' | 'fit' | 'tomorrow'
+  minutes?: number
+  messages?: HelperMessage[]
+  now: string
+  busy: { title: string; day: string; start: string; end: string }[]
+  chores: boolean
+  proposals?: DayProposal[]
+}
+
 /** A bigger cost, often something you book: the venue, the caterer. */
 export interface GatheringCost {
   id: number

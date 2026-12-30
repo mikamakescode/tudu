@@ -20,6 +20,7 @@
   import ThemeChoice from '../lib/settings/ThemeChoice.svelte'
   import TabChoice from '../lib/settings/TabChoice.svelte'
   import PantrySetup from '../lib/PantrySetup.svelte'
+  import { dayHelper } from '../lib/dayHelper.svelte'
   import { kitchen } from '../lib/kitchen.svelte'
   import { cleaning } from '../lib/cleaning.svelte'
   import { tabs } from '../lib/tabs.svelte'
@@ -61,6 +62,7 @@
     workouts.reset()
     cleaning.reset()
     kitchen.reset()
+    dayHelper.reset()
     store.loggedIn = false
     store.loaded = false
     store.tasks = []

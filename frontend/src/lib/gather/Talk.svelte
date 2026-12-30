@@ -3,7 +3,9 @@
   import EmojiText from '../EmojiText.svelte'
   import type { Talk } from './helper.svelte'
 
-  let { talk, placeholder, focus = false }: { talk: Talk; placeholder: string; focus?: boolean } = $props()
+  /** Any conversation with a helper: about an event, or about the day (see dayHelper.svelte.ts). */
+  type Conversation = Pick<Talk, 'messages' | 'choices' | 'busy' | 'error' | 'say' | 'retry'>
+  let { talk, placeholder, focus = false }: { talk: Conversation; placeholder: string; focus?: boolean } = $props()
 
   let words = $state('')
   let list = $state<HTMLElement>()

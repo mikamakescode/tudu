@@ -267,6 +267,9 @@ class Api(private val server: () -> String, private val token: () -> String) {
         json.decodeFromString(call("PATCH", "/gatherings/$id/$part/$partId", fields))
     suspend fun deleteGatheringPart(id: Long, part: String, partId: Long): Gathering =
         json.decodeFromString(call("DELETE", "/gatherings/$id/$part/$partId"))
+    suspend fun dayHelper(): HelperState = json.decodeFromString(call("GET", "/day-helper"))
+    /** Ask for changes to the day. Saves nothing. */
+    suspend fun askDayHelper(ask: JsonObject): DayAnswer = json.decodeFromString(call("POST", "/day-helper", ask, slow = true))
     suspend fun gatherHelper(): HelperState = json.decodeFromString(call("GET", "/gather-helper"))
     /** Ask your own AI about an event. Saves nothing. */
     suspend fun askGatherHelper(ask: JsonObject): HelperAnswer = json.decodeFromString(call("POST", "/gather-helper", ask, slow = true))
