@@ -262,8 +262,7 @@ fun EmojiAddButton(onAdd: (String) -> Unit) {
     androidx.compose.material3.IconButton(onClick = { open = true }) {
         Text("☺\uFE0E", fontSize = 22.sp, color = LocalPaper.current.muted)
     }
-    if (open) EmojiPicker("", tr("Add an emoji"), onPick = { choice ->
-        open = false
+    if (open) EmojiPicker("", tr("Add an emoji"), several = true, onPick = { choice ->
         if (choice.isNotEmpty()) onAdd(MyEmoji.textFor(context, choice))
     }, onDismiss = { open = false })
 }

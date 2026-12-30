@@ -28,7 +28,7 @@
   $effect(() => {
     const want = id
     untrack(() => {
-      if (want != null) chat.open(want).then(() => scrollDown(true))
+      if (want != null) chat.open(want).then(() => scrollDown())
       else chat.close()
     })
   })
@@ -102,6 +102,7 @@
   // ---------- Messages ----------
 
   let scroller = $state<HTMLElement | null>(null)
+  let content = $state<HTMLElement | null>(null)
   let input = $state<HTMLTextAreaElement | null>(null)
   let text = $state('')
   let sending = $state(false)
@@ -110,30 +111,39 @@
   let pickingEmoji = $state(false)
   let reactPicker = $state<ReactPicker>()
 
-  function nearBottom() {
-    return !scroller || scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 120
+  // Whether the reader is at the newest message. Noted as they scroll, not when a message arrives:
+  // by then the message is already on the page, and a tall one looks like having scrolled away.
+  let atBottom = true
+  let lastTop = 0
+
+  function toBottom() {
+    if (!scroller) return
+    scroller.scrollTop = scroller.scrollHeight
+    lastTop = scroller.scrollTop
   }
 
-  async function scrollDown(force = false) {
-    if (!force && !nearBottom()) return
+  function noteScroll() {
+    if (!scroller) return
+    const { scrollTop, scrollHeight, clientHeight } = scroller
+    // Only scrolling up lets go of the bottom, not the conversation growing at the same moment.
+    if (scrollHeight - scrollTop - clientHeight < 120) atBottom = true
+    else if (scrollTop < lastTop) atBottom = false
+    lastTop = scrollTop
+  }
+
+  async function scrollDown() {
+    atBottom = true
     await tick()
-    scroller?.scrollTo({ top: scroller.scrollHeight })
+    toBottom()
   }
 
-  // Follow new messages when already at the bottom.
-  let lastSeen = 0
+  // Follow along when anything changes height: new messages, reactions, the writing box, the window.
   $effect(() => {
-    const last = chat.messages.at(-1)?.id ?? 0
-    if (last !== lastSeen) {
-      const mine = chat.messages.at(-1)?.mine
-      lastSeen = last
-      untrack(() => scrollDown(!!mine))
-    }
-  })
-
-  // A reaction on the last message makes it taller: stay at the bottom.
-  $effect(() => {
-    if (chat.messages.at(-1)?.reactions.length) untrack(() => scrollDown())
+    if (!scroller || !content) return
+    const sizes = new ResizeObserver(() => atBottom && toBottom())
+    sizes.observe(scroller)
+    sizes.observe(content)
+    return () => sizes.disconnect()
   })
 
   async function send(e?: Event) {
@@ -144,7 +154,7 @@
     if (await chat.send(body)) text = ''
     sending = false
     input?.focus()
-    scrollDown(true)
+    scrollDown()
   }
 
   function onKey(e: KeyboardEvent) {
@@ -160,10 +170,8 @@
     const at = el?.selectionStart ?? text.length
     const end = el?.selectionEnd ?? at
     text = text.slice(0, at) + emoji + text.slice(end)
-    tick().then(() => {
-      el?.focus()
-      el?.setSelectionRange(at + emoji.length, at + emoji.length)
-    })
+    // The next one goes right after this one.
+    tick().then(() => el?.setSelectionRange(at + emoji.length, at + emoji.length))
   }
 
   function startEdit(m: ChatMessage) {
@@ -179,6 +187,7 @@
   }
 
   async function onScroll() {
+    noteScroll()
     if (scroller && scroller.scrollTop < 60 && chat.hasOlder && !chat.loadingOlder) {
       const before = scroller.scrollHeight
       await chat.older()
@@ -280,49 +289,51 @@
       </header>
 
       <div class="messages" bind:this={scroller} onscroll={onScroll}>
-        {#if chat.loadingOlder}<p class="sub center">{tr('Loading older messages…')}</p>{/if}
-        {#if !chat.messages.length}
-          <p class="empty">{tr('No messages yet. Say hello! 👋')}</p>
-        {/if}
-        {#each chat.messages as m, i (m.id)}
-          {@const prev = chat.messages[i - 1]}
-          {@const newDay = !prev || dayOf(prev.created_at) !== dayOf(m.created_at)}
-          {@const sameAuthor = !newDay && prev && prev.user_id === m.user_id && prev.author === m.author && !prev.deleted}
-          {#if newDay}<div class="day"><span>{dayLabel(dayOf(m.created_at))}</span></div>{/if}
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-          <div class="msg" class:mine={m.mine} class:cont={sameAuthor} tabindex={m.deleted ? undefined : 0}>
-            {#if !m.mine && !sameAuthor}<span class="author">{m.author}</span>{/if}
-            {#if editing === m.id}
-              <form class="edit" onsubmit={saveEdit}>
-                <!-- svelte-ignore a11y_autofocus -->
-                <textarea bind:value={editText} rows="2" maxlength="4000" autofocus
-                  onkeydown={(e) => (e.key === 'Escape' ? (editing = null) : e.key === 'Enter' && !e.shiftKey ? saveEdit(e) : null)}></textarea>
-                <div class="edit-buttons">
-                  <button type="button" class="ghost small" onclick={() => (editing = null)}>{tr('Cancel')}</button>
-                  <button class="primary small">{tr('Save')}</button>
+        <div class="content" bind:this={content}>
+          {#if chat.loadingOlder}<p class="sub center">{tr('Loading older messages…')}</p>{/if}
+          {#if !chat.messages.length}
+            <p class="empty">{tr('No messages yet. Say hello! 👋')}</p>
+          {/if}
+          {#each chat.messages as m, i (m.id)}
+            {@const prev = chat.messages[i - 1]}
+            {@const newDay = !prev || dayOf(prev.created_at) !== dayOf(m.created_at)}
+            {@const sameAuthor = !newDay && prev && prev.user_id === m.user_id && prev.author === m.author && !prev.deleted}
+            {#if newDay}<div class="day"><span>{dayLabel(dayOf(m.created_at))}</span></div>{/if}
+            <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+            <div class="msg" class:mine={m.mine} class:cont={sameAuthor} tabindex={m.deleted ? undefined : 0}>
+              {#if !m.mine && !sameAuthor}<span class="author">{m.author}</span>{/if}
+              {#if editing === m.id}
+                <form class="edit" onsubmit={saveEdit}>
+                  <!-- svelte-ignore a11y_autofocus -->
+                  <textarea bind:value={editText} rows="2" maxlength="4000" autofocus
+                    onkeydown={(e) => (e.key === 'Escape' ? (editing = null) : e.key === 'Enter' && !e.shiftKey ? saveEdit(e) : null)}></textarea>
+                  <div class="edit-buttons">
+                    <button type="button" class="ghost small" onclick={() => (editing = null)}>{tr('Cancel')}</button>
+                    <button class="primary small">{tr('Save')}</button>
+                  </div>
+                </form>
+              {:else}
+                {@const size = m.deleted ? null : emojiSize(m.body)}
+                <div class="bubble" class:deleted={m.deleted} class:big={size} class:large={size === 'large'}>
+                  {#if m.deleted}
+                    <em>{tr('Message deleted')}</em>
+                  {:else}
+                    {#each parts(m.body) as p}{#if p.href}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else}<EmojiText text={p.text} />{/if}{/each}
+                  {/if}
+                  <span class="time" title={new Date(m.created_at).toLocaleString(locale())}>{timeOf(m.created_at)}{m.edited_at && !m.deleted ? ` · ${tr('edited')}` : ''}</span>
                 </div>
-              </form>
-            {:else}
-              {@const size = m.deleted ? null : emojiSize(m.body)}
-              <div class="bubble" class:deleted={m.deleted} class:big={size} class:large={size === 'large'}>
-                {#if m.deleted}
-                  <em>{tr('Message deleted')}</em>
-                {:else}
-                  {#each parts(m.body) as p}{#if p.href}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else}<EmojiText text={p.text} />{/if}{/each}
+                {#if !m.deleted}
+                  <Reactions list={m.reactions} onreact={(emoji, on) => chat.react(m.id, emoji, on)} onadd={(b) => reactPicker?.open(m.id, b)} />
+                  <span class="tools">
+                    <button class="ghost small" onclick={(e) => reactPicker?.open(m.id, e.currentTarget)} aria-label={tr('React with an emoji')} title={tr('React')}>☺</button>
+                    {#if m.mine}<button class="ghost small" onclick={() => startEdit(m)} aria-label={tr('Edit message')} title={tr('Edit')}>✏️</button>{/if}
+                    {#if m.mine || isAdmin}<button class="ghost small" onclick={() => chat.deleteMessage(m.id)} aria-label={tr('Delete message')} title={tr('Delete')}>🗑️</button>{/if}
+                  </span>
                 {/if}
-                <span class="time" title={new Date(m.created_at).toLocaleString(locale())}>{timeOf(m.created_at)}{m.edited_at && !m.deleted ? ` · ${tr('edited')}` : ''}</span>
-              </div>
-              {#if !m.deleted}
-                <Reactions list={m.reactions} onreact={(emoji, on) => chat.react(m.id, emoji, on)} onadd={(b) => reactPicker?.open(m.id, b)} />
-                <span class="tools">
-                  <button class="ghost small" onclick={(e) => reactPicker?.open(m.id, e.currentTarget)} aria-label={tr('React with an emoji')} title={tr('React')}>☺</button>
-                  {#if m.mine}<button class="ghost small" onclick={() => startEdit(m)} aria-label={tr('Edit message')} title={tr('Edit')}>✏️</button>{/if}
-                  {#if m.mine || isAdmin}<button class="ghost small" onclick={() => chat.deleteMessage(m.id)} aria-label={tr('Delete message')} title={tr('Delete')}>🗑️</button>{/if}
-                </span>
               {/if}
-            {/if}
-          </div>
-        {/each}
+            </div>
+          {/each}
+        </div>
       </div>
 
       <form class="composer" onsubmit={send}>
@@ -338,7 +349,7 @@
         ></textarea>
         <button class="primary send" disabled={!text.trim() || sending} aria-label={tr('Send')}>{tr('Send')}</button>
       </form>
-      <EmojiPicker bind:open={pickingEmoji} title={tr('Emoji')} onpick={insertEmoji} />
+      <EmojiPicker bind:open={pickingEmoji} title={tr('Emoji')} several onpick={insertEmoji} ondone={() => input?.focus()} />
       <ReactPicker bind:this={reactPicker} list={(mid) => chat.messages.find((m) => m.id === mid)?.reactions ?? []}
         onreact={(mid, emoji, on) => chat.react(mid, emoji, on)} />
     {:else}
@@ -584,9 +595,14 @@
     padding: 14px 16px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
     background-image: radial-gradient(var(--dots) 1px, transparent 1px);
     background-size: 18px 18px;
+  }
+  .content {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .center {
     text-align: center;

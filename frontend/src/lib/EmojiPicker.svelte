@@ -56,8 +56,19 @@
     open = $bindable(false),
     value = '',
     title = tr('Choose an icon'),
+    several = false,
     onpick,
-  }: { open?: boolean; value?: string; title?: string; onpick: (emoji: string) => void } = $props()
+    ondone,
+  }: {
+    open?: boolean
+    value?: string
+    title?: string
+    /** For writing: stay open after a pick, so more can follow. */
+    several?: boolean
+    onpick: (emoji: string) => void
+    /** With several: closed after at least one pick. */
+    ondone?: () => void
+  } = $props()
 
   let dialog: HTMLDialogElement | undefined = $state()
   let groups = $state<Group[]>([])
@@ -67,11 +78,14 @@
   let query = $state('')
   let tab = $state(0)
   let grid: HTMLDivElement | undefined = $state()
+  /** What was picked since it opened, shown because the text is behind this. */
+  let picked = $state<string[]>([])
 
   $effect(() => {
     if (!dialog) return
     if (open && !dialog.open) {
       query = ''
+      picked = []
       dialog.showModal()
       load().then((g) => (groups = g), () => (failed = true))
       loadEmojiWords().then((w) => (words = w), () => {})
@@ -100,7 +114,13 @@
 
   function pick(emoji: string) {
     onpick(emoji)
+    if (several) picked.push(emoji)
+    else open = false
+  }
+
+  function closed() {
     open = false
+    if (picked.length) ondone?.()
   }
 
   function jump(i: number) {
@@ -119,7 +139,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} onclose={() => (open = false)} onclick={(e) => e.target === dialog && (open = false)} aria-label={title}>
+<dialog bind:this={dialog} onclose={closed} onclick={(e) => e.target === dialog && (open = false)} aria-label={title}>
   <div class="head">
     <h2>{title}</h2>
     <button type="button" class="ghost small" onclick={() => (open = false)} aria-label={tr('Close')}>✕</button>
@@ -164,6 +184,14 @@
       {/each}
     {/if}
   </div>
+  {#if several}
+    <div class="foot">
+      <div class="picked" aria-live="polite">
+        {#each picked.slice(-8) as e}<EmojiIcon icon={e} />{:else}<span class="sub">{tr('Pick as many as you like')}</span>{/each}
+      </div>
+      <button type="button" onclick={() => (open = false)}>{tr('Done')}</button>
+    </div>
+  {/if}
 </dialog>
 
 <style>
@@ -225,6 +253,26 @@
     flex: 1;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .picked {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 22px;
+  }
+  .picked .sub {
+    font-size: 14px;
   }
   h3 {
     font-size: 12px;

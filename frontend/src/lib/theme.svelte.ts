@@ -29,6 +29,7 @@ export const MODES = [
   { id: 'night', name: tr('Stargazer'), group: tr('Classic'), dark: true, hint: tr('A full moon and stars, blossom with a wren on its nest, and a small mouse looking up') },
   { id: 'goose', name: tr('Goose'), group: tr('Animals'), hint: tr('A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark') },
   { id: 'cat', name: tr('Cat'), group: tr('Animals'), hint: tr('A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark') },
+  { id: 'hummingbird', name: tr('Hummingbird'), group: tr('Animals'), dark: true, hint: tr('Summer flowers in bright colours on deep teal, painted like an old manuscript, with two hummingbirds') },
   { id: 'spring', name: tr('Spring'), group: tr('Seasons'), dark: true, hint: tr('Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog') },
   { id: 'summer', name: tr('Summer'), group: tr('Seasons'), dark: true, hint: tr('Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog') },
   { id: 'beach', name: tr('Beach'), group: tr('Seasons'), dark: true, hint: tr('A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish') },
@@ -88,7 +89,7 @@ function load(): string {
 }
 
 /** The playful themes, whose tab pictures are shown larger than the usual ones (see `data-tabs` in app.css). The plainer themes keep them small. */
-const BIG_TABS: Mode[] = ['moonstone', 'night', 'goose', 'cat', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas', 'newyear']
+const BIG_TABS: Mode[] = ['moonstone', 'night', 'goose', 'cat', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas', 'newyear']
 
 /** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey, Steampunk in brass, Moonstone in pale blue and Stargazer in violet. */
 const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2', night: '#a99bf0' }

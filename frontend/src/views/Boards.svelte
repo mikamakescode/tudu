@@ -206,10 +206,8 @@
     const at = el?.selectionStart ?? text.length
     const end = el?.selectionEnd ?? at
     text = text.slice(0, at) + emoji + text.slice(end)
-    tick().then(() => {
-      el?.focus()
-      el?.setSelectionRange(at + emoji.length, at + emoji.length)
-    })
+    // The next one goes right after this one.
+    tick().then(() => el?.setSelectionRange(at + emoji.length, at + emoji.length))
   }
 
   async function saveEdit(e: Event) {
@@ -476,7 +474,7 @@
               <button class="primary send" disabled={!text.trim() || sending} title={tr('Ctrl+Enter')}>{tr('Reply')}</button>
             </div>
           </form>
-          <EmojiPicker bind:open={pickingEmoji} title={tr('Emoji')} onpick={insertEmoji} />
+          <EmojiPicker bind:open={pickingEmoji} title={tr('Emoji')} several onpick={insertEmoji} ondone={() => input?.focus()} />
         {:else if topic?.locked}
           <p class="locked">{tr('🔒 This topic is locked, so there are no new replies.')}</p>
         {/if}

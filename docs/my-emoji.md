@@ -21,6 +21,9 @@ They show as your pictures while you type, too. A text field can only show
 letters, so the pictures are also packed into a font that the text fields use
 (`scripts/my_emoji_font.py` makes it; the script below runs it for you).
 
+While writing, the emoji menu stays open so you can pick several. **Done**, or a
+tap outside it, closes it. Choosing an icon or a reaction still takes one.
+
 ## Words that pop up emoji
 
 Write a word such as "cat" or "kat" in any text field and the matching emoji pop
@@ -67,7 +70,8 @@ What the script does:
   128×128 WebP (about 8 KB each).
 - Puts them in `frontend/public/my-emoji/` (web) and
   `android/app/src/main/assets/my-emoji/` (Android), with a list of names.
-- Packs all of them into one font for the web and one for Android (about 1.5 MB each).
+- Packs all of them into fonts (about 3 MB each): one for the web, one for the web in
+  Firefox, which shows white squares with the first, and one for Android.
 - Matches each name to an ordinary emoji (names and shortcodes from
   emojibase-data, in `scripts/emoji-names.json`). If two pictures match the
   same emoji, the first by name wins (`black_cat` before `black_cat2`).
