@@ -212,7 +212,21 @@ val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
         "prepare" to R.drawable.nav_newyear_prepare,
         "chat" to R.drawable.nav_newyear_chat,
     ),
-).let {
-    // Stargazer borrows Spring's until it has its own.
-    it + (ThemeMode.Night to it.getValue(ThemeMode.Spring))
-}
+    ThemeMode.Night to mapOf(
+        "today" to R.drawable.nav_night_today,
+        "week" to R.drawable.nav_night_week,
+        "calendar" to R.drawable.nav_night_calendar,
+        "projects" to R.drawable.nav_night_projects,
+        "kitchen" to R.drawable.nav_night_kitchen,
+        "plants" to R.drawable.nav_night_plants,
+        "cleaning" to R.drawable.nav_night_cleaning,
+        "goals" to R.drawable.nav_night_goals,
+        "workouts" to R.drawable.nav_night_workouts,
+        "journal" to R.drawable.nav_night_journal,
+        "notes" to R.drawable.nav_night_notes,
+        "gather" to R.drawable.nav_night_gather,
+        "wishes" to R.drawable.nav_night_wishes,
+        "prepare" to R.drawable.nav_night_prepare,
+        "chat" to R.drawable.nav_night_chat,
+    ),
+)
