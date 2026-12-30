@@ -1,0 +1,173 @@
+{
+ "height": 1536,
+ "reach": [
+  255,
+  265
+ ],
+ "smallest": 0.4,
+ "scale": 0.5,
+ "widest": 3000,
+ "around": [
+  225,
+  235,
+  300
+ ],
+ "ends": [
+  345,
+  215,
+  350
+ ],
+ "pieces": [
+  {
+   "id": "top_left",
+   "h": "left",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 544,
+   "height": 604,
+   "only": "around"
+  },
+  {
+   "id": "week_left",
+   "h": "left",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 544,
+   "height": 604,
+   "only": "wide",
+   "not": "around"
+  },
+  {
+   "id": "week_right",
+   "h": "right",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 590,
+   "height": 604,
+   "only": "wide",
+   "not": "around"
+  },
+  {
+   "id": "top_right",
+   "h": "right",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 590,
+   "height": 604,
+   "only": "around"
+  },
+  {
+   "id": "bottom_left",
+   "h": "left",
+   "v": "bottom",
+   "x": 0,
+   "y": 0,
+   "w": 474,
+   "height": 440,
+   "only": "wide"
+  },
+  {
+   "id": "bottom_right",
+   "h": "right",
+   "v": "bottom",
+   "x": 0,
+   "y": 0,
+   "w": 610,
+   "height": 610,
+   "only": "wide"
+  }
+ ],
+ "strips": {
+  "margin": 4,
+  "top": {
+   "from": 540,
+   "to": 586,
+   "depth": 250,
+   "lengths": [
+    150,
+    186,
+    231,
+    286,
+    355,
+    440,
+    546,
+    677,
+    839,
+    1040,
+    1290,
+    1600
+   ]
+  },
+  "bottom": {
+   "from": 470,
+   "to": 606,
+   "depth": 250,
+   "lengths": [
+    150,
+    186,
+    231,
+    286,
+    355,
+    440,
+    546,
+    677,
+    839,
+    1040,
+    1290,
+    1600
+   ]
+  },
+  "left": {
+   "from": 600,
+   "to": 436,
+   "depth": 240,
+   "lengths": [
+    150,
+    186,
+    231,
+    286,
+    355,
+    440,
+    546,
+    677,
+    839,
+    1040
+   ]
+  },
+  "right": {
+   "from": 600,
+   "to": 606,
+   "depth": 250,
+   "lengths": [
+    150,
+    186,
+    231,
+    286,
+    355,
+    440,
+    546,
+    677,
+    839,
+    1040
+   ]
+  }
+ },
+ "phone": {
+  "width": 1000,
+  "top": 460,
+  "bottom": 420,
+  "depth": 50,
+  "lengths": [
+   560,
+   650
+  ],
+  "room": [
+   345,
+   350
+  ]
+ }
+}

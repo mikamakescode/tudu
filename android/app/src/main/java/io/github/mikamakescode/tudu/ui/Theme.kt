@@ -349,6 +349,19 @@ private fun fallPaper(hl: Color) = Paper(
     hl = hl, onPen = Color(0xFF260A04), black = true, titleInk = Color(0xFFE9BD62), headInk = Color(0xFFA9AD5A),
 )
 
+/** New Year's Eve: champagne gold, pink and turquoise sparks on black (data-look="newyear"). */
+private fun newYearPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF000000), surface = Color(0xFF0C0A0D), surface2 = Color(0xFF1A161C),
+    border = Color(0xFF342B38), borderStrong = Color(0xFF75627A), rule = Color(0xFF262028),
+    dots = Color.Transparent, text = Color(0xFFF6EFE4), muted = Color(0xFFB3A8B4),
+    accent = Color(0xFFF2C14E), onAccent = Color(0xFF211600),
+    side = Color(0xFF050406), sideText = Color(0xFFF2EADE), sideMuted = Color(0xFFA699A8),
+    pen = Color(0xFF5FD3DC), danger = Color(0xFFF08A7A),
+    prio = listOf(Color.Transparent, Color(0xFF7AB4EC), Color(0xFFF0B54A), Color(0xFFF07A6A)),
+    hl = hl, onPen = Color(0xFF04211F), black = true, titleInk = Color(0xFFFFD27A), headInk = Color(0xFFFF86B8),
+)
+
 /** The colours of a theme, without its pictures: also what the small previews in Settings are drawn with. */
 fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Auto, ThemeMode.Light, ThemeMode.Dark -> if (dark) darkPaper(hl) else lightPaper(hl)
@@ -365,6 +378,7 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Summer -> summerPaper(hl)
     ThemeMode.Beach -> beachPaper(hl)
     ThemeMode.Fall -> fallPaper(hl)
+    ThemeMode.NewYear -> newYearPaper(hl)
     ThemeMode.Snow -> snowPaper(hl)
 }
 

@@ -34,6 +34,7 @@ export const MODES = [
   { id: 'fall', name: 'Fall', group: 'Seasons', dark: true, hint: 'A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre' },
   { id: 'snow', name: 'Snow', group: 'Seasons', dark: true, hint: 'A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow' },
   { id: 'christmas', name: 'Christmas', group: 'Seasons', hint: 'Evergreen, dried orange, candles and snowmen, with small lights; firelight when your device is dark' },
+  { id: 'newyear', name: "New Year's Eve", group: 'Seasons', dark: true, hint: 'Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers' },
 ] as const satisfies readonly { id: string; name: string; group: string; hint: string; dark?: boolean }[]
 export type Mode = (typeof MODES)[number]['id']
 
@@ -86,7 +87,7 @@ function load(): string {
 }
 
 /** The playful themes, whose tab pictures are shown larger than the usual ones (see `data-tabs` in app.css). The plainer themes keep them small. */
-const BIG_TABS: Mode[] = ['moonstone', 'night', 'goose', 'cat', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas']
+const BIG_TABS: Mode[] = ['moonstone', 'night', 'goose', 'cat', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas', 'newyear']
 
 /** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey, Steampunk in brass, Moonstone in pale blue and Stargazer in violet. */
 const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2', night: '#a99bf0' }

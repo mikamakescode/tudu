@@ -273,6 +273,29 @@
   --plum: #e9bd62;
   accent-color: #e0ad4a;
 }
+/* New Year's Eve: champagne gold, pink and turquoise sparks on black. Always dark. */
+:is(:root, .mini)[data-look='newyear'] {
+  --bg: #000;
+  --surface: #0c0a0d;
+  --surface-2: #1a161c;
+  --border: #342b38;
+  --border-strong: #75627a;
+  --rule: #262028;
+  --dots: transparent;
+  --text: #f6efe4;
+  --muted: #b3a8b4;
+  --accent: #f2c14e;
+  --accent-strong: #ffdc8a;
+  --on-accent: #211600;
+  --side: #050406;
+  --side-text: #f2eade;
+  --side-muted: #a699a8;
+  --pen: #5fd3dc;
+  --on-pen: #04211f;
+  --leaf: #ff86b8;
+  --plum: #ffd27a;
+  accent-color: #f2c14e;
+}
 
 /* ---------- a mascot in the corner ---------- */
 :root[data-mascot] {
@@ -666,20 +689,20 @@
 }
 /* On the smallest phones a long day name needs its whole line, so they go beside the date. */
 @media (max-width: 359px) {
-  :root:is([data-look='fall'], [data-look='snow'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 102px);
   }
 }
 /* A narrow window that is wider than a phone: the border grows with it, so the text steps aside. */
 @media (min-width: 481px) and (max-width: 720px) {
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'])[data-border] .main {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border] .main {
     padding-left: calc(100 * var(--b));
     padding-right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'])[data-border] .phone-settings {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border] .phone-settings {
     right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'])[data-border] .phone-chat {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'])[data-border] .phone-chat {
     right: calc(80 * var(--b) + 36px);
   }
   :root[data-look='snow'][data-border] .main {
