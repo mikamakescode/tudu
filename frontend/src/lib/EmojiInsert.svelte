@@ -23,16 +23,20 @@
     if (before && !/\s$/.test(before)) add = ' ' + add
     if (!after || !/^\s/.test(after)) add += ' '
     onvalue(before + add + after)
-    const caret = before.length + add.length
+    // The next one goes right after this one.
+    at = to = before.length + add.length
+  }
+
+  function done() {
     requestAnimationFrame(() => {
       input?.focus()
-      input?.setSelectionRange(caret, caret)
+      input?.setSelectionRange(at, at)
     })
   }
 </script>
 
 <button type="button" class="emoji-insert" onclick={start} aria-label="Add an emoji" title="Add an emoji">☺︎</button>
-<EmojiPicker bind:open title="Add an emoji" onpick={pick} />
+<EmojiPicker bind:open title="Add an emoji" several onpick={pick} ondone={done} />
 
 <style>
   .emoji-insert {

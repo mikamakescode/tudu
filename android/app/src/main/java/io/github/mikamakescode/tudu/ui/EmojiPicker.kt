@@ -91,13 +91,15 @@ object EmojiData {
     }
 }
 
-/** A dialog to choose an emoji; "No icon" gives "". */
+/** A dialog to choose an emoji; "No icon" gives "". With [several], for writing, the caller
+ *  keeps it open after a pick so more can follow, and it shows what was picked. */
 @Composable
-fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (String) -> Unit, onDismiss: () -> Unit) {
+fun EmojiPicker(current: String, title: String = "Choose an emoji", several: Boolean = false, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     var groups by remember { mutableStateOf<List<EmojiGroup>?>(null) }
     var query by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf(emptyList<String>()) }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { groups = withContext(Dispatchers.Default) { EmojiWords.load(context); EmojiData.load(context) } }
@@ -132,13 +134,18 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = Type.heading.copy(fontSize = 20.sp), color = paper.text, modifier = Modifier.weight(1f))
                 if (current.isNotEmpty()) TextButton(onClick = { onPick("") }) { Text("No icon") }
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) { Text(if (several) "Done" else "Close") }
             }
             EmojiOutlinedField(
                 query, { query = it }, singleLine = true, suggest = false,
                 placeholder = { Text("Search, e.g. heart, plant, car") },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             )
+            // The text is behind this dialog, so show what went into it.
+            if (several) Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (picked.isEmpty()) Text("Pick as many as you like", style = Type.small, color = paper.muted)
+                else picked.takeLast(8).forEach { EmojiIcon(it, 22.sp) }
+            }
             val list = groups
             if (list == null) {
                 Text("Loading…", style = Type.small, color = paper.muted, modifier = Modifier.padding(12.dp))
@@ -162,7 +169,10 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
                     Box(
                         Modifier.height(46.dp).clip(RoundedCornerShape(8.dp))
                             .background(if (e.char == current) paper.hl.copy(alpha = 0.45f) else paper.surface)
-                            .clickable { onPick(e.char) }
+                            .clickable {
+                                if (several) picked = picked + e.char
+                                onPick(e.char)
+                            }
                             .semantics { contentDescription = e.name },
                         contentAlignment = Alignment.Center,
                     ) { EmojiIcon(e.char, 26.sp) }

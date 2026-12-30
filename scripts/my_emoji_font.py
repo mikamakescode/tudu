@@ -14,6 +14,7 @@ for, if any. Needs Python 3, Pillow and fontTools:  pip install fonttools pillow
 
 from __future__ import annotations
 
+import base64
 import io
 import json
 from pathlib import Path
@@ -25,6 +26,7 @@ from fontTools.ttLib import newTable
 from fontTools.ttLib.tables.BitmapGlyphMetrics import SmallGlyphMetrics
 from fontTools.ttLib.tables.C_B_D_T_ import cbdt_bitmap_format_17
 from fontTools.ttLib.tables.E_B_L_C_ import BitmapSizeTable, SbitLineMetrics, Strike as IndexStrike, eblc_index_sub_table_1
+from fontTools.ttLib.tables.S_V_G_ import SVGDocument
 from fontTools.ttLib.tables.sbixGlyph import Glyph as SbixGlyph
 from fontTools.ttLib.tables.sbixStrike import Strike
 from PIL import Image
@@ -33,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PICTURES = ROOT / "frontend" / "public" / "my-emoji"
 LIST = ROOT / "frontend" / "src" / "lib" / "my-emoji.json"
 WEB_FONT = ROOT / "frontend" / "src" / "assets" / "my-emoji.ttf"
+FIREFOX_FONT = ROOT / "frontend" / "src" / "assets" / "my-emoji-firefox.ttf"
 WEB_CSS = ROOT / "frontend" / "src" / "my-emoji-font.css"
 ANDROID_FONT = ROOT / "android" / "app" / "src" / "main" / "res" / "font" / "my_emoji.ttf"
 
@@ -63,8 +66,18 @@ def png(id_: str) -> bytes:
     return out.getvalue()
 
 
+def webp(id_: str) -> bytes:
+    """Smaller than the PNG, and Firefox can show it inside a font."""
+    with Image.open(PICTURES / f"{id_}.webp") as im:
+        im = im.convert("RGBA").resize((PX, PX), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, "WEBP", quality=85)
+    return out.getvalue()
+
+
 def build(items: list[dict], kind: str) -> bytes:
-    """kind: "CBDT" (what Android uses) or "sbix" (works in every browser)."""
+    """kind: "CBDT" (what Android uses), "sbix" (Chrome, Edge, Safari) or "SVG"
+    (Firefox, which can't show the other two on every system)."""
     side = round(SIDE * EM)
     advance = round((SIDE + 2 * PAD) * EM)
     bottom = -round(0.3 * EM)
@@ -124,8 +137,21 @@ def build(items: list[dict], kind: str) -> bytes:
             f"feature ccmp {{\n lookupflag IgnoreMarks;\n{rows}\n}} ccmp;",
         )
 
-    pngs = {names[i["id"]]: png(i["id"]) for i in items}
-    if kind == "sbix":
+    pngs = {names[i["id"]]: png(i["id"]) for i in items} if kind != "SVG" else {}
+    if kind == "SVG":
+        table = font["SVG "] = newTable("SVG ")
+        table.docList = []
+        for i in items:
+            gid = font.getGlyphID(names[i["id"]])
+            data = base64.b64encode(webp(i["id"])).decode()
+            # In an SVG glyph y points down and 0 is the line the letters stand on.
+            doc = (
+                f'<svg xmlns="http://www.w3.org/2000/svg"><g id="glyph{gid}"><image x="{round(PAD * EM)}" y="{-(bottom + side)}" '
+                f'width="{side}" height="{side}" href="data:image/webp;base64,{data}"/></g></svg>'
+            )
+            table.docList.append(SVGDocument(doc, gid, gid, True))
+        table.docList.sort(key=lambda d: d.startGlyphID)
+    elif kind == "sbix":
         table = font["sbix"] = newTable("sbix")
         strike = Strike(ppem=ppem, resolution=72)
         for n in order:
@@ -185,13 +211,18 @@ def css(items: list[dict]) -> str:
     text = ", ".join(["U+200D", "U+FE0F"] + [f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in ranges])
     return (
         "/* Made by scripts/my_emoji_font.py. Only downloaded when one of these characters is on the page. */\n"
-        "@font-face {\n  font-family: 'Tudu My Emoji';\n  src: url('./assets/my-emoji.ttf') format('truetype');\n"
+        "@font-face {\n  font-family: 'Tudu My Emoji';\n"
+        # The first line is for older browsers, which skip the second. Firefox shows
+        # white squares with the usual font, so it gets one of its own.
+        "  src: url('./assets/my-emoji.ttf') format('truetype');\n"
+        "  src:\n    url('./assets/my-emoji.ttf') format('truetype') tech(color-sbix),\n"
+        "    url('./assets/my-emoji-firefox.ttf') format('truetype') tech(color-SVG);\n"
         f"  font-display: swap;\n  unicode-range: {text};\n}}\n"
     )
 
 
 def make_fonts(items: list[dict]) -> None:
-    for path, kind in ((WEB_FONT, "sbix"), (ANDROID_FONT, "CBDT")):
+    for path, kind in ((WEB_FONT, "sbix"), (FIREFOX_FONT, "SVG"), (ANDROID_FONT, "CBDT")):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(build(items, kind))
         print(f"  {path.relative_to(ROOT)}: {path.stat().st_size // 1024} KB")

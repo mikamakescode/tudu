@@ -591,8 +591,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
         }
     }
 
-    if (picking) EmojiPicker("", "Emoji", onPick = { e ->
-        picking = false
+    if (picking) EmojiPicker("", "Emoji", several = true, onPick = { e ->
         if (e.isNotEmpty()) text += MyEmoji.textFor(context, e)
     }, onDismiss = { picking = false })
 

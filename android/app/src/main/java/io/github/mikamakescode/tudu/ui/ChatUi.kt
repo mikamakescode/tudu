@@ -427,8 +427,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
         }
     }
 
-    if (picking) EmojiPicker("", "Emoji", onPick = { e ->
-        picking = false
+    if (picking) EmojiPicker("", "Emoji", several = true, onPick = { e ->
         // Own painted emoji go in as the ordinary emoji they stand for, or ":name:".
         if (e.isNotEmpty()) text += MyEmoji.textFor(context, e)
     }, onDismiss = { picking = false })
