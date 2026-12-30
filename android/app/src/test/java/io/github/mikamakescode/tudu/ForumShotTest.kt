@@ -2,12 +2,17 @@ package io.github.mikamakescode.tudu
 
 import android.app.Application
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.mikamakescode.tudu.data.Chat
 import io.github.mikamakescode.tudu.data.ChatRoom
 import io.github.mikamakescode.tudu.data.Forum
@@ -19,6 +24,7 @@ import io.github.mikamakescode.tudu.data.ForumTopic
 import io.github.mikamakescode.tudu.data.Reaction
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.ThemeMode
+import io.github.mikamakescode.tudu.ui.MyEmoji
 import io.github.mikamakescode.tudu.ui.TuduTheme
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -111,6 +117,23 @@ class ForumShotTest {
         compose.onNode(hasSetTextAction()).performTextInput("I'll bring the 🎄 and a 🎁 for the :grey_cat: ☕")
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("$dir/writing.png")
+    }
+
+    /** The emoji menu stays open while writing, so several can be picked in one go. */
+    @Test fun pickingSeveralEmoji() {
+        Forum.requested.value = 1L to 1L
+        compose.setContent { TuduTheme(ThemeMode.Auto, Tudu.prefs.highlighter.value) { TuduAppForShots(Tab.Today, 0, chat = 0) } }
+        compose.onNodeWithText("☺").performClick()
+        // Not the very first one, which is also the icon of its group.
+        val (first, second) = MyEmoji.list(ApplicationProvider.getApplicationContext()).drop(1)
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription(second.name).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription(first.name)[0].performClick()
+        compose.onAllNodesWithContentDescription(second.name)[0].performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("$dir/picking-several.png")
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Done").assertDoesNotExist()
+        compose.onNode(hasSetTextAction() and hasText((first.char ?: first.glyph) + (second.char ?: second.glyph))).assertExists()
     }
 
     @Test fun newsCountsAndClears() {
