@@ -59,14 +59,24 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import java.time.LocalTime
 
+/** What [TalkBox] shows: a talk about an event, or about the day (see [DayHelper]). */
+interface Conversation {
+    val messages: List<HelperMessage>
+    val choices: List<String>
+    val busy: HelperTalk.Busy
+    val error: String?
+    fun say(text: String)
+    fun retry()
+}
+
 /** One conversation with the helper: about a new event ([id] is null), or about one that is being planned. */
-class HelperTalk(private val id: Long? = null) {
+class HelperTalk(private val id: Long? = null) : Conversation {
     enum class Busy { No, Asking, Drafting }
 
-    var messages by mutableStateOf(opening())
-    var choices by mutableStateOf<List<String>>(emptyList())
-    var busy by mutableStateOf(Busy.No)
-    var error by mutableStateOf<String?>(null)
+    override var messages by mutableStateOf(opening())
+    override var choices by mutableStateOf<List<String>>(emptyList())
+    override var busy by mutableStateOf(Busy.No)
+    override var error by mutableStateOf<String?>(null)
     var event by mutableStateOf(EventDraft())
     var parts by mutableStateOf<List<String>>(emptyList())
     var proposals by mutableStateOf<List<Proposal>>(emptyList())
@@ -100,13 +110,13 @@ class HelperTalk(private val id: Long? = null) {
         left = emptySet()
     }
 
-    fun say(text: String) {
+    override fun say(text: String) {
         if (text.isBlank() || busy != Busy.No) return
         messages = messages + HelperMessage(true, text.trim().take(4000))
         go(proposals.isNotEmpty())
     }
 
-    fun retry() = go(drafting)
+    override fun retry() = go(drafting)
 
     /** Get on with it; [draft] for the whole plan of a new event, or for another go at it. */
     fun go(draft: Boolean) {
@@ -188,7 +198,7 @@ class HelperTalk(private val id: Long? = null) {
 }
 
 @Composable
-private fun HelperCard(content: @Composable () -> Unit) {
+internal fun HelperCard(content: @Composable () -> Unit) {
     val paper = LocalPaper.current
     val shape = RoundedCornerShape(12.dp)
     Column(
@@ -199,7 +209,7 @@ private fun HelperCard(content: @Composable () -> Unit) {
 
 /** What was said, answers to tap, and a line to write on. */
 @Composable
-private fun TalkBox(talk: HelperTalk, placeholder: String) {
+internal fun TalkBox(talk: Conversation, placeholder: String) {
     val paper = LocalPaper.current
     var words by rememberSaveable { mutableStateOf("") }
     fun send(text: String) {
@@ -239,7 +249,7 @@ private fun TalkBox(talk: HelperTalk, placeholder: String) {
 
 /** Things to say with one tap. */
 @Composable
-private fun Bubbles(list: List<String>, onPick: (String) -> Unit) {
+internal fun Bubbles(list: List<String>, onPick: (String) -> Unit) {
     val paper = LocalPaper.current
     val shape = RoundedCornerShape(50)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

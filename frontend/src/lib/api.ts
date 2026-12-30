@@ -57,6 +57,8 @@ import type {
   GoalInput,
   Gathering,
   EventDraft,
+  DayAsk,
+  DayProposal,
   HelperAnswer,
   HelperMessage,
   Proposal,
@@ -383,6 +385,9 @@ export const api = {
   deleteGathering: (id: number, keepTasks = false) => request<void>('DELETE', `/gatherings/${id}${keepTasks ? '?keep_tasks=true' : ''}`),
   gatheringTemplates: () => request<GatheringTemplate[]>('GET', '/gatherings/templates'),
   deleteGatheringTemplate: (key: string) => request<void>('DELETE', `/gatherings/templates/${key}`),
+  dayHelper: () => request<{ ready: boolean }>('GET', '/day-helper'),
+  /** Ask for changes to the day. Saves nothing. */
+  askDayHelper: (ask: DayAsk) => request<{ say: string; proposals: DayProposal[] }>('POST', '/day-helper', ask),
   gatherHelper: () => request<{ ready: boolean }>('GET', '/gather-helper'),
   /** Ask your own AI about an event. Saves nothing. */
   askGatherHelper: (ask: { messages: HelperMessage[]; gathering_id?: number; event?: EventDraft; draft?: boolean; plan?: Proposal[] }) =>

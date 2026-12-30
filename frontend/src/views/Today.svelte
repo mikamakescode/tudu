@@ -13,6 +13,7 @@
   import HabitsToday from '../lib/HabitsToday.svelte'
   import WorkoutsToday from '../lib/WorkoutsToday.svelte'
   import EveningCard from '../lib/EveningCard.svelte'
+  import DayHelper from '../lib/DayHelper.svelte'
   import TooMuch from '../lib/TooMuch.svelte'
   import { tabs } from '../lib/tabs.svelte'
   import { choreMinutes } from '../lib/cleaning.svelte'
@@ -83,6 +84,7 @@
     {/if}
   </header>
 
+  {#if isToday}<DayHelper />{/if}
   <TooMuch tasks={[...overdue, ...todays]} day={t} extra={cleaning} />
   {#if isToday}<EveningCard />{/if}
 
