@@ -27,6 +27,7 @@ from .chat_routes import chat_api
 from .habit_routes import habits_api
 from .workout_routes import workouts_api
 from .forum_routes import forum_api
+from .i18n import LanguageMiddleware
 from .journal_routes import journal_api
 from .note_routes import notes_api
 from .note_vault import files_api, folders_api, vault_api
@@ -64,6 +65,8 @@ def create_app(database_url: str | None = None, reminders: bool = True) -> FastA
             allow_methods=["*"],
             allow_headers=["*"],
         )
+
+    app.add_middleware(LanguageMiddleware)
 
     app.include_router(public)
     app.include_router(api)

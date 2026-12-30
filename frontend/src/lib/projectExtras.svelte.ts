@@ -1,6 +1,7 @@
 import { api } from './api'
 import { store } from './store.svelte'
 import type { ProjectImage, ProjectItem } from './types'
+import { tr } from './i18n'
 
 /** Ideas, materials and pictures of the project that is open. */
 class ProjectExtras {
@@ -51,7 +52,7 @@ class ProjectExtras {
     try {
       await api.deleteProjectItem(item.id)
       this.items = this.items.filter((i) => i.id !== item.id)
-      store.say('Deleted', () => this.addItem(item.project_id, item))
+      store.say(tr('Deleted'), () => this.addItem(item.project_id, item))
       return true
     } catch (e) {
       store.fail(e)
@@ -63,7 +64,7 @@ class ProjectExtras {
   async toTask(item: ProjectItem) {
     const task = await store.addTask({ title: item.text, project_id: item.project_id })
     if (!task || !(await this.removeItem(item))) return
-    store.say('Now a task', () => {
+    store.say(tr('Now a task'), () => {
       store.deleteNow(task.id)
       this.addItem(item.project_id, item)
     })

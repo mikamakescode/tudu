@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import EmojiText from '../lib/EmojiText.svelte'
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
@@ -91,42 +92,42 @@
 <svelte:document onvisibilitychange={() => document.visibilityState === 'visible' && extras.load(id)} />
 
 {#if !project}
-  <p class="sub">{store.loaded ? 'This project no longer exists.' : 'Loading…'}</p>
+  <p class="sub">{store.loaded ? tr('This project no longer exists.') : tr('Loading…')}</p>
 {:else}
   <header class="view-head">
-    <a class="back" href="#/projects">‹ Projects</a>
+    <a class="back" href="#/projects">{tr('‹ Projects')}</a>
     {#if editing}
       <form onsubmit={rename} class="rename">
-        <input bind:value={name} aria-label="Project name" maxlength="200" />
-        <button class="primary small">Save</button>
-        <button type="button" class="ghost small" onclick={() => (editing = false)}>Cancel</button>
+        <input bind:value={name} aria-label={tr('Project name')} maxlength="200" />
+        <button class="primary small">{tr('Save')}</button>
+        <button type="button" class="ghost small" onclick={() => (editing = false)}>{tr('Cancel')}</button>
       </form>
     {:else}
       <h1 class="title">
-        <button class="mark-btn" onclick={() => (picking = true)} aria-label="Choose an emoji" title="Choose an emoji">
+        <button class="mark-btn" onclick={() => (picking = true)} aria-label={tr('Choose an emoji')} title={tr('Choose an emoji')}>
           <ProjectMark icon={project.icon} color={project.color} size={16} />
         </button><EmojiText text={project.name} />
       </h1>
     {/if}
     <p class="sub">
-      {project.done_count} of {project.task_count} done
+      {tr('{done_count} of {task_count} done', { done_count: project.done_count, task_count: project.task_count })}
       {#if project.deadline}
-        · <span class:danger-text={left !== null && left < 0}>due {shortDate(project.deadline)}{project.deadline_time ? ` at ${timeLabel(project.deadline_time)}` : ''}{left === 0 ? ' (today)' : left !== null && left > 0 ? ` (in ${left} day${left === 1 ? '' : 's'})` : left !== null ? ` (${-left} day${left === -1 ? '' : 's'} late)` : ''}</span>
+        · <span class:danger-text={left !== null && left < 0}>{project.deadline_time ? tr('due {deadline} at {deadline_time}{n}', { deadline: shortDate(project.deadline), deadline_time: timeLabel(project.deadline_time), n: left === 0 ? ` ${tr('(today)')}` : left !== null && left > 0 ? left === 1 ? ` ${tr('(in {left} day)', { left })}` : ` ${tr('(in {left} days)', { left })}` : left !== null ? left === -1 ? ` ${tr('({n} day late)', { n: -left })}` : ` ${tr('({n} days late)', { n: -left })}` : '' }) : tr('due {deadline}{n}', { deadline: shortDate(project.deadline), n: left === 0 ? ` ${tr('(today)')}` : left !== null && left > 0 ? left === 1 ? ` ${tr('(in {left} day)', { left })}` : ` ${tr('(in {left} days)', { left })}` : left !== null ? left === -1 ? ` ${tr('({n} day late)', { n: -left })}` : ` ${tr('({n} days late)', { n: -left })}` : '' })}</span>
       {/if}
     </p>
     {#if project.task_count}
       <div class="bar" aria-hidden="true"><span style:width="{(project.done_count / project.task_count) * 100}%" style:background={project.color}></span></div>
     {/if}
     <div class="when-row">
-      <label>Date
+      <label>{tr('Date')}
         <input type="date" value={project.deadline ?? ''} onchange={(e) => store.updateProject(project.id, { deadline: e.currentTarget.value || null })} />
       </label>
-      <label>Time
+      <label>{tr('Time')}
         <input
           type="time"
           value={project.deadline_time ?? ''}
           disabled={!project.deadline}
-          title={project.deadline ? '' : 'Pick a date first'}
+          title={project.deadline ? '' : tr('Pick a date first')}
           onchange={(e) => store.updateProject(project.id, { deadline_time: e.currentTarget.value || null })}
         />
       </label>
@@ -134,7 +135,7 @@
   </header>
 
   {#if milestones.length}
-    <section class="miles" aria-label="Milestones">
+    <section class="miles" aria-label={tr('Milestones')}>
       {#each milestones as m (m.id)}
         <button type="button" class="mile" class:done={m.done} onclick={() => (store.editing = m.id)}>
           <span aria-hidden="true">◆</span> <EmojiText text={m.title} />{#if m.due_date}<span class="when"> · {shortDate(m.due_date)}</span>{/if}
@@ -145,39 +146,39 @@
 
   {#if appointments.length}
     <section class="appts">
-      <h2 class="section-title">Appointments</h2>
+      <h2 class="section-title">{tr('Appointments')}</h2>
       {#each appointments as e (e.id)}
         <EventList events={[e]} day={dayOf(e.start, e.all_day)} />
       {/each}
     </section>
   {/if}
 
-  <QuickAdd project_id={project.id} placeholder="Add a task to {project.name}" />
-  <TaskList tasks={open} showProject={false} empty="No open tasks." />
+  <QuickAdd project_id={project.id} placeholder={tr('Add a task to {name}', { name: project.name })} />
+  <TaskList tasks={open} showProject={false} empty={tr('No open tasks.')} />
 
   {#if done.length}
     <button class="ghost small toggle" onclick={() => (showDone = !showDone)}>
-      {showDone ? 'Hide' : 'Show'} {done.length} done
+      {showDone ? tr('Hide {count} done', { count: done.length }) : tr('Show {count} done', { count: done.length })}
     </button>
     {#if showDone}<TaskList tasks={done} showProject={false} />{/if}
   {/if}
 
   <div class="lists">
     <ItemList
-      title="Materials"
+      title={tr('Materials')}
       kind="material"
       items={materials}
       shopFor={project.name}
-      placeholder="Something you need"
+      placeholder={tr('Something you need')}
       onadd={(text, amount) => extras.addItem(id, { kind: 'material', text, amount })}
       onchange={(i, c) => extras.updateItem(i, c)}
       onremove={(i) => extras.removeItem(i as ProjectItem)}
     />
     <ItemList
-      title="Ideas"
+      title={tr('Ideas')}
       kind="idea"
       items={ideas}
-      placeholder="Jot down an idea"
+      placeholder={tr('Jot down an idea')}
       onadd={(text) => extras.addItem(id, { kind: 'idea', text, amount: '' })}
       onchange={(i, c) => extras.updateItem(i, c)}
       onremove={(i) => extras.removeItem(i as ProjectItem)}
@@ -185,22 +186,22 @@
     />
   </div>
 
-  <section class="pnotes" aria-label="Notes">
+  <section class="pnotes" aria-label={tr('Notes')}>
     <div class="section-head">
-      <h2>Notes</h2>
-      <button class="ghost small" onclick={newNote}>+ Note</button>
+      <h2>{tr('Notes')}</h2>
+      <button class="ghost small" onclick={newNote}>{tr('+ Note')}</button>
     </div>
     {#if projectNotes.length}
       <div class="pnote-list">
         {#each projectNotes as n (n.uid)}
           <a class="pnote" href="#/notes/{encodeURIComponent(n.uid)}">
-            <strong>{n.title || 'Untitled'}</strong>
-            <span>{n.hidden ? HIDDEN : snippet(n.body, 90) || 'Empty note'}</span>
+            <strong>{n.title || tr('Untitled')}</strong>
+            <span>{n.hidden ? HIDDEN : snippet(n.body, 90) || tr('Empty note')}</span>
           </a>
         {/each}
       </div>
     {:else}
-      <p class="sub">Plans, links and meeting notes for this project can live here.</p>
+      <p class="sub">{tr('Plans, links and meeting notes for this project can live here.')}</p>
     {/if}
   </section>
 
@@ -215,39 +216,39 @@
   </div>
 
   <footer class="settings">
-    <div class="swatches" aria-label="Color">
+    <div class="swatches" aria-label={tr('Color')}>
       {#each COLORS as c (c)}
         <button
           class="swatch"
           class:sel={c === project.color}
           style:background={c}
-          aria-label="Color {c}"
+          aria-label={tr('Color {n}', { n: c })}
           onclick={() => store.updateProject(project.id, { color: c })}
         ></button>
       {/each}
     </div>
-    <label class="shows" title="Where this project's tasks show up besides here">Tasks show in
+    <label class="shows" title={tr("Where this project's tasks show up besides here")}>{tr('Tasks show in')}
       <select
         value={project.show_tasks ?? 'dated'}
         onchange={(e) => store.updateProject(project.id, { show_tasks: e.currentTarget.value as 'dated' | 'everywhere' | 'project' })}
       >
-        <option value="dated">Today, Week & Calendar (when dated)</option>
-        <option value="everywhere">Someday too (undated ones)</option>
-        <option value="project">Only this project</option>
+        <option value="dated">{tr('Today, Week & Calendar (when dated)')}</option>
+        <option value="everywhere">{tr('Someday too (undated ones)')}</option>
+        <option value="project">{tr('Only this project')}</option>
       </select>
     </label>
     <span class="spacer"></span>
-    <button class="ghost small" onclick={() => (picking = true)}>{project.icon ? 'Change emoji' : 'Add emoji'}</button>
-    <button class="ghost small" onclick={startRename}>Rename</button>
-    <button class="ghost small" onclick={archive}>Archive</button>
+    <button class="ghost small" onclick={() => (picking = true)}>{project.icon ? tr('Change emoji') : tr('Add emoji')}</button>
+    <button class="ghost small" onclick={startRename}>{tr('Rename')}</button>
+    <button class="ghost small" onclick={archive}>{tr('Archive')}</button>
     {#if confirmDelete}
-      <button class="danger small" onclick={remove}>Delete project (its tasks are kept)</button>
-      <button class="ghost small" onclick={() => (confirmDelete = false)}>Keep</button>
+      <button class="danger small" onclick={remove}>{tr('Delete project (its tasks are kept)')}</button>
+      <button class="ghost small" onclick={() => (confirmDelete = false)}>{tr('Keep')}</button>
     {:else}
-      <button class="ghost small danger-text" onclick={() => (confirmDelete = true)}>Delete</button>
+      <button class="ghost small danger-text" onclick={() => (confirmDelete = true)}>{tr('Delete')}</button>
     {/if}
   </footer>
-  <EmojiPicker bind:open={picking} value={project.icon ?? ''} title="Project emoji" onpick={(e) => store.updateProject(project.id, { icon: e })} />
+  <EmojiPicker bind:open={picking} value={project.icon ?? ''} title={tr('Project emoji')} onpick={(e) => store.updateProject(project.id, { icon: e })} />
 {/if}
 
 <style>

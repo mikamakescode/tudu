@@ -48,6 +48,7 @@ import io.github.mikamakescode.tudu.data.ServerException
 import io.github.mikamakescode.tudu.data.SyncWork
 import kotlinx.coroutines.launch
 import java.io.IOException
+import io.github.mikamakescode.tudu.tr
 
 @Composable
 fun LoginScreen(onLoggedIn: () -> Unit) {
@@ -81,13 +82,13 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                 Tudu.calendar.refresh()
                 onLoggedIn()
             } catch (e: AuthException) {
-                error = "That user name or password didn't work."
+                error = tr("That user name or password didn't work.")
             } catch (e: ServerException) {
-                error = if (e.code == 404) "TUDU isn't at that address. Check it and try again." else e.message
+                error = if (e.code == 404) tr("TUDU isn't at that address. Check it and try again.") else e.message
             } catch (e: IOException) {
-                error = "Couldn't reach $address. Check the address and your connection."
+                error = tr("Couldn't reach {address}. Check the address and your connection.", "address" to address)
             } catch (e: Exception) {
-                error = e.message ?: "Something went wrong"
+                error = e.message ?: tr("Something went wrong")
             } finally {
                 busy = false
             }
@@ -100,6 +101,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
         focusedLabelColor = paper.text, cursorColor = paper.pen,
     )
     Box(Modifier.fillMaxSize().dottedPaper(paper).systemBarsPadding().imePadding(), contentAlignment = Alignment.Center) {
+        Box(Modifier.align(Alignment.TopCenter)) { OopsBar() }
         Column(
             Modifier.widthIn(max = 380.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -107,12 +109,12 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
         ) {
             Image(painterResource(R.drawable.ic_app_badge), null, Modifier.size(80.dp))
             Highlighted("TUDU")
-            Text("Plan your days, weeks and projects.", style = Type.hand, color = paper.muted, textAlign = TextAlign.Center)
+            Text(tr("Plan your days, weeks and projects."), style = Type.hand, color = paper.muted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
             OutlinedTextField(
                 value = server,
                 onValueChange = { server = it.trim() },
-                label = { Text("Your TUDU address") },
+                label = { Text(tr("Your TUDU address")) },
                 placeholder = { Text("tudu.example.com") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
@@ -122,7 +124,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
             OutlinedTextField(
                 value = username,
                 onValueChange = { username = it.trim() },
-                label = { Text("User name") },
+                label = { Text(tr("User name")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Ascii,
@@ -136,7 +138,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Password") },
+                label = { Text(tr("Password")) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
@@ -151,7 +153,8 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = paper.accent, contentColor = paper.onAccent),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-            ) { Text(if (busy) "Logging in…" else "Log in", style = Type.label) }
+            ) { Text(if (busy) tr("Logging in…") else tr("Log in"), style = Type.label) }
+            LanguageChoice(small = true)
         }
     }
 }

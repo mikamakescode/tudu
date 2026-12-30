@@ -22,6 +22,7 @@
 </script>
 
 <script lang="ts">
+  import { tr } from '../i18n'
   import { tick } from 'svelte'
 
   /**
@@ -32,7 +33,7 @@
     open = $bindable(false),
     placeholder,
     items,
-    empty = 'Nothing matches',
+    empty = tr('Nothing matches'),
   }: { open?: boolean; placeholder: string; items: (q: string) => PickItem[]; empty?: string } = $props()
 
   let q = $state('')
@@ -95,7 +96,7 @@
           <li class="none">{empty}</li>
         {/each}
       </ul>
-      <p class="help"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+      <p class="help"><kbd>↑</kbd><kbd>↓</kbd> {`${tr('to move')} ·`} <kbd>Enter</kbd> {`${tr('to open')} ·`} <kbd>{tr('Esc')}</kbd> {tr('to close')}</p>
     </div>
   </div>
 {/if}

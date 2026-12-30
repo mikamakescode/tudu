@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import Emoji from './Emoji.svelte'
   import type { Reaction } from './types'
 
@@ -19,7 +20,7 @@
         <Emoji icon={r.emoji} size={16} /><span class="n">{r.people.length}</span>
       </button>
     {/each}
-    <button type="button" class="chip add" onclick={(e) => onadd(e.currentTarget)} aria-label="Add a reaction, or see who reacted" title="Add a reaction, or see who reacted">+</button>
+    <button type="button" class="chip add" onclick={(e) => onadd(e.currentTarget)} aria-label={tr('Add a reaction, or see who reacted')} title={tr('Add a reaction, or see who reacted')}>+</button>
   </div>
 {/if}
 

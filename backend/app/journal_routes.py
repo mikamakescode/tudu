@@ -11,6 +11,7 @@ from sqlmodel import Session, col, select
 
 from .auth import require_auth
 from .db import get_session
+from .i18n import tr
 from .models import JournalEntry, JournalRead, JournalWrite, User, utcnow
 
 journal_api = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
@@ -49,7 +50,7 @@ def list_pages(
 def get_page(day: date, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     page = _find(session, user, day)
     if page is None:
-        raise HTTPException(404, "Nothing written that day")
+        raise HTTPException(404, tr("Nothing written that day"))
     return page
 
 

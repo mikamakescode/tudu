@@ -370,6 +370,8 @@ export interface Account {
   is_child: boolean
   /** The first account: always an admin, can't be deleted. */
   is_owner: boolean
+  /** For notifications and emails, and what a new device starts in. */
+  language?: string
   created_at: string
 }
 

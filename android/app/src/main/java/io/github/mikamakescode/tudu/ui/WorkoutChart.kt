@@ -44,6 +44,7 @@ import io.github.mikamakescode.tudu.data.secondsText
 import io.github.mikamakescode.tudu.data.setText
 import java.time.LocalDate
 import kotlin.math.abs
+import io.github.mikamakescode.tudu.tr
 
 private data class ChartPoint(val day: LocalDate, val whenText: String, val value: Double, val text: String)
 
@@ -111,8 +112,8 @@ private fun KindCard(k: KindProgress) {
     // Distance where there is one, otherwise time. Strength is about showing up, and is rarely timed.
     val distance = k.metres > 0
     val time = !distance && k.seconds > 0 && kind != WorkoutKind.Strength
-    fun text(w: KindWeek) = if (w.count == 0) "none" else listOf(
-        if (w.count == 1) "once" else "${w.count} times",
+    fun text(w: KindWeek) = if (w.count == 0) tr("none") else listOf(
+        if (w.count == 1) tr("once") else tr("{n} times", "n" to w.count),
         if (w.metres > 0) distanceText(w.metres, kind) else "",
         if (w.seconds >= 30) secondsText((w.seconds + 30) / 60 * 60) else "",
     ).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -122,10 +123,10 @@ private fun KindCard(k: KindProgress) {
             Spacer(Modifier.width(8.dp))
             Text(kind.label, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
         }
-        Text((if (distance) "Distance" else if (time) "Time" else "Times") + " each week", style = Type.small, color = paper.muted)
+        Text((if (distance) tr("Distance") else if (time) tr("Time##length") else tr("Times")) + " " + tr("each week"), style = Type.small, color = paper.muted)
         WorkoutChart(k.weeks.map { w ->
-            ChartPoint(dayOf(w.monday), "Week of ${Dates.shortMonthDay(dayOf(w.monday))}", (if (distance) w.metres else if (time) w.seconds else w.count).toDouble(), text(w))
-        }, bars = true, "${kind.label}, week by week")
+            ChartPoint(dayOf(w.monday), tr("Week of {monday}", "monday" to Dates.shortMonthDay(dayOf(w.monday))), (if (distance) w.metres else if (time) w.seconds else w.count).toDouble(), text(w))
+        }, bars = true, tr("{label}, week by week", "label" to kind.label))
     }
 }
 
@@ -140,15 +141,15 @@ private fun ExerciseCard(e: ExerciseProgress) {
     }
     WorkoutCard {
         EmojiText(e.name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
-        Text("Best set each time", style = Type.small, color = paper.muted)
+        Text(tr("Best set each time"), style = Type.small, color = paper.muted)
         WorkoutChart(points, bars = false, e.name)
-        if (points.size > 1) Text("Started at ${points.first().text}", style = Type.small, color = paper.muted)
+        if (points.size > 1) Text(tr("Started at {points}", "points" to points.first().text), style = Type.small, color = paper.muted)
     }
 }
 
 fun LazyListScope.workoutProgress(p: WorkoutProgress) {
     if (p.kinds.isEmpty()) return
-    item("progress-head") { SectionHead("Progress", Modifier.padding(bottom = 4.dp)) }
+    item("progress-head") { SectionHead(tr("Progress"), Modifier.padding(bottom = 4.dp)) }
     items(p.kinds, key = { "k${it.kind}" }) { KindCard(it) }
     items(p.exercises, key = { "e${it.name}" }) { ExerciseCard(it) }
 }

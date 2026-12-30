@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   /** "every 2 weeks", as a number of days. */
   let { days = $bindable(), name }: { days: number; name: string } = $props()
 
@@ -16,12 +17,12 @@
 </script>
 
 <span class="every">
-  every
-  <input type="number" min="1" {max} required aria-label="{name}: how often" bind:value={n} oninput={set} />
-  <select aria-label="{name}: days, weeks or months" bind:value={unit} onchange={set}>
-    <option value="days">{n === 1 ? 'day' : 'days'}</option>
-    <option value="weeks">{n === 1 ? 'week' : 'weeks'}</option>
-    <option value="months">{n === 1 ? 'month' : 'months'}</option>
+  {tr('every')}
+  <input type="number" min="1" {max} required aria-label={tr('{name}: how often', { name })} bind:value={n} oninput={set} />
+  <select aria-label={tr('{name}: days, weeks or months', { name })} bind:value={unit} onchange={set}>
+    <option value="days">{n === 1 ? tr('day') : tr('days')}</option>
+    <option value="weeks">{n === 1 ? tr('week') : tr('weeks')}</option>
+    <option value="months">{n === 1 ? tr('month') : tr('months')}</option>
   </select>
 </span>
 

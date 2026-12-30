@@ -9,6 +9,7 @@ from sqlmodel import Field, Session, SQLModel, col, select
 
 from .auth import require_auth
 from .db import get_session
+from .i18n import tr
 from .models import User
 from .wish_giving import Taken, account_guest, change, taken
 from .wish_models import Wish, WishFields, WishList, WishListFields, WishListShare
@@ -37,7 +38,7 @@ class Give(SQLModel):
 def _shared(list_id: int, user: User = Depends(require_auth), session: Session = Depends(get_session)) -> WishList:
     w = session.get(WishList, list_id)
     if w is None or w.user_id == user.id or session.get(WishListShare, (list_id, user.id)) is None:
-        raise HTTPException(404, "This list is no longer shared with you")
+        raise HTTPException(404, tr("This list is no longer shared with you"))
     return w
 
 

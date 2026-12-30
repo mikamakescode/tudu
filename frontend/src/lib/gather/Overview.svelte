@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { progress, tasksOf } from '../gather.svelte'
   import { relativeLabel } from '../dates'
   import type { Gathering } from '../types'
@@ -16,8 +17,8 @@
 
 {#if p.all}
   <div class="overview">
-    <div class="bar" role="progressbar" aria-label="Done" aria-valuenow={p.done} aria-valuemin="0" aria-valuemax={p.all}><span style:width="{(100 * p.done) / p.all}%"></span></div>
-    <p>{p.done === p.all ? 'Everything is ticked off.' : `${p.done} of ${p.all} ticked off`}{#if next && g.parts.includes('todo')}. Next: <b>{next.title}</b>, {relativeLabel(next.due_date!)}{/if}</p>
+    <div class="bar" role="progressbar" aria-label={tr('Done')} aria-valuenow={p.done} aria-valuemin="0" aria-valuemax={p.all}><span style:width="{(100 * p.done) / p.all}%"></span></div>
+    <p>{p.done === p.all ? tr('Everything is ticked off.') : tr('{done} of {all} ticked off', { done: p.done, all: p.all })}{#if next && g.parts.includes('todo')}{tr('. Next:')} <b>{next.title}</b>, {relativeLabel(next.due_date!)}{/if}</p>
   </div>
 {/if}
 

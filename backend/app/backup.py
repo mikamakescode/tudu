@@ -24,6 +24,7 @@ from sqlmodel import Session, SQLModel, select
 from . import db, push
 from .auth import require_admin
 from .config import settings
+from .i18n import tr
 from .models import User
 
 log = logging.getLogger("tudu")
@@ -106,21 +107,21 @@ def check(path: Path) -> dict[str, int]:
         with zipfile.ZipFile(path) as z, tempfile.TemporaryDirectory(dir=path.parent) as tmp:
             bad = z.testzip()
             if bad:
-                raise BackupError(f"{bad} in it is damaged")
+                raise BackupError(tr("{bad} in it is damaged", bad=bad))
             z.extract(DB_NAME, tmp)
             con = sqlite3.connect(Path(tmp) / DB_NAME)
             try:
                 result = con.execute("PRAGMA integrity_check").fetchone()[0]
                 if result != "ok":
-                    raise BackupError(f"the database in it is damaged: {result}")
+                    raise BackupError(tr("the database in it is damaged: {result}", result=result))
                 counts = {t: _count(con, t) for t in ("user", "task", "project", "note", "goal")}
             finally:
                 con.close()
             counts["files"] = len(z.namelist()) - 1
     except (zipfile.BadZipFile, KeyError, sqlite3.DatabaseError, OSError) as e:
-        raise BackupError(f"it can't be opened: {e}") from e
+        raise BackupError(tr("it can't be opened: {n}", n=e)) from e
     if not counts["user"]:
-        raise BackupError("there are no accounts in it")
+        raise BackupError(tr("there are no accounts in it"))
     return counts
 
 
@@ -149,7 +150,7 @@ def _make() -> Path:
     # The copy of the database, the zip, and the database once more while checking.
     need = 3 * size + sum(f.stat().st_size for f in files if f.exists())
     if shutil.disk_usage(out).free < need:
-        raise BackupError(f"Not enough free space: a backup needs up to {need // 1_000_000 + 1} MB")
+        raise BackupError(tr("Not enough free space: a backup needs up to {need} MB", need=need // 1000000 + 1))
     final = out / f"tudu-{_now():%Y%m%d-%H%M%S}.zip"
     with tempfile.TemporaryDirectory(dir=out, prefix=".making-") as tmp:
         copy, part = Path(tmp) / DB_NAME, Path(tmp) / "part.zip"
@@ -208,10 +209,11 @@ def run_if_due() -> None:
         # Tell the admins once a day; TUDU keeps trying.
         if _warned_on != now.date().isoformat():
             _warned_on = now.date().isoformat()
+            why = str(e)[:200]
             with Session(db.engine) as session:
                 for user in session.exec(select(User).where(User.is_admin == True)).all():  # noqa: E712
-                    push.send_to(session, user.id, {
-                        "title": "Last night's backup didn't work", "body": str(e)[:200],
+                    push.send_to(session, user.id, lambda: {
+                        "title": tr("Last night's backup didn't work"), "body": why,
                         "tag": "backup", "url": "#/settings/backups",
                     })
 
@@ -243,7 +245,7 @@ def back_up_now():
     try:
         make()
     except BackupError as e:
-        raise HTTPException(507, f"The backup didn't work. {e}")
+        raise HTTPException(507, tr("The backup didn't work. {n}", n=e))
     return list_backups()
 
 
@@ -251,5 +253,5 @@ def back_up_now():
 def download_backup(name: str):
     path = next((p for p in all_backups() if p.name == name), None)
     if path is None:
-        raise HTTPException(404, "That backup is gone")
+        raise HTTPException(404, tr("That backup is gone"))
     return FileResponse(path, media_type="application/zip", filename=name, headers={"Cache-Control": "no-store"})

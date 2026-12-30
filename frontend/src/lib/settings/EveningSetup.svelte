@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { evening } from '../evening.svelte'
   import { durationLabel } from '../dates'
 
@@ -9,26 +10,25 @@
 </script>
 
 <p class="sub">
-  A short look back at the day: tick what you did, move what's left, and see what tomorrow holds. Today offers it in the
-  evening. Counts for all your devices.
+  {tr("A short look back at the day: tick what you did, move what's left, and see what tomorrow holds. Today offers it in the evening. Counts for all your devices.")}
 </p>
 <div class="rows">
   <label>
     <input type="checkbox" checked={!!s.evening_from} onchange={(e) => evening.change({ evening_from: e.currentTarget.checked ? '19:00' : '' })} />
-    Offer it in Today
+    {tr('Offer it in Today')}
   </label>
   {#if s.evening_from}
-    <label>From <input type="time" value={s.evening_from} onchange={(e) => e.currentTarget.value && evening.change({ evening_from: e.currentTarget.value })} /></label>
+    <label>{tr('From')} <input type="time" value={s.evening_from} onchange={(e) => e.currentTarget.value && evening.change({ evening_from: e.currentTarget.value })} /></label>
   {/if}
   <label>
-    A full day of tasks is
+    {tr('A full day of tasks is')}
     <select value={s.full_day_min} onchange={(e) => evening.change({ full_day_min: Number(e.currentTarget.value) })}>
       {#each sizes as m (m)}<option value={m}>{durationLabel(m)}</option>{/each}
     </select>
   </label>
 </div>
-<p class="sub">When a day's tasks take longer than that, TUDU says so. It adds up the times you give your tasks.</p>
-<div class="row"><a href="#/evening">Do the evening close now</a></div>
+<p class="sub">{tr("When a day's tasks take longer than that, TUDU says so. It adds up the times you give your tasks.")}</p>
+<div class="row"><a href="#/evening">{tr('Do the evening close now')}</a></div>
 
 <style>
   .rows {

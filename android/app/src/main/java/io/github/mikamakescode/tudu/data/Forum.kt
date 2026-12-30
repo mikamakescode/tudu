@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import io.github.mikamakescode.tudu.tr
 
 /** Message boards, the forum side of Chat. See backend/app/forum_routes.py. */
 @Serializable
@@ -121,15 +122,15 @@ object Forum {
         set(api.forumBoards(), api.forumNews())
         null
     } catch (e: Exception) {
-        e.message ?: "Couldn't reach the server"
+        e.message ?: tr("Couldn't reach the server")
     }
 
     /** The choices for a board's notifications, with what each means. */
     val notifyLevels = listOf(
-        Triple("all", "Everything", "Every new topic and every reply"),
-        Triple("topics", "New topics and my topics", "New topics, and replies where I wrote or follow"),
-        Triple("mine", "Only my topics", "Replies where I wrote or follow"),
-        Triple("off", "Nothing", "Only when someone writes @me"),
+        Triple("all", tr("Everything"), tr("Every new topic and every reply")),
+        Triple("topics", tr("New topics and my topics"), tr("New topics, and replies where I wrote or follow")),
+        Triple("mine", tr("Only my topics"), tr("Replies where I wrote or follow")),
+        Triple("off", tr("Nothing"), tr("Only when someone writes @me")),
     )
 
     // ---------- What has been shown as a notification ----------

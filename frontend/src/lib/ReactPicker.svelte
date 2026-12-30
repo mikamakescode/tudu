@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { tr } from './i18n'
   import { tick } from 'svelte'
   import Emoji from './Emoji.svelte'
   import EmojiPicker from './EmojiPicker.svelte'
@@ -41,16 +42,16 @@
   }
 </script>
 
-<dialog bind:this={dialog} style:left="{at.left}px" style:top="{at.top}px" aria-label="React with an emoji" onclick={(e) => e.target === dialog && dialog.close()}>
+<dialog bind:this={dialog} style:left="{at.left}px" style:top="{at.top}px" aria-label={tr('React with an emoji')} onclick={(e) => e.target === dialog && dialog.close()}>
   <div class="box">
     <div class="quick">
       {#each QUICK as e (e)}
-        <button type="button" aria-pressed={isMine(e)} aria-label="React with {e}" onclick={() => pick(e)}><Emoji icon={e} size={24} /></button>
+        <button type="button" aria-pressed={isMine(e)} aria-label={tr('React with {n}', { n: e })} onclick={() => pick(e)}><Emoji icon={e} size={24} /></button>
       {/each}
-      <button type="button" class="more" aria-label="More emoji" title="More emoji" onclick={() => (dialog.close(), (all = true))}>+</button>
+      <button type="button" class="more" aria-label={tr('More emoji')} title={tr('More emoji')} onclick={() => (dialog.close(), (all = true))}>+</button>
     </div>
     {#if now.length}
-      <ul class="who" aria-label="Who reacted">
+      <ul class="who" aria-label={tr('Who reacted')}>
         {#each now as r (r.emoji)}
           <li><Emoji icon={r.emoji} size={16} /> <span>{r.people.join(', ')}</span></li>
         {/each}
@@ -58,7 +59,7 @@
     {/if}
   </div>
 </dialog>
-<EmojiPicker bind:open={all} title="React with an emoji" onpick={pick} />
+<EmojiPicker bind:open={all} title={tr('React with an emoji')} onpick={pick} />
 
 <style>
   dialog {

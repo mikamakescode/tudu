@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { listOf, locale, tr } from '../lib/i18n'
   import { plainText } from '../lib/myEmoji'
   import { onMount, tick } from 'svelte'
   import { notes, DAILY_FOLDER, TEMPLATE_FOLDER } from '../lib/notes.svelte'
@@ -174,13 +175,13 @@
 
   function ago(iso: string): string {
     const s = (Date.now() - new Date(iso).getTime()) / 1000
-    if (s < 60) return 'just now'
-    if (s < 3600) return `${Math.floor(s / 60)} min ago`
-    if (s < 86400) return `${Math.floor(s / 3600)} h ago`
+    if (s < 60) return tr('just now')
+    if (s < 3600) return tr('{n} min ago', { n: Math.floor(s / 60) })
+    if (s < 86400) return tr('{n} h ago', { n: Math.floor(s / 3600) })
     const d = new Date(iso)
-    return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
+    return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
   }
-  const kb = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`)
+  const kb = (n: number) => (n < 1024 ? tr('{n} B', { n }) : n < 1048576 ? tr('{n} KB', { n: Math.round(n / 1024) }) : tr('{n} MB', { n: (n / 1048576).toFixed(1) }))
 
   // ---------- Daily notes: #/notes/daily or #/notes/daily:2026-12-21 ----------
 
@@ -362,8 +363,8 @@
     const text = note.body.split('\n')[line] ?? ''
     const title = plainLine(text)
     if (!title) return
-    const t = await store.addTask({ title, project_id: note.project_id ?? undefined, notes: `From the note “${note.title || 'Untitled'}”` })
-    if (t) store.say(note.project_id ? `Added “${title}” to the project` : `Added “${title}” to Someday, under Today`)
+    const t = await store.addTask({ title, project_id: note.project_id ?? undefined, notes: tr('From the note “{title}”', { title: note.title || tr('Untitled') }) })
+    if (t) store.say(note.project_id ? tr('Added “{title}” to the project', { title }) : tr('Added “{title}” to Someday, under Today', { title }))
   }
 
   // ---------- Hover previews of [[links]] ----------
@@ -382,8 +383,8 @@
       preview = {
         x: Math.min(r.left, window.innerWidth - 420),
         y: r.bottom + 6 + 320 > window.innerHeight ? Math.max(8, r.top - 326) : r.bottom + 6,
-        title: target.title || 'Untitled',
-        html: part ? render(part, { resolve, depth: 1 }) : `<p class="placeholder">${target.hidden ? HIDDEN : 'Empty'}</p>`,
+        title: target.title || tr('Untitled'),
+        html: part ? render(part, { resolve, depth: 1 }) : `<p class="placeholder">${target.hidden ? HIDDEN : tr('Empty')}</p>`,
       }
       tick().then(() => {
         const el = document.querySelector<HTMLElement>('.hover-preview')
@@ -510,7 +511,7 @@
     }
     for (const f of notes.files[owner] ?? []) {
       const s = fuzzy(q, f.name)
-      if (s >= 0) items.push({ label: f.name, insert: f.name, hint: '📎 file', score: s + 1 })
+      if (s >= 0) items.push({ label: f.name, insert: f.name, hint: tr('📎 file'), score: s + 1 })
     }
     return items.sort((a, b) => a.score - b.score || a.label.length - b.label.length).slice(0, 8)
   })
@@ -621,7 +622,7 @@
         const saved = await notes.upload(f, name)
         names.push(saved.name)
       } catch (e) {
-        store.say(e instanceof Error ? e.message : 'Couldn’t attach that file')
+        store.say(e instanceof Error ? e.message : tr('Couldn’t attach that file'))
       } finally {
         uploading--
       }
@@ -651,10 +652,10 @@
   // ---------- Templates ----------
 
   const STARTERS = [
-    { label: '☑ Checklist', body: '- [ ] ' },
-    { label: '🗓 Meeting', body: '## Who\n\n## Notes\n\n## To do\n- [ ] ' },
-    { label: '💡 Idea', body: '## The idea\n\n## Why\n\n## Next steps\n- [ ] ' },
-    { label: '🛒 Shopping', body: '- [ ] ' },
+    { label: tr('☑ Checklist'), body: '- [ ] ' },
+    { label: tr('🗓 Meeting'), body: `${tr('## Who\n\n## Notes\n\n## To do\n- [ ]')} ` },
+    { label: tr('💡 Idea'), body: `${tr('## The idea\n\n## Why\n\n## Next steps\n- [ ]')} ` },
+    { label: tr('🛒 Shopping'), body: '- [ ] ' },
   ]
   async function useTemplate(body: string, title = '') {
     if (!note) return
@@ -669,10 +670,10 @@
   }
   let templateOpen = $state(false)
   const templateItems = (q: string): PickItem[] => {
-    const own = notes.templates().map((t) => ({ id: t.uid, label: t.title || 'Untitled', hint: TEMPLATE_FOLDER, icon: t.icon || '📄', run: () => useTemplate(t.body) }))
+    const own = notes.templates().map((t) => ({ id: t.uid, label: t.title || tr('Untitled'), hint: TEMPLATE_FOLDER, icon: t.icon || '📄', run: () => useTemplate(t.body) }))
     const built = STARTERS.map((t) => {
       const [icon, ...rest] = t.label.split(' ')
-      return { id: t.label, label: rest.join(' '), icon, hint: 'built in', run: () => useTemplate(t.body) }
+      return { id: t.label, label: rest.join(' '), icon, hint: tr('built in'), run: () => useTemplate(t.body) }
     })
     return [...own, ...built].filter((x) => fuzzy(q, x.label) >= 0).sort((a, b) => fuzzy(q, a.label) - fuzzy(q, b.label))
   }
@@ -737,9 +738,9 @@
   function switcherItems(q: string): PickItem[] {
     const items: (PickItem & { score: number })[] = []
     for (const n of live) {
-      const title = n.title || 'Untitled'
+      const title = n.title || tr('Untitled')
       let s = fuzzy(q, title)
-      let hint = n.notebook || (n.mine ? '' : `from ${n.owner}`)
+      let hint = n.notebook || (n.mine ? '' : tr('from {owner}', { owner: n.owner }))
       if (s < 0) {
         const al = aliasesOf(n.body).find((a) => fuzzy(q, a) >= 0)
         if (al) {
@@ -759,34 +760,34 @@
     }
     items.sort((a, b) => a.score - b.score)
     if (q.trim() && !notePick && !notes.findByTitle(q))
-      items.push({ id: 'new', label: `Make a new note “${q.trim()}”`, icon: '＋', score: 99, run: () => newNote({ title: q.trim() }) })
+      items.push({ id: 'new', label: tr('Make a new note “{q}”', { q: q.trim() }), icon: '＋', score: 99, run: () => newNote({ title: q.trim() }) })
     return items
   }
 
   type Command = PickItem & { when?: () => boolean }
   const commands: Command[] = [
-    { id: 'new', label: 'New note', icon: '＋', run: () => newNote() },
-    { id: 'canvas', label: 'New canvas', icon: '▦', run: () => newCanvas() },
-    { id: 'folder', label: 'New folder', icon: '📁', run: () => startFolder('new', pane === 'folders' ? folder : '') },
-    { id: 'daily', label: 'Open today’s daily note', icon: '🗓️', run: () => openDaily() },
-    { id: 'switch', label: 'Quick switcher: open a note', icon: '🔎', keys: 'Ctrl O', run: () => (switcherOpen = true) },
-    { id: 'graph', label: 'Open the graph of all notes', icon: '🕸️', keys: 'Ctrl G', run: () => (graphOpen = true) },
-    { id: 'search', label: 'Search in all notes', icon: '🔍', keys: 'Ctrl Shift F', run: () => focusSearch() },
-    { id: 'side', label: 'Show or hide the side panel (outline, links)', icon: '🧭', run: () => (side = !side) },
-    { id: 'edit', label: 'Switch between reading and writing', icon: '✎', keys: 'Ctrl E', when: () => canWrite, run: () => (editing = !editing) },
-    { id: 'tpl', label: 'Insert a template', icon: '📄', when: () => canWrite, run: () => (templateOpen = true) },
-    { id: 'attach', label: 'Attach a picture or file', icon: '📎', when: () => canWrite, run: () => fileInput?.click() },
-    { id: 'pin', label: 'Pin or unpin this note', icon: '📌', when: () => !!note?.mine, run: () => togglePin() },
-    { id: 'hide', label: 'Hide or stop hiding this note’s contents', icon: '🙈', when: () => !!note?.mine, run: () => toggleHidden() },
-    { id: 'move', label: 'Move this note to a folder…', icon: '📂', when: () => !!note?.mine, run: () => startFiling() },
-    { id: 'share', label: 'Share this note…', icon: '👥', when: () => !!note?.mine, run: () => startSharing() },
-    { id: 'hist', label: 'Earlier versions of this note…', icon: '🕘', when: () => !!note && note.id > 0 && !covered, run: () => showHistory() },
-    { id: 'trash', label: 'Move this note to the trash', icon: '🗑', when: () => !!note, run: () => trashNote() },
-    { id: 'tags', label: 'Show tags', icon: '#', run: () => (pane = 'tags') },
-    { id: 'files', label: 'Show attached files', icon: '📎', run: () => (pane = 'files') },
-    { id: 'tree', label: 'Show folders', icon: '📁', run: () => (pane = 'folders') },
-    { id: 'import', label: 'Import an Obsidian vault (.zip)…', icon: '📥', run: () => vaultInput?.click() },
-    { id: 'export', label: 'Export all notes as an Obsidian vault (.zip)', icon: '📤', run: () => doExport() },
+    { id: 'new', label: tr('New note'), icon: '＋', run: () => newNote() },
+    { id: 'canvas', label: tr('New canvas'), icon: '▦', run: () => newCanvas() },
+    { id: 'folder', label: tr('New folder'), icon: '📁', run: () => startFolder('new', pane === 'folders' ? folder : '') },
+    { id: 'daily', label: tr('Open today’s daily note'), icon: '🗓️', run: () => openDaily() },
+    { id: 'switch', label: tr('Quick switcher: open a note'), icon: '🔎', keys: 'Ctrl O', run: () => (switcherOpen = true) },
+    { id: 'graph', label: tr('Open the graph of all notes'), icon: '🕸️', keys: 'Ctrl G', run: () => (graphOpen = true) },
+    { id: 'search', label: tr('Search in all notes'), icon: '🔍', keys: 'Ctrl Shift F', run: () => focusSearch() },
+    { id: 'side', label: tr('Show or hide the side panel (outline, links)'), icon: '🧭', run: () => (side = !side) },
+    { id: 'edit', label: tr('Switch between reading and writing'), icon: '✎', keys: 'Ctrl E', when: () => canWrite, run: () => (editing = !editing) },
+    { id: 'tpl', label: tr('Insert a template'), icon: '📄', when: () => canWrite, run: () => (templateOpen = true) },
+    { id: 'attach', label: tr('Attach a picture or file'), icon: '📎', when: () => canWrite, run: () => fileInput?.click() },
+    { id: 'pin', label: tr('Pin or unpin this note'), icon: '📌', when: () => !!note?.mine, run: () => togglePin() },
+    { id: 'hide', label: tr('Hide or stop hiding this note’s contents'), icon: '🙈', when: () => !!note?.mine, run: () => toggleHidden() },
+    { id: 'move', label: tr('Move this note to a folder…'), icon: '📂', when: () => !!note?.mine, run: () => startFiling() },
+    { id: 'share', label: tr('Share this note…'), icon: '👥', when: () => !!note?.mine, run: () => startSharing() },
+    { id: 'hist', label: tr('Earlier versions of this note…'), icon: '🕘', when: () => !!note && note.id > 0 && !covered, run: () => showHistory() },
+    { id: 'trash', label: tr('Move this note to the trash'), icon: '🗑', when: () => !!note, run: () => trashNote() },
+    { id: 'tags', label: tr('Show tags'), icon: '#', run: () => (pane = 'tags') },
+    { id: 'files', label: tr('Show attached files'), icon: '📎', run: () => (pane = 'files') },
+    { id: 'tree', label: tr('Show folders'), icon: '📁', run: () => (pane = 'folders') },
+    { id: 'import', label: tr('Import an Obsidian vault (.zip)…'), icon: '📥', run: () => vaultInput?.click() },
+    { id: 'export', label: tr('Export all notes as an Obsidian vault (.zip)'), icon: '📤', run: () => doExport() },
   ]
   const commandItems = (q: string): PickItem[] =>
     commands
@@ -838,16 +839,16 @@
       }
       folderDialog = null
     } catch (e) {
-      store.say(e instanceof Error ? e.message : 'Couldn’t save the folder')
+      store.say(e instanceof Error ? e.message : tr('Couldn’t save the folder'))
     }
   }
   async function removeFolder(path: string) {
     folderMenu = null
     const count = live.filter((n) => n.mine && (n.notebook === path || n.notebook.startsWith(path + '/'))).length
-    if (count && !confirm(`Delete the folder “${plainText(path)}”? Its ${count} note${count === 1 ? '' : 's'} go to the trash (kept 30 days).`)) return
+    if (count && !confirm(count === 1 ? tr('Delete the folder “{path}”? Its {count} note go to the trash (kept 30 days).', { path: plainText(path), count }) : tr('Delete the folder “{path}”? Its {count} notes go to the trash (kept 30 days).', { path: plainText(path), count }))) return
     await notes.deleteFolder(path)
     if (folder === path || folder.startsWith(path + '/')) folder = ''
-    store.say(count ? `Folder deleted. Its notes are in the trash.` : 'Folder deleted')
+    store.say(count ? tr('Folder deleted. Its notes are in the trash.') : tr('Folder deleted'))
   }
   function moveNote(n: string, to: string) {
     const target = notes.byUid(n)
@@ -860,22 +861,27 @@
   let vaultBusy = $state('')
   async function doImport(file: File | undefined) {
     if (!file) return
-    vaultBusy = 'Importing your vault…'
+    vaultBusy = tr('Importing your vault…')
     try {
       await notes.flush()
       const r = await api.importVault(new Blob([file], { type: 'application/zip' }))
       await Promise.all([notes.refresh(), notes.refreshFolders(), notes.refreshFiles()])
-      store.say(`Imported ${r.notes} note${r.notes === 1 ? '' : 's'}${r.canvases ? `, ${r.canvases} canvas${r.canvases === 1 ? '' : 'es'}` : ''}${r.files ? ` and ${r.files} file${r.files === 1 ? '' : 's'}` : ''}`)
+      const parts = [
+        r.notes === 1 ? tr('{n} note', { n: r.notes }) : tr('{n} notes', { n: r.notes }),
+        r.canvases ? (r.canvases === 1 ? tr('{n} canvas', { n: r.canvases }) : tr('{n} canvases', { n: r.canvases })) : '',
+        r.files ? (r.files === 1 ? tr('{n} file', { n: r.files }) : tr('{n} files', { n: r.files })) : '',
+      ].filter(Boolean)
+      store.say(tr('Imported {things}', { things: listOf(parts) }))
       pane = 'folders'
     } catch (e) {
-      store.say(e instanceof Error ? e.message : 'Couldn’t import that zip')
+      store.say(e instanceof Error ? e.message : tr('Couldn’t import that zip'))
     } finally {
       vaultBusy = ''
       if (vaultInput) vaultInput.value = ''
     }
   }
   async function doExport() {
-    vaultBusy = 'Packing your notes…'
+    vaultBusy = tr('Packing your notes…')
     try {
       await notes.flush()
       const blob = await exportVault()
@@ -887,7 +893,7 @@
       a.remove()
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
     } catch (e) {
-      store.say(e instanceof Error ? e.message : 'Couldn’t export')
+      store.say(e instanceof Error ? e.message : tr('Couldn’t export'))
     } finally {
       vaultBusy = ''
     }
@@ -905,7 +911,7 @@
     const hidden = !note.hidden
     notes.edit(note.uid, { hidden })
     uncovered = ''
-    store.say(hidden ? 'Contents hidden, in lists and previews too' : 'Contents no longer hidden')
+    store.say(hidden ? tr('Contents hidden, in lists and previews too') : tr('Contents no longer hidden'))
   }
 
   let filing = $state(false)
@@ -930,11 +936,11 @@
     const n = await notes.remove(note.uid)
     go('#/notes')
     if (n && mine && n.id > 0)
-      store.say('Moved to the trash', async () => {
+      store.say(tr('Moved to the trash'), async () => {
         await notes.restore(n.id)
         go(`#/notes/${n.uid}`)
       })
-    else if (n && !mine) store.say('Taken off your list. It’s still there for its owner.')
+    else if (n && !mine) store.say(tr('Taken off your list. It’s still there for its owner.'))
   }
 
   async function restoreFromTrash(n: Note) {
@@ -953,7 +959,7 @@
   function titleDone() {
     if (!note) return
     const changed = notes.relink(note.uid, titleAtFocus)
-    if (changed) store.say(`Updated the links in ${changed} other note${changed === 1 ? '' : 's'}`)
+    if (changed) store.say(changed === 1 ? tr('Updated the links in {changed} other note', { changed }) : tr('Updated the links in {changed} other notes', { changed }))
     titleAtFocus = note.title
   }
 
@@ -977,9 +983,9 @@
     try {
       await notes.share(note.uid, shares)
       sharing = false
-      store.say(shares.length ? 'Sharing saved' : 'Private again: only you can see it')
+      store.say(shares.length ? tr('Sharing saved') : tr('Private again: only you can see it'))
     } catch (e) {
-      store.say(e instanceof Error ? e.message : 'Couldn’t save the sharing')
+      store.say(e instanceof Error ? e.message : tr('Couldn’t save the sharing'))
     }
   }
 
@@ -999,7 +1005,7 @@
     if (!note) return
     notes.edit(note.uid, { title: r.title, body: r.body })
     history = null
-    store.say(`Back to how it was ${ago(r.at)}`)
+    store.say(tr('Back to how it was {at}', { at: ago(r.at) }))
   }
 
   const project = $derived(note?.project_id ? store.projectById(note.project_id) : undefined)
@@ -1010,29 +1016,29 @@
 <svelte:window onkeydown={onWindowKey} />
 
 <div class="notes" class:has-note={!!uid}>
-  <section class="list-pane" aria-label="Your notes">
+  <section class="list-pane" aria-label={tr('Your notes')}>
     <header class="view-head head">
-      <h1><span class="mark">Notes</span></h1>
-      <button class="primary" onclick={() => newNote()}>+ New note</button>
+      <h1><span class="mark">{tr('Notes')}</span></h1>
+      <button class="primary" onclick={() => newNote()}>{tr('+ New note')}</button>
     </header>
-    <div class="ribbon" role="toolbar" aria-label="Notes tools">
-      <button class="ghost small" onclick={() => openDaily()} title="Today’s daily note">🗓️ Today</button>
-      <button class="ghost small" onclick={() => newCanvas()} title="A board of cards you can link up">▦ Canvas</button>
-      <button class="ghost small" onclick={() => (graphOpen = true)} title="Graph of all notes (Ctrl+G)">🕸️ Graph</button>
-      <button class="ghost small" onclick={() => (paletteOpen = true)} title="Every command (Ctrl+P)">⌘ Commands</button>
+    <div class="ribbon" role="toolbar" aria-label={tr('Notes tools')}>
+      <button class="ghost small" onclick={() => openDaily()} title={tr('Today’s daily note')}>{tr('🗓️ Today')}</button>
+      <button class="ghost small" onclick={() => newCanvas()} title={tr('A board of cards you can link up')}>{tr('▦ Canvas')}</button>
+      <button class="ghost small" onclick={() => (graphOpen = true)} title={tr('Graph of all notes (Ctrl+G)')}>{tr('🕸️ Graph')}</button>
+      <button class="ghost small" onclick={() => (paletteOpen = true)} title={tr('Every command (Ctrl+P)')}>{tr('⌘ Commands')}</button>
     </div>
-    <input type="search" bind:this={searchBox} bind:value={search} onfocus={() => pane !== 'recent' && (pane = 'recent')} placeholder="Search notes (Ctrl+O to jump)" aria-label="Search notes" />
-    <div class="panes" role="tablist" aria-label="Show">
-      <button role="tab" aria-selected={pane === 'recent'} onclick={() => (pane = 'recent')}>Recent</button>
-      <button role="tab" aria-selected={pane === 'folders'} onclick={() => (pane = 'folders')}>Folders</button>
-      <button role="tab" aria-selected={pane === 'tags'} onclick={() => (pane = 'tags')}>Tags</button>
-      <button role="tab" aria-selected={pane === 'files'} onclick={() => (pane = 'files')}>Files</button>
+    <input type="search" bind:this={searchBox} bind:value={search} onfocus={() => pane !== 'recent' && (pane = 'recent')} placeholder={tr('Search notes (Ctrl+O to jump)')} aria-label={tr('Search notes')} />
+    <div class="panes" role="tablist" aria-label={tr('Show')}>
+      <button role="tab" aria-selected={pane === 'recent'} onclick={() => (pane = 'recent')}>{tr('Recent')}</button>
+      <button role="tab" aria-selected={pane === 'folders'} onclick={() => (pane = 'folders')}>{tr('Folders')}</button>
+      <button role="tab" aria-selected={pane === 'tags'} onclick={() => (pane = 'tags')}>{tr('Tags')}</button>
+      <button role="tab" aria-selected={pane === 'files'} onclick={() => (pane = 'files')}>{tr('Files')}</button>
     </div>
 
     {#if pane === 'folders'}
       <div class="folder-head">
-        <span class="sub">{folder ? `New notes go in ${folder}` : 'Drag notes onto a folder to move them'}</span>
-        <button class="ghost small" onclick={() => startFolder('new', folder)} title="New folder">＋ 📁</button>
+        <span class="sub">{folder ? tr('New notes go in {folder}', { folder }) : tr('Drag notes onto a folder to move them')}</span>
+        <button class="ghost small" onclick={() => startFolder('new', folder)} title={tr('New folder')}>＋ 📁</button>
       </div>
       <FolderTree
         {folders}
@@ -1046,7 +1052,7 @@
       />
     {:else if pane === 'tags'}
       {#if !tagCounts.length}
-        <p class="sub empty">No tags yet. Write #word in a note (or #home/garden for a tag inside a tag).</p>
+        <p class="sub empty">{tr('No tags yet. Write #word in a note (or #home/garden for a tag inside a tag).')}</p>
       {:else}
         <ul class="tag-tree">
           {#each tagCounts as [t, c] (t)}
@@ -1060,47 +1066,47 @@
       {/if}
     {:else if pane === 'files'}
       <div class="folder-head">
-        <span class="sub">Pictures and files in your notes</span>
-        {#if canWrite}<button class="ghost small" onclick={() => fileInput?.click()}>＋ Attach</button>{/if}
+        <span class="sub">{tr('Pictures and files in your notes')}</span>
+        {#if canWrite}<button class="ghost small" onclick={() => fileInput?.click()}>{tr('＋ Attach')}</button>{/if}
       </div>
       {#if !(notes.files[0] ?? []).length}
-        <p class="sub empty">No files yet. Paste or drop a picture into a note while writing.</p>
+        <p class="sub empty">{tr('No files yet. Paste or drop a picture into a note while writing.')}</p>
       {:else}
         <ul class="files">
           {#each notes.files[0] ?? [] as f (f.id)}
             <li>
               <span class="fname">{f.mime.startsWith('image/') ? '🖼️' : f.mime.startsWith('audio/') ? '🎵' : f.mime.startsWith('video/') ? '🎬' : '📎'} {f.name}</span>
               <span class="count">{kb(f.size)}</span>
-              {#if canWrite}<button class="ghost small" onclick={() => insertBlock(`![[${f.name}]]\n`)} title="Put it in the open note">Insert</button>{/if}
-              <button class="ghost small" onclick={() => download(f.id, f.name, noteFileUrl)} aria-label="Download {f.name}">⤓</button>
-              <button class="ghost small danger" onclick={() => confirm(`Delete ${f.name}? Notes that show it will show a missing file.`) && notes.deleteFile(f.id)} aria-label="Delete {f.name}">✕</button>
+              {#if canWrite}<button class="ghost small" onclick={() => insertBlock(`![[${f.name}]]\n`)} title={tr('Put it in the open note')}>{tr('Insert')}</button>{/if}
+              <button class="ghost small" onclick={() => download(f.id, f.name, noteFileUrl)} aria-label={tr('Download {name}', { name: f.name })}>⤓</button>
+              <button class="ghost small danger" onclick={() => confirm(tr('Delete {name}? Notes that show it will show a missing file.', { name: f.name })) && notes.deleteFile(f.id)} aria-label={tr('Delete {name}', { name: f.name })}>✕</button>
             </li>
           {/each}
         </ul>
       {/if}
     {:else}
-      <div class="chips" role="group" aria-label="Show">
-        <button class="chip" aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>All</button>
-        <button class="chip" aria-pressed={filter === 'pinned'} onclick={() => (filter = 'pinned')}>📌 Pinned</button>
-        <button class="chip" aria-pressed={filter === 'shared'} onclick={() => (filter = 'shared')}>👥 Shared</button>
-        <button class="chip quiet" aria-pressed={filter === 'trash'} onclick={() => (filter = 'trash')}>🗑 Trash</button>
+      <div class="chips" role="group" aria-label={tr('Show')}>
+        <button class="chip" aria-pressed={filter === 'all'} onclick={() => (filter = 'all')}>{tr('All')}</button>
+        <button class="chip" aria-pressed={filter === 'pinned'} onclick={() => (filter = 'pinned')}>{tr('📌 Pinned')}</button>
+        <button class="chip" aria-pressed={filter === 'shared'} onclick={() => (filter = 'shared')}>{tr('👥 Shared')}</button>
+        <button class="chip quiet" aria-pressed={filter === 'trash'} onclick={() => (filter = 'trash')}>{tr('🗑 Trash')}</button>
       </div>
       {#if tag}
-        <p class="tag-on">Notes tagged <strong>#{tag}</strong> <button class="ghost small" onclick={() => (tag = '')}>✕ Show all</button></p>
+        <p class="tag-on">{tr('Notes tagged')} <strong>#{tag}</strong> <button class="ghost small" onclick={() => (tag = '')}>{tr('✕ Show all')}</button></p>
       {/if}
 
       {#if !notes.loaded && !notes.list.length}
-        <p class="sub">Loading…</p>
+        <p class="sub">{tr('Loading…')}</p>
       {:else if !shown.length}
         <div class="empty">
           {#if filter === 'trash'}
-            <p class="sub">The trash is empty. Notes stay here for 30 days.</p>
+            <p class="sub">{tr('The trash is empty. Notes stay here for 30 days.')}</p>
           {:else if searching || tag || filter !== 'all'}
-            <p class="sub">Nothing here.</p>
+            <p class="sub">{tr('Nothing here.')}</p>
           {:else}
-            <p class="hand">A fresh stack of paper.</p>
-            <p class="sub">Notes are private to you. Share one when you want others to read along or write with you.</p>
-            <p class="sub">Coming from Obsidian? <button class="ghost small" onclick={() => vaultInput?.click()}>📥 Import your vault</button></p>
+            <p class="hand">{tr('A fresh stack of paper.')}</p>
+            <p class="sub">{tr('Notes are private to you. Share one when you want others to read along or write with you.')}</p>
+            <p class="sub">{tr('Coming from Obsidian?')} <button class="ghost small" onclick={() => vaultInput?.click()}>{tr('📥 Import your vault')}</button></p>
           {/if}
         </div>
       {:else}
@@ -1109,26 +1115,26 @@
             <li>
               {#if filter === 'trash'}
                 <div class="card trash-card">
-                  <span class="t">{n.title || 'Untitled'}</span>
-                  <span class="snip">{n.hidden ? HIDDEN : n.kind === 'canvas' ? 'Canvas' : snippet(n.body, 80) || 'Empty'}</span>
+                  <span class="t">{n.title || tr('Untitled')}</span>
+                  <span class="snip">{n.hidden ? HIDDEN : n.kind === 'canvas' ? tr('Canvas') : snippet(n.body, 80) || tr('Empty')}</span>
                   <span class="row-actions">
-                    <button class="ghost small" onclick={() => restoreFromTrash(n)}>Put back</button>
-                    <button class="ghost small danger" onclick={() => deleteForever(n)}>Delete for good</button>
+                    <button class="ghost small" onclick={() => restoreFromTrash(n)}>{tr('Put back')}</button>
+                    <button class="ghost small danger" onclick={() => deleteForever(n)}>{tr('Delete for good')}</button>
                   </span>
                 </div>
               {:else}
                 <a class="card" class:open={n.uid === uid} href="#/notes/{encodeURIComponent(n.uid)}">
                   <span class="t">
                     <span class="ic">{#if n.icon}<Emoji icon={n.icon} size={18} />{:else if n.kind === 'canvas'}▦{:else}<span class="page-mark" aria-hidden="true"></span>{/if}</span>
-                    <span class="name">{n.title || 'Untitled'}</span>
-                    {#if n.pinned}<span class="pin" title="Pinned">📌</span>{/if}
+                    <span class="name">{n.title || tr('Untitled')}</span>
+                    {#if n.pinned}<span class="pin" title={tr('Pinned')}>📌</span>{/if}
                   </span>
-                  <span class="snip">{n.hidden ? HIDDEN : (searching && foundLine(n)) || (n.kind === 'canvas' ? 'Canvas' : snippet(n.body)) || 'Empty note'}</span>
+                  <span class="snip">{n.hidden ? HIDDEN : (searching && foundLine(n)) || (n.kind === 'canvas' ? tr('Canvas') : snippet(n.body)) || tr('Empty note')}</span>
                   <span class="meta">
                     {ago(n.updated_at)}
-                    {#if !n.mine} · from {n.owner}{#if !n.can_edit} · read only{/if}{:else if n.shares.length} · 👥 {n.shares.length}{/if}
+                    {#if !n.mine} {`· ${tr('from {owner}', { owner: n.owner })}`}{#if !n.can_edit} {`· ${tr('read only')}`}{/if}{:else if n.shares.length} · 👥 {n.shares.length}{/if}
                     {#if n.mine && n.notebook} · 📁 {n.notebook}{/if}
-                    {#if notes.hasUnsent(n.uid)} · <span class="waiting">not sent yet</span>{/if}
+                    {#if notes.hasUnsent(n.uid)} · <span class="waiting">{tr('not sent yet')}</span>{/if}
                   </span>
                 </a>
               {/if}
@@ -1139,57 +1145,57 @@
     {/if}
   </section>
 
-  <section class="note-pane" class:with-side={side && !!note && note.kind !== 'canvas'} class:is-canvas={note?.kind === 'canvas'} aria-label="Note">
+  <section class="note-pane" class:with-side={side && !!note && note.kind !== 'canvas'} class:is-canvas={note?.kind === 'canvas'} aria-label={tr('Note')}>
     {#if uid && !note}
-      <a class="back" href="#/notes">‹ Notes</a>
-      <p class="sub">{uid.startsWith('daily') || !notes.loaded ? 'Loading…' : 'This note is gone, or it is no longer shared with you.'}</p>
+      <a class="back" href="#/notes">{tr('‹ Notes')}</a>
+      <p class="sub">{uid.startsWith('daily') || !notes.loaded ? tr('Loading…') : tr('This note is gone, or it is no longer shared with you.')}</p>
     {:else if note}
       <div class="note-main">
         <div class="bar">
-          <a class="back" href="#/notes">‹ Notes</a>
+          <a class="back" href="#/notes">{tr('‹ Notes')}</a>
           {#if crumbs.length}
-            <nav class="crumbs" aria-label="Folder">
+            <nav class="crumbs" aria-label={tr('Folder')}>
               {#each crumbs as c, i (i)}
                 <button class="crumb" onclick={() => ((folder = crumbs.slice(0, i + 1).join('/')), (pane = 'folders'))}>{c}</button><span class="slash">/</span>
               {/each}
             </nav>
           {/if}
           <span class="status" class:waiting={notes.status === 'waiting' && notes.hasUnsent(note.uid)}>
-            {#if uploading}Attaching {uploading} file{uploading === 1 ? '' : 's'}…{:else if notes.hasUnsent(note.uid)}{notes.status === 'waiting' ? 'Kept on this device, sent when online' : 'Saving…'}{:else}Saved{/if}
+            {#if uploading}{uploading === 1 ? tr('Attaching {uploading} file…', { uploading }) : tr('Attaching {uploading} files…', { uploading })}{:else if notes.hasUnsent(note.uid)}{notes.status === 'waiting' ? tr('Kept on this device, sent when online') : tr('Saving…')}{:else}{tr('Saved')}{/if}
           </span>
           <span class="grow"></span>
           {#if dailyDay}
-            <button class="ghost small" onclick={() => openDaily(shiftDay(dailyDay, -1))} aria-label="The day before">‹</button>
-            <button class="ghost small" onclick={() => openDaily(shiftDay(dailyDay, 1))} aria-label="The day after">›</button>
+            <button class="ghost small" onclick={() => openDaily(shiftDay(dailyDay, -1))} aria-label={tr('The day before')}>‹</button>
+            <button class="ghost small" onclick={() => openDaily(shiftDay(dailyDay, 1))} aria-label={tr('The day after')}>›</button>
           {/if}
           {#if note.hidden && !covered}
-            <button class="ghost small" onclick={() => (uncovered = '')} title="Cover the contents again">🙈 Hide</button>
+            <button class="ghost small" onclick={() => (uncovered = '')} title={tr('Cover the contents again')}>{tr('🙈 Hide')}</button>
           {/if}
           {#if canWrite}
-            <button class="ghost small" aria-pressed={editing} onclick={() => (editing = !editing)} title="Ctrl+E">{editing ? '✓ Done' : '✎ Write'}</button>
+            <button class="ghost small" aria-pressed={editing} onclick={() => (editing = !editing)} title={tr('Ctrl+E')}>{editing ? `✓ ${tr('Done')}` : tr('✎ Write')}</button>
           {/if}
           {#if note.mine}
-            <button class="ghost small" onclick={startSharing} aria-label={note.shares.length ? `Shared with ${note.shares.length}` : 'Share'}>👥<span class="lbl">{note.shares.length ? ` Shared (${note.shares.length})` : ' Share'}</span>{#if note.shares.length}<span class="num"> {note.shares.length}</span>{/if}</button>
+            <button class="ghost small" onclick={startSharing} aria-label={note.shares.length ? tr('Shared with {count}', { count: note.shares.length }) : tr('Share')}>👥<span class="lbl">{note.shares.length ? ` ${tr('Shared ({count})', { count: note.shares.length })}` : ` ${tr('Share')}`}</span>{#if note.shares.length}<span class="num"> {note.shares.length}</span>{/if}</button>
           {/if}
           {#if note.kind !== 'canvas'}
-            <button class="ghost small side-btn" aria-pressed={side} onclick={() => (side = !side)} title="Outline, links and properties" aria-label="Side panel">🧭</button>
+            <button class="ghost small side-btn" aria-pressed={side} onclick={() => (side = !side)} title={tr('Outline, links and properties')} aria-label={tr('Side panel')}>🧭</button>
           {/if}
           <div class="more">
-            <button class="ghost small" aria-label="More" aria-expanded={menu} onclick={() => (menu = !menu)}>⋯</button>
+            <button class="ghost small" aria-label={tr('More')} aria-expanded={menu} onclick={() => (menu = !menu)}>⋯</button>
             {#if menu}
               <div class="menu" role="menu">
                 {#if note.mine}
-                  <button role="menuitem" onclick={() => (togglePin(), (menu = false))}>{note.pinned ? 'Unpin' : '📌 Pin to the top'}</button>
-                  <button role="menuitem" onclick={() => (toggleHidden(), (menu = false))}>{note.hidden ? '👁 Stop hiding the contents' : '🙈 Hide the contents'}</button>
-                  <button role="menuitem" onclick={startFiling}>📂 Folder and project…</button>
+                  <button role="menuitem" onclick={() => (togglePin(), (menu = false))}>{note.pinned ? tr('Unpin') : tr('📌 Pin to the top')}</button>
+                  <button role="menuitem" onclick={() => (toggleHidden(), (menu = false))}>{note.hidden ? tr('👁 Stop hiding the contents') : tr('🙈 Hide the contents')}</button>
+                  <button role="menuitem" onclick={startFiling}>{tr('📂 Folder and project…')}</button>
                 {/if}
                 {#if canWrite}
-                  <button role="menuitem" onclick={() => ((menu = false), (templateOpen = true))}>📄 Insert a template…</button>
-                  <button role="menuitem" onclick={() => ((menu = false), fileInput?.click())}>📎 Attach a picture or file…</button>
+                  <button role="menuitem" onclick={() => ((menu = false), (templateOpen = true))}>{tr('📄 Insert a template…')}</button>
+                  <button role="menuitem" onclick={() => ((menu = false), fileInput?.click())}>{tr('📎 Attach a picture or file…')}</button>
                 {/if}
-                <button role="menuitem" onclick={showHistory} disabled={note.id <= 0 || covered}>🕘 Earlier versions…</button>
-                <button role="menuitem" onclick={() => ((menu = false), (paletteOpen = true))}>⌘ All commands…</button>
-                <button role="menuitem" class="danger-text" onclick={trashNote}>{note.mine ? '🗑 Move to the trash' : 'Take off my list'}</button>
+                <button role="menuitem" onclick={showHistory} disabled={note.id <= 0 || covered}>{tr('🕘 Earlier versions…')}</button>
+                <button role="menuitem" onclick={() => ((menu = false), (paletteOpen = true))}>{tr('⌘ All commands…')}</button>
+                <button role="menuitem" class="danger-text" onclick={trashNote}>{note.mine ? tr('🗑 Move to the trash') : tr('Take off my list')}</button>
               </div>
             {/if}
           </div>
@@ -1197,7 +1203,7 @@
 
         <article class="sheet" class:canvas-sheet={note.kind === 'canvas'}>
           <div class="title-row">
-            <button class="icon-btn" disabled={!note.mine} onclick={() => (pickingIcon = true)} aria-label="Note emoji" title={note.mine ? 'Pick an emoji' : ''}>
+            <button class="icon-btn" disabled={!note.mine} onclick={() => (pickingIcon = true)} aria-label={tr('Note emoji')} title={note.mine ? tr('Pick an emoji') : ''}>
               {#if note.icon}<Emoji icon={note.icon} size={30} />{:else if note.kind === 'canvas'}<span class="canvas-mark">▦</span>{:else}<span class="page-mark big" aria-hidden="true"></span>{/if}
             </button>
             {#if canEdit}
@@ -1209,34 +1215,34 @@
                 oninput={(e) => notes.edit(note!.uid, { title: e.currentTarget.value })}
                 onblur={titleDone}
                 onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), titleDone(), note!.kind !== 'canvas' && ((editing = true), tick().then(() => box?.focus())))}
-                placeholder={note.kind === 'canvas' ? 'Untitled canvas' : 'Untitled'}
-                aria-label="Title"
+                placeholder={note.kind === 'canvas' ? tr('Untitled canvas') : tr('Untitled')}
+                aria-label={tr('Title')}
                 maxlength="300"
               />
             {:else}
-              <h2 class="title">{note.title || 'Untitled'}</h2>
+              <h2 class="title">{note.title || tr('Untitled')}</h2>
             {/if}
           </div>
           <p class="meta-line">
             {#if !note.mine}
-              <span class="chip-ish">Shared by {note.owner} · {note.can_edit ? 'you can write in it' : 'read only'}</span>
+              <span class="chip-ish">{note.can_edit ? `${tr('Shared by {owner}', { owner: note.owner })} · ${tr('you can write in it')}` : `${tr('Shared by {owner}', { owner: note.owner })} · ${tr('read only')}`}</span>
             {/if}
             {#if project}<a class="chip-ish" href="#/projects/{project.id}"><ProjectMark icon={project.icon} color={project.color} /> <EmojiText text={project.name} /></a>{/if}
             {#if note.mine && note.shares.length}
-              <button class="chip-ish" onclick={startSharing}>👥 {note.shares.map((s) => `${s.username}${s.can_edit ? '' : ' (reads)'}`).join(', ')}</button>
+              <button class="chip-ish" onclick={startSharing}>👥 {note.shares.map((s) => `${s.username}${s.can_edit ? '' : ` ${tr('(reads)')}`}`).join(', ')}</button>
             {/if}
-            <span class="when">Edited {ago(note.updated_at)}{note.updated_by && note.updated_by !== note.owner ? ` by ${note.updated_by}` : ''}</span>
+            <span class="when">{note.updated_by && note.updated_by !== note.owner ? tr('Edited {updated_at} by {updated_by}', { updated_at: ago(note.updated_at), updated_by: note.updated_by }) : tr('Edited {updated_at}', { updated_at: ago(note.updated_at) })}</span>
           </p>
           {#if notes.mergedNote}
-            <p class="merged" role="status">{notes.mergedNote} <button class="ghost small" onclick={() => (notes.mergedNote = '')}>OK</button></p>
+            <p class="merged" role="status">{notes.mergedNote} <button class="ghost small" onclick={() => (notes.mergedNote = '')}>{tr('OK')}</button></p>
           {/if}
 
           {#if covered}
             <div class="cover">
               <span class="cover-mark" aria-hidden="true">🙈</span>
-              <p class="hand">The contents are hidden.</p>
-              <button class="primary" onclick={() => (uncovered = note!.uid)}>Show the contents</button>
-              <p class="sub">They are covered again when you leave the note.</p>
+              <p class="hand">{tr('The contents are hidden.')}</p>
+              <button class="primary" onclick={() => (uncovered = note!.uid)}>{tr('Show the contents')}</button>
+              <p class="sub">{tr('They are covered again when you leave the note.')}</p>
             </div>
           {:else if note.kind === 'canvas'}
             <div class="canvas-holder">
@@ -1252,26 +1258,27 @@
               {/key}
             </div>
           {:else if editing && canEdit}
-            <div class="tools" role="toolbar" aria-label="Formatting">
-              <button class="tool" title="Heading" onclick={() => linePrefix('## ')}>H</button>
-              <button class="tool" title="Bold (Ctrl+B)" onclick={() => wrap('**')}><strong>B</strong></button>
-              <button class="tool" title="Italic (Ctrl+I)" onclick={() => wrap('*')}><em>I</em></button>
-              <button class="tool" title="Highlight" onclick={() => wrap('==')}><mark>H</mark></button>
-              <button class="tool" title="List" onclick={() => linePrefix('- ')}>•</button>
-              <button class="tool" title="Checklist (Ctrl+Enter)" onclick={() => linePrefix('- [ ] ')}>☐</button>
-              <button class="tool" title="Quote" onclick={() => linePrefix('> ')}>❝</button>
-              <button class="tool" title="Callout box" onclick={() => insertBlock('> [!note] Title\n> ')}>ℹ</button>
-              <button class="tool" title="Table" onclick={() => insertBlock('| Column | Column |\n| --- | --- |\n|  |  |\n')}>▦</button>
-              <button class="tool" title="Link to another note (Ctrl+K)" onclick={insertLink}>[[ ]]</button>
-              <button class="tool" title="Attach a picture or file (or paste / drop one)" onclick={() => fileInput?.click()}>📎</button>
-              <button class="tool" title="Insert a template" onclick={() => (templateOpen = true)}>📄</button>
-              <button class="tool wide" title="Make this line a task" onclick={taskFromCaret}>+ task</button>
+            <div class="tools" role="toolbar" aria-label={tr('Formatting')}>
+              <button class="tool" title={tr('Heading')} onclick={() => linePrefix('## ')}>H</button>
+              <button class="tool" title={tr('Bold (Ctrl+B)')} onclick={() => wrap('**')}><strong>B</strong></button>
+              <button class="tool" title={tr('Italic (Ctrl+I)')} onclick={() => wrap('*')}><em>I</em></button>
+              <button class="tool" title={tr('Highlight')} onclick={() => wrap('==')}><mark>H</mark></button>
+              <button class="tool" title={tr('List')} onclick={() => linePrefix('- ')}>•</button>
+              <button class="tool" title={tr('Checklist (Ctrl+Enter)')} onclick={() => linePrefix('- [ ] ')}>☐</button>
+              <button class="tool" title={tr('Quote')} onclick={() => linePrefix('> ')}>❝</button>
+              <button class="tool" title={tr('Callout box')} onclick={() => insertBlock(`${tr('> [!note] Title\n>')} `)}>ℹ</button>
+              <button class="tool" title={tr('Table')} onclick={() => insertBlock(`${tr('| Column | Column |\n| --- | --- |\n|  |  |')}
+`)}>▦</button>
+              <button class="tool" title={tr('Link to another note (Ctrl+K)')} onclick={insertLink}>[[ ]]</button>
+              <button class="tool" title={tr('Attach a picture or file (or paste / drop one)')} onclick={() => fileInput?.click()}>📎</button>
+              <button class="tool" title={tr('Insert a template')} onclick={() => (templateOpen = true)}>📄</button>
+              <button class="tool wide" title={tr('Make this line a task')} onclick={taskFromCaret}>{tr('+ task')}</button>
             </div>
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div class="editor" class:dropping ondragover={(e) => e.dataTransfer?.types.includes('Files') && (e.preventDefault(), (dropping = true))} ondragleave={() => (dropping = false)} ondrop={onDrop}>
               <pre class="hl" aria-hidden="true">{@html highlightSource(note.body)}</pre>
               {#if suggest && suggestions.length}
-                <ul class="suggest" role="listbox" aria-label="Link to" style="left:{Math.max(0, Math.min(suggest.x - 20, (box?.clientWidth ?? 600) - 320))}px; top:{suggest.y + 4}px">
+                <ul class="suggest" role="listbox" aria-label={tr('Link to')} style="left:{Math.max(0, Math.min(suggest.x - 20, (box?.clientWidth ?? 600) - 320))}px; top:{suggest.y + 4}px">
                   {#each suggestions as s, i (s.insert + i)}
                     <li role="option" aria-selected={i === suggest.at}>
                       <button type="button" class:on={i === suggest.at} onmousedown={(e) => (e.preventDefault(), takeSuggestion(i))}>
@@ -1290,8 +1297,8 @@
                 onclick={checkSuggest}
                 onpaste={onPaste}
                 onblur={() => (notes.flush(), setTimeout(() => (suggest = null), 150))}
-                placeholder="Start writing. - [ ] makes a checklist, ## a heading, [[Name]] links another note, ![[Name]] shows it here, #word a tag. Paste or drop pictures in."
-                aria-label="Note text"
+                placeholder={tr('Start writing. - [ ] makes a checklist, ## a heading, [[Name]] links another note, ![[Name]] shows it here, #word a tag. Paste or drop pictures in.')}
+                aria-label={tr('Note text')}
                 maxlength="500000"
                 spellcheck="true"
               ></textarea>
@@ -1302,43 +1309,43 @@
               {#if readingHtml}
                 {@html readingHtml}
               {:else if canEdit}
-                <p class="placeholder">Tap here to start writing…</p>
+                <p class="placeholder">{tr('Tap here to start writing…')}</p>
               {:else}
-                <p class="placeholder">Nothing written yet.</p>
+                <p class="placeholder">{tr('Nothing written yet.')}</p>
               {/if}
             </div>
           {/if}
           {#if canWrite && !note.body.trim()}
             <div class="templates">
-              <span class="sub">Start from</span>
+              <span class="sub">{tr('Start from')}</span>
               {#each STARTERS as t (t.label)}
-                <button class="ghost small" onclick={() => useTemplate(t.body, t.label.includes('Shopping') ? 'Shopping list' : '')}>{t.label}</button>
+                <button class="ghost small" onclick={() => useTemplate(t.body, t.label.startsWith('🛒') ? tr('Shopping list') : '')}>{t.label}</button>
               {/each}
-              {#if notes.templates().length}<button class="ghost small" onclick={() => (templateOpen = true)}>📄 Your templates…</button>{/if}
+              {#if notes.templates().length}<button class="ghost small" onclick={() => (templateOpen = true)}>{tr('📄 Your templates…')}</button>{/if}
             </div>
           {/if}
           {#if note.kind !== 'canvas'}
             <footer class="foot">
-              <span>{words ? `${words.toLocaleString()} word${words === 1 ? '' : 's'}` : ''}</span>
+              <span>{words ? words === 1 ? tr('{words} word', { words: words.toLocaleString(locale()) }) : tr('{words} words', { words: words.toLocaleString(locale()) }) : ``}</span>
             </footer>
           {/if}
         </article>
 
         {#if !side && backlinks.length && note.kind !== 'canvas'}
           <section class="backlinks">
-            <h3 class="side-title">Linked from</h3>
+            <h3 class="side-title">{tr('Linked from')}</h3>
             {#each backlinks as b (b.uid)}
-              <a class="card small-card" href="#/notes/{encodeURIComponent(b.uid)}">{b.title || 'Untitled'}</a>
+              <a class="card small-card" href="#/notes/{encodeURIComponent(b.uid)}">{b.title || tr('Untitled')}</a>
             {/each}
           </section>
         {/if}
       </div>
 
       {#if side && note.kind !== 'canvas'}
-        <aside class="side" aria-label="About this note">
+        <aside class="side" aria-label={tr('About this note')}>
           {#if outline.length}
             <section>
-              <h3 class="side-title">Outline</h3>
+              <h3 class="side-title">{tr('Outline')}</h3>
               <ul class="outline">
                 {#each outline as h (h.line)}
                   <li style="padding-left:{(h.level - 1) * 12}px"><button onclick={() => jumpTo(h.line, h.text)}>{h.text}</button></li>
@@ -1349,9 +1356,9 @@
 
           {#if !covered}
           <section>
-            <h3 class="side-title">Properties</h3>
+            <h3 class="side-title">{tr('Properties')}</h3>
             {#if !Object.keys(noteProps).length && !canEdit}
-              <p class="sub">None</p>
+              <p class="sub">{tr('None')}</p>
             {/if}
             <dl class="prop-edit">
               {#each Object.entries(noteProps) as [k, v] (k)}
@@ -1365,7 +1372,7 @@
                         aria-label={k}
                         placeholder={listish(k) ? 'a, b, c' : ''}
                       />
-                      <button class="ghost small" onclick={() => setProp(k, null)} aria-label="Remove {k}">✕</button>
+                      <button class="ghost small" onclick={() => setProp(k, null)} aria-label={tr('Remove {k}', { k })}>✕</button>
                     {:else}
                       {Array.isArray(v) ? v.join(', ') : v}
                     {/if}
@@ -1375,22 +1382,22 @@
             </dl>
             {#if canEdit}
               <form class="add-prop" onsubmit={(e) => (e.preventDefault(), addProp())}>
-                <input bind:value={newProp} list="prop-names" placeholder="Add a property" aria-label="New property name" />
+                <input bind:value={newProp} list="prop-names" placeholder={tr('Add a property')} aria-label={tr('New property name')} />
                 <datalist id="prop-names"><option value="aliases"></option><option value="tags"></option><option value="status"></option><option value="date"></option><option value="source"></option></datalist>
-                <button class="ghost small" disabled={!newProp.trim()}>Add</button>
+                <button class="ghost small" disabled={!newProp.trim()}>{tr('Add')}</button>
               </form>
             {/if}
           </section>
           {/if}
 
           <section>
-            <h3 class="side-title">Linked from {backlinks.length ? `· ${backlinks.length}` : ''}</h3>
+            <h3 class="side-title">{tr('Linked from {n}', { n: backlinks.length ? `· ${backlinks.length}` : '' })}</h3>
             {#if !backlinks.length}
-              <p class="sub">No notes link here yet.</p>
+              <p class="sub">{tr('No notes link here yet.')}</p>
             {/if}
             {#each backlinks as b (b.uid)}
               <a class="link-card" href="#/notes/{encodeURIComponent(b.uid)}">
-                <strong>{b.title || 'Untitled'}</strong>
+                <strong>{b.title || tr('Untitled')}</strong>
                 {#if linkingLine(b)}<span class="sub">{linkingLine(b)}</span>{/if}
               </a>
             {/each}
@@ -1398,16 +1405,16 @@
 
           {#if unlinked.length}
             <section>
-              <h3 class="side-title">Mentioned in</h3>
-              <p class="sub small">These notes name this one without linking it.</p>
+              <h3 class="side-title">{tr('Mentioned in')}</h3>
+              <p class="sub small">{tr('These notes name this one without linking it.')}</p>
               {#each unlinked as u (u.n.uid)}
                 <div class="link-card">
-                  <a href="#/notes/{encodeURIComponent(u.n.uid)}"><strong>{u.n.title || 'Untitled'}</strong></a>
+                  <a href="#/notes/{encodeURIComponent(u.n.uid)}"><strong>{u.n.title || tr('Untitled')}</strong></a>
                   {#each u.hits.slice(0, 2) as h (h.line)}
                     <span class="mention">
                       <span class="sub">{h.text.slice(0, 120)}</span>
                       {#if u.n.can_edit}
-                        <button class="ghost small" onclick={() => notes.edit(u.n.uid, { body: linkMention(u.n.body, h.line, note!.title.trim()) })}>Link</button>
+                        <button class="ghost small" onclick={() => notes.edit(u.n.uid, { body: linkMention(u.n.body, h.line, note!.title.trim()) })}>{tr('Link')}</button>
                       {/if}
                     </span>
                   {/each}
@@ -1417,7 +1424,7 @@
           {/if}
 
           <section>
-            <h3 class="side-title graph-head">Nearby <button class="ghost small" onclick={() => (graphOpen = true)}>Whole graph</button></h3>
+            <h3 class="side-title graph-head">{tr('Nearby')} <button class="ghost small" onclick={() => (graphOpen = true)}>{tr('Whole graph')}</button></h3>
             <div class="local-graph">
               <Graph focus={note.uid} depth={1} onopen={(id) => go(`#/notes/${encodeURIComponent(id)}`)} />
             </div>
@@ -1426,9 +1433,9 @@
       {/if}
     {:else}
       <div class="nothing-open">
-        <p class="hand">Pick a note, or start a new one.</p>
-        <p class="sub">Click anywhere in a note to write in it. Tick boxes straight from the page, and turn any line into a task.</p>
-        <p class="sub keys"><kbd>Ctrl</kbd> <kbd>O</kbd> jump to a note · <kbd>Ctrl</kbd> <kbd>P</kbd> every command · <kbd>Ctrl</kbd> <kbd>G</kbd> graph</p>
+        <p class="hand">{tr('Pick a note, or start a new one.')}</p>
+        <p class="sub">{tr('Click anywhere in a note to write in it. Tick boxes straight from the page, and turn any line into a task.')}</p>
+        <p class="sub keys"><kbd>{tr('Ctrl')}</kbd> <kbd>O</kbd> {`${tr('jump to a note')} ·`} <kbd>{tr('Ctrl')}</kbd> <kbd>P</kbd> {`${tr('every command')} ·`} <kbd>{tr('Ctrl')}</kbd> <kbd>G</kbd> {tr('graph')}</p>
       </div>
     {/if}
   </section>
@@ -1449,19 +1456,19 @@
   <div class="overlay"><div class="dialog"><p class="hand">{vaultBusy}</p></div></div>
 {/if}
 
-<Picker bind:open={switcherOpen} placeholder="Type a note’s name…" items={switcherItems} empty="No note by that name" />
-<Picker bind:open={notePickOpen} placeholder="Which note goes on the board?" items={switcherItems} />
-<Picker bind:open={paletteOpen} placeholder="Type a command…" items={commandItems} />
-<Picker bind:open={templateOpen} placeholder="Pick a template (make your own in the Templates folder)" items={templateItems} empty="No template by that name" />
+<Picker bind:open={switcherOpen} placeholder={tr('Type a note’s name…')} items={switcherItems} empty={tr('No note by that name')} />
+<Picker bind:open={notePickOpen} placeholder={tr('Which note goes on the board?')} items={switcherItems} />
+<Picker bind:open={paletteOpen} placeholder={tr('Type a command…')} items={commandItems} />
+<Picker bind:open={templateOpen} placeholder={tr('Pick a template (make your own in the Templates folder)')} items={templateItems} empty={tr('No template by that name')} />
 
 {#if graphOpen}
-  <div class="graph-full" role="dialog" aria-modal="true" aria-label="Graph of notes">
+  <div class="graph-full" role="dialog" aria-modal="true" aria-label={tr('Graph of notes')}>
     <div class="graph-bar">
-      <h2>Graph</h2>
-      <label><input type="checkbox" bind:checked={graphTags} /> Tags</label>
-      <label><input type="checkbox" bind:checked={graphMissing} /> Notes not written yet</label>
+      <h2>{tr('Graph')}</h2>
+      <label><input type="checkbox" bind:checked={graphTags} /> {tr('Tags')}</label>
+      <label><input type="checkbox" bind:checked={graphMissing} /> {tr('Notes not written yet')}</label>
       <span class="grow"></span>
-      <button class="ghost" onclick={() => (graphOpen = false)}>Close</button>
+      <button class="ghost" onclick={() => (graphOpen = false)}>{tr('Close')}</button>
     </div>
     <div class="graph-area">
       <Graph showTags={graphTags} showMissing={graphMissing} onopen={(id) => ((graphOpen = false), go(`#/notes/${encodeURIComponent(id)}`))} />
@@ -1472,59 +1479,59 @@
 {#if folderMenu}
   <div class="overlay clear" role="presentation" onclick={() => (folderMenu = null)}>
     <div class="menu floating" role="menu" style="left:{folderMenu.x}px; top:{folderMenu.y}px">
-      <button role="menuitem" onclick={() => ((folder = folderMenu!.path), (folderMenu = null), newNote({ notebook: folder }))}>＋ New note here</button>
-      <button role="menuitem" onclick={() => { const p = folderMenu!.path; folderMenu = null; newCanvas(p) }}>▦ New canvas here</button>
-      <button role="menuitem" onclick={() => startFolder('new', folderMenu!.path)}>📁 New folder inside</button>
-      <button role="menuitem" onclick={() => startFolder('rename', folderMenu!.path)}>✎ Rename or move…</button>
-      <button role="menuitem" class="danger-text" onclick={() => removeFolder(folderMenu!.path)}>🗑 Delete folder</button>
+      <button role="menuitem" onclick={() => ((folder = folderMenu!.path), (folderMenu = null), newNote({ notebook: folder }))}>{tr('＋ New note here')}</button>
+      <button role="menuitem" onclick={() => { const p = folderMenu!.path; folderMenu = null; newCanvas(p) }}>{tr('▦ New canvas here')}</button>
+      <button role="menuitem" onclick={() => startFolder('new', folderMenu!.path)}>{tr('📁 New folder inside')}</button>
+      <button role="menuitem" onclick={() => startFolder('rename', folderMenu!.path)}>{tr('✎ Rename or move…')}</button>
+      <button role="menuitem" class="danger-text" onclick={() => removeFolder(folderMenu!.path)}>{tr('🗑 Delete folder')}</button>
     </div>
   </div>
 {/if}
 
 {#if folderDialog}
   <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && (folderDialog = null)}>
-    <div class="dialog" role="dialog" aria-modal="true" aria-label="Folder"><form onsubmit={(e) => (e.preventDefault(), saveFolder())}>
-      <h2>{folderDialog.mode === 'new' ? 'New folder' : 'Rename or move the folder'}</h2>
+    <div class="dialog" role="dialog" aria-modal="true" aria-label={tr('Folder')}><form onsubmit={(e) => (e.preventDefault(), saveFolder())}>
+      <h2>{folderDialog.mode === 'new' ? tr('New folder') : tr('Rename or move the folder')}</h2>
       <label class="field">
-        <span>Folder (use / for a folder inside a folder, like Home/Garden)</span>
+        <span>{tr('Folder (use / for a folder inside a folder, like Home/Garden)')}</span>
         <!-- svelte-ignore a11y_autofocus -->
         <input bind:value={folderDialog.value} maxlength="300" autofocus />
       </label>
       <div class="dialog-actions">
-        <button type="button" class="ghost" onclick={() => (folderDialog = null)}>Cancel</button>
-        <button class="primary" disabled={!folderDialog.value.trim()}>Save</button>
+        <button type="button" class="ghost" onclick={() => (folderDialog = null)}>{tr('Cancel')}</button>
+        <button class="primary" disabled={!folderDialog.value.trim()}>{tr('Save')}</button>
       </div>
     </form></div>
   </div>
 {/if}
 
 {#if note}
-  <EmojiPicker bind:open={pickingIcon} value={note.icon} title="Note emoji" onpick={(e) => notes.edit(note!.uid, { icon: e })} />
+  <EmojiPicker bind:open={pickingIcon} value={note.icon} title={tr('Note emoji')} onpick={(e) => notes.edit(note!.uid, { icon: e })} />
 {/if}
 
 {#if sharing && note}
   <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && (sharing = false)}>
-    <div class="dialog" role="dialog" aria-modal="true" aria-label="Share this note">
-      <h2>Share “{note.title || 'Untitled'}”</h2>
-      <p class="sub">Notes are private until you share them. People who can write in it see each other’s words within seconds.</p>
+    <div class="dialog" role="dialog" aria-modal="true" aria-label={tr('Share this note')}>
+      <h2>{tr('Share “{title}”', { title: note.title || tr('Untitled') })}</h2>
+      <p class="sub">{tr('Notes are private until you share them. People who can write in it see each other’s words within seconds.')}</p>
       {#if !people.length}
-        <p class="sub">No one else has an account here yet.</p>
+        <p class="sub">{tr('No one else has an account here yet.')}</p>
       {/if}
       <ul class="people">
         {#each people as p (p.id)}
           <li>
             <span class="who">{p.username}</span>
-            <select bind:value={access[p.id]} aria-label="Access for {p.username}">
-              <option value={undefined}>Not shared</option>
-              <option value="read">Can read</option>
-              <option value="write">Can write</option>
+            <select bind:value={access[p.id]} aria-label={tr('Access for {username}', { username: p.username })}>
+              <option value={undefined}>{tr('Not shared')}</option>
+              <option value="read">{tr('Can read')}</option>
+              <option value="write">{tr('Can write')}</option>
             </select>
           </li>
         {/each}
       </ul>
       <div class="dialog-actions">
-        <button class="ghost" onclick={() => (sharing = false)}>Cancel</button>
-        <button class="primary" onclick={saveSharing}>Save</button>
+        <button class="ghost" onclick={() => (sharing = false)}>{tr('Cancel')}</button>
+        <button class="primary" onclick={saveSharing}>{tr('Save')}</button>
       </div>
     </div>
   </div>
@@ -1532,24 +1539,24 @@
 
 {#if filing && note}
   <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && (filing = false)}>
-    <div class="dialog" role="dialog" aria-modal="true" aria-label="Folder and project">
-      <h2>Where it belongs</h2>
+    <div class="dialog" role="dialog" aria-modal="true" aria-label={tr('Folder and project')}>
+      <h2>{tr('Where it belongs')}</h2>
       <label class="field">
-        <span>Folder</span>
-        <input bind:value={notebookDraft} list="note-folders" placeholder="None, or type a new one (Home/Garden)" maxlength="300" />
+        <span>{tr('Folder')}</span>
+        <input bind:value={notebookDraft} list="note-folders" placeholder={tr('None, or type a new one (Home/Garden)')} maxlength="300" />
         <datalist id="note-folders">{#each folders as nb (nb)}<option value={nb}></option>{/each}</datalist>
       </label>
       <label class="field">
-        <span>Project</span>
+        <span>{tr('Project')}</span>
         <select bind:value={projectDraft}>
-          <option value={0}>No project</option>
+          <option value={0}>{tr('No project')}</option>
           {#each store.listProjects as p (p.id)}<option value={p.id}>{plainText(p.name)}</option>{/each}
         </select>
       </label>
-      <p class="sub">A note in a project shows on the project’s page, and its “+ task” lines go to that project.</p>
+      <p class="sub">{tr('A note in a project shows on the project’s page, and its “+ task” lines go to that project.')}</p>
       <div class="dialog-actions">
-        <button class="ghost" onclick={() => (filing = false)}>Cancel</button>
-        <button class="primary" onclick={saveFiling}>Save</button>
+        <button class="ghost" onclick={() => (filing = false)}>{tr('Cancel')}</button>
+        <button class="primary" onclick={saveFiling}>{tr('Save')}</button>
       </div>
     </div>
   </div>
@@ -1557,29 +1564,29 @@
 
 {#if history && note}
   <div class="overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && (history = null)}>
-    <div class="dialog wide" role="dialog" aria-modal="true" aria-label="Earlier versions">
-      <h2>Earlier versions</h2>
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-label={tr('Earlier versions')}>
+      <h2>{tr('Earlier versions')}</h2>
       <div class="hist">
         <ul class="versions">
           {#each history as r, i (r.version)}
             <li>
               <button class:on={picked?.version === r.version} onclick={() => (picked = r)}>
-                {i === 0 ? 'Now' : ago(r.at)}<span class="by">{r.by}</span>
+                {i === 0 ? tr('Now') : ago(r.at)}<span class="by">{r.by}</span>
               </button>
             </li>
           {/each}
         </ul>
         <div class="preview reading">
           {#if picked}
-            <h3>{picked.title || 'Untitled'}</h3>
-            {#if note.kind === 'canvas'}<p class="sub">A canvas board ({picked.body.length.toLocaleString()} characters)</p>{:else}{@html render(picked.body, { resolve })}{/if}
+            <h3>{picked.title || tr('Untitled')}</h3>
+            {#if note.kind === 'canvas'}<p class="sub">{tr('A canvas board ({count} characters)', { count: picked.body.length.toLocaleString(locale()) })}</p>{:else}{@html render(picked.body, { resolve })}{/if}
           {/if}
         </div>
       </div>
       <div class="dialog-actions">
-        <button class="ghost" onclick={() => (history = null)}>Close</button>
+        <button class="ghost" onclick={() => (history = null)}>{tr('Close')}</button>
         {#if canEdit && picked && picked.version !== note.version}
-          <button class="primary" onclick={() => restoreVersion(picked!)}>Go back to this version</button>
+          <button class="primary" onclick={() => restoreVersion(picked!)}>{tr('Go back to this version')}</button>
         {/if}
       </div>
     </div>

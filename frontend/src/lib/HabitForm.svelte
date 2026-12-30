@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import Emoji from './Emoji.svelte'
   import EmojiPicker from './EmojiPicker.svelte'
   import type { Habit, HabitInput } from './types'
@@ -37,35 +38,35 @@
 
 <form onsubmit={save}>
   <div class="title-row">
-    <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon"><Emoji icon={icon || '🌱'} /></button>
+    <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Choose an icon')}><Emoji icon={icon || '🌱'} /></button>
     <!-- svelte-ignore a11y_autofocus -->
-    <input bind:value={title} placeholder="Read" aria-label="Habit" maxlength="120" required autofocus />
+    <input bind:value={title} placeholder={tr('Read')} aria-label={tr('Habit')} maxlength="120" required autofocus />
   </div>
   <div class="two">
-    <label><span>Target</span><input bind:value={target} placeholder="15 minutes" maxlength="120" /></label>
-    <label><span>On a bad day, this counts too</span><input bind:value={floor} placeholder="One page" maxlength="120" /></label>
+    <label><span>{tr('Target')}</span><input bind:value={target} placeholder={tr('15 minutes')} maxlength="120" /></label>
+    <label><span>{tr('On a bad day, this counts too')}</span><input bind:value={floor} placeholder={tr('One page')} maxlength="120" /></label>
   </div>
   <div class="when">
-    <div class="seg" role="group" aria-label="How often">
-      <button type="button" aria-pressed={how === 'days'} onclick={() => (how = 'days')}>On these days</button>
-      <button type="button" aria-pressed={how === 'week'} onclick={() => (how = 'week')}>Times a week</button>
+    <div class="seg" role="group" aria-label={tr('How often')}>
+      <button type="button" aria-pressed={how === 'days'} onclick={() => (how = 'days')}>{tr('On these days')}</button>
+      <button type="button" aria-pressed={how === 'week'} onclick={() => (how = 'week')}>{tr('Times a week')}</button>
     </div>
     {#if how === 'days'}
-      <div class="days" role="group" aria-label="Days">
-        {#each ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as name, d (d)}
+      <div class="days" role="group" aria-label={tr('Days')}>
+        {#each [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')] as name, d (d)}
           <button type="button" class="ghost small" aria-pressed={days.includes(String(d))} onclick={() => flip(String(d))}>{name}</button>
         {/each}
       </div>
     {:else}
-      <label class="count"><input type="number" min="1" max="7" bind:value={perWeek} required /> times a week, on any day</label>
+      <label class="count"><input type="number" min="1" max="7" bind:value={perWeek} required /> {tr('times a week, on any day')}</label>
     {/if}
   </div>
   <div class="end">
-    <button type="button" class="ghost" onclick={oncancel}>Cancel</button>
-    <button class="primary" disabled={saving || !title.trim() || (how === 'days' && !days)}>{from ? 'Save' : 'Add habit'}</button>
+    <button type="button" class="ghost" onclick={oncancel}>{tr('Cancel')}</button>
+    <button class="primary" disabled={saving || !title.trim() || (how === 'days' && !days)}>{from ? tr('Save') : tr('Add habit')}</button>
   </div>
 </form>
-<EmojiPicker bind:open={picking} value={icon} title="Habit icon" onpick={(e) => (icon = e)} />
+<EmojiPicker bind:open={picking} value={icon} title={tr('Habit icon')} onpick={(e) => (icon = e)} />
 
 <style>
   form {

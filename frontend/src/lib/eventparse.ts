@@ -6,6 +6,7 @@
  *   "Mum's birthday 24 Dec all day every year"
  * Words it understands are taken out of the title; the rest is the title.
  */
+import { locale, tr } from './i18n'
 import { addDays, today } from './dates'
 
 export interface ParsedEvent {
@@ -249,13 +250,13 @@ export function parseEvent(input: string, now = today()): ParsedEvent {
   }
 
   // Words for what was understood.
-  if (out.date) out.found.push(new Date(`${out.date}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }))
-  if (out.allDay) out.found.push('all day')
+  if (out.date) out.found.push(new Date(`${out.date}T12:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }))
+  if (out.allDay) out.found.push(tr('all day'))
   if (out.start) out.found.push(out.end ? `${out.start}–${out.end}` : out.start)
-  if (out.minutes) out.found.push(out.minutes % 60 ? `${out.minutes} min` : `${out.minutes / 60} h`)
-  if (out.rrule) out.found.push('repeats')
+  if (out.minutes) out.found.push(out.minutes % 60 ? tr('{n} min', { n: out.minutes }) : tr('{n} h', { n: out.minutes / 60 }))
+  if (out.rrule) out.found.push(tr('repeats'))
   if (out.location) out.found.push(`📍 ${out.location}`)
-  if (out.remind) out.found.push(`🔔 ${out.remind} min before`)
+  if (out.remind) out.found.push(`🔔 ${tr('{n} min before', { n: out.remind })}`)
   for (const c of out.categories) out.found.push(`#${c}`)
   return out
 }

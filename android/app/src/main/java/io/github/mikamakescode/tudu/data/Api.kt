@@ -1,6 +1,7 @@
 package io.github.mikamakescode.tudu.data
 
 import kotlinx.coroutines.Dispatchers
+import io.github.mikamakescode.tudu.I18n
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.Json
@@ -17,9 +18,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
+import io.github.mikamakescode.tudu.tr
 
 /** The server said the login is no longer valid. */
-class AuthException(message: String = "Please log in again") : Exception(message)
+class AuthException(message: String = tr("Please log in again")) : Exception(message)
 
 /** The server understood the request but refused it (4xx/5xx). */
 class ServerException(val code: Int, message: String) : Exception(message)
@@ -35,7 +37,7 @@ data class HiddenTabs(val hidden: List<String> = emptyList())
 
 /** This person's own account. [is_child] is null on a server from before there were children's accounts. */
 @kotlinx.serialization.Serializable
-data class Me(val id: Long, val username: String, val is_child: Boolean? = null)
+data class Me(val id: Long, val username: String, val is_child: Boolean? = null, val language: String? = null)
 
 /** Talks to the TUDU server's JSON API, the same one the web app uses. */
 class Api(private val server: () -> String, private val token: () -> String) {
@@ -60,11 +62,12 @@ class Api(private val server: () -> String, private val token: () -> String) {
     ): String =
         withContext(Dispatchers.IO) {
             val base = normalizeServer(server())
-            if (base.isEmpty()) throw IOException("No server address")
+            if (base.isEmpty()) throw IOException(tr("No server address"))
             val req = Request.Builder()
                 .url("$base/api$path")
                 // The person's own date, so repeating tasks roll over on their calendar.
                 .header("X-Local-Date", LocalDate.now().toString())
+                .header("X-Tudu-Language", I18n.lang)
                 .apply {
                     val t = token()
                     if (auth && t.isNotEmpty()) header("Authorization", "Bearer $t")
@@ -80,7 +83,7 @@ class Api(private val server: () -> String, private val token: () -> String) {
                 val text = res.body?.string().orEmpty()
                 when {
                     res.code == 401 && auth -> throw AuthException()
-                    !res.isSuccessful -> throw ServerException(res.code, detail(text) ?: "Server error ${res.code}")
+                    !res.isSuccessful -> throw ServerException(res.code, detail(text) ?: tr("Server error {code}", "code" to res.code))
                     else -> text
                 }
             }
@@ -102,7 +105,7 @@ class Api(private val server: () -> String, private val token: () -> String) {
         val text = try {
             call("POST", "/login", body, auth = false)
         } catch (e: ServerException) {
-            if (e.code == 401) throw AuthException("Wrong user name or password") else throw e
+            if (e.code == 401) throw AuthException(tr("Wrong user name or password")) else throw e
         }
         return json.decodeFromString<JsonObject>(text)["token"]!!.jsonPrimitive.content
     }
@@ -115,6 +118,11 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun tabs(): Set<String> = json.decodeFromString<HiddenTabs>(call("GET", "/me/tabs")).hidden.toSet()
     suspend fun saveTabs(hidden: Set<String>) {
         call("PUT", "/me/tabs", json.encodeToJsonElement(HiddenTabs.serializer(), HiddenTabs(hidden.toList())) as JsonObject)
+    }
+
+    /** The language of this account's notifications and emails. */
+    suspend fun saveLanguage(code: String) {
+        call("PUT", "/me/language", buildJsonObject { put("language", code) })
     }
 
     suspend fun evening(): EveningState = json.decodeFromString(call("GET", "/me/evening"))

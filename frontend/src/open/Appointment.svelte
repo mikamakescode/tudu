@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   /** An appointment someone was invited to by email: what and when, and whether they are coming. */
   import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
@@ -23,11 +24,11 @@
   let { data, refresh }: { data: Appointment; refresh: () => Promise<void> } = $props()
 
   const ANSWERS: [Answer, string][] = [
-    ['yes', "I'm coming"],
-    ['maybe', 'Maybe'],
-    ['no', "I can't come"],
+    ['yes', tr("I'm coming")],
+    ['maybe', tr('Maybe')],
+    ['no', tr("I can't come")],
   ]
-  const host = $derived(data.host || 'The person who invited you')
+  const host = $derived(data.host || tr('The person who invited you'))
   let busy = $state(false)
   let error = $state('')
 
@@ -46,31 +47,31 @@
 
 <header>
   <span class="icon"><Emoji icon={data.icon || '📅'} /></span>
-  <p class="hand">{data.host ? `${data.host} invites you to` : "You're invited to"}</p>
+  <p class="hand">{data.host ? tr('{host} invites you to', { host: data.host }) : tr("You're invited to")}</p>
   <h1><EmojiText text={data.title} /></h1>
   <p class="when">{data.when}</p>
-  {#if data.repeats}<p class="sub">It repeats. Your answer is for all the times.</p>{/if}
+  {#if data.repeats}<p class="sub">{tr('It repeats. Your answer is for all the times.')}</p>{/if}
   {#if data.place}<p class="place"><a href="https://www.openstreetmap.org/search?query={encodeURIComponent(data.place)}" target="_blank" rel="noreferrer">{data.place}</a></p>{/if}
 </header>
 
 {#if data.text}<p class="text">{#each linkParts(data.text) as p, i (i)}{#if p.href}<a href={p.href} target="_blank" rel="noreferrer">{p.text}</a>{:else}<EmojiText text={p.text} />{/if}{/each}</p>{/if}
 
 {#if data.cancelled}
-  <p class="card big">This has been cancelled.</p>
+  <p class="card big">{tr('This has been cancelled.')}</p>
 {:else if data.over}
-  <p class="card big">This is over.</p>
+  <p class="card big">{tr('This is over.')}</p>
 {:else}
   <div class="card">
-    <div class="answers" role="group" aria-label="Are you coming?">
+    <div class="answers" role="group" aria-label={tr('Are you coming?')}>
       {#each ANSWERS as [v, label] (v)}
         <button type="button" aria-pressed={data.answer === v} class={v} disabled={busy} onclick={() => say(v)}>{label}</button>
       {/each}
     </div>
     <p class="said" role="status">
-      {#if data.answer === 'yes'}Thank you! {host} can see that you're coming.
-      {:else if data.answer === 'maybe'}You might come. Change your answer here when you know.
-      {:else if data.answer === 'no'}{host} can see that you can't come. Thanks for saying so.
-      {:else}Are you coming? Tap your answer.{/if}
+      {#if data.answer === 'yes'}{tr("Thank you! {host} can see that you're coming.", { host })}
+      {:else if data.answer === 'maybe'}{tr('You might come. Change your answer here when you know.')}
+      {:else if data.answer === 'no'}{tr("{host} can see that you can't come. Thanks for saying so.", { host })}
+      {:else}{tr('Are you coming? Tap your answer.')}{/if}
     </p>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </div>

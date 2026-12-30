@@ -17,6 +17,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import io.github.mikamakescode.tudu.tr
 
 @Serializable
 data class CalendarInfo(
@@ -350,9 +351,9 @@ class CalendarRepo(private val file: File, private val api: Api) {
         _state.value.let { s -> if (s.from != null && s.to != null) loadRange(s.from, s.to) }
         null
     } catch (e: IOException) {
-        "No connection. Appointments can only be changed online."
+        tr("No connection. Appointments can only be changed online.")
     } catch (e: Exception) {
-        e.message ?: "Something went wrong"
+        e.message ?: tr("Something went wrong")
     }
 
     /** Say whether this person is coming to something they were invited to here: yes, no or maybe. */
@@ -368,9 +369,9 @@ class CalendarRepo(private val file: File, private val api: Api) {
         checkStatus()
         null
     } catch (e: IOException) {
-        "No connection. Appointments can only be changed online."
+        tr("No connection. Appointments can only be changed online.")
     } catch (e: Exception) {
-        e.message ?: "Something went wrong"
+        e.message ?: tr("Something went wrong")
     }
 
     /** Exactly who here is invited to an appointment. */
@@ -393,7 +394,7 @@ class CalendarRepo(private val file: File, private val api: Api) {
 
     /** Put it back after [reschedule]. It was saved since, so look up how it is now. */
     suspend fun undoReschedule(e: CalEvent, movedTo: LocalDateTime): String? {
-        val now = _state.value.events.find { it.uid == e.uid && it.startLocal == movedTo } ?: return "It was changed in the meantime, so it stays where it is."
+        val now = _state.value.events.find { it.uid == e.uid && it.startLocal == movedTo } ?: return tr("It was changed in the meantime, so it stays where it is.")
         return reschedule(now, e.startLocal, e.endLocal)
     }
 

@@ -1,5 +1,6 @@
 import { api } from './api'
 import { store } from './store.svelte'
+import { tr } from './i18n'
 
 /**
  * Every tab, in the order they are shown. To add one: a line here, its pictures in
@@ -8,21 +9,21 @@ import { store } from './store.svelte'
  * assets/nav/<look>/<key>.webp; dropping the files in is enough, and a tab without one keeps the usual picture.
  */
 export const TABS = [
-  { key: 'today', href: '#/today', label: 'Today' },
-  { key: 'week', href: '#/week', label: 'Week' },
-  { key: 'calendar', href: '#/calendar', label: 'Calendar' },
-  { key: 'projects', href: '#/projects', label: 'Projects' },
-  { key: 'kitchen', href: '#/kitchen', label: 'Kitchen' },
-  { key: 'plants', href: '#/plants', label: 'Plants' },
-  { key: 'cleaning', href: '#/cleaning', label: 'Cleaning' },
-  { key: 'goals', href: '#/goals', label: 'Goals' },
-  { key: 'workouts', href: '#/workouts', label: 'Workouts' },
-  { key: 'journal', href: '#/journal', label: 'Journal' },
-  { key: 'notes', href: '#/notes', label: 'Notes' },
-  { key: 'gather', href: '#/gather', label: 'Gather' },
-  { key: 'wishes', href: '#/wishes', label: 'Wishes' },
+  { key: 'today', href: '#/today', label: tr('Today') },
+  { key: 'week', href: '#/week', label: tr('Week') },
+  { key: 'calendar', href: '#/calendar', label: tr('Calendar') },
+  { key: 'projects', href: '#/projects', label: tr('Projects') },
+  { key: 'kitchen', href: '#/kitchen', label: tr('Kitchen') },
+  { key: 'plants', href: '#/plants', label: tr('Plants') },
+  { key: 'cleaning', href: '#/cleaning', label: tr('Cleaning') },
+  { key: 'goals', href: '#/goals', label: tr('Goals') },
+  { key: 'workouts', href: '#/workouts', label: tr('Workouts') },
+  { key: 'journal', href: '#/journal', label: tr('Journal') },
+  { key: 'notes', href: '#/notes', label: tr('Notes') },
+  { key: 'gather', href: '#/gather', label: tr('Gather') },
+  { key: 'wishes', href: '#/wishes', label: tr('Wishes') },
   { key: 'prepare', href: '#/prepare', label: 'SHTF' },
-  { key: 'chat', href: '#/chat', label: 'Pigeon Post' },
+  { key: 'chat', href: '#/chat', label: tr('Pigeon Post') },
 ] as const
 export type TabKey = (typeof TABS)[number]['key']
 

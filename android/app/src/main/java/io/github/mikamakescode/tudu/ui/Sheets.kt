@@ -70,6 +70,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import io.github.mikamakescode.tudu.tr
 
 fun pickDate(context: Context, start: LocalDate?, onPick: (LocalDate) -> Unit) {
     val d = start ?: Dates.today()
@@ -116,21 +117,21 @@ fun DateSheet(
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
             EmojiText(task.title, style = Type.heading, color = LocalPaper.current.text, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), maxLines = 2)
             fun go(d: LocalDate?) { onMove(d); onDismiss() }
-            MenuLine(Icons.Outlined.Today, "Today", Dates.shortDay(today)) { go(today) }
-            MenuLine(Icons.Outlined.WbSunny, "Tomorrow", Dates.shortDay(today.plusDays(1))) { go(today.plusDays(1)) }
-            MenuLine(Icons.Outlined.Weekend, "This weekend", Dates.shortMonthDay(Dates.nextSaturday(today))) { go(Dates.nextSaturday(today)) }
-            MenuLine(Icons.Outlined.NextPlan, "Next week", Dates.shortMonthDay(Dates.nextMonday(today))) { go(Dates.nextMonday(today)) }
-            if (due != null) MenuLine(Icons.Outlined.Redo, "One day later", Dates.shortMonthDay(due.plusDays(1))) { go(due.plusDays(1)) }
-            MenuLine(Icons.Outlined.Inbox, "Someday", "No date") { go(null) }
-            MenuLine(Icons.Outlined.CalendarMonth, "Pick a date…") { pickDate(context, due) { go(it) } }
+            MenuLine(Icons.Outlined.Today, tr("Today"), Dates.shortDay(today)) { go(today) }
+            MenuLine(Icons.Outlined.WbSunny, tr("Tomorrow"), Dates.shortDay(today.plusDays(1))) { go(today.plusDays(1)) }
+            MenuLine(Icons.Outlined.Weekend, tr("This weekend"), Dates.shortMonthDay(Dates.nextSaturday(today))) { go(Dates.nextSaturday(today)) }
+            MenuLine(Icons.Outlined.NextPlan, tr("Next week"), Dates.shortMonthDay(Dates.nextMonday(today))) { go(Dates.nextMonday(today)) }
+            if (due != null) MenuLine(Icons.Outlined.Redo, tr("One day later"), Dates.shortMonthDay(due.plusDays(1))) { go(due.plusDays(1)) }
+            MenuLine(Icons.Outlined.Inbox, tr("Someday"), tr("No date")) { go(null) }
+            MenuLine(Icons.Outlined.CalendarMonth, tr("Pick a date…")) { pickDate(context, due) { go(it) } }
             Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {
-                Text("Time", style = Type.handSmall, color = LocalPaper.current.muted)
+                Text(tr("Time"), style = Type.handSmall, color = LocalPaper.current.muted)
                 TimeChips(task.due_time) { onChange(fields("due_time" to it)) }
-                Text("How long it takes", style = Type.handSmall, color = LocalPaper.current.muted)
+                Text(tr("How long it takes"), style = Type.handSmall, color = LocalPaper.current.muted)
                 DurationChips(task.duration_min) { onChange(fields("duration_min" to it)) }
             }
             if (roundPlants.isNotEmpty() && !task.done && onSnoozeOne != null) {
-                Text("Skip one, soil still wet? (+2 days)", style = Type.handSmall, color = LocalPaper.current.muted, modifier = Modifier.padding(start = 24.dp, top = 10.dp))
+                Text(tr("Skip one, soil still wet? (+2 days)"), style = Type.handSmall, color = LocalPaper.current.muted, modifier = Modifier.padding(start = 24.dp, top = 10.dp))
                 androidx.compose.foundation.layout.FlowRow(
                     Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
@@ -140,13 +141,13 @@ fun DateSheet(
             }
             if ((task.plant_id != null || task.plant_care?.startsWith("round-") == true) && !task.done) {
                 // Plant care: the soil is still wet, so ask again in a few days.
-                Text("Soil still wet?", style = Type.handSmall, color = LocalPaper.current.muted, modifier = Modifier.padding(start = 24.dp, top = 10.dp))
+                Text(tr("Soil still wet?"), style = Type.handSmall, color = LocalPaper.current.muted, modifier = Modifier.padding(start = 24.dp, top = 10.dp))
                 androidx.compose.foundation.layout.FlowRow(
                     Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(1, 2, 3, 5).forEach { d -> PaperChip(if (d == 1) "+1 day" else "+$d days", false) { onSnooze?.invoke(d); onDismiss() } }
-                    if (onPlant != null) PaperChip("🌱 Plant", false) { onPlant(); onDismiss() }
+                    listOf(1, 2, 3, 5).forEach { d -> PaperChip(if (d == 1) tr("+1 day") else tr("+{day} days", "day" to d), false) { onSnooze?.invoke(d); onDismiss() } }
+                    if (onPlant != null) PaperChip(tr("🌱 Plant"), false) { onPlant(); onDismiss() }
                 }
             }
         }
@@ -256,28 +257,28 @@ fun TaskEditor(
                     modifier = Modifier.weight(1f),
                 )
                 EmojiAddButton { title = withEmoji(title, it) }
-                IconButton(onClick = { save(); onDismiss() }) { Icon(Icons.Outlined.Close, "Close", tint = paper.muted) }
+                IconButton(onClick = { save(); onDismiss() }) { Icon(Icons.Outlined.Close, tr("Close"), tint = paper.muted) }
             }
 
-            Field("When") {
+            Field(tr("When")) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val today = Dates.today()
-                    PaperChip("No date", date == null) { date = null; time = null }
-                    PaperChip("Today", date == today) { date = today }
-                    PaperChip("Tomorrow", date == today.plusDays(1)) { date = today.plusDays(1) }
+                    PaperChip(tr("No date"), date == null) { date = null; time = null }
+                    PaperChip(tr("Today"), date == today) { date = today }
+                    PaperChip(tr("Tomorrow"), date == today.plusDays(1)) { date = today.plusDays(1) }
                     val other = date != null && date != today && date != today.plusDays(1)
-                    PaperChip(if (other) Dates.relative(date!!) else "Pick a date…", other) { pickDate(context, date) { date = it } }
+                    PaperChip(if (other) Dates.relative(date!!) else tr("Pick a date…"), other) { pickDate(context, date) { date = it } }
                 }
             }
-            Field("Time") {
+            Field(tr("Time")) {
                 TimeChips(time?.toString()?.take(5)) { t ->
                     time = t?.let { LocalTime.parse(it) }
                     // A time needs a day: today, until another is picked.
                     if (t != null && date == null) date = Dates.today()
                 }
             }
-            Field("How long it takes") { DurationChips(duration) { duration = it } }
-            Field("Timer") {
+            Field(tr("How long it takes")) { DurationChips(duration) { duration = it } }
+            Field(tr("Timer")) {
                 val all by Tudu.store.data.collectAsState()
                 val live = all.tasks.find { it.id == task.id } ?: task
                 val running = live.timer_started_at != null
@@ -290,59 +291,59 @@ fun TaskEditor(
                 }
                 val spent = live.spentSec(now)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (running) PaperChip("Stop timer", true) { actions.timer(task.id, false) }
-                    else PaperChip(if (spent > 0) "Start again" else "Start timer", false) { actions.timer(task.id, true) }
+                    if (running) PaperChip(tr("Stop timer"), true) { actions.timer(task.id, false) }
+                    else PaperChip(if (spent > 0) tr("Start again") else tr("Start timer"), false) { actions.timer(task.id, true) }
                     if (spent > 0 || running) {
                         Text(
-                            clock(spent) + (live.duration_min?.let { " of ${Dates.duration(it)}" } ?: ""),
+                            clock(spent) + (live.duration_min?.let { " " + tr("of {duration_min}", "duration_min" to Dates.duration(it)) } ?: ""),
                             style = Type.handSmall, color = paper.pen,
                             modifier = Modifier.align(Alignment.CenterVertically),
                         )
                     }
                 }
             }
-            Field("Reminder") {
+            Field(tr("Reminder")) {
                 val at = Dates.localDateTime(remind)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperChip("None", remind == null) { remind = null }
+                    PaperChip(tr("None"), remind == null) { remind = null }
                     val d = date
                     val t = time
                     if (d != null && t != null) {
-                        listOf(0L to "At the time", 10L to "10 min before", 30L to "30 min before", 60L to "1 h before").forEach { (before, label) ->
+                        listOf(0L to tr("At the time"), 10L to tr("10 min before"), 30L to tr("30 min before"), 60L to tr("1 h before")).forEach { (before, label) ->
                             val iso = isoReminder(d, t.minusMinutes(before))
                             PaperChip(label, remind != null && Instant.parse(remind).toString() == iso) { remind = iso }
                         }
                     }
                     PaperChip(
-                        at?.let { "${Dates.relative(it.toLocalDate())} ${Dates.time(it.toLocalTime().toString().take(5))}" } ?: "Pick a time…",
+                        at?.let { "${Dates.relative(it.toLocalDate())} ${Dates.time(it.toLocalTime().toString().take(5))}" } ?: tr("Pick a time…"),
                         remind != null && (d == null || t == null),
                     ) {
                         pickDate(context, at?.toLocalDate() ?: d) { day -> pickTime(context, at?.toLocalTime() ?: t) { tm -> remind = isoReminder(day, tm) } }
                     }
                 }
             }
-            Field("Priority") {
+            Field(tr("Priority")) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("None", "Low", "Medium", "High").forEachIndexed { i, label -> PaperChip(label, priority == i) { priority = i } }
+                    listOf(tr("None"), tr("Low"), tr("Medium"), tr("High")).forEachIndexed { i, label -> PaperChip(label, priority == i) { priority = i } }
                 }
             }
-            Field("Project") {
+            Field(tr("Project")) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperChip("None", project == null) { project = null }
+                    PaperChip(tr("None"), project == null) { project = null }
                     projects.filter { !it.archived || it.id == project }.forEach { p ->
                         PaperChip(p.name, project == p.id) { project = p.id }
                     }
                 }
             }
-            Field("Repeat") {
+            Field(tr("Repeat")) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (listOf(null to "Never", "daily" to "Daily", "weekdays" to "Weekdays", "weekly" to "Weekly", "monthly" to "Monthly", "yearly" to "Yearly") +
+                    (listOf(null to tr("Never"), "daily" to tr("Daily"), "weekdays" to tr("Weekdays"), "weekly" to tr("Weekly"), "monthly" to tr("Monthly"), "yearly" to tr("Yearly")) +
                         // Set on the web: N times a week on any days. Shown so it can be kept or changed.
-                        (if (task.recurrence == "perweek") listOf("perweek" to "${task.recur_every}× a week") else emptyList()))
+                        (if (task.recurrence == "perweek") listOf("perweek" to tr("{every}× a week", "every" to task.recur_every)) else emptyList()))
                         .forEach { (v, label) -> PaperChip(label, repeat == v) { repeat = v } }
                 }
             }
-            Field("Notes") {
+            Field(tr("Notes")) {
                 EmojiBasicField(
                     value = notes,
                     onValueChange = { notes = it },
@@ -358,13 +359,13 @@ fun TaskEditor(
                 )
             }
             if (task.parent_id == null) {
-                Field("Steps") {
+                Field(tr("Steps")) {
                     Column {
                         subtasks.forEach { s ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TickBox(s.done, 0) { actions.toggle(s) }
                                 Text(s.title, style = Type.body, color = if (s.done) paper.muted else paper.text, modifier = Modifier.weight(1f))
-                                IconButton(onClick = { actions.delete(s.id) }) { Icon(Icons.Outlined.Close, "Remove step", tint = paper.muted, modifier = Modifier.size(18.dp)) }
+                                IconButton(onClick = { actions.delete(s.id) }) { Icon(Icons.Outlined.Close, tr("Remove step"), tint = paper.muted, modifier = Modifier.size(18.dp)) }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -380,9 +381,9 @@ fun TaskEditor(
                                 textStyle = Type.body.copy(color = paper.text),
                                 cursorBrush = SolidColor(paper.pen),
                                 modifier = Modifier.weight(1f).padding(vertical = 12.dp),
-                                decorationBox = { inner -> Box { if (newSub.isEmpty()) Text("Add a step", style = Type.body, color = paper.muted); inner() } },
+                                decorationBox = { inner -> Box { if (newSub.isEmpty()) Text(tr("Add a step"), style = Type.body, color = paper.muted); inner() } },
                             )
-                            if (newSub.isNotBlank()) TextButton(onClick = { actions.quickAdd(newSub, parentId = task.id); newSub = "" }) { Text("Add") }
+                            if (newSub.isNotBlank()) TextButton(onClick = { actions.quickAdd(newSub, parentId = task.id); newSub = "" }) { Text(tr("Add")) }
                         }
                     }
                 }
@@ -392,9 +393,9 @@ fun TaskEditor(
                 TextButton(onClick = { onDelete(); onDismiss() }) {
                     Icon(Icons.Outlined.DeleteOutline, null, tint = paper.danger)
                     Spacer(Modifier.width(6.dp))
-                    Text("Delete", color = paper.danger, style = Type.label)
+                    Text(tr("Delete"), color = paper.danger, style = Type.label)
                 }
-                TextButton(onClick = { save(); onDismiss() }) { Text("Done", style = Type.label, color = paper.text) }
+                TextButton(onClick = { save(); onDismiss() }) { Text(tr("Done"), style = Type.label, color = paper.text) }
             }
         }
     }

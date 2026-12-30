@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { listOf, tr } from './i18n'
   /** Note plant care that was done, also on an earlier day ("I watered on Tuesday but forgot to tick it"). */
   import { api } from './api'
   import { plants, KINDS } from './plants.svelte'
@@ -32,8 +33,8 @@
     try {
       for (const id of picked) plants.put(await api.logCare(id, kind, note.trim(), day))
       await store.refresh()
-      const names = picked.map((id) => plants.byId(id)?.name).filter(Boolean)
-      store.say(`${KINDS[kind].label}: ${names.length > 2 ? `${names.length} plants` : names.join(' and ')}, ${day === t ? 'today' : shortDate(day)}`)
+      const names = picked.map((id) => plants.byId(id)?.name).filter((x): x is string => !!x)
+      store.say(`${KINDS[kind].label}: ${names.length > 2 ? tr('{count} plants', { count: names.length }) : listOf(names)}, ${day === t ? tr('today') : shortDate(day)}`)
       onsaved()
     } catch (err) {
       error = err instanceof Error ? err.message : String(err)
@@ -44,30 +45,30 @@
 </script>
 
 <form class="care" onsubmit={save}>
-  <p class="hint">Done but not ticked off? Note it here. Care on the calendar counts on from the day you pick.</p>
+  <p class="hint">{tr('Done but not ticked off? Note it here. Care on the calendar counts on from the day you pick.')}</p>
   <div class="field">
-    <span class="label">What</span>
-    <div class="chips" role="group" aria-label="Care">
+    <span class="label">{tr('What')}</span>
+    <div class="chips" role="group" aria-label={tr('Care')}>
       {#each CARE as k (k)}
         <button type="button" class="chip" aria-pressed={kind === k} onclick={() => (kind = k)}>{KINDS[k].icon} {KINDS[k].label}</button>
       {/each}
     </div>
   </div>
   <label class="field">
-    <span class="label">Day it was done</span>
+    <span class="label">{tr('Day it was done')}</span>
     <input type="date" bind:value={day} max={t} required />
   </label>
-  {#if day > t}<p class="err">Care can only be noted for today or earlier.</p>{/if}
+  {#if day > t}<p class="err">{tr('Care can only be noted for today or earlier.')}</p>{/if}
   <div class="field">
-    <span class="label">Which plants</span>
+    <span class="label">{tr('Which plants')}</span>
     {#if !plants.loaded && !error}
-      <p class="hint">Loading…</p>
+      <p class="hint">{tr('Loading…')}</p>
     {:else if !list.length}
-      <p class="hint">No plants yet. Add them under <a href="#/plants" onclick={oncancel}>Plants</a>.</p>
+      <p class="hint">{tr('No plants yet. Add them under')} <a href="#/plants" onclick={oncancel}>{tr('Plants')}</a>.</p>
     {:else}
       <div class="row">
         <button type="button" class="ghost small" onclick={() => (picked = picked.length === list.length ? [] : list.map((p) => p.id))}>
-          {picked.length === list.length ? 'None' : 'All'}
+          {picked.length === list.length ? tr('None') : tr('All')}
         </button>
       </div>
       <ul class="plants">
@@ -88,12 +89,12 @@
       </ul>
     {/if}
   </div>
-  <input bind:value={note} placeholder="Note (optional)" maxlength="500" aria-label="Note" />
+  <input bind:value={note} placeholder={tr('Note (optional)')} maxlength="500" aria-label={tr('Note')} />
   {#if error}<p class="err" role="alert">{error}</p>{/if}
   <div class="actions">
     <span class="spacer"></span>
-    <button type="button" class="ghost" onclick={oncancel}>Cancel</button>
-    <button type="submit" class="primary" disabled={saving || !picked.length || day > t}>{saving ? 'Saving…' : 'Save'}</button>
+    <button type="button" class="ghost" onclick={oncancel}>{tr('Cancel')}</button>
+    <button type="submit" class="primary" disabled={saving || !picked.length || day > t}>{saving ? tr('Saving…') : tr('Save')}</button>
   </div>
 </form>
 

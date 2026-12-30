@@ -8,6 +8,7 @@ from typing import Any, get_args
 from urllib.parse import quote_plus
 
 from . import plants as ai
+from .i18n import tr
 from .workout_models import AboutMe, Exercise, Kind, Measure, RoutineFields, SuggestAsk, Suggestion, SwapAsk
 
 DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
@@ -120,7 +121,7 @@ def clean(raw: Any, ask: SuggestAsk) -> Suggestion:
             exercises=[e for e in map(_exercise, exercises[:20]) if e] if kind in ("strength", "rebounder", "other") else [],
         ))
     if not routines:
-        raise ai.AIError("The AI didn't come up with a plan this time. Try again, or say it another way.")
+        raise ai.AIError(tr("The AI didn't come up with a plan this time. Try again, or say it another way."))
     return Suggestion(summary=ai._text(raw.get("summary"), 800), routines=routines)
 
 

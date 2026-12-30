@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   /** Invitations by email: the address they are sent in the name of, and whether that works. */
   import { onMount } from 'svelte'
   import { api } from '../api'
@@ -33,7 +34,7 @@
     e.preventDefault()
     run(async () => {
       keep(await api.saveGuestMail(email.trim()))
-      msg = 'Saved.'
+      msg = tr('Saved.')
       await calendar.checkStatus()
     })
   }
@@ -41,31 +42,30 @@
   const test = () =>
     run(async () => {
       await api.testGuestMail()
-      msg = `Sent an email to ${mail?.email}.`
+      msg = tr('Sent an email to {email}.', { email: mail?.email })
     })
 </script>
 
 {#if mail}
   <div class="mail">
-    <h3>Inviting people by email</h3>
+    <h3>{tr('Inviting people by email')}</h3>
     <p class="sub">
       {#if mail.sends}
-        Guests you add to an appointment by email get an invitation from Tudu.
-        {#if mail.answers}It has a link to a page where they answer, and you see the answers under Guests.{:else}Their answers come to your address.{/if}
+        {tr('Guests you add to an appointment by email get an invitation from Tudu.')}
+        {#if mail.answers}{tr('It has a link to a page where they answer, and you see the answers under Guests.')}{:else}{tr('Their answers come to your address.')}{/if}
       {:else}
-        This Tudu can't send email yet, so guests added by email don't hear about it. You can open the appointment and copy each guest's link to send it yourself. The one who runs the server can add an
-        email account to send from (<a href="https://github.com/mikamakescode/tudu/blob/main/docs/calendar.md#invite-people" target="_blank" rel="noopener">how</a>). Inviting people who have an account in Tudu works without.
+        {tr("This Tudu can't send email yet, so guests added by email don't hear about it. You can open the appointment and copy each guest's link to send it yourself. The one who runs the server can add an email account to send from (")}<a href="https://github.com/mikamakescode/tudu/blob/main/docs/calendar.md#invite-people" target="_blank" rel="noopener">{tr('how')}</a>{tr('). Inviting people who have an account in Tudu works without.')}
       {/if}
     </p>
     <form onsubmit={save}>
-      <input type="email" bind:value={email} placeholder="Your email address" aria-label="Your email address" autocomplete="email" />
-      <button class="ghost small" disabled={busy || email.trim() === mail.email}>Save</button>
+      <input type="email" bind:value={email} placeholder={tr('Your email address')} aria-label={tr('Your email address')} autocomplete="email" />
+      <button class="ghost small" disabled={busy || email.trim() === mail.email}>{tr('Save')}</button>
       {#if mail.sends && mail.email}
-        <button type="button" class="ghost small" disabled={busy} onclick={test}>Send me a test</button>
+        <button type="button" class="ghost small" disabled={busy} onclick={test}>{tr('Send me a test')}</button>
       {/if}
     </form>
     {#if msg}<p class="sub">{msg}</p>{/if}
-    {#if error || mail.error}<p class="sub danger-text">{error || `Last time: ${mail.error}`}</p>{/if}
+    {#if error || mail.error}<p class="sub danger-text">{error || tr('Last time: {error}', { error: mail.error })}</p>{/if}
   </div>
 {/if}
 

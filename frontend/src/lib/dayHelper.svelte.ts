@@ -5,6 +5,7 @@ import { addDays, today } from './dates'
 import { store } from './store.svelte'
 import { tabs } from './tabs.svelte'
 import type { CalEvent, DayAsk, DayProposal, HelperMessage, Task, TaskInput } from './types'
+import { tr } from './i18n'
 
 const AHEAD = 7
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -143,7 +144,7 @@ class DayHelper {
     this.saving = false
     this.clear()
     if (undo.length)
-      store.say(undo.length === 1 ? 'Your day is changed' : `${undo.length} changes made`, async () => {
+      store.say(undo.length === 1 ? tr('Your day is changed') : tr('{count} changes made', { count: undo.length }), async () => {
         for (const back of undo.reverse()) await back()
       })
   }

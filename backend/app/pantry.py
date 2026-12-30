@@ -12,12 +12,14 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .i18n import N_, tr
+
 # Tests swap this for an httpx.MockTransport.
 transport: httpx.BaseTransport | None = None
 
 TIMEOUT = httpx.Timeout(12, connect=5)
-UNREACHABLE = "Couldn't reach PantryNanny. Is it running?"
-LOGIN_AGAIN = "PantryNanny wants you to log in again. Connect it again in Settings."
+UNREACHABLE = N_("Couldn't reach PantryNanny. Is it running?")
+LOGIN_AGAIN = N_("PantryNanny wants you to log in again. Connect it again in Settings.")
 
 # How long a recipe took to make rarely changes: remembered this long, by (address, recipe id).
 KEEP_SEC = 3600
@@ -45,7 +47,7 @@ def clean_url(url: str) -> str:
     except ValueError:
         host = port = None
     if not host or parts.scheme not in ("http", "https"):
-        raise PantryError("That isn't a web address", 422)
+        raise PantryError(tr("That isn't a web address"), 422)
     host = f"[{host}]" if ":" in host else host
     return f"{parts.scheme}://{host}" + (f":{port}" if port else "")
 
@@ -70,26 +72,26 @@ class Pantry:
         try:
             res = self.client.request(method, path, **kwargs)
         except (httpx.HTTPError, httpx.InvalidURL):
-            raise PantryError(UNREACHABLE) from None
+            raise PantryError(tr(UNREACHABLE)) from None
         if res.is_redirect:
-            raise PantryError(f"That address leads on to {res.headers.get('location', 'another one')[:200]}. Use that one instead.")
+            raise PantryError(tr("That address leads on to {get}. Use that one instead.", get=res.headers.get('location', 'another one')[:200]))
         if res.status_code == 401:
-            raise PantryError(LOGIN_AGAIN)
+            raise PantryError(tr(LOGIN_AGAIN))
         if res.status_code == 404:
-            raise PantryError("That isn't in PantryNanny anymore", 404)
+            raise PantryError(tr("That isn't in PantryNanny anymore"), 404)
         if res.status_code == 409:
-            raise PantryError("Someone changed that just now. Look again and retry.", 409)
+            raise PantryError(tr("Someone changed that just now. Look again and retry."), 409)
         if res.status_code == 429:
-            raise PantryError("PantryNanny says: too many tries. Wait five minutes.")
+            raise PantryError(tr("PantryNanny says: too many tries. Wait five minutes."))
         if res.status_code == 204:
             return None
         try:
             data = res.json()
         except ValueError:
-            raise PantryError("There doesn't seem to be a PantryNanny at that address") from None
+            raise PantryError(tr("There doesn't seem to be a PantryNanny at that address")) from None
         if not res.is_success:
             detail = data.get("detail") if isinstance(data, dict) else None
-            raise PantryError(f"PantryNanny says: {detail or res.status_code}"[:300])
+            raise PantryError(tr("PantryNanny says: {detail}", detail=detail or res.status_code)[:300])
         return data
 
     def log_in(self, username: str, password: str) -> dict:
@@ -99,13 +101,13 @@ class Pantry:
                 "username": username, "password": password, "device_name": "Tudu", "platform": "tudu",
             })
         except PantryError as e:
-            if str(e) == LOGIN_AGAIN:
-                raise PantryError("PantryNanny doesn't know that user name and password", 422) from None
+            if str(e) == tr(LOGIN_AGAIN):
+                raise PantryError(tr("PantryNanny doesn't know that user name and password"), 422) from None
             if e.status == 404:
-                raise PantryError("There doesn't seem to be a PantryNanny at that address") from None
+                raise PantryError(tr("There doesn't seem to be a PantryNanny at that address")) from None
             raise
         if not isinstance(data, dict) or not data.get("token"):
-            raise PantryError("There doesn't seem to be a PantryNanny at that address")
+            raise PantryError(tr("There doesn't seem to be a PantryNanny at that address"))
         return data
 
     def meals(self, start: date, days: int) -> list[dict]:

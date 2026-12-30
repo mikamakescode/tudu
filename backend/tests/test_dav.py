@@ -606,7 +606,7 @@ def test_email_problems_are_told(client, monkeypatch):
 
 def test_guests_answer_on_their_own_page(client, outbox, monkeypatch):
     told_me = []
-    monkeypatch.setattr("app.push.send_to", lambda _session, _user, note: told_me.append(note["body"]))
+    monkeypatch.setattr("app.push.send_to", lambda _session, _user, note: told_me.append(note()["body"]))
     monkeypatch.setattr(settings, "guest_url", "https://guests.example.org")
     day = (date.today() + timedelta(days=30)).isoformat()
     guests = {"attendees": ["bo@example.com", "kim@example.com"]}

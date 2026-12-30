@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import '../lib/gather/part.css'
   import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
@@ -77,38 +78,38 @@
 </script>
 
 {#if !g}
-  <p class="sub">{gather.loaded ? 'This plan no longer exists.' : 'Loading…'}</p>
+  <p class="sub">{gather.loaded ? tr('This plan no longer exists.') : tr('Loading…')}</p>
 {:else}
   <header class="view-head">
     <a class="back" href="#/gather">‹ {GATHER}</a>
     <h1 class="title">
-      <button class="icon-btn" onclick={() => (picking = true)} aria-label="Change icon" title="Change icon"><Emoji icon={iconOf(g)} /></button>
+      <button class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Change icon')} title={tr('Change icon')}><Emoji icon={iconOf(g)} /></button>
       <span><EmojiText text={g.title} /></span>
     </h1>
     {#if editing}
       <form class="edit" onsubmit={saveEdit}>
-        <label class="field wide"><span class="label">Name</span><input bind:value={title} maxlength="200" required /></label>
-        <label class="field"><span class="label">Kind</span>
+        <label class="field wide"><span class="label">{tr('Name')}</span><input bind:value={title} maxlength="200" required /></label>
+        <label class="field"><span class="label">{tr('Kind')}</span>
           <select bind:value={kind}>{#each KINDS as k (k.key)}<option value={k.key}>{k.label}</option>{/each}</select>
         </label>
-        <label class="field"><span class="label">Day</span><input type="date" bind:value={start} /></label>
-        <label class="field"><span class="label">Last day</span><input type="date" bind:value={end} disabled={!start} /></label>
-        <label class="field"><span class="label">Starts at</span><input type="time" bind:value={startTime} /></label>
-        <label class="field"><span class="label">Ends at</span><input type="time" bind:value={endTime} /></label>
-        <label class="field wide"><span class="label">Where</span><input bind:value={place} maxlength="300" /></label>
+        <label class="field"><span class="label">{tr('Day')}</span><input type="date" bind:value={start} /></label>
+        <label class="field"><span class="label">{tr('Last day')}</span><input type="date" bind:value={end} disabled={!start} /></label>
+        <label class="field"><span class="label">{tr('Starts at')}</span><input type="time" bind:value={startTime} /></label>
+        <label class="field"><span class="label">{tr('Ends at')}</span><input type="time" bind:value={endTime} /></label>
+        <label class="field wide"><span class="label">{tr('Where')}</span><input bind:value={place} maxlength="300" /></label>
         <div class="buttons">
-          <button class="primary small">Save</button>
-          <button type="button" class="ghost small" onclick={() => (editing = false)}>Cancel</button>
+          <button class="primary small">{tr('Save')}</button>
+          <button type="button" class="ghost small" onclick={() => (editing = false)}>{tr('Cancel')}</button>
         </div>
       </form>
     {:else}
       <p class="hand">{countdown(g)}</p>
       <p class="facts">
         {#if g.start_date}<span>{whenText(g)}</span>{/if}
-        {#if g.place}<a href="https://www.openstreetmap.org/search?query={encodeURIComponent(g.place)}" target="_blank" rel="noreferrer" title="Show on a map">{g.place}</a>{/if}
-        <button class="ghost small" onclick={startEdit}>{g.start_date ? 'Edit' : 'Pick a day'}</button>
-        <button class="ghost small" aria-expanded={options} onclick={() => (options = !options)}>What it has</button>
-        {#if g.members.length > 1}<span class="with">With {g.members.filter((m) => !m.me).map((m) => m.username).join(', ')}</span>{/if}
+        {#if g.place}<a href="https://www.openstreetmap.org/search?query={encodeURIComponent(g.place)}" target="_blank" rel="noreferrer" title={tr('Show on a map')}>{g.place}</a>{/if}
+        <button class="ghost small" onclick={startEdit}>{g.start_date ? tr('Edit') : tr('Pick a day')}</button>
+        <button class="ghost small" aria-expanded={options} onclick={() => (options = !options)}>{tr('What it has')}</button>
+        {#if g.members.length > 1}<span class="with">{tr('With {members}', { members: g.members.filter((m) => !m.me).map((m) => m.username).join(', ') })}</span>{/if}
       </p>
     {/if}
   </header>
@@ -132,28 +133,28 @@
   </div>
   {#if on('notes')}
     <section class="notes">
-      <div class="section-head"><h2>Notes</h2></div>
-      <textarea rows="5" value={g.notes} placeholder="Ideas, the wifi password, links…" aria-label="Notes" maxlength="20000" onchange={(e) => gather.update(id, { notes: e.currentTarget.value })}></textarea>
+      <div class="section-head"><h2>{tr('Notes')}</h2></div>
+      <textarea rows="5" value={g.notes} placeholder={tr('Ideas, the wifi password, links…')} aria-label={tr('Notes')} maxlength="20000" onchange={(e) => gather.update(id, { notes: e.currentTarget.value })}></textarea>
     </section>
   {/if}
 
   <footer class="settings">
     {#if g.status === 'cancelled'}
-      <button class="ghost small" onclick={() => gather.update(id, { status: 'planning' })}>It's on again</button>
+      <button class="ghost small" onclick={() => gather.update(id, { status: 'planning' })}>{tr("It's on again")}</button>
     {:else}
-      <button class="ghost small" onclick={() => gather.update(id, { status: 'cancelled' })} title="Keeps the plan, but takes it off the calendar">Cancel this plan</button>
+      <button class="ghost small" onclick={() => gather.update(id, { status: 'cancelled' })} title={tr('Keeps the plan, but takes it off the calendar')}>{tr('Cancel this plan')}</button>
     {/if}
     {#if !g.mine}
       <!-- Only the person who made it can delete it. -->
     {:else if confirmDelete}
-      <button class="danger small" onclick={() => remove(false)}>{tasks.length ? 'Delete with its tasks' : 'Delete'}</button>
-      {#if tasks.length}<button class="ghost small" onclick={() => remove(true)}>Delete, keep the tasks</button>{/if}
-      <button class="ghost small" onclick={() => (confirmDelete = false)}>Keep</button>
+      <button class="danger small" onclick={() => remove(false)}>{tasks.length ? tr('Delete with its tasks') : tr('Delete')}</button>
+      {#if tasks.length}<button class="ghost small" onclick={() => remove(true)}>{tr('Delete, keep the tasks')}</button>{/if}
+      <button class="ghost small" onclick={() => (confirmDelete = false)}>{tr('Keep')}</button>
     {:else}
-      <button class="ghost small danger-text" onclick={() => (confirmDelete = true)}>Delete</button>
+      <button class="ghost small danger-text" onclick={() => (confirmDelete = true)}>{tr('Delete')}</button>
     {/if}
   </footer>
-  <EmojiPicker bind:open={picking} value={g.icon} title="Icon" onpick={(e) => gather.update(id, { icon: e })} />
+  <EmojiPicker bind:open={picking} value={g.icon} title={tr('Icon')} onpick={(e) => gather.update(id, { icon: e })} />
 {/if}
 
 <style>

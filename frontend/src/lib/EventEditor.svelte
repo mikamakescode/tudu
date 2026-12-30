@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from './i18n'
   import { flip } from 'svelte/animate'
   import { doneLast } from './order'
   import { untrack } from 'svelte'
@@ -130,10 +131,10 @@
     ['slategray', '#708090'],
   ] as const
   const STATUS: [EventStatus, string][] = [
-    ['confirmed', 'Confirmed'],
-    ['tentative', 'Maybe (tentative)'],
-    ['done', 'Done'],
-    ['cancelled', 'Cancelled'],
+    ['confirmed', tr('Confirmed')],
+    ['tentative', tr('Maybe (tentative)')],
+    ['done', tr('Done')],
+    ['cancelled', tr('Cancelled')],
   ]
   const REMINDER_TIMES = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080]
 
@@ -404,7 +405,7 @@
     let n = 0
     for (const f of found) if (await calendar.create(calendarUrl, foundInput(f))) n++
     saving = false
-    store.say(`Added ${n} appointment${n === 1 ? '' : 's'}`)
+    store.say(n === 1 ? tr('Added {n} appointment', { n }) : tr('Added {n} appointments', { n }))
     found = []
     close()
   }
@@ -418,13 +419,13 @@
     saving = true
     const n = await plans.apply(sequence, startDate, calendarUrl, projectId)
     saving = false
-    store.say(`Added ${n} of ${sequence.items.length} from “${sequence.name}”`)
+    store.say(tr('Added {n} of {count} from “{name}”', { n, count: sequence.items.length, name: sequence.name }))
     close()
   }
   function asPlanItem(): PlanItem {
     return {
       type: 'event',
-      title: title.trim() || 'Appointment',
+      title: title.trim() || tr('Appointment'),
       offset_days: 0,
       time: allDay ? '' : startTime,
       minutes: allDay ? Math.max(1, days) * 1440 : Math.max(5, length || 60),
@@ -441,7 +442,7 @@
     if (!name) return
     try {
       await plans.save({ name, items: [asPlanItem()] })
-      store.say(`Saved “${name}” as a plan`)
+      store.say(tr('Saved “{name}” as a plan', { name }))
       naming = false
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
@@ -492,15 +493,15 @@
     const d = Math.floor(min / 1440)
     const h = Math.floor((min % 1440) / 60)
     const m = min % 60
-    return [d && `${d} d`, h && `${h} h`, m && `${m} min`].filter(Boolean).join(' ')
+    return [d && tr('{n} d', { n: d }), h && tr('{h} h', { h }), m && tr('{n} min', { n: m })].filter(Boolean).join(' ')
   }
 
   function before(min: number): string {
-    if (min === 0) return 'At the start'
-    if (min % 10080 === 0) return `${min / 10080} week${min === 10080 ? '' : 's'} before`
-    if (min % 1440 === 0) return `${min / 1440} day${min === 1440 ? '' : 's'} before`
-    if (min % 60 === 0) return `${min / 60} hour${min === 60 ? '' : 's'} before`
-    return `${min} minutes before`
+    if (min === 0) return tr('At the start')
+    if (min % 10080 === 0) return min === 10080 ? tr('{min} week before', { min: min / 10080 }) : tr('{min} weeks before', { min: min / 10080 })
+    if (min % 1440 === 0) return min === 1440 ? tr('{min} day before', { min: min / 1440 }) : tr('{min} days before', { min: min / 1440 })
+    if (min % 60 === 0) return min === 60 ? tr('{min} hour before', { min: min / 60 }) : tr('{min} hours before', { min: min / 60 })
+    return tr('{min} minutes before', { min })
   }
 
   function input(): CalEventInput {
@@ -548,7 +549,7 @@
       .filter(Boolean)
     const bad = parts.filter((x) => !EMAIL.test(x))
     if (bad.length) {
-      error = `"${bad[0]}" is not an email address.`
+      error = tr('"{bad}" is not an email address.', { bad: bad[0] })
       return false
     }
     for (const email of parts)
@@ -602,7 +603,7 @@
       linkInput = ''
       error = ''
     } catch {
-      error = 'That is not a web address.'
+      error = tr('That is not a web address.')
     }
   }
 
@@ -611,18 +612,18 @@
   }
 
   const ANSWER: Record<Guest['answer'], string> = {
-    yes: 'going',
-    no: 'not going',
-    maybe: 'maybe',
-    waiting: 'not answered',
+    yes: tr('going'),
+    no: tr('not going'),
+    maybe: tr('maybe'),
+    waiting: tr('not answered'),
   }
 
   /** "sam, kim · 1 going" for the closed Guests section. */
   const guestSummary = $derived.by(() => {
     const names = calendar.people.filter((p) => invited.includes(p.id)).map((p) => p.username)
-    if (guests.length) names.push(`${guests.length} by email`)
+    if (guests.length) names.push(tr('{count} by email', { count: guests.length }))
     const going = guests.filter((g) => g.answer === 'yes').length + invitedBefore.filter((p) => p.answer === 'yes' && invited.includes(p.id)).length
-    return names.length ? names.join(', ') + (going ? ` · ${going} going` : '') : 'none'
+    return names.length ? names.join(', ') + (going ? ` · ${tr('{going} going', { going })}` : '') : tr('none')
   })
 
   const knownCategories = $derived.by(() => {
@@ -654,21 +655,21 @@
       })
       saving = false
       if (ok) close()
-      else error = store.error || 'The task could not be saved.'
+      else error = store.error || tr('The task could not be saved.')
       return
     }
     if (guestInput.trim() && !addGuest()) return
     if (catInput.trim()) addCategory()
     if (!allDay && `${endDate}T${endTime}` <= `${startDate}T${startTime}`) {
-      error = 'The appointment must end after it starts.'
+      error = tr('The appointment must end after it starts.')
       return
     }
     if (event?.recurring && scope === 'this' && !samePattern) {
-      error = 'A new repeat pattern can only apply to "this and the following" or "all repeats".'
+      error = tr('A new repeat pattern can only apply to "this and the following" or "all repeats".')
       return
     }
     if (repeat.freq && repeat.ends === 'on' && repeat.until && repeat.until < startDate) {
-      error = 'The repeat must end after the first time.'
+      error = tr('The repeat must end after the first time.')
       return
     }
     saving = true
@@ -692,7 +693,7 @@
     if (ok && editing && 'fromTask' in editing && editing.fromTask) {
       // The task became this appointment.
       await store.deleteTask(editing.fromTask, false)
-      store.say(`“${title.trim().slice(0, 40)}” is now an appointment`)
+      store.say(tr('“{title}” is now an appointment', { title: title.trim().slice(0, 40) }))
     }
     if (ok) close()
     else error = calendar.error
@@ -736,7 +737,7 @@
     })
     if (!task) {
       saving = false
-      error = store.error || 'Could not make the task.'
+      error = store.error || tr('Could not make the task.')
       return
     }
     const ok = await calendar.remove(event, event.recurring ? 'this' : 'all')
@@ -746,7 +747,7 @@
       error = calendar.error
       return
     }
-    store.say(`“${task.title.slice(0, 40)}” saved for later under Someday`)
+    store.say(tr('“{title}” saved for later under Someday', { title: task.title.slice(0, 40) }))
     close()
   }
 
@@ -790,16 +791,16 @@
 
 <dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()}>
   {#snippet addSeg()}
-    <div class="seg" role="group" aria-label="Add a">
-      <button type="button" aria-pressed={kind === 'task'} onclick={() => (kind = 'task')}>Task</button>
+    <div class="seg" role="group" aria-label={tr('Add a')}>
+      <button type="button" aria-pressed={kind === 'task'} onclick={() => (kind = 'task')}>{tr('Task')}</button>
       <button
         type="button"
         aria-pressed={kind === 'event'}
         disabled={!canEvent}
-        title={canEvent ? '' : 'You have no calendar to add appointments to'}
-        onclick={() => (kind = 'event')}>Appointment</button
+        title={canEvent ? '' : tr('You have no calendar to add appointments to')}
+        onclick={() => (kind = 'event')}>{tr('Appointment')}</button
       >
-      <button type="button" aria-pressed={kind === 'care'} onclick={() => ((kind = 'care'), startDate > today() && (startDate = today()))} title="Note watering or other plant care, also for an earlier day">Plant care</button>
+      <button type="button" aria-pressed={kind === 'care'} onclick={() => ((kind = 'care'), startDate > today() && (startDate = today()))} title={tr('Note watering or other plant care, also for an earlier day')}>{tr('Plant care')}</button>
     </div>
   {/snippet}
   {#if editing && isCare}
@@ -815,10 +816,10 @@
       {#if !isTask}
         {#if !event && plans.list.length}
           <label class="field">
-            <span class="label">Start from a plan</span>
+            <span class="label">{tr('Start from a plan')}</span>
             <select onchange={(e) => usePlan(e.currentTarget.value)}>
-              <option value="">— none —</option>
-              {#each plans.list as p (p.id)}<option value={String(p.id)}>{plainText(p.name)}{p.items.length > 1 ? ` (${p.items.length} steps)` : ''}</option>{/each}
+              <option value="">{tr('— none —')}</option>
+              {#each plans.list as p (p.id)}<option value={String(p.id)}>{plainText(p.name)}{p.items.length > 1 ? ` ${tr('({count} steps)', { count: p.items.length })}` : ''}</option>{/each}
             </select>
           </label>
         {/if}
@@ -827,41 +828,41 @@
         {/if}
         {#if found.length}
           <div class="seqbox">
-            <p><strong>Found {found.length} appointments</strong></p>
+            <p><strong>{tr('Found {count} appointments', { count: found.length })}</strong></p>
             <ul>
               {#each found as f, i (i)}
                 <li>
-                  📅 {f.title} · {new Date(`${f.date}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}{f.start ? ` ${f.start}` : ''}{f.location ? ` · ${f.location}` : ''}
-                  <button type="button" class="ghost small" onclick={() => useFound(f)}>Use</button>
+                  📅 {f.title} · {new Date(`${f.date}T12:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}{f.start ? ` ${f.start}` : ''}{f.location ? ` · ${f.location}` : ''}
+                  <button type="button" class="ghost small" onclick={() => useFound(f)}>{tr('Use')}</button>
                 </li>
               {/each}
             </ul>
             <div class="row">
-              <button type="button" class="primary small" onclick={addFound} disabled={saving}>Add all {found.length}</button>
-              <button type="button" class="ghost small" onclick={() => (found = [])}>Not now</button>
+              <button type="button" class="primary small" onclick={addFound} disabled={saving}>{tr('Add all {count}', { count: found.length })}</button>
+              <button type="button" class="ghost small" onclick={() => (found = [])}>{tr('Not now')}</button>
             </div>
           </div>
         {/if}
         {#if sequence}
           <div class="seqbox">
-            <p><strong>{sequence.name}</strong> around <input type="date" bind:value={startDate} onfocus={() => (lastStart = `${startDate}T${startTime}`)} onchange={startChanged} aria-label="The plan's day" /></p>
+            <p><strong>{sequence.name}</strong> {tr('around')} <input type="date" bind:value={startDate} onfocus={() => (lastStart = `${startDate}T${startTime}`)} onchange={startChanged} aria-label={tr("The plan's day")} /></p>
             <ul>
               {#each sequence.items as it, i (i)}
-                <li>{it.type === 'task' ? '☐' : '📅'} {it.title} · {new Date(`${addDays(startDate, it.offset_days)}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}{it.time ? ` ${it.time}` : ''}</li>
+                <li>{it.type === 'task' ? '☐' : '📅'} {it.title} · {new Date(`${addDays(startDate, it.offset_days)}T12:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}{it.time ? ` ${it.time}` : ''}</li>
               {/each}
             </ul>
             <div class="row">
-              <button type="button" class="primary small" onclick={addSequence} disabled={saving}>Add these {sequence.items.length}</button>
-              <button type="button" class="ghost small" onclick={() => (sequence = null)}>Not now</button>
+              <button type="button" class="primary small" onclick={addSequence} disabled={saving}>{tr('Add these {count}', { count: sequence.items.length })}</button>
+              <button type="button" class="ghost small" onclick={() => (sequence = null)}>{tr('Not now')}</button>
             </div>
           </div>
         {/if}
         <p class="kicker" style:--cal={summaryColor}>
-          {event ? (calendar.writable.find((c) => c.url === calendarUrl)?.name ?? event.calendar) : 'New appointment'}
-          {#if event?.owner}<span class="ro">· {event.share_id ? 'from' : 'shared by'} {event.owner}</span>
-          {:else if event?.source === 'subscribed'}<span class="ro">· subscribed</span>
-          {:else if readOnly}<span class="ro">· read-only calendar</span>{/if}
-          {#if event?.private}<span class="ro">· private</span>{/if}
+          {event ? (calendar.writable.find((c) => c.url === calendarUrl)?.name ?? event.calendar) : tr('New appointment')}
+          {#if event?.owner}<span class="ro">{event.share_id ? `· ${tr('from {owner}', { owner: event.owner })}` : `· ${tr('shared by {owner}', { owner: event.owner })}`}</span>
+          {:else if event?.source === 'subscribed'}<span class="ro">{`· ${tr('subscribed')}`}</span>
+          {:else if readOnly}<span class="ro">{`· ${tr('read-only calendar')}`}</span>{/if}
+          {#if event?.private}<span class="ro">{`· ${tr('private')}`}</span>{/if}
         </p>
       {/if}
       {#if event?.share_id}
@@ -869,7 +870,7 @@
       {/if}
       <div class="title-row">
         {#if !isTask && (icon || !readOnly)}
-          <button type="button" class="icon-pick" title="Icon" aria-label="Icon" disabled={readOnly} onclick={() => (pickingIcon = true)}>
+          <button type="button" class="icon-pick" title={tr('Icon')} aria-label={tr('Icon')} disabled={readOnly} onclick={() => (pickingIcon = true)}>
             {#if icon}<Emoji {icon} />{:else}<span aria-hidden="true">＋</span>{/if}
           </button>
         {/if}
@@ -877,35 +878,35 @@
           class="title"
           bind:this={titleInput}
           bind:value={title}
-          aria-label="Title"
-          placeholder={isTask ? 'What needs doing?' : "What's happening?"}
+          aria-label={tr('Title')}
+          placeholder={isTask ? tr('What needs doing?') : tr("What's happening?")}
           maxlength="500"
           required
           disabled={readOnly}
         />
         {#if !readOnly}<EmojiInsert input={titleInput} value={title} onvalue={(v) => (title = v)} />{/if}
       </div>
-      <EmojiPicker bind:open={pickingIcon} value={icon} title="Icon" onpick={(e) => (icon = e)} />
+      <EmojiPicker bind:open={pickingIcon} value={icon} title={tr('Icon')} onpick={(e) => (icon = e)} />
 
       {#if isTask}
         <div class="row">
           <label class="field"
-            ><span class="label">Day</span>
+            ><span class="label">{tr('Day')}</span>
             <input type="date" bind:value={startDate} required /></label
           >
           <label class="field"
-            ><span class="label">Time (optional)</span>
+            ><span class="label">{tr('Time (optional)')}</span>
             <input type="time" bind:value={taskTime} /></label
           >
         </div>
-        <textarea bind:value={description} rows="3" placeholder="Notes"></textarea>
+        <textarea bind:value={description} rows="3" placeholder={tr('Notes')}></textarea>
       {:else}
         <div class="row between">
           <label class="check">
-            <input type="checkbox" bind:checked={allDay} disabled={readOnly} /> All day
+            <input type="checkbox" bind:checked={allDay} disabled={readOnly} /> {tr('All day')}
           </label>
           {#if !readOnly && !allDay}
-            <span class="chips" role="group" aria-label="Length">
+            <span class="chips" role="group" aria-label={tr('Length')}>
               {#each [15, 30, 60, 90, 120] as m (m)}
                 <button type="button" class="chip" aria-pressed={length === m} onclick={() => setLength(m)}>{duration(m)}</button>
               {/each}
@@ -915,58 +916,58 @@
 
         <div class="grid">
           <div class="field">
-            <span class="label">Starts</span>
+            <span class="label">{tr('Starts')}</span>
             <div class="row">
-              <input type="date" bind:value={startDate} onfocus={() => (lastStart = `${startDate}T${startTime}`)} onchange={startChanged} aria-label="Start date" required disabled={readOnly} />
-              {#if !allDay}<input type="time" bind:value={startTime} onfocus={() => (lastStart = `${startDate}T${startTime}`)} onchange={startChanged} aria-label="Start time" required disabled={readOnly} />{/if}
+              <input type="date" bind:value={startDate} onfocus={() => (lastStart = `${startDate}T${startTime}`)} onchange={startChanged} aria-label={tr('Start date')} required disabled={readOnly} />
+              {#if !allDay}<input type="time" bind:value={startTime} onfocus={() => (lastStart = `${startDate}T${startTime}`)} onchange={startChanged} aria-label={tr('Start time')} required disabled={readOnly} />{/if}
             </div>
           </div>
           <div class="field">
-            <span class="label">Ends {#if length > 0}<span class="len">· {duration(length)}</span>{:else if days > 1}<span class="len">· {days} days</span>{/if}</span>
+            <span class="label">{tr('Ends')} {#if length > 0}<span class="len">· {duration(length)}</span>{:else if days > 1}<span class="len">{`· ${tr('{days} days', { days })}`}</span>{/if}</span>
             <div class="row">
-              <input type="date" bind:value={endDate} min={startDate} aria-label="End date" required disabled={readOnly} />
-              {#if !allDay}<input type="time" bind:value={endTime} aria-label="End time" required disabled={readOnly} />{/if}
+              <input type="date" bind:value={endDate} min={startDate} aria-label={tr('End date')} required disabled={readOnly} />
+              {#if !allDay}<input type="time" bind:value={endTime} aria-label={tr('End time')} required disabled={readOnly} />{/if}
             </div>
           </div>
         </div>
 
         {#if clashing.length}
           <p class="clash" role="status">
-            ⚠ Clashes with {clashing.map((c) => `${c.title} (${timeOf(c.start)}–${timeOf(c.end)})`).join(', ')}
+            {tr('⚠ Clashes with {clashing}', { clashing: clashing.map((c) => `${c.title} (${timeOf(c.start)}–${timeOf(c.end)})`).join(', ') })}
           </p>
         {/if}
         {#if !readOnly && !allDay}
           <div class="row free">
-            <button type="button" class="ghost small" onclick={findFree} disabled={finding}>{finding ? 'Looking…' : 'Find a free time'}</button>
+            <button type="button" class="ghost small" onclick={findFree} disabled={finding}>{finding ? tr('Looking…') : tr('Find a free time')}</button>
             {#if slots}
               {#each slots as sl (sl.start.getTime())}
                 <button type="button" class="chip" onclick={() => useSlot(sl)}>
-                  {sl.start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
-                  {sl.start.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                  {sl.start.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })}
+                  {sl.start.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })}
                 </button>
               {:else}
-                <span class="hint">No free time of that length in the next two weeks.</span>
+                <span class="hint">{tr('No free time of that length in the next two weeks.')}</span>
               {/each}
             {/if}
           </div>
         {/if}
 
         <div class="row">
-          <input class="grow" bind:value={location} placeholder="Location" aria-label="Location" maxlength="1000" disabled={readOnly} />
-          {#if mapLink}<a class="small-link" href={mapLink} target="_blank" rel="noopener noreferrer">Map ↗</a>{/if}
+          <input class="grow" bind:value={location} placeholder={tr('Location')} aria-label={tr('Location')} maxlength="1000" disabled={readOnly} />
+          {#if mapLink}<a class="small-link" href={mapLink} target="_blank" rel="noopener noreferrer">{tr('Map ↗')}</a>{/if}
         </div>
 
         <div class="row">
           <label class="field grow">
-            <span class="label">Repeats</span>
+            <span class="label">{tr('Repeats')}</span>
             <select value={presetIndex >= 0 ? String(presetIndex) : 'custom'} onchange={(e) => pickPreset(e.currentTarget.value)} disabled={readOnly}>
               {#each preset as p, i (p.label)}<option value={String(i)}>{p.label}</option>{/each}
-              <option value="custom">{presetIndex >= 0 ? 'Custom…' : repeatLabel}</option>
+              <option value="custom">{presetIndex >= 0 ? tr('Custom…') : repeatLabel}</option>
             </select>
           </label>
           {#if !keeper}
             <label class="field grow">
-              <span class="label">Reminder</span>
+              <span class="label">{tr('Reminder')}</span>
               <select
                 value={alarms.length === 0 ? 'none' : alarms.length === 1 && alarms[0].kind === 'remind' && REMINDER_TIMES.includes(alarms[0].minutes) ? String(alarms[0].minutes) : 'more'}
                 onchange={(e) => {
@@ -977,23 +978,23 @@
                 }}
                 disabled={readOnly}
               >
-                <option value="none">None</option>
+                <option value="none">{tr('None')}</option>
                 {#each REMINDER_TIMES as m (m)}<option value={String(m)}>{before(m)}</option>{/each}
-                <option value="more">{alarms.length > 1 || (alarms[0] && alarms[0].kind !== 'remind') ? `${alarms.length} reminders` : 'More…'}</option>
+                <option value="more">{alarms.length > 1 || (alarms[0] && alarms[0].kind !== 'remind') ? tr('{count} reminders', { count: alarms.length }) : tr('More…')}</option>
               </select>
             </label>
           {/if}
         </div>
 
-        <textarea bind:value={description} rows="2" placeholder="Notes" disabled={readOnly}></textarea>
+        <textarea bind:value={description} rows="2" placeholder={tr('Notes')} disabled={readOnly}></textarea>
 
         <!-- Everything below is tucked away until it's wanted. -->
         {#if (!readOnly && !keeper) || guests.length}
           <details class="more" bind:open={open.guests}>
-            <summary>Guests <span class="sum">{guestSummary}</span></summary>
+            <summary>{tr('Guests')} <span class="sum">{guestSummary}</span></summary>
             <div class="inner">
               {#if !readOnly && !keeper && calendar.people.length}
-                <span class="label" id="invite-here">In Tudu</span>
+                <span class="label" id="invite-here">{tr('In Tudu')}</span>
                 <div class="chips" role="group" aria-labelledby="invite-here">
                   {#each calendar.people as p (p.id)}
                     {@const answer = invitedBefore.find((x) => x.id === p.id)?.answer}
@@ -1002,11 +1003,11 @@
                     </button>
                   {/each}
                 </div>
-                <span class="hint">It shows in their own calendar when you save, and they can answer there. They can't change it.{event?.recurring || repeat.freq ? ' They are invited to all its repeats.' : ''}</span>
-                {#if !guestsLocked || guests.length}<span class="label">By email</span>{/if}
+                <span class="hint">{event?.recurring || repeat.freq ? tr("It shows in their own calendar when you save, and they can answer there. They can't change it. They are invited to all its repeats.") : tr("It shows in their own calendar when you save, and they can answer there. They can't change it.")}</span>
+                {#if !guestsLocked || guests.length}<span class="label">{tr('By email')}</span>{/if}
               {/if}
               {#if theirInvite}
-                <span class="hint">Invited by {event?.organizer}. Only they can change who is invited.</span>
+                <span class="hint">{tr('Invited by {organizer}. Only they can change who is invited.', { organizer: event?.organizer })}</span>
               {/if}
               {#if guests.length}
                 <ul class="guests">
@@ -1014,14 +1015,14 @@
                     <li class="guest" data-answer={g.answer}>
                       <span class="who">{g.name || g.email}</span>
                       {#if !guestsLocked}
-                        <label class="check opt"><input type="checkbox" bind:checked={g.optional} /> optional</label>
-                      {:else if g.optional}<span class="ans">optional</span>{/if}
+                        <label class="check opt"><input type="checkbox" bind:checked={g.optional} /> {tr('optional')}</label>
+                      {:else if g.optional}<span class="ans">{tr('optional')}</span>{/if}
                       <span class="ans">{ANSWER[g.answer]}</span>
                       {#if !guestsLocked && calendar.guestLinks && event?.attendees?.some((a) => a.email === g.email)}
-                        <button type="button" class="ghost small" title="A page where {g.email} can answer, to send them yourself" onclick={() => copyLink(g.email)}>{copied === g.email ? 'Copied' : 'Copy link'}</button>
+                        <button type="button" class="ghost small" title={tr('A page where {email} can answer, to send them yourself', { email: g.email })} onclick={() => copyLink(g.email)}>{copied === g.email ? tr('Copied') : tr('Copy link')}</button>
                       {/if}
                       {#if !guestsLocked}
-                        <button type="button" class="ghost x" aria-label="Don't invite {g.email}" onclick={() => (guests = guests.filter((x) => x.email !== g.email))}>×</button>
+                        <button type="button" class="ghost x" aria-label={tr("Don't invite {email}", { email: g.email })} onclick={() => (guests = guests.filter((x) => x.email !== g.email))}>×</button>
                       {/if}
                     </li>
                   {/each}
@@ -1029,8 +1030,8 @@
               {/if}
               {#if !guestsLocked}
                 <div class="row">
-                  <input class="grow" type="email" multiple bind:value={guestInput} onkeydown={guestKey} list="known-guests" placeholder="Invite by email" aria-label="Invite by email" autocomplete="email" />
-                  <button type="button" class="ghost small" onclick={addGuest} disabled={!guestInput.trim()}>Invite</button>
+                  <input class="grow" type="email" multiple bind:value={guestInput} onkeydown={guestKey} list="known-guests" placeholder={tr('Invite by email')} aria-label={tr('Invite by email')} autocomplete="email" />
+                  <button type="button" class="ghost small" onclick={addGuest} disabled={!guestInput.trim()}>{tr('Invite')}</button>
                 </div>
                 <datalist id="known-guests">
                   {#each calendar.knownGuests as a (a)}<option value={a}></option>{/each}
@@ -1038,9 +1039,9 @@
                 {#if guests.some((g) => !event?.attendees?.some((a) => a.email === g.email))}
                   <span class="hint">
                     {#if calendar.guestMail}
-                      {calendar.guestMail === 'tudu' ? 'Tudu' : 'Nextcloud'} emails each new guest an invitation when you save, and tells them about changes and cancellations.
+                      {calendar.guestMail === 'tudu' ? tr('Tudu emails each new guest an invitation when you save, and tells them about changes and cancellations.') : tr('Nextcloud emails each new guest an invitation when you save, and tells them about changes and cancellations.')}
                     {:else}
-                      Guests are noted on the appointment, but they get no email: this Tudu has no email account to send from.
+                      {tr('Guests are noted on the appointment, but they get no email: this Tudu has no email account to send from.')}
                     {/if}
                   </span>
                 {/if}
@@ -1050,77 +1051,77 @@
         {/if}
 
         <details class="more" bind:open={open.repeat}>
-          <summary>Repeat <span class="sum">{repeatLabel}</span></summary>
+          <summary>{tr('Repeat')} <span class="sum">{repeatLabel}</span></summary>
           <div class="inner">
             <div class="row">
               <label class="check"
-                >Every
+                >{tr('Every')}
                 <input class="num" type="number" min="1" max="999" bind:value={repeat.interval} disabled={readOnly || !repeat.freq} /></label
               >
-              <select bind:value={repeat.freq} aria-label="Unit" disabled={readOnly}>
-                <option value="">— doesn't repeat —</option>
-                <option value="DAILY">{repeat.interval > 1 ? 'days' : 'day'}</option>
-                <option value="WEEKLY">{repeat.interval > 1 ? 'weeks' : 'week'}</option>
-                <option value="MONTHLY">{repeat.interval > 1 ? 'months' : 'month'}</option>
-                <option value="YEARLY">{repeat.interval > 1 ? 'years' : 'year'}</option>
+              <select bind:value={repeat.freq} aria-label={tr('Unit')} disabled={readOnly}>
+                <option value="">{tr("— doesn't repeat —")}</option>
+                <option value="DAILY">{repeat.interval > 1 ? tr('days') : tr('day')}</option>
+                <option value="WEEKLY">{repeat.interval > 1 ? tr('weeks') : tr('week')}</option>
+                <option value="MONTHLY">{repeat.interval > 1 ? tr('months') : tr('month')}</option>
+                <option value="YEARLY">{repeat.interval > 1 ? tr('years') : tr('year')}</option>
               </select>
             </div>
             {#if repeat.freq === 'WEEKLY'}
-              <div class="chips" role="group" aria-label="On these days">
+              <div class="chips" role="group" aria-label={tr('On these days')}>
                 {#each WEEKDAYS as d (d)}
                   <button type="button" class="chip" aria-pressed={shownRepeat.days.includes(d)} onclick={() => toggleDay(d)} disabled={readOnly}>{d[0]}{d[1].toLowerCase()}</button>
                 {/each}
               </div>
             {/if}
             {#if repeat.freq === 'MONTHLY'}
-              <select bind:value={repeat.monthly} aria-label="Which day of the month" disabled={readOnly}>
-                <option value="date">On the same date</option>
-                <option value="weekday">On the same weekday (e.g. 2nd Tuesday)</option>
-                <option value="last">On the last such weekday</option>
+              <select bind:value={repeat.monthly} aria-label={tr('Which day of the month')} disabled={readOnly}>
+                <option value="date">{tr('On the same date')}</option>
+                <option value="weekday">{tr('On the same weekday (e.g. 2nd Tuesday)')}</option>
+                <option value="last">{tr('On the last such weekday')}</option>
               </select>
             {/if}
             {#if repeat.freq}
               <div class="row">
-                <span class="label">Ends</span>
-                <select bind:value={repeat.ends} aria-label="Ends" disabled={readOnly}>
-                  <option value="never">Never</option>
-                  <option value="on">On a date</option>
-                  <option value="after">After a number of times</option>
+                <span class="label">{tr('Ends')}</span>
+                <select bind:value={repeat.ends} aria-label={tr('Ends')} disabled={readOnly}>
+                  <option value="never">{tr('Never')}</option>
+                  <option value="on">{tr('On a date')}</option>
+                  <option value="after">{tr('After a number of times')}</option>
                 </select>
-                {#if repeat.ends === 'on'}<input type="date" bind:value={repeat.until} min={startDate} aria-label="Last day" disabled={readOnly} />{/if}
-                {#if repeat.ends === 'after'}<input class="num" type="number" min="1" max="5000" bind:value={repeat.count} aria-label="Times" disabled={readOnly} /> times{/if}
+                {#if repeat.ends === 'on'}<input type="date" bind:value={repeat.until} min={startDate} aria-label={tr('Last day')} disabled={readOnly} />{/if}
+                {#if repeat.ends === 'after'}<input class="num" type="number" min="1" max="5000" bind:value={repeat.count} aria-label={tr('Times')} disabled={readOnly} /> {tr('times')}{/if}
               </div>
             {/if}
             {#if event?.exdates?.length}
-              <p class="hint">Skipped: {event.exdates.map((d) => new Date(d.length > 10 ? d : `${d}T12:00`).toLocaleDateString()).join(', ')}</p>
+              <p class="hint">{tr('Skipped: {exdates}', { exdates: event.exdates.map((d) => new Date(d.length > 10 ? d : `${d}T12:00`).toLocaleDateString()).join(', ') })}</p>
             {/if}
           </div>
         </details>
 
         {#if !keeper}
           <details class="more" bind:open={open.alarms}>
-            <summary>Reminders <span class="sum">{alarms.length ? alarms.map((a) => before(a.minutes).toLowerCase()).join(', ') : 'none'}</span></summary>
+            <summary>{tr('Reminders')} <span class="sum">{alarms.length ? alarms.map((a) => before(a.minutes).toLowerCase()).join(', ') : tr('none')}</span></summary>
             <div class="inner">
               {#each alarms as a, i (i)}
                 <div class="row">
-                  <select bind:value={a.kind} aria-label="Kind of reminder" disabled={readOnly}>
-                    <option value="remind">Reminder</option>
-                    <option value="prep">Get ready</option>
-                    <option value="leave">Time to leave</option>
+                  <select bind:value={a.kind} aria-label={tr('Kind of reminder')} disabled={readOnly}>
+                    <option value="remind">{tr('Reminder')}</option>
+                    <option value="prep">{tr('Get ready')}</option>
+                    <option value="leave">{tr('Time to leave')}</option>
                   </select>
-                  <input class="num" type="number" min="0" bind:value={a.minutes} aria-label="Minutes before" disabled={readOnly} />
-                  <span class="hint">min {a.kind === 'leave' ? 'before setting off' : 'before'}{a.minutes >= 60 ? ` (${duration(a.minutes)})` : ''}</span>
-                  <input class="grow" bind:value={a.note} placeholder="Note (optional)" maxlength="200" disabled={readOnly} />
-                  {#if !readOnly}<button type="button" class="ghost x" aria-label="Remove reminder" onclick={() => (alarms = alarms.filter((_, j) => j !== i))}>×</button>{/if}
+                  <input class="num" type="number" min="0" bind:value={a.minutes} aria-label={tr('Minutes before')} disabled={readOnly} />
+                  <span class="hint">{a.kind === 'leave' ? tr('min before setting off{n}', { n: a.minutes >= 60 ? ` (${duration(a.minutes)})` : '' }) : tr('min before{n}', { n: a.minutes >= 60 ? ` (${duration(a.minutes)})` : '' })}</span>
+                  <input class="grow" bind:value={a.note} placeholder={tr('Note (optional)')} maxlength="200" disabled={readOnly} />
+                  {#if !readOnly}<button type="button" class="ghost x" aria-label={tr('Remove reminder')} onclick={() => (alarms = alarms.filter((_, j) => j !== i))}>×</button>{/if}
                 </div>
               {/each}
               {#if !readOnly}
                 <div class="row">
-                  <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'remind', minutes: 15, note: '' }])}>+ Reminder</button>
-                  <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'prep', minutes: 1440, note: '' }])}>+ Get ready</button>
-                  <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'leave', minutes: 10, note: '' }])}>+ Time to leave</button>
+                  <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'remind', minutes: 15, note: '' }])}>{tr('+ Reminder')}</button>
+                  <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'prep', minutes: 1440, note: '' }])}>{tr('+ Get ready')}</button>
+                  <button type="button" class="ghost small" onclick={() => (alarms = [...alarms, { kind: 'leave', minutes: 10, note: '' }])}>{tr('+ Time to leave')}</button>
                 </div>
-                <span class="hint">Reminders are saved in the appointment, so your phone's calendar app reminds you too.</span>
+                <span class="hint">{tr("Reminders are saved in the appointment, so your phone's calendar app reminds you too.")}</span>
               {/if}
             </div>
           </details>
@@ -1128,7 +1129,7 @@
 
         {#if event && !readOnly}
           <details class="more" bind:open={open.checklist}>
-            <summary>Checklist <span class="sum">{checklist.length ? `${checklist.filter((x) => x.done).length} of ${checklist.length} ready` : 'things to do for it'}</span></summary>
+            <summary>{tr('Checklist')} <span class="sum">{checklist.length ? tr('{count} of {count2} ready', { count: checklist.filter((x) => x.done).length, count2: checklist.length }) : tr('things to do for it')}</span></summary>
             <div class="inner">
               {#if checklist.length}
                 <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax={checklist.length} aria-valuenow={checklist.filter((x) => x.done).length}>
@@ -1138,137 +1139,137 @@
                   {#each checklist as c (c.id)}
                     <li class="guest" animate:flip={{ duration: 250 }}>
                       <label class="check who"><input type="checkbox" checked={c.done} onchange={(e) => store.updateTask(c.id, { done: e.currentTarget.checked })} /> <span class:struck={c.done}>{c.title}</span></label>
-                      <span class="ans">{c.due_date === eventDay ? 'on the day' : c.due_date ? new Date(`${c.due_date}T12:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''}</span>
-                      <button type="button" class="ghost x" aria-label="Remove {c.title}" onclick={() => store.deleteTask(c.id)}>×</button>
+                      <span class="ans">{c.due_date === eventDay ? tr('on the day') : c.due_date ? new Date(`${c.due_date}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }) : ''}</span>
+                      <button type="button" class="ghost x" aria-label={tr('Remove {title}', { title: c.title })} onclick={() => store.deleteTask(c.id)}>×</button>
                     </li>
                   {/each}
                 </ul>
               {/if}
               <div class="row">
-                <input class="grow" bind:value={checkInput} placeholder="Add something to do, e.g. Buy a gift" aria-label="Checklist item" onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addCheck())} />
-                <select bind:value={checkBefore} aria-label="When">
-                  <option value={0}>on the day</option><option value={1}>1 day before</option><option value={2}>2 days before</option>
-                  <option value={3}>3 days before</option><option value={7}>a week before</option><option value={14}>2 weeks before</option>
+                <input class="grow" bind:value={checkInput} placeholder={tr('Add something to do, e.g. Buy a gift')} aria-label={tr('Checklist item')} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addCheck())} />
+                <select bind:value={checkBefore} aria-label={tr('When')}>
+                  <option value={0}>{tr('on the day')}</option><option value={1}>{tr('1 day before')}</option><option value={2}>{tr('2 days before')}</option>
+                  <option value={3}>{tr('3 days before')}</option><option value={7}>{tr('a week before')}</option><option value={14}>{tr('2 weeks before')}</option>
                 </select>
-                <button type="button" class="ghost small" onclick={addCheck} disabled={!checkInput.trim()}>Add</button>
+                <button type="button" class="ghost small" onclick={addCheck} disabled={!checkInput.trim()}>{tr('Add')}</button>
               </div>
-              <span class="hint">Checklist items are tasks: they show up in Today and Week on their day.</span>
+              <span class="hint">{tr('Checklist items are tasks: they show up in Today and Week on their day.')}</span>
             </div>
           </details>
         {/if}
 
         <details class="more" bind:open={open.travel}>
-          <summary>Travel time <span class="sum">{travelBefore || travelAfter ? `${duration(travelBefore) || '0'} there, ${duration(travelAfter) || '0'} back` : 'none'}</span></summary>
+          <summary>{tr('Travel time')} <span class="sum">{travelBefore || travelAfter ? tr('{travelBefore} there, {travelAfter} back', { travelBefore: duration(travelBefore) || '0', travelAfter: duration(travelAfter) || '0' }) : tr('none')}</span></summary>
           <div class="inner row">
-            <label class="check">To get there <input class="num" type="number" min="0" max="1440" step="5" bind:value={travelBefore} disabled={readOnly} /> min</label>
-            <label class="check">To get back <input class="num" type="number" min="0" max="1440" step="5" bind:value={travelAfter} disabled={readOnly} /> min</label>
-            <span class="hint">Travel time is blocked out before and after in the calendar. A "Time to leave" reminder counts back from when you need to set off.</span>
+            <label class="check">{tr('To get there')} <input class="num" type="number" min="0" max="1440" step="5" bind:value={travelBefore} disabled={readOnly} /> {tr('min')}</label>
+            <label class="check">{tr('To get back')} <input class="num" type="number" min="0" max="1440" step="5" bind:value={travelAfter} disabled={readOnly} /> {tr('min')}</label>
+            <span class="hint">{tr('Travel time is blocked out before and after in the calendar. A "Time to leave" reminder counts back from when you need to set off.')}</span>
           </div>
         </details>
 
         <details class="more" bind:open={open.links}>
-          <summary>Links and files <span class="sum">{[url && 'web page', meeting && 'video call', links.length && `${links.length} file${links.length > 1 ? 's' : ''}`].filter(Boolean).join(', ') || 'none'}</span></summary>
+          <summary>{tr('Links and files')} <span class="sum">{[url && tr('web page'), meeting && tr('video call'), links.length && (links.length > 1 ? tr('{count} files', { count: links.length }) : tr('{count} file', { count: links.length }))].filter(Boolean).join(', ') || tr('none')}</span></summary>
           <div class="inner">
-            <input type="url" bind:value={meeting} placeholder="Video meeting link (Zoom, Meet, Teams, Jitsi…)" aria-label="Video meeting link" disabled={readOnly} />
-            {#if meeting && !readOnly}<a class="small-link" href={meeting} target="_blank" rel="noopener noreferrer">Join ↗</a>{/if}
-            <input type="url" bind:value={url} placeholder="Web page" aria-label="Web page" disabled={readOnly} />
+            <input type="url" bind:value={meeting} placeholder={tr('Video meeting link (Zoom, Meet, Teams, Jitsi…)')} aria-label={tr('Video meeting link')} disabled={readOnly} />
+            {#if meeting && !readOnly}<a class="small-link" href={meeting} target="_blank" rel="noopener noreferrer">{tr('Join ↗')}</a>{/if}
+            <input type="url" bind:value={url} placeholder={tr('Web page')} aria-label={tr('Web page')} disabled={readOnly} />
             {#if links.length}
               <ul class="guests">
                 {#each links as l, i (l.url + i)}
                   <li class="guest">
                     <a class="who" href={l.url} target="_blank" rel="noopener noreferrer">📎 {l.name || l.url}</a>
-                    {#if !readOnly}<button type="button" class="ghost x" aria-label="Remove {l.name}" onclick={() => (links = links.filter((_, j) => j !== i))}>×</button>{/if}
+                    {#if !readOnly}<button type="button" class="ghost x" aria-label={tr('Remove {name}', { name: l.name })} onclick={() => (links = links.filter((_, j) => j !== i))}>×</button>{/if}
                   </li>
                 {/each}
               </ul>
             {/if}
             {#if !readOnly}
               <div class="row">
-                <input class="grow" bind:value={linkInput} placeholder="Link to a file or picture (e.g. in Google Drive or Nextcloud)" aria-label="Attachment link" onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addLink())} />
-                <button type="button" class="ghost small" onclick={addLink} disabled={!linkInput.trim()}>Attach</button>
+                <input class="grow" bind:value={linkInput} placeholder={tr('Link to a file or picture (e.g. in Google Drive or Nextcloud)')} aria-label={tr('Attachment link')} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addLink())} />
+                <button type="button" class="ghost small" onclick={addLink} disabled={!linkInput.trim()}>{tr('Attach')}</button>
               </div>
             {/if}
           </div>
         </details>
 
         <details class="more" bind:open={open.look}>
-          <summary>Colour, tags and status <span class="sum">{[STATUS.find(([s]) => s === status)?.[1], priority ? ['', 'low', 'medium', 'high'][priority] + ' priority' : '', isPrivate && 'private', ...categories].filter(Boolean).join(', ')}</span></summary>
+          <summary>{tr('Colour, tags and status')} <span class="sum">{[STATUS.find(([s]) => s === status)?.[1], priority ? ['', tr('low priority'), tr('medium priority'), tr('high priority')][priority] : '', isPrivate && tr('private'), ...categories].filter(Boolean).join(', ')}</span></summary>
           <div class="inner">
-            <div class="swatches" role="radiogroup" aria-label="Colour">
-              <button type="button" class="sw none" role="radio" aria-checked={!color} aria-label="Calendar's colour" onclick={() => (color = '')} disabled={readOnly}></button>
+            <div class="swatches" role="radiogroup" aria-label={tr('Colour')}>
+              <button type="button" class="sw none" role="radio" aria-checked={!color} aria-label={tr("Calendar's colour")} onclick={() => (color = '')} disabled={readOnly}></button>
               {#each COLORS as [n, hex] (n)}
                 <button type="button" class="sw" role="radio" aria-checked={color === n} aria-label={n} style:background={hex} onclick={() => (color = n)} disabled={readOnly}></button>
               {/each}
             </div>
             <div class="row">
-              <label class="field grow"><span class="label">Status</span>
+              <label class="field grow"><span class="label">{tr('Status')}</span>
                 <select bind:value={status} disabled={readOnly}>
                   {#each STATUS as [v, l] (v)}<option value={v}>{l}</option>{/each}
                 </select>
               </label>
-              <label class="field grow"><span class="label">Priority</span>
+              <label class="field grow"><span class="label">{tr('Priority')}</span>
                 <select bind:value={priority} disabled={readOnly}>
-                  <option value={0}>None</option><option value={1}>Low</option><option value={2}>Medium</option><option value={3}>High</option>
+                  <option value={0}>{tr('None')}</option><option value={1}>{tr('Low')}</option><option value={2}>{tr('Medium')}</option><option value={3}>{tr('High')}</option>
                 </select>
               </label>
             </div>
             <div class="field">
-              <span class="label">Categories and tags</span>
+              <span class="label">{tr('Categories and tags')}</span>
               {#if categories.length}
                 <div class="chips">
                   {#each categories as c (c)}
-                    <span class="chip on">{c}{#if !readOnly}<button type="button" class="ghost x" aria-label="Remove {c}" onclick={() => (categories = categories.filter((x) => x !== c))}>×</button>{/if}</span>
+                    <span class="chip on">{c}{#if !readOnly}<button type="button" class="ghost x" aria-label={tr('Remove {n}', { n: c })} onclick={() => (categories = categories.filter((x) => x !== c))}>×</button>{/if}</span>
                   {/each}
                 </div>
               {/if}
               {#if !readOnly}
-                <input bind:value={catInput} onkeydown={catKey} onblur={addCategory} list="known-cats" placeholder="Add a tag, e.g. Work, Health, Family" aria-label="Add a tag" />
+                <input bind:value={catInput} onkeydown={catKey} onblur={addCategory} list="known-cats" placeholder={tr('Add a tag, e.g. Work, Health, Family')} aria-label={tr('Add a tag')} />
                 <datalist id="known-cats">{#each knownCategories as c (c)}<option value={c}></option>{/each}</datalist>
               {/if}
             </div>
-            {#if !keeper}<label class="check"><input type="checkbox" bind:checked={isPrivate} disabled={readOnly} /> Private: people you share this calendar with only see "Busy", unless you invite them</label>{/if}
+            {#if !keeper}<label class="check"><input type="checkbox" bind:checked={isPrivate} disabled={readOnly} /> {tr('Private: people you share this calendar with only see "Busy", unless you invite them')}</label>{/if}
           </div>
         </details>
 
         <details class="more" bind:open={open.where}>
-          <summary>Calendar, project and time zone <span class="sum">{[calendar.calendars.find((c) => c.url === calendarUrl)?.name, store.projects.find((p) => p.id === projectId)?.name, zone !== here && zone].filter(Boolean).join(', ')}</span></summary>
+          <summary>{tr('Calendar, project and time zone')} <span class="sum">{[calendar.calendars.find((c) => c.url === calendarUrl)?.name, store.projects.find((p) => p.id === projectId)?.name, zone !== here && zone].filter(Boolean).join(', ')}</span></summary>
           <div class="inner">
             {#if !readOnly && calendar.choices(event).length > 1}
               <label class="field">
-                <span class="label">Calendar</span>
+                <span class="label">{tr('Calendar')}</span>
                 <select bind:value={calendarUrl}>
                   {#each calendar.choices(event) as c (c.url)}<option value={c.url}>{calendarName(c)}</option>{/each}
                 </select>
-                {#if keeper}<span class="hint">This is {keeper}'s calendar. Only {keeper} can invite people, set reminders or make it private.</span>{/if}
+                {#if keeper}<span class="hint">{tr("This is {keeper}'s calendar. Only {keeper} can invite people, set reminders or make it private.", { keeper })}</span>{/if}
                 {#if moving}
                   <span class="hint">
                     {event?.recurring
                       ? scope === 'this'
-                        ? 'Only this repeat moves to the new calendar.'
+                        ? tr('Only this repeat moves to the new calendar.')
                         : scope === 'following'
-                          ? 'This and the following repeats move to the new calendar.'
-                          : 'Every repeat moves to the new calendar.'
-                      : 'The appointment moves to the new calendar when you save.'}
+                          ? tr('This and the following repeats move to the new calendar.')
+                          : tr('Every repeat moves to the new calendar.')
+                      : tr('The appointment moves to the new calendar when you save.')}
                   </span>
                 {/if}
               </label>
             {/if}
             {#if !keeper}
               <label class="field">
-                <span class="label">Project</span>
+                <span class="label">{tr('Project')}</span>
                 <select bind:value={projectId} disabled={readOnly}>
-                  <option value={null}>None</option>
+                  <option value={null}>{tr('None')}</option>
                   {#each store.listProjects as p (p.id)}<option value={p.id}>{plainText(p.name)}</option>{/each}
                 </select>
               </label>
             {/if}
             {#if !allDay}
               <label class="field">
-                <span class="label">Time zone</span>
+                <span class="label">{tr('Time zone')}</span>
                 <select bind:value={zone} disabled={readOnly}>
-                  {#each zones as z (z)}<option value={z}>{z.replaceAll('_', ' ')}{z === here ? ' (yours)' : ''}</option>{/each}
+                  {#each zones as z (z)}<option value={z}>{z.replaceAll('_', ' ')}{z === here ? ` ${tr('(yours)')}` : ''}</option>{/each}
                 </select>
-                {#if zone !== here}<span class="hint">The times above are {zone.replaceAll('_', ' ')} time.</span>{/if}
+                {#if zone !== here}<span class="hint">{tr('The times above are {zone} time.', { zone: zone.replaceAll('_', ' ') })}</span>{/if}
               </label>
             {/if}
           </div>
@@ -1276,11 +1277,11 @@
 
         {#if event?.recurring && !readOnly}
           <fieldset class="field">
-            <legend class="label">This appointment repeats. Change…</legend>
+            <legend class="label">{tr('This appointment repeats. Change…')}</legend>
             <div class="row">
-              <label class="check"><input type="radio" bind:group={scope} value="this" /> only this one</label>
-              <label class="check"><input type="radio" bind:group={scope} value="following" /> this and the following</label>
-              <label class="check"><input type="radio" bind:group={scope} value="all" /> all repeats</label>
+              <label class="check"><input type="radio" bind:group={scope} value="this" /> {tr('only this one')}</label>
+              <label class="check"><input type="radio" bind:group={scope} value="following" /> {tr('this and the following')}</label>
+              <label class="check"><input type="radio" bind:group={scope} value="all" /> {tr('all repeats')}</label>
             </div>
           </fieldset>
         {/if}
@@ -1293,30 +1294,30 @@
           <button type="button" class="danger ghost" onclick={remove} disabled={saving}>
             {confirmDelete
               ? event.recurring && scope === 'all'
-                ? 'Delete every repeat?'
+                ? tr('Delete every repeat?')
                 : event.recurring && scope === 'following'
-                  ? 'Delete this and the following?'
-                  : 'Really delete?'
-              : 'Delete'}
+                  ? tr('Delete this and the following?')
+                  : tr('Really delete?')
+              : tr('Delete')}
           </button>
         {/if}
         {#if event && calendar.writable.length}
-          <button type="button" class="ghost" onclick={duplicate} disabled={saving}>Duplicate</button>
+          <button type="button" class="ghost" onclick={duplicate} disabled={saving}>{tr('Duplicate')}</button>
         {/if}
         {#if event && !readOnly && !keeper && (!event.recurring || scope === 'this')}
-          <button type="button" class="ghost" onclick={saveForLater} disabled={saving} title="Take it off the calendar and keep it under Someday until there's a date">Save for later</button>
+          <button type="button" class="ghost" onclick={saveForLater} disabled={saving} title={tr("Take it off the calendar and keep it under Someday until there's a date")}>{tr('Save for later')}</button>
         {/if}
         {#if !isTask && !readOnly}
           {#if naming}
-            <input class="planname" bind:value={planName} placeholder="Plan name" aria-label="Plan name" onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), saveAsPlan())} />
-            <button type="button" class="ghost small" onclick={saveAsPlan}>Save plan</button>
+            <input class="planname" bind:value={planName} placeholder={tr('Plan name')} aria-label={tr('Plan name')} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), saveAsPlan())} />
+            <button type="button" class="ghost small" onclick={saveAsPlan}>{tr('Save plan')}</button>
           {:else}
-            <button type="button" class="ghost" onclick={() => ((naming = true), (planName = title))} title="Keep this as a reusable plan">Save as plan</button>
+            <button type="button" class="ghost" onclick={() => ((naming = true), (planName = title))} title={tr('Keep this as a reusable plan')}>{tr('Save as plan')}</button>
           {/if}
         {/if}
         <span class="spacer"></span>
-        <button type="button" class="ghost" onclick={close}>{readOnly ? 'Close' : 'Cancel'}</button>
-        {#if !readOnly}<button type="submit" class="primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>{/if}
+        <button type="button" class="ghost" onclick={close}>{readOnly ? tr('Close') : tr('Cancel')}</button>
+        {#if !readOnly}<button type="submit" class="primary" disabled={saving}>{saving ? tr('Saving…') : tr('Save')}</button>{/if}
       </div>
     </form>
   {/if}

@@ -13,6 +13,7 @@ import icalendar
 
 from . import plants as ai
 from .config import settings
+from .i18n import tr
 
 PROMPT = """You find calendar appointments in text or pictures (emails, invitations, tickets, booking confirmations, chat messages, posters).
 Today is {today} ({weekday}); the person's time zone is {tz}. Resolve relative dates ("next Friday", "tomorrow") from today.
@@ -98,7 +99,7 @@ def from_ics(text: str) -> list[dict[str, Any]]:
         s = s.dt
         e = ev.get("DTEND").dt if ev.get("DTEND") else None
         item: dict[str, Any] = {
-            "title": str(ev.get("SUMMARY") or "Appointment")[:200],
+            "title": str(ev.get("SUMMARY") or tr("Appointment"))[:200],
             "location": str(ev.get("LOCATION") or "")[:300],
             "notes": str(ev.get("DESCRIPTION") or "")[:2000],
             "url": str(ev.get("URL") or "")[:500],
@@ -134,7 +135,7 @@ async def extract(text: str, image: str, today: str, tz: str) -> list[dict[str, 
         if found:
             return found
     if not ai.ai_configured():
-        raise ai.AIError("No AI server is set up. Add TUDU_AI_URL to the .env file to read appointments from text and pictures.")
+        raise ai.AIError(tr("No AI server is set up. Add TUDU_AI_URL to the .env file to read appointments from text and pictures."))
     try:
         day = date.fromisoformat(today)
     except ValueError:
@@ -145,5 +146,5 @@ async def extract(text: str, image: str, today: str, tz: str) -> list[dict[str, 
     if image:
         content = [{"type": "text", "text": content}, {"type": "image_url", "image_url": {"url": image}}]
         model = settings.ai_vision_model or None
-    answer = await ai.chat([{"role": "system", "content": system}, {"role": "user", "content": content}], model=model)
+    answer = await ai.chat([{"role": "system", "content": system}, {"role": "user", "content": content}], model=model, translate=False)
     return clean(ai._parse_json(answer))

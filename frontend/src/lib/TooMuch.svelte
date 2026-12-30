@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { durationLabel } from './dates'
   import { evening, minutesOf } from './evening.svelte'
   import type { Task } from './types'
@@ -12,8 +13,8 @@
 
 {#if day >= evening.day && minutes > full}
   <p class="much" role="note">
-    <strong>That's a lot for one day.</strong> {extra ? 'These tasks and the cleaning' : 'These tasks'} take {durationLabel(minutes)}, and a full day for you is
-    <a href="#/settings/evening">{durationLabel(full)}</a>. What can wait?
+    <strong>{tr("That's a lot for one day.")}</strong> {extra ? tr('These tasks and the cleaning take {minutes}, and a full day for you is', { minutes: durationLabel(minutes) }) : tr('These tasks take {minutes}, and a full day for you is', { minutes: durationLabel(minutes) })}
+    <a href="#/settings/evening">{durationLabel(full)}</a>{tr('. What can wait?')}
   </p>
 {/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from '../lib/i18n'
   import { plainText } from '../lib/myEmoji'
   import Botanic from '../lib/Botanic.svelte'
   import { onMount } from 'svelte'
@@ -72,21 +73,21 @@
 
   const askAi = (basic = false) =>
     act(
-      basic ? 'Writing a simple plan…' : `Asking ${plants.ai?.model || 'your AI'} for care advice… this can take a minute.`,
+      basic ? tr('Writing a simple plan…') : tr('Asking {model} for care advice… this can take a minute.', { model: plants.ai?.model || tr('your AI') }),
       () => api.makeCare(id, basic),
     )
   const choose = (plan: 'best' | 'good') =>
-    act('Putting it on your calendar…', async () => {
+    act(tr('Putting it on your calendar…'), async () => {
       const p = await api.choosePlan(id, plan)
       guide = plan
-      store.say(`${plan === 'best' ? 'Best' : 'Good enough'} plan is on your calendar`)
+      store.say(plan === 'best' ? tr('Best plan is on your calendar') : tr('Good enough plan is on your calendar'))
       return p
     })
   const stop = () => act('', () => api.stopPlan(id))
   const watered = () =>
     act('', async () => {
       const p = await api.logCare(id, 'water')
-      store.say(`Watered ${p.name}`)
+      store.say(tr('Watered {name}', { name: p.name }))
       return p
     })
   const logOther = () => act('', () => api.logCare(id, logKind))
@@ -94,7 +95,7 @@
 
   async function newPhoto(e: Event) {
     const file = (e.target as HTMLInputElement).files?.[0]
-    if (file) await act('Uploading…', async () => api.uploadPlantPhoto(id, await shrinkPhoto(file)), false)
+    if (file) await act(tr('Uploading…'), async () => api.uploadPlantPhoto(id, await shrinkPhoto(file)), false)
   }
 
   function startEdit() {
@@ -125,7 +126,7 @@
   async function savePlan() {
     if (!draft) return
     const d = draft
-    await act('Saving…', () => api.saveCare(id, d))
+    await act(tr('Saving…'), () => api.saveCare(id, d))
     editingPlan = null
     draft = null
   }
@@ -145,7 +146,7 @@
   }
 
   async function remove() {
-    if (!plant || !confirm(`Delete ${plainText(plant.name)} and its care log? Finished care tasks stay.`)) return
+    if (!plant || !confirm(tr('Delete {name} and its care log? Finished care tasks stay.', { name: plainText(plant.name) }))) return
     await act('', () => api.deletePlant(id))
     plants.list = plants.list.filter((p) => p.id !== id)
     go('/plants')
@@ -153,60 +154,60 @@
 
   function dueText(d: string | null) {
     if (!d) return ''
-    if (d < t) return `${relativeLabel(d)} (late)`
+    if (d < t) return tr('{day} (late)', { day: relativeLabel(d) })
     return relativeLabel(d)
   }
 
   const lightLabel = (l: string) => LIGHTS.find((x) => x.value === l)?.label ?? l
-  const PLAN_NAMES = { best: 'Best', good: 'Good enough' } as const
+  const PLAN_NAMES = { best: tr('Best'), good: tr('Good enough') } as const
 </script>
 
 <Botanic>
-<a class="back panel" href="#/plants">‹ Plants</a>
+<a class="back panel" href="#/plants">{tr('‹ Plants')}</a>
 
 {#if error}
   <div class="error" role="alert">
     <span>{error}</span>
     {#if plant && !plant.care}
       <span class="row">
-        <button class="small" onclick={() => askAi()}>Try again</button>
-        <button class="small ghost" onclick={() => askAi(true)}>Use a simple plan</button>
+        <button class="small" onclick={() => askAi()}>{tr('Try again')}</button>
+        <button class="small ghost" onclick={() => askAi(true)}>{tr('Use a simple plan')}</button>
       </span>
     {/if}
   </div>
 {/if}
 
 {#if !plant}
-  <p class="sub">Loading…</p>
+  <p class="sub">{tr('Loading…')}</p>
 {:else}
   <header class="hero panel">
-    <label class="photo" title="Change photo">
-      {#if photo}<img src={photo} alt={plant.name} />{:else}<span class="leaf">🪴<small>Add photo</small></span>{/if}
+    <label class="photo" title={tr('Change photo')}>
+      {#if photo}<img src={photo} alt={plant.name} />{:else}<span class="leaf">🪴<small>{tr('Add photo')}</small></span>{/if}
       <input type="file" accept="image/*" capture="environment" onchange={newPhoto} />
       {#if photo && plant.photo_credit}
-        <a class="credit" href={plant.photo_credit_url || undefined} target="_blank" rel="noopener" title="A real photo of this species. Tap the photo to use your own.">
+        <a class="credit" href={plant.photo_credit_url || undefined} target="_blank" rel="noopener" title={tr('A real photo of this species. Tap the photo to use your own.')}>
           📷 {plant.photo_credit}
         </a>
       {/if}
     </label>
     {#if editing}
       <form class="edit" onsubmit={saveEdit}>
-        <input bind:value={form.name} aria-label="Name" required maxlength="100" />
-        <input bind:value={form.species} aria-label="Species" placeholder="Species" maxlength="200" />
+        <input bind:value={form.name} aria-label={tr('Name')} required maxlength="100" />
+        <input bind:value={form.species} aria-label={tr('Species')} placeholder={tr('Species')} maxlength="200" />
         <div class="two">
-          <input bind:value={form.room} aria-label="Room" placeholder="Room" maxlength="100" />
-          <input type="number" bind:value={form.pot_cm} aria-label="Pot width in cm" placeholder="Pot cm" min="1" max="500" />
+          <input bind:value={form.room} aria-label={tr('Room')} placeholder={tr('Room')} maxlength="100" />
+          <input type="number" bind:value={form.pot_cm} aria-label={tr('Pot width in cm')} placeholder={tr('Pot cm')} min="1" max="500" />
         </div>
-        <select bind:value={form.light} aria-label="Light">
-          <option value="">Light: not sure</option>
+        <select bind:value={form.light} aria-label={tr('Light')}>
+          <option value="">{tr('Light: not sure')}</option>
           {#each LIGHTS as l (l.value)}<option value={l.value}>{l.label}: {l.hint}</option>{/each}
         </select>
-        <textarea bind:value={form.notes} rows="2" placeholder="Notes" maxlength="2000"></textarea>
+        <textarea bind:value={form.notes} rows="2" placeholder={tr('Notes')} maxlength="2000"></textarea>
         <span class="row">
-          <button type="button" class="ghost small" onclick={() => (editing = false)}>Cancel</button>
-          <button class="primary small">Save</button>
+          <button type="button" class="ghost small" onclick={() => (editing = false)}>{tr('Cancel')}</button>
+          <button class="primary small">{tr('Save')}</button>
         </span>
-        {#if plant.care}<p class="hint">Changed the light or pot? Ask for new advice below, so the plan fits.</p>{/if}
+        {#if plant.care}<p class="hint">{tr('Changed the light or pot? Ask for new advice below, so the plan fits.')}</p>{/if}
       </form>
     {:else}
       <div class="who">
@@ -218,41 +219,41 @@
         {/if}
         <p class="facts">
           {#if plant.room}<span>📍 {plant.room}</span>{/if}
-          {#if plant.light}<span>☀️ {lightLabel(plant.light)} light</span>{/if}
-          {#if plant.pot_cm}<span>🪴 {plant.pot_cm} cm pot</span>{/if}
-          {#if plant.last_watered}<span>💧 Watered {relativeLabel(plant.last_watered).toLowerCase()}</span>{/if}
+          {#if plant.light}<span>{tr('☀️ {light} light', { light: lightLabel(plant.light) })}</span>{/if}
+          {#if plant.pot_cm}<span>{tr('🪴 {pot_cm} cm pot', { pot_cm: plant.pot_cm })}</span>{/if}
+          {#if plant.last_watered}<span>{tr('💧 Watered {last_watered}', { last_watered: relativeLabel(plant.last_watered).toLowerCase() })}</span>{/if}
         </p>
         {#if plant.notes}<p class="notes">{plant.notes}</p>{/if}
       </div>
       <div class="row acts">
-        <button class="primary" onclick={watered} disabled={!!busy}>💧 Watered today</button>
+        <button class="primary" onclick={watered} disabled={!!busy}>{tr('💧 Watered today')}</button>
         <span class="log-other">
-          <select bind:value={logKind} aria-label="Other care">
+          <select bind:value={logKind} aria-label={tr('Other care')}>
             {#each Object.entries(KINDS).filter(([k]) => k !== 'water' && k !== 'snooze') as [k, v] (k)}
               <option value={k}>{v.icon} {v.label}</option>
             {/each}
           </select>
-          <button class="ghost" onclick={logOther} disabled={!!busy}>Done today</button>
+          <button class="ghost" onclick={logOther} disabled={!!busy}>{tr('Done today')}</button>
         </span>
-        <button class="ghost" onclick={startEdit}>Edit</button>
+        <button class="ghost" onclick={startEdit}>{tr('Edit')}</button>
       </div>
     {/if}
   </header>
 
   {#if plant.pet_warning}
     <div class="poison" role="alert">
-      <b>{plant.pet_warning.level === 'deadly' ? '☠️ Deadly to cats' : '⚠️ Poisonous to cats'}</b>
-      <span>{plant.pet_warning.why}. Not safe to keep in a home with cats.</span>
-      {#if plant.pet_warning.url}<a href={plant.pet_warning.url} target="_blank" rel="noopener">Source: {plant.pet_warning.source || 'ASPCA'} ↗</a>{/if}
+      <b>{plant.pet_warning.level === 'deadly' ? tr('☠️ Deadly to cats') : tr('⚠️ Poisonous to cats')}</b>
+      <span>{tr('{why}. Not safe to keep in a home with cats.', { why: plant.pet_warning.why })}</span>
+      {#if plant.pet_warning.url}<a href={plant.pet_warning.url} target="_blank" rel="noopener">{tr('Source: {source} ↗', { source: plant.pet_warning.source || 'ASPCA' })}</a>{/if}
     </div>
   {:else if plant.cat_status?.verdict === 'safe'}
     <p class="cat-ok panel">
-      🐈 <b>Non-toxic to cats</b>, according to the
+      🐈 <b>{tr('Non-toxic to cats')}</b>{tr(', according to the')}
       <a href={plant.cat_status.url} target="_blank" rel="noopener">{plant.cat_status.title || 'ASPCA'} ↗</a>
     </p>
   {:else if plant.cat_status?.verdict === 'unknown'}
     <p class="cat-unknown panel">
-      ❔ <b>Not on the ASPCA's list</b>, so Tudu can't confirm it's safe for cats. Check before it shares a home with one.
+      ❔ <b>{tr("Not on the ASPCA's list")}</b>{tr(", so Tudu can't confirm it's safe for cats. Check before it shares a home with one.")}
     </p>
   {/if}
 
@@ -260,12 +261,12 @@
 
   {#if !plant.care}
     <section class="empty-care">
-      <p>No care plan yet.</p>
+      <p>{tr('No care plan yet.')}</p>
       <button class="primary" onclick={() => askAi()} disabled={!!busy}>
-        {plants.ai?.configured ? 'Get care advice' : 'Make a care plan'}
+        {plants.ai?.configured ? tr('Get care advice') : tr('Make a care plan')}
       </button>
       {#if !plants.ai?.configured}
-        <p class="hint">Tudu makes a general houseplant plan. Connect your own AI server for advice for this exact plant (see the README).</p>
+        <p class="hint">{tr('Tudu makes a general houseplant plan. Connect your own AI server for advice for this exact plant (see the README).')}</p>
       {/if}
     </section>
   {:else}
@@ -282,22 +283,22 @@
       {@const fit = care.fit}
       <section class="fit fit-{fit.verdict || 'ok'}">
         <div class="section-head">
-          <h2>Fits here?</h2>
+          <h2>{tr('Fits here?')}</h2>
           {#if fit.verdict}
-            <span class="verdict">{fit.verdict === 'good' ? '✓ Good spot' : fit.verdict === 'ok' ? 'All right' : '✗ Poor spot'}</span>
+            <span class="verdict">{fit.verdict === 'good' ? tr('✓ Good spot') : fit.verdict === 'ok' ? tr('All right') : tr('✗ Poor spot')}</span>
           {/if}
         </div>
         {#if fit.notes.length}
           <ul>{#each fit.notes as n (n)}<li>{n}</li>{/each}</ul>
         {/if}
-        {#if fit.better_spot}<p><b>Better spot:</b> {fit.better_spot}</p>{/if}
-        {#if fit.setup}<p><b>Set-up:</b> {fit.setup}</p>{/if}
+        {#if fit.better_spot}<p><b>{tr('Better spot:')}</b> {fit.better_spot}</p>{/if}
+        {#if fit.setup}<p><b>{tr('Set-up:')}</b> {fit.setup}</p>{/if}
       </section>
     {/if}
 
     {#if plant.next.length}
       <section>
-        <div class="section-head"><h2>Coming up</h2></div>
+        <div class="section-head"><h2>{tr('Coming up')}</h2></div>
         <ul class="next">
           {#each plant.next as n (n.task_id)}
             {@const late = !!n.due_date && n.due_date <= t}
@@ -305,8 +306,8 @@
               <span class="k">{kindIcon(n.kind)} {kindLabel(n.kind)}</span>
               <span class="when">{dueText(n.due_date)}</span>
               {#if late}
-                <button class="small ghost" title="The soil is still wet: ask again in 2 days" onclick={() => act('', async () => { await store.snooze(n.task_id, 2, 'wet'); return api.plant(id) })}>
-                  Still wet, +2 days
+                <button class="small ghost" title={tr('The soil is still wet: ask again in 2 days')} onclick={() => act('', async () => { await store.snooze(n.task_id, 2, 'wet'); return api.plant(id) })}>
+                  {tr('Still wet, +2 days')}
                 </button>
               {/if}
             </li>
@@ -316,14 +317,14 @@
     {/if}
 
     <section>
-      <div class="section-head"><h2>Care plans</h2></div>
+      <div class="section-head"><h2>{tr('Care plans')}</h2></div>
       <div class="plans">
         {#each ['best', 'good'] as const as which (which)}
           {@const p = editingPlan === which && draft ? draft.plans[which] : care.plans[which]}
           <article class="plan" class:chosen={plant.plan === which}>
             <header>
               <h3>{PLAN_NAMES[which]}</h3>
-              {#if plant.plan === which}<span class="on">✓ On your calendar</span>{/if}
+              {#if plant.plan === which}<span class="on">{`✓ ${tr('On your calendar')}`}</span>{/if}
             </header>
             {#if p.summary}<p class="summary">{p.summary}</p>{/if}
             <ul class="sched">
@@ -332,13 +333,13 @@
                   <span class="k">{kindIcon(task.kind)} {kindLabel(task.kind)}</span>
                   {#if editingPlan === which}
                     <span class="nums">
-                      <label>every <input type="number" min="1" max="730" bind:value={task.every_days} /> days</label>
-                      <label>winter <input type="number" min="1" max="730" bind:value={task.winter_every_days} placeholder="same" /></label>
-                      <button class="small ghost danger" aria-label="Remove" onclick={() => removeTask(p, i)}>✕</button>
+                      <label>{tr('every')} <input type="number" min="1" max="730" bind:value={task.every_days} /> {tr('days')}</label>
+                      <label>{tr('winter')} <input type="number" min="1" max="730" bind:value={task.winter_every_days} placeholder={tr('same')} /></label>
+                      <button class="small ghost danger" aria-label={tr('Remove')} onclick={() => removeTask(p, i)}>✕</button>
                     </span>
                   {:else}
                     <span class="freq">
-                      {everyLabel(task.every_days)}{#if task.winter_every_days}<span class="winter">{' · winter: '}{everyLabel(task.winter_every_days).toLowerCase()}</span>{/if}{#if task.months.length}<span class="winter">{' · '}{monthsLabel(task.months)}</span>{/if}
+                      {everyLabel(task.every_days)}{#if task.winter_every_days}<span class="winter">{` · ${tr('winter:')} `}{everyLabel(task.winter_every_days).toLowerCase()}</span>{/if}{#if task.months.length}<span class="winter">{' · '}{monthsLabel(task.months)}</span>{/if}
                     </span>
                     {#if task.how}<span class="how">{task.how}</span>{/if}
                   {/if}
@@ -347,23 +348,23 @@
             </ul>
             <footer>
               {#if editingPlan === which}
-                <select onchange={(e) => { addTask(p, (e.target as HTMLSelectElement).value); (e.target as HTMLSelectElement).value = '' }} aria-label="Add care">
-                  <option value="">+ Add care…</option>
+                <select onchange={(e) => { addTask(p, (e.target as HTMLSelectElement).value); (e.target as HTMLSelectElement).value = '' }} aria-label={tr('Add care')}>
+                  <option value="">{tr('+ Add care…')}</option>
                   {#each Object.entries(KINDS).filter(([k]) => k !== 'snooze' && k !== 'note' && !p.tasks.some((x) => x.kind === k)) as [k, v] (k)}
                     <option value={k}>{v.icon} {v.label}</option>
                   {/each}
                 </select>
-                <button class="ghost small" onclick={() => ((editingPlan = null), (draft = null))}>Cancel</button>
-                <button class="primary small" onclick={savePlan} disabled={!!busy}>Save</button>
+                <button class="ghost small" onclick={() => ((editingPlan = null), (draft = null))}>{tr('Cancel')}</button>
+                <button class="primary small" onclick={savePlan} disabled={!!busy}>{tr('Save')}</button>
               {:else}
                 {#if plant.plan === which}
-                  <button class="ghost small" onclick={stop} disabled={!!busy}>Take off calendar</button>
+                  <button class="ghost small" onclick={stop} disabled={!!busy}>{tr('Take off calendar')}</button>
                 {:else}
                   <button class="primary small" onclick={() => choose(which)} disabled={!!busy}>
-                    {plant.plan ? 'Switch to this plan' : 'Use this plan'}
+                    {plant.plan ? tr('Switch to this plan') : tr('Use this plan')}
                   </button>
                 {/if}
-                <button class="ghost small" onclick={() => editPlan(which)} disabled={!!editingPlan}>Change</button>
+                <button class="ghost small" onclick={() => editPlan(which)} disabled={!!editingPlan}>{tr('Change')}</button>
               {/if}
             </footer>
           </article>
@@ -373,7 +374,7 @@
 
     <section>
       <div class="section-head">
-        <h2>Care guide</h2>
+        <h2>{tr('Care guide')}</h2>
         <div class="tabs" role="tablist">
           {#each ['best', 'good'] as const as which (which)}
             <button role="tab" class:sel={guide === which} aria-selected={guide === which} onclick={() => (guide = which)}>{PLAN_NAMES[which]}</button>
@@ -390,7 +391,7 @@
 
     {#if care.problems.length}
       <section>
-        <div class="section-head"><h2>If something looks wrong</h2></div>
+        <div class="section-head"><h2>{tr('If something looks wrong')}</h2></div>
         <ul class="problems">
           {#each care.problems as pr (pr)}<li>{pr}</li>{/each}
         </ul>
@@ -399,50 +400,50 @@
 
     {#if care.sources?.length}
       <section>
-        <div class="section-head"><h2>Sources</h2></div>
+        <div class="section-head"><h2>{tr('Sources')}</h2></div>
         <ol class="sources">
           {#each care.sources as src, i (i)}
             <li><a href={src.url} target="_blank" rel="noopener">{src.title}</a></li>
           {/each}
         </ol>
         <p class="hint">
-          Numbers like [1] in the advice point to these.
-          {#if care.checked}Checked {new Date(care.checked).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}.{/if}
-          {#if care.searched === false}Web search isn't set up, so only iNaturalist, Wikipedia and the ASPCA were checked.{/if}
+          {tr('Numbers like [1] in the advice point to these.')}
+          {#if care.checked}{tr('Checked {n}.', { n: new Date(care.checked).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) })}{/if}
+          {#if care.searched === false}{tr("Web search isn't set up, so only iNaturalist, Wikipedia and the ASPCA were checked.")}{/if}
         </p>
       </section>
     {:else if care.source === 'ai'}
-      <p class="hint">⚠️ This advice was written without sources (they couldn't be reached). Ask for new advice to check it.</p>
+      <p class="hint">{tr("⚠️ This advice was written without sources (they couldn't be reached). Ask for new advice to check it.")}</p>
     {/if}
 
     <p class="source">
-      {#if care.source === 'ai'}Advice from {care.model || 'your AI'}.{:else if care.source === 'basic'}A general houseplant plan.{:else}Your own plan.{/if}
+      {#if care.source === 'ai'}{tr('Advice from {model}.', { model: care.model || tr('your AI') })}{:else if care.source === 'basic'}{tr('A general houseplant plan.')}{:else}{tr('Your own plan.')}{/if}
       <button class="ghost small" onclick={() => askAi()} disabled={!!busy}>
-        {plants.ai?.configured ? 'Ask for new advice' : 'Make it again'}
+        {plants.ai?.configured ? tr('Ask for new advice') : tr('Make it again')}
       </button>
     </p>
   {/if}
 
   <section>
-    <div class="section-head"><h2>Care log</h2></div>
+    <div class="section-head"><h2>{tr('Care log')}</h2></div>
     {#if log.length}
       <ul class="log">
         {#each log as entry (entry.id)}
           <li>
             <span class="day">{relativeLabel(entry.day)}</span>
             <span>{kindIcon(entry.kind)} {kindLabel(entry.kind)}{#if entry.note}<span class="note">{' · '}{entry.note}</span>{/if}</span>
-            <button class="ghost small x" aria-label="Remove from log" onclick={() => removeLog(entry)}>✕</button>
+            <button class="ghost small x" aria-label={tr('Remove from log')} onclick={() => removeLog(entry)}>✕</button>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="hint">Ticking off a care task, or pressing Watered, writes it here.</p>
+      <p class="hint">{tr('Ticking off a care task, or pressing Watered, writes it here.')}</p>
     {/if}
   </section>
 
   <p class="end">
-    <button class="ghost small" onclick={archive}>It's gone (keep the log)</button>
-    <button class="ghost small danger" onclick={remove}>Delete plant</button>
+    <button class="ghost small" onclick={archive}>{tr("It's gone (keep the log)")}</button>
+    <button class="ghost small danger" onclick={remove}>{tr('Delete plant')}</button>
   </p>
 {/if}
 

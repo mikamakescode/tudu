@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { onMount } from 'svelte'
   import { notes } from '../notes.svelte'
   import { linksOf, tagsOf } from '../markdown'
@@ -41,7 +42,7 @@
     const live = notes.list.filter((n) => !n.trashed)
     const ids = new Map<string, { label: string; kind: Node['kind'] }>()
     const links: [string, string][] = []
-    for (const n of live) ids.set(n.uid, { label: n.title || 'Untitled', kind: 'note' })
+    for (const n of live) ids.set(n.uid, { label: n.title || tr('Untitled'), kind: 'note' })
     for (const n of live) {
       for (const t of linksOf(n.body)) {
         const hit = notes.findByTitle(t)
@@ -403,10 +404,10 @@
     onpointercancel={up}
     onpointerleave={() => ((hover = null), draw())}
     onwheel={wheel}
-    aria-label="Graph of notes and the links between them"
+    aria-label={tr('Graph of notes and the links between them')}
   ></canvas>
   {#if !count}
-    <p class="empty">No links yet. Write [[a note's name]] in a note to link them.</p>
+    <p class="empty">{tr("No links yet. Write [[a note's name]] in a note to link them.")}</p>
   {/if}
 </div>
 

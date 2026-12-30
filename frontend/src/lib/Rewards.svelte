@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { api } from './api'
   import { habits } from './habits.svelte'
   import { store } from './store.svelte'
@@ -37,24 +38,24 @@
   async function claim(r: Reward) {
     if (!(await habits.run(() => api.claimReward(r.id)))) return
     const won = habits.trophiesOf(person.id).reduce((a, b) => (b.id > a.id ? b : a))
-    store.say(`🏆 ${won.title} is on the shelf!`, () => habits.run(() => api.undoTrophy(won.id)))
+    store.say(tr('🏆 {title} is on the shelf!', { title: won.title }), () => habits.run(() => api.undoTrophy(won.id)))
   }
 </script>
 
-{#if list.length || form}<h3>Rewards</h3>{/if}
+{#if list.length || form}<h3>{tr('Rewards')}</h3>{/if}
 <ul>
   {#each list as r (r.id)}
     {@const left = r.price - person.stars}
     {#if form !== r.id}
       <li>
-        <button type="button" class="name" title="Change this reward" onclick={() => edit(r)}>
+        <button type="button" class="name" title={tr('Change this reward')} onclick={() => edit(r)}>
           <Emoji icon={r.icon || '🎁'} /> <EmojiText text={r.title} />
-          <small>⭐ {r.price}{#if r.trophy}{' · '}trophy “<EmojiText text={r.trophy} />”{/if}</small>
+          <small>⭐ {r.price}{#if r.trophy}{tr('{n}trophy “', { n: ' · ' })}<EmojiText text={r.trophy} />”{/if}</small>
         </button>
         {#if left <= 0}
-          <button class="primary small" onclick={() => claim(r)}>Use {r.price} stars</button>
+          <button class="primary small" onclick={() => claim(r)}>{tr('Use {price} stars', { price: r.price })}</button>
         {:else}
-          <span class="left">{left} to go</span>
+          <span class="left">{tr('{left} to go', { left })}</span>
         {/if}
       </li>
     {:else}
@@ -65,31 +66,31 @@
 {#if form === 'new'}
   {@render fields()}
 {:else if form === null}
-  <button class="ghost small" onclick={() => edit()}>+ Reward</button>
+  <button class="ghost small" onclick={() => edit()}>{tr('+ Reward')}</button>
 {/if}
 
 {#snippet fields()}
   <form onsubmit={save}>
     <div class="row">
-      <button type="button" class="icon-btn" aria-label="Choose an icon" onclick={() => (picking = true)}><Emoji icon={icon || '🎁'} /></button>
+      <button type="button" class="icon-btn" aria-label={tr('Choose an icon')} onclick={() => (picking = true)}><Emoji icon={icon || '🎁'} /></button>
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={title} placeholder="Choose the Friday film" aria-label="Reward" maxlength="120" required autofocus />
+      <input bind:value={title} placeholder={tr('Choose the Friday film')} aria-label={tr('Reward')} maxlength="120" required autofocus />
     </div>
     <div class="row">
-      <label class="price"><span>Stars</span><input type="number" min="1" max="10000" bind:value={price} required /></label>
-      <label class="grow"><span>Trophy that comes with it (optional)</span><input bind:value={trophy} placeholder="Cat Keeper" maxlength="120" /></label>
+      <label class="price"><span>{tr('Stars')}</span><input type="number" min="1" max="10000" bind:value={price} required /></label>
+      <label class="grow"><span>{tr('Trophy that comes with it (optional)')}</span><input bind:value={trophy} placeholder={tr('Cat Keeper')} maxlength="120" /></label>
     </div>
     <div class="row end">
       {#if typeof form === 'number'}
         {@const id = form}
-        <button type="button" class="ghost danger" onclick={async () => (await habits.run(() => api.deleteReward(id))) && (form = null)}>Delete</button>
+        <button type="button" class="ghost danger" onclick={async () => (await habits.run(() => api.deleteReward(id))) && (form = null)}>{tr('Delete')}</button>
       {/if}
-      <button type="button" class="ghost" onclick={() => (form = null)}>Cancel</button>
-      <button class="primary">{form === 'new' ? 'Add reward' : 'Save'}</button>
+      <button type="button" class="ghost" onclick={() => (form = null)}>{tr('Cancel')}</button>
+      <button class="primary">{form === 'new' ? tr('Add reward') : tr('Save')}</button>
     </div>
   </form>
 {/snippet}
-<EmojiPicker bind:open={picking} value={icon} title="Reward icon" onpick={(e) => (icon = e)} />
+<EmojiPicker bind:open={picking} value={icon} title={tr('Reward icon')} onpick={(e) => (icon = e)} />
 
 <style>
   h3 {

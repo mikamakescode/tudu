@@ -1,45 +1,46 @@
 import { api, plantPhoto } from './api'
 import type { Light, Plant } from './types'
+import { tr } from './i18n'
 
 export const KINDS: Record<string, { label: string; icon: string }> = {
-  water: { label: 'Water', icon: '💧' },
-  feed: { label: 'Feed', icon: '🧪' },
-  mist: { label: 'Mist', icon: '💦' },
-  rotate: { label: 'Turn', icon: '🔄' },
-  clean: { label: 'Dust leaves', icon: '🧽' },
-  prune: { label: 'Prune', icon: '✂️' },
-  repot: { label: 'Repot', icon: '🪴' },
-  check: { label: 'Check', icon: '🔍' },
-  snooze: { label: 'Snoozed', icon: '⏭️' },
-  note: { label: 'Note', icon: '📝' },
+  water: { label: tr('Water##care'), icon: '💧' },
+  feed: { label: tr('Feed##care'), icon: '🧪' },
+  mist: { label: tr('Mist##care'), icon: '💦' },
+  rotate: { label: tr('Turn##care'), icon: '🔄' },
+  clean: { label: tr('Dust leaves'), icon: '🧽' },
+  prune: { label: tr('Prune##care'), icon: '✂️' },
+  repot: { label: tr('Repot'), icon: '🪴' },
+  check: { label: tr('Check##care'), icon: '🔍' },
+  snooze: { label: tr('Snoozed'), icon: '⏭️' },
+  note: { label: tr('Note##care'), icon: '📝' },
 }
 
 export const kindLabel = (k: string) => KINDS[k]?.label ?? k
 export const kindIcon = (k: string) => KINDS[k]?.icon ?? '🌱'
 
 export const LIGHTS: { value: Light; label: string; hint: string }[] = [
-  { value: 'low', label: 'Low', hint: 'Far from a window, or a north window' },
-  { value: 'medium', label: 'Medium', hint: 'A few metres from a bright window' },
-  { value: 'bright', label: 'Bright', hint: 'Near a window, little direct sun' },
-  { value: 'direct', label: 'Direct sun', hint: 'In a south or west window' },
+  { value: 'low', label: tr('Low##light'), hint: tr('Far from a window, or a north window') },
+  { value: 'medium', label: tr('Medium'), hint: tr('A few metres from a bright window') },
+  { value: 'bright', label: tr('Bright'), hint: tr('Near a window, little direct sun') },
+  { value: 'direct', label: tr('Direct sun'), hint: tr('In a south or west window') },
 ]
 
 export const ADVICE: { key: string; label: string }[] = [
-  { key: 'light', label: 'Light' },
-  { key: 'water', label: 'Water' },
-  { key: 'humidity', label: 'Humidity' },
-  { key: 'temperature', label: 'Temperature' },
-  { key: 'soil', label: 'Soil' },
-  { key: 'feeding', label: 'Feeding' },
-  { key: 'repotting', label: 'Repotting' },
-  { key: 'pruning', label: 'Pruning' },
+  { key: 'light', label: tr('Light') },
+  { key: 'water', label: tr('Water') },
+  { key: 'humidity', label: tr('Humidity') },
+  { key: 'temperature', label: tr('Temperature') },
+  { key: 'soil', label: tr('Soil') },
+  { key: 'feeding', label: tr('Feeding') },
+  { key: 'repotting', label: tr('Repotting') },
+  { key: 'pruning', label: tr('Pruning') },
 ]
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTHS = [tr('Jan'), tr('Feb'), tr('Mar'), tr('Apr'), tr('May'), tr('Jun'), tr('Jul'), tr('Aug'), tr('Sep'), tr('Oct'), tr('Nov'), tr('Dec')]
 
 /** "Mar–Sep" for a run of months, or "Mar, May" otherwise. */
 export function monthsLabel(months: number[]): string {
-  if (!months.length) return 'All year'
+  if (!months.length) return tr('All year')
   const sorted = [...months].sort((a, b) => a - b)
   // Start the run after a gap, so winter months read "Nov–Mar".
   const gap = sorted.findIndex((m, i) => i > 0 && m !== sorted[i - 1] + 1)
@@ -51,12 +52,12 @@ export function monthsLabel(months: number[]): string {
 }
 
 export function everyLabel(days: number): string {
-  if (days === 1) return 'Every day'
-  if (days % 365 === 0) return days === 365 ? 'Every year' : `Every ${days / 365} years`
-  if (days % 7 === 0 && days <= 56) return days === 7 ? 'Every week' : `Every ${days / 7} weeks`
+  if (days === 1) return tr('Every day')
+  if (days % 365 === 0) return days === 365 ? tr('Every year') : tr('Every {days} years', { days: days / 365 })
+  if (days % 7 === 0 && days <= 56) return days === 7 ? tr('Every week') : tr('Every {days} weeks', { days: days / 7 })
   const months = Math.round(days / 30.4)
-  if (days >= 28 && Math.abs(days - months * 30.4) <= 3) return months === 1 ? 'Every month' : `Every ${months} months`
-  return `Every ${days} days`
+  if (days >= 28 && Math.abs(days - months * 30.4) <= 3) return months === 1 ? tr('Every month') : tr('Every {months} months', { months })
+  return tr('Every {days} days', { days })
 }
 
 /** Shrink a photo before it's sent: phones take 5-10 MB pictures. */
@@ -73,7 +74,7 @@ export async function shrinkPhoto(file: Blob, max = 1280): Promise<Blob> {
   paint.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Couldn't read the picture"))), 'image/jpeg', 0.85),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(tr("Couldn't read the picture")))), 'image/jpeg', 0.85),
   )
 }
 

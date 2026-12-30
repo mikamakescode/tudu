@@ -14,6 +14,7 @@ import io.github.mikamakescode.tudu.data.CalendarState
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.ui.MyEmoji
 import io.github.mikamakescode.tudu.ui.eventTime
+import io.github.mikamakescode.tudu.tr
 
 /** A note when someone here invites you to an appointment or answers yours, checked with each background sync. */
 object InviteNotice {
@@ -24,15 +25,15 @@ object InviteNotice {
 
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Calendar invitations", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When someone on your Tudu invites you to an appointment, or answers your invitation"
+            NotificationChannel(CHANNEL, tr("Calendar invitations"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("When someone on your Tudu invites you to an appointment, or answers your invitation")
             },
         )
     }
 
     fun invitation(e: CalEvent) = Note(
         "in${e.share_id}", e.title,
-        "${e.owner} invited you · ${Dates.dayName(e.startLocal.toLocalDate())} ${Dates.monthDay(e.startLocal.toLocalDate())}, ${eventTime(e)}",
+        tr("{owner} invited you · {day} {date}, {time}", "owner" to e.owner, "day" to Dates.dayTitle(e.startLocal.toLocalDate()), "date" to Dates.monthDay(e.startLocal.toLocalDate()), "time" to eventTime(e)),
     )
 
     /** What there is to tell: invitations still to answer, and answers to one's own. */
@@ -40,8 +41,8 @@ object InviteNotice {
         s.invitations.map(::invitation) +
             s.events.distinctBy { it.href }.flatMap { e ->
                 fun note(id: Any, name: String, answer: String): Note? {
-                    val said = when (answer) { "waiting" -> return null; "yes" -> "is going"; "no" -> "is not going"; else -> "may be going" }
-                    return Note("out${e.href}#$id#$answer", e.title, "$name $said")
+                    val said = when (answer) { "waiting" -> return null; "yes" -> tr("{name} is going", "name" to name); "no" -> tr("{name} is not going", "name" to name); else -> tr("{name} may be going", "name" to name) }
+                    return Note("out${e.href}#$id#$answer", e.title, said)
                 }
                 e.shared_with.mapNotNull { note(it.id, it.username, it.answer) } +
                     // Guests by email, for appointments this person made.
@@ -68,13 +69,13 @@ object InviteNotice {
                 context, id,
                 Intent(context, MainActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    .putExtra(MainActivity.EXTRA_TAB, "Calendar"),
+                    .putExtra(MainActivity.EXTRA_TAB, tr("Calendar")),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(0xFF6E4126.toInt())
-                .setContentTitle(MyEmoji.plain(note.title).ifBlank { "Appointment" })
+                .setContentTitle(MyEmoji.plain(note.title).ifBlank { tr("Appointment") })
                 .setContentText(note.text)
                 .setContentIntent(open)
                 .setAutoCancel(true)

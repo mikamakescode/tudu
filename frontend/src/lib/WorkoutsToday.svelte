@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { flip } from 'svelte/animate'
   import { today, weekdayName } from './dates'
   import { doneLast } from './order'
@@ -32,7 +33,7 @@
 {#if list.length || missed.length}
   <section>
     <div class="section-head">
-      <h2><a href="#/workouts">Workouts</a>{#if list.length}{` · ${done} of ${list.length}`}{/if}</h2>
+      <h2><a href="#/workouts">{tr('Workouts')}</a>{#if list.length}{` · ${tr('{done} of {count}', { done, count: list.length })}`}{/if}</h2>
     </div>
     <ul>
       {#each doneLast([...list, ...missed], (p) => p.status === 'done') as p (p.uid)}
@@ -40,16 +41,16 @@
           <a class="name" href="#/workouts/{p.uid}">
             <Emoji icon={p.icon || KINDS[p.kind].icon} />
             <EmojiText text={p.name} />
-            <small>{missed.includes(p) ? `from ${weekdayName(p.day, 'long')}` : about(p)}</small>
+            <small>{missed.includes(p) ? tr('from {day}', { day: weekdayName(p.day, 'long') }) : about(p)}</small>
           </a>
           {#if p.status === 'done'}
-            <span class="tick">✓ Done</span>
+            <span class="tick">{`✓ ${tr('Done')}`}</span>
           {:else if missed.includes(p)}
-            <button class="ghost small" onclick={() => workouts.skip(p)}>Skip it</button>
-            <button class="ghost small" onclick={() => workouts.move(p, now)}>Do it today</button>
+            <button class="ghost small" onclick={() => workouts.skip(p)}>{tr('Skip it')}</button>
+            <button class="ghost small" onclick={() => workouts.move(p, now)}>{tr('Do it today')}</button>
           {:else}
-            {#if quick(p)}<button class="ghost small" onclick={() => finish(p)}>✓ Done</button>{/if}
-            <button class="primary small" onclick={() => go(`#/workouts/${p.uid}`)}>{p.status === 'started' ? 'Continue' : 'Open'}</button>
+            {#if quick(p)}<button class="ghost small" onclick={() => finish(p)}>{`✓ ${tr('Done')}`}</button>{/if}
+            <button class="primary small" onclick={() => go(`#/workouts/${p.uid}`)}>{p.status === 'started' ? tr('Continue') : tr('Open')}</button>
           {/if}
         </li>
       {/each}

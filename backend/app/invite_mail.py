@@ -20,6 +20,7 @@ from sqlmodel import Session
 from . import db, push
 from .calendar import _address, _as_list, _master
 from .config import settings
+from .i18n import long_date, tr, use
 from .models import User
 
 log = logging.getLogger("tudu")
@@ -41,7 +42,7 @@ def _line(text: str) -> str:
 
 def _send(messages: list[EmailMessage]) -> None:
     if not settings.smtp_host:
-        raise MailError("This TUDU can't send email yet: no email account is set up on the server.")
+        raise MailError(tr("This TUDU can't send email yet: no email account is set up on the server."))
     try:
         if settings.smtp_security == "ssl":
             server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=30, context=ssl.create_default_context())
@@ -59,11 +60,11 @@ def _send(messages: list[EmailMessage]) -> None:
                 except smtplib.SMTPRecipientsRefused:
                     failed.append(str(m["To"]))
             if failed:
-                raise MailError(f"The mail server refused {', '.join(failed)}.")
+                raise MailError(tr("The mail server refused {failed}.", failed=', '.join(failed)))
     except smtplib.SMTPAuthenticationError as e:
-        raise MailError("The mail server refused the user name or password.") from e
+        raise MailError(tr("The mail server refused the user name or password.")) from e
     except (smtplib.SMTPException, OSError) as e:
-        raise MailError(f"The email couldn't be sent ({e.__class__.__name__}: {_line(e)[:200]}).") from e
+        raise MailError(tr("The email couldn't be sent ({error}: {details}).", error=e.__class__.__name__, details=_line(e)[:200])) from e
 
 
 def _message(user: User, to: str, subject: str, text: str) -> EmailMessage:
@@ -80,7 +81,7 @@ def _message(user: User, to: str, subject: str, text: str) -> EmailMessage:
 
 
 def send_test(user: User) -> None:
-    _send([_message(user, user.email, "TUDU can send email", "It works: TUDU can email invitations to your guests.\n")])
+    _send([_message(user, user.email, tr("TUDU can send email"), tr("It works: TUDU can email invitations to your guests.") + "\n")])
 
 
 # ---------- What to tell whom ----------
@@ -124,16 +125,16 @@ def _when(ev: icalendar.Event) -> str:
     end = ev["DTEND"].dt if ev.get("DTEND") is not None else start
 
     def day(d: date) -> str:
-        return f"{d:%A} {d.day} {d:%B %Y}"
+        return long_date(d, year=True)
 
     if not isinstance(start, datetime):
         last = end - timedelta(days=1)
-        return day(start) if last <= start else f"{day(start)} to {day(last)}"
+        return day(start) if last <= start else tr("{start} to {end}", start=day(start), end=day(last))
     if start.tzinfo and end.tzinfo:
         end = end.astimezone(start.tzinfo)
     zone = getattr(start.tzinfo, "key", None) or (start.tzname() or "")
     until = f"{end:%H:%M}" if end.date() == start.date() else f"{day(end)} {end:%H:%M}"
-    return f"{day(start)}, {start:%H:%M} to {until}" + (f" ({zone})" if zone else "")
+    return f"{day(start)}, " + tr("{start} to {end}", start=f"{start:%H:%M}", end=until) + (f" ({zone})" if zone else "")
 
 
 def _for_mail(cal: icalendar.Calendar, method: str) -> bytes:
@@ -156,22 +157,22 @@ def _for_mail(cal: icalendar.Calendar, method: str) -> bytes:
 
 def _mail(user: User, to: str, cal: icalendar.Calendar, kind: str, link: str = "") -> EmailMessage:
     ev = _master(cal)
-    title = _line(ev.get("SUMMARY", "")) or "Appointment"
+    title = _line(ev.get("SUMMARY", "")) or tr("Appointment")
     subject, lead = {
-        "invite": (f"Invitation: {title}", f"{user.username} invited you to {title}."),
-        "change": (f"Changed: {title}", f"{user.username} changed {title}."),
-        "cancel": (f"Cancelled: {title}", f"{title} is cancelled, or you are no longer invited to it."),
+        "invite": (tr("Invitation: {title}", title=title), tr("{name} invited you to {title}.", name=user.username, title=title)),
+        "change": (tr("Changed: {title}", title=title), tr("{name} changed {title}.", name=user.username, title=title)),
+        "cancel": (tr("Cancelled: {title}", title=title), tr("{title} is cancelled, or you are no longer invited to it.", title=title)),
     }[kind]
-    lines = [lead, "", f"When: {_when(ev)}" + (", repeating" if ev.get("RRULE") is not None else "")]
+    lines = [lead, "", tr("When: {time}, repeating", time=_when(ev)) if ev.get("RRULE") is not None else tr("When: {time}", time=_when(ev))]
     if ev.get("LOCATION"):
-        lines.append(f"Where: {_line(ev['LOCATION'])}")
+        lines.append(tr("Where: {place}", place=_line(ev["LOCATION"])))
     if ev.get("DESCRIPTION") and kind != "cancel":
         lines += ["", str(ev["DESCRIPTION"]).strip()]
     if kind != "cancel":
         lines += [
-            "", "Are you coming? Answer here, you don't need an account:", link, "",
-            f"(The buttons your mail app may show send {user.username} an email instead.)",
-        ] if link else ["", "Answer with the buttons your mail app shows, or reply to this email."]
+            "", tr("Are you coming? Answer here, you don't need an account:"), link, "",
+            tr("(The buttons your mail app may show send {name} an email instead.)", name=user.username),
+        ] if link else ["", tr("Answer with the buttons your mail app shows, or reply to this email.")]
     m = _message(user, to, subject, "\n".join(lines) + "\n")
     method = "CANCEL" if kind == "cancel" else "REQUEST"
     ics = _for_mail(cal, method)
@@ -219,7 +220,8 @@ def tell_guests(user_id: int, changes: list[tuple[str, str]]) -> None:
             return guest_link(session, user_id, uid, guest) if settings.guest_url else ""
 
         try:
-            messages = emails(user, changes, link)
+            with use(user.language if user else None):
+                messages = emails(user, changes, link)
             session.commit()
             if not messages:
                 return
@@ -227,7 +229,8 @@ def tell_guests(user_id: int, changes: list[tuple[str, str]]) -> None:
             last_error.pop(user_id, None)
         except Exception as e:
             log.warning("Invitation emails: %s", e, exc_info=not isinstance(e, MailError))
-            last_error[user_id] = str(e) if isinstance(e, MailError) else "The invitation email couldn't be made."
-            push.send_to(session, user_id, {
-                "title": "Your guests didn't get an email", "body": last_error[user_id], "tag": "invite-mail", "url": "#/settings",
+            with use(user.language if user else None):
+                last_error[user_id] = str(e) if isinstance(e, MailError) else tr("The invitation email couldn't be made.")
+            push.send_to(session, user_id, lambda: {
+                "title": tr("Your guests didn't get an email"), "body": last_error[user_id], "tag": "invite-mail", "url": "#/settings",
             })

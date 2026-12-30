@@ -1,0 +1,13 @@
+<!-- What the launcher shows, in the phone's own language. Everything else is in frontend/src/i18n. -->
+<resources>
+    <string name="widget_today">今日</string>
+    <string name="widget_today_description">今日の予定とタスク。ホーム画面でタスクに印をつけられます。</string>
+    <string name="widget_calendar">カレンダー</string>
+    <string name="widget_calendar_description">今月と今後2週間の予定。縦に伸ばすと月が表示されます。</string>
+    <string name="widget_projects">プロジェクト</string>
+    <string name="widget_projects_description">1つのプロジェクトとそのタスク、またはすべて。矢印で切り替え、タスクに印をつけられます。</string>
+    <string name="quick_add">タスクを追加</string>
+    <string name="quick_add_short">タスクを追加</string>
+    <string name="open_today">今日</string>
+    <string name="open_calendar">カレンダー</string>
+</resources>

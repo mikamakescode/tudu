@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   /** A small picture that fills its place; click it to see it large. */
   let { src, title = '', lazy = false }: { src: string; title?: string; lazy?: boolean } = $props()
 
@@ -9,7 +10,7 @@
   })
 </script>
 
-<button type="button" class="small-picture" aria-label={title ? `Larger picture of ${title}` : 'Larger picture'} title="See it larger" onclick={() => (open = true)}>
+<button type="button" class="small-picture" aria-label={title ? tr('Larger picture of {title}', { title }) : tr('Larger picture')} title={tr('See it larger')} onclick={() => (open = true)}>
   <img {src} alt="" loading={lazy ? 'lazy' : undefined} draggable="false" referrerpolicy="no-referrer" />
 </button>
 
@@ -18,13 +19,13 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events -->
   <dialog
     bind:this={dialog}
-    aria-label={title || 'Picture'}
+    aria-label={title || tr('Picture')}
     onclose={() => (open = false)}
     onclick={() => dialog?.close()}
     onpointerdown={(e) => e.stopPropagation()}
   >
     <img {src} alt={title} referrerpolicy="no-referrer" />
-    <button type="button" class="close" aria-label="Close">✕</button>
+    <button type="button" class="close" aria-label={tr('Close')}>✕</button>
   </dialog>
 {/if}
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from '../lib/i18n'
   import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
@@ -83,7 +84,7 @@
 
 <header class="view-head">
   <h1>{GATHER}</h1>
-  <p class="sub">Parties, dinners and trips: who's coming, what to get, and how the day goes.</p>
+  <p class="sub">{tr("Parties, dinners and trips: who's coming, what to get, and how the day goes.")}</p>
 </header>
 
 {#if !adding && helper.ready}
@@ -91,15 +92,15 @@
 {:else if !adding && helper.ready === undefined}
   <!-- We'll know in a moment whether there is a helper to ask. -->
 {:else if !adding}
-  <button class="primary" onclick={() => (adding = true)}>+ Plan something</button>
+  <button class="primary" onclick={() => (adding = true)}>{tr('+ Plan something')}</button>
 {:else}
   <form class="new card" onsubmit={create}>
     <div class="title-row">
-      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon" title="Choose an icon"><Emoji icon={icon || chosen?.icon || '🎉'} /></button>
+      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Choose an icon')} title={tr('Choose an icon')}><Emoji icon={icon || chosen?.icon || '🎉'} /></button>
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={title} placeholder="What are you planning?" aria-label="What are you planning?" maxlength="200" required autofocus />
+      <input bind:value={title} placeholder={tr('What are you planning?')} aria-label={tr('What are you planning?')} maxlength="200" required autofocus />
     </div>
-    <div class="kinds" role="group" aria-label="Start from">
+    <div class="kinds" role="group" aria-label={tr('Start from')}>
       {#each plans as t (t.key)}
         <button type="button" aria-pressed={template === t.key} onclick={() => choose(t)}><Emoji icon={t.icon || '⭐'} /> {t.name}</button>
       {/each}
@@ -107,32 +108,32 @@
     {#if chosen?.mine}
       <p class="mine">
         {#if removing === chosen.key}
-          Forget this template? <button type="button" class="danger small" onclick={() => removeTemplate(removing)}>Forget it</button>
-          <button type="button" class="ghost small" onclick={() => (removing = '')}>Keep</button>
+          {tr('Forget this template?')} <button type="button" class="danger small" onclick={() => removeTemplate(removing)}>{tr('Forget it')}</button>
+          <button type="button" class="ghost small" onclick={() => (removing = '')}>{tr('Keep')}</button>
         {:else}
-          Your own template. <button type="button" class="ghost small" onclick={() => (removing = chosen.key)}>Forget it…</button>
+          {tr('Your own template.')} <button type="button" class="ghost small" onclick={() => (removing = chosen.key)}>{tr('Forget it…')}</button>
         {/if}
       </p>
     {/if}
     <div class="row">
-      <label class="field"><span class="label">Day</span><input type="date" bind:value={start} /></label>
-      <label class="field"><span class="label">Last day, if more than one</span><input type="date" bind:value={end} min={start} disabled={!start} /></label>
-      <label class="field"><span class="label">Starts at</span><input type="time" bind:value={time} /></label>
-      <label class="field grow"><span class="label">Where</span><input bind:value={place} maxlength="300" placeholder="At home, a restaurant…" /></label>
+      <label class="field"><span class="label">{tr('Day')}</span><input type="date" bind:value={start} /></label>
+      <label class="field"><span class="label">{tr('Last day, if more than one')}</span><input type="date" bind:value={end} min={start} disabled={!start} /></label>
+      <label class="field"><span class="label">{tr('Starts at')}</span><input type="time" bind:value={time} /></label>
+      <label class="field grow"><span class="label">{tr('Where')}</span><input bind:value={place} maxlength="300" placeholder={tr('At home, a restaurant…')} /></label>
     </div>
     {#if plan.length}
       <div>
-        <button type="button" class="ghost small" aria-expanded={showPlan} onclick={() => (showPlan = !showPlan)}>{plan.length} things to do, spread out up to the day {showPlan ? '▴' : '▾'}</button>
-        {#if !showPlan}<p class="label">You can change them now or later. {start ? 'They move along if the day does.' : "They get their days once you've picked the event's."}</p>{/if}
+        <button type="button" class="ghost small" aria-expanded={showPlan} onclick={() => (showPlan = !showPlan)}>{tr('{count} things to do, spread out up to the day {n}', { count: plan.length, n: showPlan ? '▴' : '▾' })}</button>
+        {#if !showPlan}<p class="label">{start ? tr('You can change them now or later. They move along if the day does.') : tr("You can change them now or later. They get their days once you've picked the event's.")}</p>{/if}
       </div>
     {/if}
     {#if showPlan}<PlanEditor bind:plan {start} />{/if}
     <div class="row end">
-      <button type="button" class="ghost" onclick={reset}>Cancel</button>
-      <button class="primary" disabled={saving || !title.trim()}>{saving ? 'Saving…' : 'Start planning'}</button>
+      <button type="button" class="ghost" onclick={reset}>{tr('Cancel')}</button>
+      <button class="primary" disabled={saving || !title.trim()}>{saving ? tr('Saving…') : tr('Start planning')}</button>
     </div>
   </form>
-  <EmojiPicker bind:open={picking} value={icon} title="Icon" onpick={(e) => (icon = e)} />
+  <EmojiPicker bind:open={picking} value={icon} title={tr('Icon')} onpick={(e) => (icon = e)} />
 {/if}
 
 {#snippet card(g: Gathering)}
@@ -142,7 +143,7 @@
     <a class="gathering card" class:off={g.status === 'cancelled' || isPast(g)} href="#/gather/{g.id}">
       <span class="leaf" class:blank={!g.start_date} aria-hidden="true">
         {#if g.start_date}
-          <span class="month">{parse(g.start_date).toLocaleDateString(undefined, { month: 'short' })}</span>
+          <span class="month">{parse(g.start_date).toLocaleDateString(locale(), { month: 'short' })}</span>
           <span class="day">{parse(g.start_date).getDate()}</span>
         {:else}
           <span class="month">&nbsp;</span>
@@ -154,25 +155,25 @@
         <span class="count">{countdown(g)}</span>
         <span class="stats">{g.start_date ? whenText(g) : ''}{g.start_date && g.place ? ' · ' : ''}{g.place}</span>
         {#if guests}<span class="stats">{guests}</span>{/if}
-        {#if todo.length}<span class="stats">{todo.filter((t) => t.done).length} of {todo.length} things done</span>{/if}
-        {#if g.members.length > 1}<span class="stats">With {g.members.filter((m) => !m.me).map((m) => m.username).join(', ')}</span>{/if}
+        {#if todo.length}<span class="stats">{tr('{count} of {count2} things done', { count: todo.filter((t) => t.done).length, count2: todo.length })}</span>{/if}
+        {#if g.members.length > 1}<span class="stats">{tr('With {members}', { members: g.members.filter((m) => !m.me).map((m) => m.username).join(', ') })}</span>{/if}
       </span>
     </a>
   </li>
 {/snippet}
 
 {#if !gather.loaded}
-  <p class="sub">Loading…</p>
+  <p class="sub">{tr('Loading…')}</p>
 {:else}
   {#if gather.upcoming.length}
     <ul class="list">
       {#each gather.upcoming as g (g.id)}{@render card(g)}{/each}
     </ul>
   {:else if !adding}
-    <p class="empty">Nothing planned yet. Start with a birthday, a dinner with friends or a weekend away. The things to do show up in Today and Week once they have a day.</p>
+    <p class="empty">{tr('Nothing planned yet. Start with a birthday, a dinner with friends or a weekend away. The things to do show up in Today and Week once they have a day.')}</p>
   {/if}
   {#if past.length}
-    <button class="ghost small toggle" onclick={() => (showPast = !showPast)}>{showPast ? 'Hide' : 'Show'} {past.length} past or cancelled</button>
+    <button class="ghost small toggle" onclick={() => (showPast = !showPast)}>{showPast ? tr('Hide {count} past or cancelled', { count: past.length }) : tr('Show {count} past or cancelled', { count: past.length })}</button>
     {#if showPast}
       <ul class="list">
         {#each past as g (g.id)}{@render card(g)}{/each}

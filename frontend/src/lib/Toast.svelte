@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { store } from './store.svelte'
 
   const toast = $derived(store.toast)
@@ -14,8 +15,8 @@
   {#key toast.key}
     <div class="toast" class:raised={!!store.timing} role="status" aria-live="polite">
       <span class="text">{toast.text}</span>
-      {#if toast.undo}<button class="undo" onclick={undo}>Undo</button>{/if}
-      <button class="x" aria-label="Dismiss" onclick={() => (store.toast = null)}>×</button>
+      {#if toast.undo}<button class="undo" onclick={undo}>{tr('Undo')}</button>{/if}
+      <button class="x" aria-label={tr('Dismiss')} onclick={() => (store.toast = null)}>×</button>
     </div>
   {/key}
 {/if}

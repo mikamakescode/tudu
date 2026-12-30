@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { api } from './api'
   import { cleaning } from './cleaning.svelte'
   import Emoji from './Emoji.svelte'
@@ -39,22 +40,22 @@
 </script>
 
 {#if kind === null}
-  <h2>{first ? 'Which room do you want to start with?' : 'Which room?'}</h2>
+  <h2>{first ? tr('Which room do you want to start with?') : tr('Which room?')}</h2>
   <div class="rooms">
     {#each [...left, ...again] as i (i.kind)}
       <button type="button" class="ghost" onclick={() => start(i)}><Emoji icon={i.icon} size={20} /> {i.name}</button>
     {/each}
-    <button type="button" class="ghost" onclick={() => start()}><Emoji icon="✏️" size={20} /> Something else</button>
-    {#if !first}<button type="button" class="ghost cancel" onclick={onclose}>Cancel</button>{/if}
+    <button type="button" class="ghost" onclick={() => start()}><Emoji icon="✏️" size={20} /> {tr('Something else')}</button>
+    {#if !first}<button type="button" class="ghost cancel" onclick={onclose}>{tr('Cancel')}</button>{/if}
   </div>
 {:else}
   <form onsubmit={save}>
     <div class="title-row">
-      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon"><Emoji icon={icon || '🧹'} /></button>
-      <input bind:value={name} placeholder="Name of the room" aria-label="Room" maxlength="60" required />
+      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Choose an icon')}><Emoji icon={icon || '🧹'} /></button>
+      <input bind:value={name} placeholder={tr('Name of the room')} aria-label={tr('Room')} maxlength="60" required />
     </div>
     {#if list.length}
-      <p>Take away what you don't need, and change how often. The first time for each is spread out, so it doesn't all land on today.</p>
+      <p>{tr("Take away what you don't need, and change how often. The first time for each is spread out, so it doesn't all land on today.")}</p>
       <ul>
         {#each list as c (c.title)}
           <li class:off={!c.on}>
@@ -65,13 +66,13 @@
       </ul>
     {/if}
     <div class="end">
-      <button type="button" class="ghost" onclick={() => (kind = null)}>Back</button>
+      <button type="button" class="ghost" onclick={() => (kind = null)}>{tr('Back')}</button>
       <button class="primary" disabled={saving || !name.trim()}>
-        {chosen.length ? `Add room with ${chosen.length} ${chosen.length === 1 ? 'chore' : 'chores'}` : 'Add room'}
+        {chosen.length ? chosen.length === 1 ? tr('Add room with {count} chore', { count: chosen.length }) : tr('Add room with {count} chores', { count: chosen.length }) : tr('Add room')}
       </button>
     </div>
   </form>
-  <EmojiPicker bind:open={picking} value={icon} title="Room icon" onpick={(e) => (icon = e)} />
+  <EmojiPicker bind:open={picking} value={icon} title={tr('Room icon')} onpick={(e) => (icon = e)} />
 {/if}
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { plainText } from '../lib/myEmoji'
   import EmojiText from '../lib/EmojiText.svelte'
   import { iconText } from '../lib/myEmoji'
@@ -67,7 +68,7 @@
     const before = goal.amount
     const g = await goals.addAmount(goal.id, amount, day, note.trim())
     if (g) {
-      store.say(`Added ${fmt(amount)}${g.unit ? ` ${g.unit}` : ''} to “${g.title}”`)
+      store.say(tr('Added {amount}{n} to “{title}”', { amount: fmt(amount), n: g.unit ? ` ${g.unit}` : '', title: g.title }))
       amount = null
       note = ''
       day = t
@@ -94,22 +95,22 @@
 </script>
 
 {#if !goal}
-  <p class="sub">{goals.loaded ? 'This goal no longer exists.' : 'Loading…'}</p>
+  <p class="sub">{goals.loaded ? tr('This goal no longer exists.') : tr('Loading…')}</p>
 {:else}
   <header class="view-head">
-    <a class="back" href="#/goals">‹ Goals</a>
+    <a class="back" href="#/goals">{tr('‹ Goals')}</a>
     {#if editing}
       <form class="edit" onsubmit={saveEdit}>
-        <input bind:value={title} aria-label="Goal" maxlength="200" required />
-        <textarea bind:value={why} rows="3" placeholder="Why it matters" maxlength="4000"></textarea>
+        <input bind:value={title} aria-label={tr('Goal')} maxlength="200" required />
+        <textarea bind:value={why} rows="3" placeholder={tr('Why it matters')} maxlength="4000"></textarea>
         <div class="row">
-          <button class="primary small">Save</button>
-          <button type="button" class="ghost small" onclick={() => (editing = false)}>Cancel</button>
+          <button class="primary small">{tr('Save')}</button>
+          <button type="button" class="ghost small" onclick={() => (editing = false)}>{tr('Cancel')}</button>
         </div>
       </form>
     {:else}
       <h1 class="title">
-        <button class="icon-btn" onclick={() => (picking = true)} aria-label="Change icon" title="Change icon"><Emoji icon={goal.icon || '🏆'} /></button>
+        <button class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Change icon')} title={tr('Change icon')}><Emoji icon={goal.icon || '🏆'} /></button>
         <span><EmojiText text={goal.title} /></span>
       </h1>
       {#if goal.why}<p class="why">{goal.why}</p>{/if}
@@ -119,9 +120,9 @@
       <p class="sub">
         {progress.label}
         {#if goal.status === 'achieved' && goal.achieved_on}
-          · achieved {shortDate(goal.achieved_on)} 🏆
+          {`· ${tr('achieved {achieved_on} 🏆', { achieved_on: shortDate(goal.achieved_on) })}`}
         {:else if goal.target_date}
-          · <span class:danger-text={left !== null && left < 0}>target {shortDate(goal.target_date)}{left === 0 ? ' (today)' : left !== null && left > 0 ? ` (in ${left} day${left === 1 ? '' : 's'})` : ''}</span>
+          · <span class:danger-text={left !== null && left < 0}>{tr('target {target_date}{n}', { target_date: shortDate(goal.target_date), n: left === 0 ? ` ${tr('(today)')}` : left !== null && left > 0 ? left === 1 ? ` ${tr('(in {left} day)', { left })}` : ` ${tr('(in {left} days)', { left })}` : '' })}</span>
         {/if}
       </p>
       {#if goal.status === 'achieved'}<div class="undo"><GoalMenu {goal} only="undo" align="left" /></div>{/if}
@@ -132,27 +133,27 @@
     <div class="cheer" role="status">
       <span class="trophy" aria-hidden="true">🏆</span>
       <div>
-        <strong>{goal.status === 'achieved' ? 'Goal achieved!' : 'You reached your target!'}</strong>
-        <p>{goal.status === 'achieved' ? `“${goal.title}” is on the trophy shelf. Well done.` : 'Mark it as achieved to put it on the trophy shelf.'}</p>
+        <strong>{goal.status === 'achieved' ? tr('Goal achieved!') : tr('You reached your target!')}</strong>
+        <p>{goal.status === 'achieved' ? tr('“{title}” is on the trophy shelf. Well done.', { title: goal.title }) : tr('Mark it as achieved to put it on the trophy shelf.')}</p>
       </div>
-      <button class="ghost small" onclick={() => (cheer = false)} aria-label="Close">✕</button>
+      <button class="ghost small" onclick={() => (cheer = false)} aria-label={tr('Close')}>✕</button>
     </div>
   {:else if allDone}
     <div class="cheer soft" role="status">
       <span class="trophy" aria-hidden="true">✨</span>
-      <div><strong>Everything's ticked off.</strong> <p>Ready to call it achieved?</p></div>
-      <button class="primary small" onclick={achieve}>🏆 Achieved</button>
+      <div><strong>{tr("Everything's ticked off.")}</strong> <p>{tr('Ready to call it achieved?')}</p></div>
+      <button class="primary small" onclick={achieve}>{tr('🏆 Achieved')}</button>
     </div>
   {/if}
 
   {#if goal.kind === 'number'}
     {#if goal.status === 'active'}
       <form class="amount" onsubmit={add}>
-        <input type="number" step="any" bind:value={amount} placeholder="Add, e.g. 2" aria-label="Amount" required />
+        <input type="number" step="any" bind:value={amount} placeholder={tr('Add, e.g. 2')} aria-label={tr('Amount')} required />
         {#if goal.unit}<span class="unit">{goal.unit}</span>{/if}
-        <input type="date" bind:value={day} max={t} aria-label="Day" />
-        <input class="grow" bind:value={note} placeholder="Note (optional)" maxlength="300" aria-label="Note" />
-        <button class="primary small" disabled={!amount}>Add</button>
+        <input type="date" bind:value={day} max={t} aria-label={tr('Day')} />
+        <input class="grow" bind:value={note} placeholder={tr('Note (optional)')} maxlength="300" aria-label={tr('Note')} />
+        <button class="primary small" disabled={!amount}>{tr('Add')}</button>
       </form>
     {/if}
     {#if entries.length}
@@ -162,19 +163,19 @@
             <span class="when">{shortDate(e.day)}</span>
             <span class="amt">{e.amount > 0 ? '+' : ''}{fmt(e.amount)}{goal.unit ? ` ${goal.unit}` : ''}</span>
             <span class="note">{e.note}</span>
-            <button class="ghost small" onclick={() => removeEntry(e)} aria-label="Remove this entry">✕</button>
+            <button class="ghost small" onclick={() => removeEntry(e)} aria-label={tr('Remove this entry')}>✕</button>
           </li>
         {/each}
       </ul>
     {:else}
-      <p class="empty">Nothing added yet. Each time you make progress, add it here.</p>
+      <p class="empty">{tr('Nothing added yet. Each time you make progress, add it here.')}</p>
     {/if}
   {:else}
-    <h2 class="section-title">Steps</h2>
-    <QuickAdd goal_id={goal.id} placeholder="Add a step" />
-    <TaskList tasks={open} empty="No open steps. Add the next small thing you can do." />
+    <h2 class="section-title">{tr('Steps')}</h2>
+    <QuickAdd goal_id={goal.id} placeholder={tr('Add a step')} />
+    <TaskList tasks={open} empty={tr('No open steps. Add the next small thing you can do.')} />
     {#if done.length}
-      <h2 class="section-title done-title">Ticked off</h2>
+      <h2 class="section-title done-title">{tr('Ticked off')}</h2>
       <TaskList tasks={done} />
     {/if}
   {/if}
@@ -182,32 +183,32 @@
   <GoalHistory {goal} />
 
   <footer class="settings">
-    <label class="field">Target date
+    <label class="field">{tr('Target date')}
       <input type="date" value={goal.target_date ?? ''} onchange={(e) => goals.update(goal.id, { target_date: e.currentTarget.value || null })} />
     </label>
     {#if goal.kind === 'number'}
-      <label class="field">Target
+      <label class="field">{tr('Target')}
         <input type="number" min="0" step="any" value={goal.target ?? ''} onchange={(e) => { const v = Number(e.currentTarget.value); if (v > 0) goals.update(goal.id, { target: v }) }} />
       </label>
     {:else if store.listProjects.length}
-      <label class="field">Count a project's tasks
+      <label class="field">{tr("Count a project's tasks")}
         <select value={goal.project_id == null ? '' : String(goal.project_id)} onchange={(e) => goals.update(goal.id, { project_id: e.currentTarget.value ? Number(e.currentTarget.value) : null })}>
-          <option value="">— none —</option>
+          <option value="">{tr('— none —')}</option>
           {#each store.listProjects as p (p.id)}<option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{plainText(p.name)}</option>{/each}
         </select>
       </label>
     {/if}
     <span class="spacer"></span>
-    {#if !editing}<button class="ghost small" onclick={startEdit}>Edit</button>{/if}
+    {#if !editing}<button class="ghost small" onclick={startEdit}>{tr('Edit')}</button>{/if}
     {#if goal.status === 'active'}
-      <button class="ghost small" onclick={achieve}>🏆 Achieved</button>
-      <button class="ghost small" onclick={() => goals.update(goal.id, { status: 'dropped' })} title="Put it aside without deleting it">Set aside</button>
+      <button class="ghost small" onclick={achieve}>{tr('🏆 Achieved')}</button>
+      <button class="ghost small" onclick={() => goals.update(goal.id, { status: 'dropped' })} title={tr('Put it aside without deleting it')}>{tr('Set aside')}</button>
     {:else if goal.status === 'dropped'}
-      <button class="ghost small" onclick={() => goals.update(goal.id, { status: 'active' })}>Work on it again</button>
+      <button class="ghost small" onclick={() => goals.update(goal.id, { status: 'active' })}>{tr('Work on it again')}</button>
     {/if}
     <GoalMenu {goal} up ondeleted={() => go('/goals')} />
   </footer>
-  <EmojiPicker bind:open={picking} value={goal.icon} title="Goal icon" onpick={(e) => goals.update(goal.id, { icon: e })} />
+  <EmojiPicker bind:open={picking} value={goal.icon} title={tr('Goal icon')} onpick={(e) => goals.update(goal.id, { icon: e })} />
 {/if}
 
 <style>

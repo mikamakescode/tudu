@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { onMount, tick, untrack } from 'svelte'
   import { api } from './api'
   import { fromServer, plainText } from './myEmoji'
@@ -44,7 +45,7 @@
       const r = await api.findPictures(q)
       if (mine !== asked) return
       found = r
-      if (!r.length) say = 'No pictures found. Try other words.'
+      if (!r.length) say = tr('No pictures found. Try other words.')
     } catch (e) {
       if (mine !== asked) return
       say = (e as Error).message
@@ -81,7 +82,7 @@
       showFrom(before)
       if (!fresh.length) {
         ended = true
-        say = "That's all for these words. Try other words above."
+        say = tr("That's all for these words. Try other words above.")
       }
     } catch (e) {
       if (mine !== asked) return
@@ -99,40 +100,40 @@
       const picture = await api.fetchPicture(p.image_url).catch(() => api.fetchPicture(p.thumb_url))
       await onpick(picture, words.trim())
     } catch {
-      say = "That site didn't let Tudu copy the picture. Pick another one."
+      say = tr("That site didn't let Tudu copy the picture. Pick another one.")
     }
     taking = ''
   }
 </script>
 
-<div class="search" role="group" aria-label="Find a picture">
+<div class="search" role="group" aria-label={tr('Find a picture')}>
   <div class="bar">
     <input
       bind:this={box}
       bind:value={words}
       type="search"
       maxlength="300"
-      aria-label="Search for a picture"
-      placeholder="What should be in the picture?"
+      aria-label={tr('Search for a picture')}
+      placeholder={tr('What should be in the picture?')}
       onkeydown={(e) => {
         if (e.key !== 'Enter') return
         e.preventDefault() // don't save the wish
         search()
       }}
     />
-    <button type="button" class="primary small" onclick={search} disabled={busy || !words.trim()}>Search</button>
-    <button type="button" class="ghost small" onclick={onclose}>Close</button>
+    <button type="button" class="primary small" onclick={search} disabled={busy || !words.trim()}>{tr('Search')}</button>
+    <button type="button" class="ghost small" onclick={onclose}>{tr('Close')}</button>
   </div>
-  <p class="say" role="status">{busy ? 'Searching…' : taking ? 'Copying the picture…' : say || (found.length ? 'Pick the one that fits, or search again with other words.' : '')}</p>
+  <p class="say" role="status">{busy ? tr('Searching…') : taking ? tr('Copying the picture…') : say || (found.length ? tr('Pick the one that fits, or search again with other words.') : '')}</p>
   {#if found.length}
     <div class="grid" bind:this={grid}>
       {#each found.slice(0, shown) as p (p.image_url)}
         <button type="button" class:taking={taking === p.image_url} disabled={!!taking} title={[p.title, p.site].filter(Boolean).join(' · ')} onclick={() => take(p)}>
-          <img src={p.thumb_url} alt={p.title || 'Picture'} loading="lazy" referrerpolicy="no-referrer" onerror={() => (found = found.filter((x) => x !== p))} />
+          <img src={p.thumb_url} alt={p.title || tr('Picture')} loading="lazy" referrerpolicy="no-referrer" onerror={() => (found = found.filter((x) => x !== p))} />
         </button>
       {/each}
     </div>
-    {#if !ended}<button type="button" class="ghost small more" onclick={more} disabled={busy || !!taking}>More pictures</button>{/if}
+    {#if !ended}<button type="button" class="ghost small more" onclick={more} disabled={busy || !!taking}>{tr('More pictures')}</button>{/if}
   {/if}
 </div>
 

@@ -192,7 +192,7 @@ def test_private_to_the_account_and_gone_with_it(c):
 @pytest.fixture
 def sent(monkeypatch):
     out = []
-    monkeypatch.setattr(push, "send_to", lambda session, user_id, payload: out.append((user_id, payload["title"])))
+    monkeypatch.setattr(push, "send_to", lambda session, user_id, payload: out.append((user_id, payload()["title"])))
     return out
 
 

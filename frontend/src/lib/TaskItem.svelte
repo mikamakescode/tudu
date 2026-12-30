@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import EmojiText from './EmojiText.svelte'
   import Emoji from './Emoji.svelte'
   import type { Task } from './types'
@@ -62,7 +63,7 @@
     const id = task.id
     setDone(id, done)
     // On a goal's page a tick is a step on the way: easy to take back.
-    if (done && router.route.name === 'goal') store.say('Ticked off', () => setDone(id, false))
+    if (done && router.route.name === 'goal') store.say(tr('Ticked off'), () => setDone(id, false))
   }
 </script>
 
@@ -80,51 +81,51 @@
     type="checkbox"
     class="check prio-{task.priority}"
     checked={task.done}
-    aria-label={task.done ? 'Mark as not done' : 'Mark as done'}
+    aria-label={task.done ? tr('Mark as not done') : tr('Mark as done')}
     onchange={toggle}
   />
   <button class="body" onclick={() => (store.editing = task.id)}>
     <span class="title">
       {#if task.due_time}<span class="time">{timeLabel(task.due_time)}</span>{/if}
-      {#if task.milestone}<span class="ms" title="Milestone">◆</span>{/if}<EmojiText text={task.title} />
+      {#if task.milestone}<span class="ms" title={tr('Milestone')}>◆</span>{/if}<EmojiText text={task.title} />
     </span>
     {#if hasMeta}
       <span class="meta">
         {#if task.plant_id || task.plant_care}
-          <span class="chip" title="Plant care">🌱</span>
+          <span class="chip" title={tr('Plant care')}>🌱</span>
         {/if}
         {#if task.event_uid}
-          <span class="chip" title="For an appointment">📅</span>
+          <span class="chip" title={tr('For an appointment')}>📅</span>
         {/if}
         {#if showDate && task.due_date}
           <span class="chip" class:overdue>{relativeLabel(task.due_date)}</span>
         {/if}
         {#if running}
-          <span class="chip timing" title="Timer running">● {durationLabel(Math.max(1, Math.floor(spent / 60)))}</span>
+          <span class="chip timing" title={tr('Timer running')}>● {durationLabel(Math.max(1, Math.floor(spent / 60)))}</span>
         {:else if task.duration_min}
-          <span class="chip" title="Takes {durationLabel(task.duration_min)}">
+          <span class="chip" title={tr('Takes {duration_min}', { duration_min: durationLabel(task.duration_min) })}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
-            {#if spent >= 60}{`${durationLabel(Math.floor(spent / 60))} of `}{/if}{durationLabel(task.duration_min)}
+            {#if spent >= 60}{`${tr('{spent} of', { spent: durationLabel(Math.floor(spent / 60)) })} `}{/if}{durationLabel(task.duration_min)}
           </span>
         {:else if spent >= 60}
-          <span class="chip" title="Time spent">
+          <span class="chip" title={tr('Time spent')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
-            {durationLabel(Math.floor(spent / 60))} spent
+            {tr('{spent} spent', { spent: durationLabel(Math.floor(spent / 60)) })}
           </span>
         {/if}
         {#if task.recurrence}
-          <span class="chip" title="Repeats">
+          <span class="chip" title={tr('Repeats')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5" /></svg>
             {repeatLabel(task.recurrence, task.recur_every)}
           </span>
         {/if}
         {#if task.remind_at && !task.done}
-          <span class="chip" title="Reminder set">
+          <span class="chip" title={tr('Reminder set')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" /></svg>
           </span>
         {/if}
         {#if subs.length}
-          <span class="chip" class:all={subsDone === subs.length} title="Subtasks done">
+          <span class="chip" class:all={subsDone === subs.length} title={tr('Subtasks done')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18h2" /></svg>
             {subsDone}/{subs.length}
           </span>
@@ -133,16 +134,16 @@
           <span class="chip"><ProjectMark icon={project.icon} color={project.color} size={8} /><EmojiText text={project.name} /></span>
         {/if}
         {#if showProject && gathering}
-          <a class="chip goal" href="#/gather/{gathering.id}" title="To do for this gathering" onclick={(e) => e.stopPropagation()}><Emoji icon={iconOf(gathering)} /> <EmojiText text={gathering.title} /></a>
+          <a class="chip goal" href="#/gather/{gathering.id}" title={tr('To do for this gathering')} onclick={(e) => e.stopPropagation()}><Emoji icon={iconOf(gathering)} /> <EmojiText text={gathering.title} /></a>
         {/if}
         {#if showProject && goal}
-          <a class="chip goal" href="#/goals/{goal.id}" title="A step towards this goal" onclick={(e) => e.stopPropagation()}><Emoji icon={goal.icon || '🏆'} /> <EmojiText text={goal.title} /></a>
+          <a class="chip goal" href="#/goals/{goal.id}" title={tr('A step towards this goal')} onclick={(e) => e.stopPropagation()}><Emoji icon={goal.icon || '🏆'} /> <EmojiText text={goal.title} /></a>
         {/if}
         {#each labels as l (l!.id)}
           <span class="tag" style:--tag={l!.color}>#{l!.name}</span>
         {/each}
         {#if task.notes}
-          <span class="chip notes" title="Has notes">≡</span>
+          <span class="chip notes" title={tr('Has notes')}>≡</span>
         {/if}
       </span>
     {/if}
@@ -150,13 +151,13 @@
   <span class="actions">
   <button
     class="more"
-    aria-label="Change date or start timer"
-    title="Change date, start timer"
+    aria-label={tr('Change date or start timer')}
+    title={tr('Change date, start timer')}
     onclick={(e) => (store.menu = { id: task.id, anchor: e.currentTarget })}
   >
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /></svg>
   </button>
-  <button class="more trash" aria-label="Delete task" title="Delete" onclick={() => store.deleteTask(task.id)}>
+  <button class="more trash" aria-label={tr('Delete task')} title={tr('Delete')} onclick={() => store.deleteTask(task.id)}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
   </button>
   </span>

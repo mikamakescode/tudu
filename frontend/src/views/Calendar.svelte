@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { capital, tr } from '../lib/i18n'
   import TimeStats from '../lib/TimeStats.svelte'
   import { onDestroy } from 'svelte'
   import { calendar, calendarName, VIEWS, type CalView } from '../lib/calendar.svelte'
@@ -69,20 +70,20 @@
   let agendaLength = $state(30)
   const title = $derived.by(() => {
     if (view === 'year') return anchor.slice(0, 4)
-    if (view === 'month') return monthName(anchor, 'long')
-    if (view === 'day') return weekdayName(anchor, 'long')
-    if (view === 'agenda') return 'Agenda'
+    if (view === 'month') return capital(monthName(anchor, 'long'))
+    if (view === 'day') return capital(weekdayName(anchor, 'long'))
+    if (view === 'agenda') return tr('Agenda')
     // The middle of the week decides its number, whichever day it starts on.
-    return planner.prefs.weekNumbers ? `Week ${weekNumber(addDays(period.start, 3))}` : 'Week'
+    return planner.prefs.weekNumbers ? tr('Week {start}', { start: weekNumber(addDays(period.start, 3)) }) : tr('Week')
   })
   const subtitle = $derived(
     view === 'week' || view === 'agenda'
-      ? `${shortDate(period.start)} to ${shortDate(period.end)}`
+      ? tr('{start} to {end}', { start: shortDate(period.start), end: shortDate(period.end) })
       : view === 'day'
-        ? `${shortDate(anchor)} ${anchor.slice(0, 4)}${planner.prefs.weekNumbers ? ` · week ${weekNumber(anchor)}` : ''}`
+        ? `${shortDate(anchor)} ${anchor.slice(0, 4)}${planner.prefs.weekNumbers ? ` · ${tr('week {anchor}', { anchor: weekNumber(anchor) })}` : ''}`
         : view === 'month'
           ? anchor.slice(0, 4)
-          : 'Year',
+          : tr('Year'),
   )
 
   $effect(() => {
@@ -137,7 +138,7 @@
     const n = calendar.selected.length
     confirmBulk = false
     const ok = await calendar.bulk(kind, value)
-    store.say(ok === n ? `Changed ${ok} appointment${ok === 1 ? '' : 's'}` : `Changed ${ok} of ${n}; see the message above`)
+    store.say(ok === n ? ok === 1 ? tr('Changed {ok} appointment', { ok }) : tr('Changed {ok} appointments', { ok }) : tr('Changed {ok} of {n}; see the message above', { ok, n }))
   }
   onDestroy(() => {
     calendar.selecting = false
@@ -151,9 +152,10 @@
     go(link(v, keep === t ? undefined : keep))
   }
   const thisLabel = $derived(
-    { year: 'This year', month: 'This month', week: 'This week', day: 'Today', agenda: 'From today' }[view],
+    { year: tr('This year'), month: tr('This month'), week: tr('This week'), day: tr('Today'), agenda: tr('From today') }[view],
   )
-  const unit = $derived({ year: 'year', month: 'month', week: 'week', day: 'day', agenda: 'page' }[view])
+  const previous = $derived({ year: tr('Previous year'), month: tr('Previous month'), week: tr('Previous week'), day: tr('Previous day'), agenda: tr('Previous page') }[view])
+  const following = $derived({ year: tr('Next year'), month: tr('Next month'), week: tr('Next week'), day: tr('Next day'), agenda: tr('Next page') }[view])
 
   // Tasks can always be added; appointments need a calendar of one's own.
   const canAdd = true
@@ -162,6 +164,7 @@
   const newDay = $derived(
     view === 'week' || view === 'agenda' ? (period.days.includes(t) ? t : period.start) : view === 'day' ? anchor : selected,
   )
+  const VIEW_NAMES: Record<CalView, string> = { day: tr('Day'), week: tr('Week'), month: tr('Month'), year: tr('Year'), agenda: tr('Agenda') }
 </script>
 
 {#snippet dayBlock(d: string)}
@@ -169,10 +172,10 @@
   {@const tasks = store.planned.filter((x) => x.due_date === d)}
   <section class="day" class:today={d === t} class:past={d < t}>
     <h2>
-      <span class="wd">{weekdayName(d, 'long')}</span>
+      <span class="wd">{capital(weekdayName(d, 'long'))}</span>
       <span class="date">{shortDate(d)}</span>
       {#if canAdd}
-        <button class="ghost small add" aria-label="Add a task, appointment or plant care on {weekdayName(d, 'long')}" title="Add a task, appointment or plant care" onclick={() => (calendar.editing = { day: d })}>+</button>
+        <button class="ghost small add" aria-label={tr('Add a task, appointment or plant care on {day}', { day: weekdayName(d, 'long') })} title={tr('Add a task, appointment or plant care')} onclick={() => (calendar.editing = { day: d })}>+</button>
       {/if}
     </h2>
     <Deadlines day={d} />
@@ -182,7 +185,7 @@
     {#if tasks.length}
       <TaskList {tasks} showDate={false} />
     {:else if !list.length}
-      <p class="free">{calendar.loading && !(d in calendar.byDay) ? 'Loading…' : 'Free'}</p>
+      <p class="free">{calendar.loading && !(d in calendar.byDay) ? tr('Loading…') : tr('Free##day')}</p>
     {/if}
   </section>
 {/snippet}
@@ -191,22 +194,22 @@
 {#snippet pickedDay(d: string)}
   {@const list = calendar.eventsOn(d)}
   {@const tasks = store.planned.filter((x) => x.due_date === d)}
-  <section class="picked" class:past={d < t} aria-label="{weekdayName(d, 'long')} {shortDate(d)}">
+  <section class="picked" class:past={d < t} aria-label={`${weekdayName(d, 'long')} ${shortDate(d)}`}>
     <div class="picked-head">
-      <h2><span class="mark">{weekdayName(d, 'long')}</span></h2>
-      <span class="hand">{d === t ? 'Today, ' : ''}{shortDate(d)}</span>
-      <button class="ghost small add" onclick={() => (calendar.editing = { day: d })} title="Add a task, an appointment or plant care">+ Add</button>
+      <h2><span class="mark">{capital(weekdayName(d, 'long'))}</span></h2>
+      <span class="hand">{d === t ? tr('Today, {day}', { day: shortDate(d) }) : shortDate(d)}</span>
+      <button class="ghost small add" onclick={() => (calendar.editing = { day: d })} title={tr('Add a task, an appointment or plant care')}>{tr('+ Add')}</button>
     </div>
     <Deadlines day={d} />
     {#if list.length}
       <EventList events={list} day={d} />
     {:else if calendar.loading && !(d in calendar.byDay)}
-      <p class="free">Loading…</p>
+      <p class="free">{tr('Loading…')}</p>
     {/if}
     {#key d}
-      <QuickAdd due_date={d} placeholder="Write a task for this day" />
+      <QuickAdd due_date={d} placeholder={tr('Write a task for this day')} />
     {/key}
-    <TaskList {tasks} showDate={false} empty={list.length ? '' : 'Nothing planned yet.'} />
+    <TaskList {tasks} showDate={false} empty={list.length ? '' : tr('Nothing planned yet.')} />
     <div class="lines" aria-hidden="true"></div>
   </section>
 {/snippet}
@@ -217,20 +220,20 @@
     <p class="hand">{subtitle}</p>
   </div>
   <div class="nav">
-    <button class="ghost small" aria-label="Previous {unit}" onclick={() => step(-1)}>‹</button>
+    <button class="ghost small" aria-label={previous} onclick={() => step(-1)}>‹</button>
     <button class="ghost small" onclick={() => { picked = null; go(link(view)) }}>{thisLabel}</button>
-    <button class="ghost small" aria-label="Next {unit}" onclick={() => step(1)}>›</button>
-    <label class="jump" title="Go to a date">
-      <span class="sr">Go to a date</span>
+    <button class="ghost small" aria-label={following} onclick={() => step(1)}>›</button>
+    <label class="jump" title={tr('Go to a date')}>
+      <span class="sr">{tr('Go to a date')}</span>
       <input type="date" value={view === 'year' ? t : (picked ?? anchor)} onchange={(e) => jump(e.currentTarget.value)} />
     </label>
     {#if canAdd}
       <button class="primary small" onclick={() => (calendar.editing = { day: newDay })}>
-        New…
+        {tr('New…')}
       </button>
     {/if}
     {#if calendar.own}
-      <button class="ghost small" onclick={() => { sharing = true; shareDialog?.showModal() }}>Share</button>
+      <button class="ghost small" onclick={() => { sharing = true; shareDialog?.showModal() }}>{tr('Share')}</button>
     {/if}
   </div>
 </header>
@@ -238,23 +241,23 @@
 <dialog bind:this={shareDialog} class="share" aria-labelledby="share-title" onclose={() => (sharing = false)} onclick={(e) => e.target === shareDialog && shareDialog.close()}>
   {#if sharing}
     <div class="share-in">
-      <h2 id="share-title">Share your calendars</h2>
+      <h2 id="share-title">{tr('Share your calendars')}</h2>
       <CalendarPeople />
-      <button class="primary" onclick={() => shareDialog?.close()}>Done</button>
+      <button class="primary" onclick={() => shareDialog?.close()}>{tr('Done')}</button>
     </div>
   {/if}
 </dialog>
 
 {#if calendar.invitations.length}
-  <section class="invites" aria-label="Invitations">
-    <h2>{calendar.invitations.length === 1 ? 'You are invited' : `${calendar.invitations.length} invitations`}</h2>
+  <section class="invites" aria-label={tr('Invitations')}>
+    <h2>{calendar.invitations.length === 1 ? tr('You are invited') : tr('{count} invitations', { count: calendar.invitations.length })}</h2>
     <ul>
       {#each calendar.invitations as e (e.share_id)}
         {@const d = dayOf(e.start, e.all_day)}
         <li>
           <button class="open" onclick={() => (calendar.editing = { event: e })}>
             <strong><EmojiText text={e.title} /></strong>
-            <span>{weekdayName(d, 'long')} {shortDate(d)}{e.all_day ? '' : `, ${timeOf(e.start)}`} · from {e.owner}</span>
+            <span>{`${weekdayName(d, 'long')} ${shortDate(d)}${e.all_day ? '' : `, ${timeOf(e.start)}`} · ${tr('from {owner}', { owner: e.owner })}`}</span>
           </button>
           <InviteAnswer event={e} />
         </li>
@@ -265,34 +268,34 @@
 
 {#if calendar.checked && !calendar.configured}
   <section class="setup">
-    <h2>Your calendar can't be opened right now</h2>
-    <p>{calendar.error || 'Check your connection and try again.'}</p>
-    <button class="ghost small" onclick={() => calendar.reloadCalendars()}>Try again</button>
+    <h2>{tr("Your calendar can't be opened right now")}</h2>
+    <p>{calendar.error || tr('Check your connection and try again.')}</p>
+    <button class="ghost small" onclick={() => calendar.reloadCalendars()}>{tr('Try again')}</button>
   </section>
 {:else}
   <div class="bar">
-    <div class="seg" role="group" aria-label="View">
+    <div class="seg" role="group" aria-label={tr('View')}>
       {#each VIEWS as v (v)}
-        <button aria-pressed={view === v} onclick={() => switchTo(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
+        <button aria-pressed={view === v} onclick={() => switchTo(v)}>{VIEW_NAMES[v]}</button>
       {/each}
     </div>
     <div class="search">
       <input
         type="search"
-        placeholder="Search appointments"
-        aria-label="Search appointments"
+        placeholder={tr('Search appointments')}
+        aria-label={tr('Search appointments')}
         value={calendar.filter.q}
         oninput={(e) => searchInput(e.currentTarget.value)}
       />
       <button class="ghost small" aria-expanded={showFilters} onclick={() => (showFilters = !showFilters)}>
-        Filter{#if calendar.filter.category || calendar.filter.status || calendar.filter.guest} •{/if}
+        {tr('Filter')}{#if calendar.filter.category || calendar.filter.status || calendar.filter.guest} •{/if}
       </button>
     </div>
     {#if view === 'agenda'}
-      <label class="check">Show
-        <select bind:value={agendaLength} aria-label="How many days">
-          <option value={7}>7 days</option><option value={14}>14 days</option><option value={30}>30 days</option>
-          <option value={90}>3 months</option><option value={182}>6 months</option><option value={365}>a year</option>
+      <label class="check">{tr('Show')}
+        <select bind:value={agendaLength} aria-label={tr('How many days')}>
+          <option value={7}>{tr('7 days')}</option><option value={14}>{tr('14 days')}</option><option value={30}>{tr('30 days')}</option>
+          <option value={90}>{tr('3 months')}</option><option value={182}>{tr('6 months')}</option><option value={365}>{tr('a year')}</option>
         </select>
       </label>
     {/if}
@@ -300,65 +303,65 @@
   {#if (view === 'agenda' || view === 'week' || calendar.filter.q.trim()) && calendar.writable.length}
     <div class="filters">
       <button class="ghost small" aria-pressed={calendar.selecting} onclick={() => ((calendar.selecting = !calendar.selecting), (calendar.selected = []))}>
-        {calendar.selecting ? 'Done selecting' : 'Select several'}
+        {calendar.selecting ? tr('Done selecting') : tr('Select several')}
       </button>
       {#if calendar.selecting}
-        <span>{calendar.selected.length} picked</span>
+        <span>{tr('{count} picked', { count: calendar.selected.length })}</span>
         {#if calendar.selected.length}
-          <button class="ghost small" onclick={() => bulk('shift', 1)}>+1 day</button>
-          <button class="ghost small" onclick={() => bulk('shift', 7)}>+1 week</button>
-          <button class="ghost small" onclick={() => bulk('shift', -1)}>−1 day</button>
-          <select aria-label="Move to calendar" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('calendar', v) }}>
-            <option value="">Move to…</option>
+          <button class="ghost small" onclick={() => bulk('shift', 1)}>{tr('+1 day')}</button>
+          <button class="ghost small" onclick={() => bulk('shift', 7)}>{tr('+1 week')}</button>
+          <button class="ghost small" onclick={() => bulk('shift', -1)}>{tr('−1 day')}</button>
+          <select aria-label={tr('Move to calendar')} onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('calendar', v) }}>
+            <option value="">{tr('Move to…')}</option>
             {#each calendar.writable as c (c.url)}<option value={c.url}>{calendarName(c)}</option>{/each}
           </select>
-          <select aria-label="Set status" onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('status', v) }}>
-            <option value="">Status…</option><option value="confirmed">Confirmed</option><option value="tentative">Maybe</option>
-            <option value="done">Done</option><option value="cancelled">Cancelled</option>
+          <select aria-label={tr('Set status')} onchange={(e) => { const v = e.currentTarget.value; e.currentTarget.value = ''; if (v) bulk('status', v) }}>
+            <option value="">{tr('Status…')}</option><option value="confirmed">{tr('Confirmed')}</option><option value="tentative">{tr('Maybe')}</option>
+            <option value="done">{tr('Done')}</option><option value="cancelled">{tr('Cancelled')}</option>
           </select>
-          <input class="tagin" placeholder="Add tag" aria-label="Add a tag to the picked appointments" onkeydown={(e) => { if (e.key === 'Enter' && e.currentTarget.value.trim()) { bulk('category', e.currentTarget.value.trim()); e.currentTarget.value = '' } }} />
-          <button class="ghost small danger-text" onclick={() => (confirmBulk ? bulk('delete') : (confirmBulk = true))}>{confirmBulk ? `Delete ${calendar.selected.length}?` : 'Delete'}</button>
+          <input class="tagin" placeholder={tr('Add tag')} aria-label={tr('Add a tag to the picked appointments')} onkeydown={(e) => { if (e.key === 'Enter' && e.currentTarget.value.trim()) { bulk('category', e.currentTarget.value.trim()); e.currentTarget.value = '' } }} />
+          <button class="ghost small danger-text" onclick={() => (confirmBulk ? bulk('delete') : (confirmBulk = true))}>{confirmBulk ? tr('Delete {count}?', { count: calendar.selected.length }) : tr('Delete')}</button>
         {/if}
       {/if}
     </div>
   {/if}
   {#if showFilters}
     <div class="filters">
-      <label>Category
+      <label>{tr('Category')}
         <select value={calendar.filter.category} onchange={(e) => (calendar.filter = { ...calendar.filter, category: e.currentTarget.value })}>
-          <option value="">Any</option>
+          <option value="">{tr('Any')}</option>
           {#each calendar.facets.categories as c (c)}<option value={c}>{c}</option>{/each}
         </select>
       </label>
-      <label>Status
+      <label>{tr('Status')}
         <select value={calendar.filter.status} onchange={(e) => (calendar.filter = { ...calendar.filter, status: e.currentTarget.value })}>
-          <option value="">Any</option><option value="confirmed">Confirmed</option><option value="tentative">Maybe</option>
-          <option value="done">Done</option><option value="cancelled">Cancelled</option>
+          <option value="">{tr('Any')}</option><option value="confirmed">{tr('Confirmed')}</option><option value="tentative">{tr('Maybe')}</option>
+          <option value="done">{tr('Done')}</option><option value="cancelled">{tr('Cancelled')}</option>
         </select>
       </label>
-      <label>Guest
+      <label>{tr('Guest')}
         <select value={calendar.filter.guest} onchange={(e) => (calendar.filter = { ...calendar.filter, guest: e.currentTarget.value })}>
-          <option value="">Anyone</option>
+          <option value="">{tr('Anyone')}</option>
           {#each calendar.facets.guests as g (g)}<option value={g}>{g}</option>{/each}
         </select>
       </label>
-      {#if calendar.filtering}<button class="ghost small" onclick={() => calendar.clearFilter()}>Clear</button>{/if}
+      {#if calendar.filtering}<button class="ghost small" onclick={() => calendar.clearFilter()}>{tr('Clear')}</button>{/if}
     </div>
   {/if}
 
   {#if calendar.error}
     <div class="error-bar" role="alert">
       {calendar.error}
-      <button class="ghost small" onclick={() => calendar.load(period.start, period.end)}>Retry</button>
+      <button class="ghost small" onclick={() => calendar.load(period.start, period.end)}>{tr('Retry')}</button>
     </div>
   {/if}
 
   {#if calendar.calendars.length > 1}
-    <ul class="legend" aria-label="Calendars to show">
+    <ul class="legend" aria-label={tr('Calendars to show')}>
       {#each calendar.calendars as c (c.url)}
         {@const on = calendar.isShown(c.url)}
         <li>
-          <button class="cal" class:off={!on} aria-pressed={on} title={on ? `Hide ${c.name}` : `Show ${c.name}`} onclick={() => calendar.toggle(c.url)}>
+          <button class="cal" class:off={!on} aria-pressed={on} title={on ? tr('Hide {name}', { name: c.name }) : tr('Show {name}', { name: c.name })} onclick={() => calendar.toggle(c.url)}>
             <span class="dot" style:--c={c.color}></span>{c.name}{#if c.owner}<span class="by">· {c.owner}</span>{/if}
           </button>
         </li>
@@ -369,13 +372,13 @@
   {#if calendar.filter.q.trim()}
     <section class="agenda results" aria-live="polite">
       {#if calendar.searching && !results.length}
-        <p class="free">Searching…</p>
+        <p class="free">{tr('Searching…')}</p>
       {:else if !results.length}
-        <p class="free">Nothing matches “{calendar.filter.q}” in the year around today.</p>
+        <p class="free">{tr('Nothing matches “{q}” in the year around today.', { q: calendar.filter.q })}</p>
       {/if}
       {#each results as r (r.d)}
         <div class="day" class:today={r.d === t} class:past={r.d < t}>
-          <h2><a class="wd" href="#/calendar/day/{r.d}">{weekdayName(r.d, 'long')}</a><span class="date">{shortDate(r.d)} {r.d.slice(0, 4)}</span></h2>
+          <h2><a class="wd" href="#/calendar/day/{r.d}">{capital(weekdayName(r.d, 'long'))}</a><span class="date">{shortDate(r.d)} {r.d.slice(0, 4)}</span></h2>
           <EventList events={r.list} day={r.d} />
         </div>
       {/each}
@@ -384,8 +387,8 @@
     <YearGrid year={Number(anchor.slice(0, 4))} />
   {:else if view === 'day'}
     <DayTimeline days={[anchor]} />
-    <section class="picked day-tasks" aria-label="Tasks without a time">
-      {#key anchor}<QuickAdd due_date={anchor} placeholder="Write a task for this day" />{/key}
+    <section class="picked day-tasks" aria-label={tr('Tasks without a time')}>
+      {#key anchor}<QuickAdd due_date={anchor} placeholder={tr('Write a task for this day')} />{/key}
       <TaskList tasks={store.planned.filter((x) => x.due_date === anchor && !x.due_time)} showDate={false} empty="" />
     </section>
   {:else if view === 'agenda'}
@@ -395,7 +398,7 @@
       {#each busy as d (d)}
         {@render dayBlock(d)}
       {:else}
-        <p class="free">{calendar.loading ? 'Loading…' : 'Nothing planned in these days.'}</p>
+        <p class="free">{calendar.loading ? tr('Loading…') : tr('Nothing planned in these days.')}</p>
       {/each}
     </div>
   {:else if view === 'week'}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { onMount } from 'svelte'
   import { api } from '../api'
   import { calendar } from '../calendar.svelte'
@@ -50,43 +51,42 @@
 
 <div class="sharing">
   {#if mine.length}
-    <h3>Share your calendars</h3>
+    <h3>{tr('Share your calendars')}</h3>
     <CalendarPeople />
   {/if}
 
   {#if sharedWithMe.length}
-    <h3>Shared with you</h3>
+    <h3>{tr('Shared with you')}</h3>
     <ul class="list">
       {#each sharedWithMe as c (c.url)}
         <li>
-          <span><span class="cal-dot" style:background={c.color}></span><strong>{c.name}</strong> from {c.owner}</span>
-          <button class="ghost small" disabled={busy} onclick={() => run(() => api.removeSharedCalendar(c.url))}>Remove</button>
+          <span><span class="cal-dot" style:background={c.color}></span><strong>{c.name}</strong> {tr('from {owner}', { owner: c.owner })}</span>
+          <button class="ghost small" disabled={busy} onclick={() => run(() => api.removeSharedCalendar(c.url))}>{tr('Remove')}</button>
         </li>
       {/each}
     </ul>
   {/if}
 
-  <h3>Subscribed calendars</h3>
+  <h3>{tr('Subscribed calendars')}</h3>
   <p class="sub">
-    Paste a calendar address (ICS or webcal), such as a school's or club's calendar, a Google Calendar
-    "secret address in iCal format", or a holidays calendar. They are read only.
+    {tr('Paste a calendar address (ICS or webcal), such as a school\'s or club\'s calendar, a Google Calendar "secret address in iCal format", or a holidays calendar. They are read only.')}
   </p>
   {#if feeds.length}
     <ul class="list">
       {#each feeds as f (f.id)}
         <li>
           <span><span class="cal-dot" style:background={f.color}></span><strong>{f.name}</strong></span>
-          <button class="ghost small" disabled={busy} onclick={() => run(() => api.removeCalendarFeed(f.id))}>Unsubscribe</button>
+          <button class="ghost small" disabled={busy} onclick={() => run(() => api.removeCalendarFeed(f.id))}>{tr('Unsubscribe')}</button>
         </li>
       {/each}
     </ul>
   {/if}
   <form class="feed" onsubmit={subscribe}>
-    <input bind:value={feedUrl} inputmode="url" placeholder="webcal://… or https://….ics" aria-label="Calendar address" required />
+    <input bind:value={feedUrl} inputmode="url" placeholder={tr('webcal://… or https://….ics')} aria-label={tr('Calendar address')} required />
     <div class="row">
-      <input class="grow" bind:value={feedName} placeholder="Name (optional)" aria-label="Name" maxlength="200" />
-      <input type="color" bind:value={feedColor} aria-label="Colour" />
-      <button class="ghost small" disabled={busy || !feedUrl.trim()}>{busy ? 'Checking…' : 'Subscribe'}</button>
+      <input class="grow" bind:value={feedName} placeholder={tr('Name (optional)')} aria-label={tr('Name')} maxlength="200" />
+      <input type="color" bind:value={feedColor} aria-label={tr('Colour')} />
+      <button class="ghost small" disabled={busy || !feedUrl.trim()}>{busy ? tr('Checking…') : tr('Subscribe')}</button>
     </div>
   </form>
 

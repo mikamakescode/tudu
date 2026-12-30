@@ -17,6 +17,7 @@ import icalendar
 from sqlalchemy import delete, func, or_
 from sqlmodel import Session, col, select
 
+from .i18n import tr
 from .models import CalendarShare, DavCalendar, DavGone, DavObject, EventShare, User
 
 # Where TUDU itself finds these calendars. Nothing is sent to this address (".invalid" exists
@@ -73,7 +74,7 @@ def calendars(session: Session, user_id: int) -> list[DavCalendar]:
         with write_lock:
             found = session.exec(query).all()
             if not found:
-                make_calendar(session, user_id, "personal", "Personal", "#0082c9")
+                make_calendar(session, user_id, "personal", tr("Personal"), "#0082c9")
                 session.commit()
                 found = session.exec(query).all()
     return list(found)
@@ -171,24 +172,24 @@ def read(ics: str) -> tuple[str, str, list]:
         events = [c for c in cal.subcomponents if c.name == "VEVENT"]
         others = [c.name for c in cal.subcomponents if c.name in ("VTODO", "VJOURNAL", "VFREEBUSY")]
         if cal.name != "VCALENDAR":
-            raise ValueError("not a calendar")
+            raise ValueError(tr("not a calendar"))
         for ev in events:
             if ev["DTSTART"].dt is None:
-                raise ValueError("no start")
+                raise ValueError(tr("no start"))
     except Exception as e:  # the reader has many ways to say that a file is broken
-        raise DavProblem(403, "valid-calendar-data", "That is not an appointment TUDU can read.") from e
+        raise DavProblem(403, "valid-calendar-data", tr("That is not an appointment TUDU can read.")) from e
     if others or not events:
-        raise DavProblem(403, "supported-calendar-component", "Only appointments can be kept here, not tasks or notes.")
+        raise DavProblem(403, "supported-calendar-component", tr("Only appointments can be kept here, not tasks or notes."))
     uids = {str(ev.get("UID", "")).strip() for ev in events}
     if len(uids) != 1 or "" in uids:
-        raise DavProblem(403, "valid-calendar-object-resource", "An appointment needs one UID.")
+        raise DavProblem(403, "valid-calendar-object-resource", tr("An appointment needs one UID."))
     return ics, uids.pop()[:1000], events
 
 
 def put_object(session: Session, cal: DavCalendar, name: str, ics: str) -> DavObject:
     """Save an appointment, new or changed, under this name."""
     if not name or len(name) > 400 or "/" in name:
-        raise DavProblem(403, text="That address can't be used.")
+        raise DavProblem(403, text=tr("That address can't be used."))
     ics, uid, events = read(ics)
     same = session.exec(select(DavObject).where(
         DavObject.calendar_id == cal.id, DavObject.uid == uid, DavObject.name != name,

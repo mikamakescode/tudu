@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from .config import settings
+from .i18n import N_, tr
 from .wish_models import PictureFound
 
 # Tests swap this for an httpx.MockTransport.
@@ -16,7 +17,7 @@ transport: httpx.AsyncBaseTransport | None = None
 
 # The apps show these a few at a time, and then ask for the next page.
 MOST = 90
-NO_ENGINES = "The search engines didn't answer. Try again in a moment."
+NO_ENGINES = N_("The search engines didn't answer. Try again in a moment.")
 # General search engines know products and honour safe search. The others (Pinterest,
 # Wikimedia Commons...) are only used when none of these found anything.
 _GENERAL = ("bing", "brave", "duckduckgo", "google", "qwant", "startpage")
@@ -50,7 +51,7 @@ async def ask(what: str, **params: Any) -> tuple[list[dict[str, Any]], bool]:
     """What SearXNG found, and whether some search engines didn't answer it."""
     base = settings.search_url.rstrip("/")
     if not base:
-        raise SearchError(f"{what} search isn't set up on this server")
+        raise SearchError(tr("{what} search isn't set up on this server", what=tr(what)))
     if not base.endswith("/search"):
         base += "/search"
     try:
@@ -60,11 +61,11 @@ async def ask(what: str, **params: Any) -> tuple[list[dict[str, Any]], bool]:
         answer = r.json()
         return [x for x in answer.get("results", []) if isinstance(x, dict)], bool(answer.get("unresponsive_engines"))
     except (httpx.HTTPError, httpx.InvalidURL, ValueError, AttributeError):
-        raise SearchError(f"The {what.lower()} search didn't answer. Try again in a moment.") from None
+        raise SearchError(tr("The {lower} search didn't answer. Try again in a moment.", lower=tr(what).lower())) from None
 
 
 async def search(query: str, page: int = 1) -> list[PictureFound]:
-    results, unanswered = await ask("Picture", q=query, categories="images", pageno=page)
+    results, unanswered = await ask(N_("Picture"), q=query, categories="images", pageno=page)
     general = [x for x in results if str(x.get("engine") or "").startswith(_GENERAL)]
     found: dict[str, PictureFound] = {}
     for x in general or results:
@@ -72,5 +73,5 @@ async def search(query: str, page: int = 1) -> list[PictureFound]:
         if p:
             found.setdefault(p.image_url, p)
     if not found and unanswered:
-        raise SearchError(NO_ENGINES)
+        raise SearchError(tr(NO_ENGINES))
     return list(found.values())[:MOST]

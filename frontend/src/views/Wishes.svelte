@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
@@ -29,31 +30,31 @@
 </script>
 
 <header class="view-head">
-  <h1>Wishes</h1>
-  <p class="sub">Write down what you'd like, and share it with whoever asks. They can reserve a gift without you finding out.</p>
+  <h1>{tr('Wishes')}</h1>
+  <p class="sub">{tr("Write down what you'd like, and share it with whoever asks. They can reserve a gift without you finding out.")}</p>
 </header>
 
 {#if !adding}
-  <button class="primary" onclick={() => (adding = true)}>+ New wish list</button>
+  <button class="primary" onclick={() => (adding = true)}>{tr('+ New wish list')}</button>
 {:else}
   <form class="new" onsubmit={create}>
     <div class="title-row">
-      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon" title="Choose an icon"><Emoji icon={icon || '🎁'} /></button>
+      <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Choose an icon')} title={tr('Choose an icon')}><Emoji icon={icon || '🎁'} /></button>
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={title} placeholder="My birthday, Christmas, new home…" aria-label="Name of the list" maxlength="200" required autofocus />
+      <input bind:value={title} placeholder={tr('My birthday, Christmas, new home…')} aria-label={tr('Name of the list')} maxlength="200" required autofocus />
     </div>
     <div class="row">
-      <label class="field"><span class="label">Day, if there is one</span><input type="date" bind:value={day} /></label>
+      <label class="field"><span class="label">{tr('Day, if there is one')}</span><input type="date" bind:value={day} /></label>
       <span class="grow"></span>
-      <button type="button" class="ghost" onclick={() => (adding = false)}>Cancel</button>
-      <button class="primary" disabled={saving || !title.trim()}>{saving ? 'Saving…' : 'Make the list'}</button>
+      <button type="button" class="ghost" onclick={() => (adding = false)}>{tr('Cancel')}</button>
+      <button class="primary" disabled={saving || !title.trim()}>{saving ? tr('Saving…') : tr('Make the list')}</button>
     </div>
   </form>
-  <EmojiPicker bind:open={picking} value={icon} title="Icon" onpick={(e) => (icon = e)} />
+  <EmojiPicker bind:open={picking} value={icon} title={tr('Icon')} onpick={(e) => (icon = e)} />
 {/if}
 
 {#if !wishes.loaded}
-  <p class="sub">Loading…</p>
+  <p class="sub">{tr('Loading…')}</p>
 {:else if wishes.lists.length}
   <ul class="list">
     {#each wishes.lists as w (w.id)}
@@ -63,7 +64,7 @@
           <span class="icon"><Emoji icon={w.icon || '🎁'} size={30} /></span>
           <span class="body">
             <span class="name"><EmojiText text={w.title} /></span>
-            <span class="stats">{open === 1 ? '1 wish' : `${open} wishes`}{w.day ? ` · ${shortDate(w.day)}` : ''}</span>
+            <span class="stats">{open === 1 ? tr('1 wish{n}', { n: w.day ? ` · ${shortDate(w.day)}` : '' }) : tr('{open} wishes{n}', { open, n: w.day ? ` · ${shortDate(w.day)}` : '' })}</span>
             <span class="stats">{sharedText(w)}</span>
           </span>
         </a>
@@ -71,11 +72,11 @@
     {/each}
   </ul>
 {:else if !adding}
-  <p class="empty">No wish lists yet. Make one for your birthday or Christmas, or just to remember what you'd like.</p>
+  <p class="empty">{tr("No wish lists yet. Make one for your birthday or Christmas, or just to remember what you'd like.")}</p>
 {/if}
 
 {#if wishes.shared.length}
-  <h2>Shared with you</h2>
+  <h2>{tr('Shared with you')}</h2>
   <ul class="list">
     {#each wishes.shared as w (w.id)}
       {@const giving = w.mine.filter((m) => !m.gone).length}
@@ -84,8 +85,8 @@
           <span class="icon"><Emoji icon={w.icon || '🎁'} size={30} /></span>
           <span class="body">
             <span class="name"><EmojiText text={w.title} /></span>
-            <span class="stats">From {w.owner}{w.day ? ` · ${shortDate(w.day)}` : ''}</span>
-            <span class="stats">{w.wishes.length === 1 ? '1 wish' : `${w.wishes.length} wishes`}{giving ? ` · you're giving ${giving}` : ''}</span>
+            <span class="stats">{tr('From {owner}{n}', { owner: w.owner, n: w.day ? ` · ${shortDate(w.day)}` : '' })}</span>
+            <span class="stats">{w.wishes.length === 1 ? tr('1 wish{n}', { n: giving ? ` · ${tr("you're giving {giving}", { giving })}` : '' }) : tr('{count} wishes{n}', { count: w.wishes.length, n: giving ? ` · ${tr("you're giving {giving}", { giving })}` : '' })}</span>
           </span>
         </a>
       </li>

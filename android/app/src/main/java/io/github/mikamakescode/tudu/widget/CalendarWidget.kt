@@ -46,6 +46,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import io.github.mikamakescode.tudu.tr
 
 /** What the calendar widget shows: this month's grid and the appointments coming up. */
 data class Agenda(
@@ -100,7 +101,7 @@ private const val GRID_MIN_HEIGHT = 330
 fun CalendarContent(a: Agenda, loggedIn: Boolean, scrolling: Boolean = true, size: DpSize = LocalSize.current) {
     val context = LocalContext.current
     val open = actionStartActivity(
-        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "Calendar").setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, tr("Calendar")).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 
     Column(cardBackground().fillMaxSize().padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 6.dp)) {
@@ -113,11 +114,11 @@ fun CalendarContent(a: Agenda, loggedIn: Boolean, scrolling: Boolean = true, siz
             )
             val count = when (a.todayCount) {
                 0 -> ""
-                1 -> " · 1 appointment"
-                else -> " · ${a.todayCount} appointments"
+                1 -> " · " + tr("1 appointment")
+                else -> " · " + tr("{todayCount} appointments", "todayCount" to a.todayCount)
             }
             Text(
-                Dates.dayName(a.today) + " " + a.today.dayOfMonth + count,
+                Dates.dayTitle(a.today) + " " + a.today.dayOfMonth + count,
                 style = TextStyle(color = W.muted, fontSize = 13.sp),
                 maxLines = 1,
             )
@@ -126,8 +127,8 @@ fun CalendarContent(a: Agenda, loggedIn: Boolean, scrolling: Boolean = true, siz
         Box(GlanceModifier.fillMaxWidth().height(1.dp).padding(end = 8.dp).background(W.rule)) {}
 
         val note = when {
-            !loggedIn -> "Open TUDU and log in to see your calendar here."
-            !a.configured -> "Open TUDU to see your appointments here."
+            !loggedIn -> tr("Open TUDU and log in to see your calendar here.")
+            !a.configured -> tr("Open TUDU to see your appointments here.")
             else -> null
         }
         if (note != null) {
@@ -142,7 +143,7 @@ fun CalendarContent(a: Agenda, loggedIn: Boolean, scrolling: Boolean = true, siz
 
         if (a.days.isEmpty()) {
             Text(
-                "Nothing in the next two weeks.",
+                tr("Nothing in the next two weeks."),
                 style = TextStyle(color = W.muted, fontSize = 14.sp),
                 modifier = GlanceModifier.padding(top = 10.dp).clickable(open),
             )
@@ -173,9 +174,9 @@ fun CalendarContent(a: Agenda, loggedIn: Boolean, scrolling: Boolean = true, siz
 private fun DayHead(day: LocalDate, today: LocalDate) {
     Text(
         when (day.toEpochDay() - today.toEpochDay()) {
-            0L -> "Today"
-            1L -> "Tomorrow"
-            else -> Dates.dayName(day)
+            0L -> tr("Today")
+            1L -> tr("Tomorrow")
+            else -> Dates.dayTitle(day)
         } + " · " + Dates.monthDay(day),
         style = TextStyle(color = if (day == today) W.pen else W.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold),
         modifier = GlanceModifier.padding(top = 8.dp, bottom = 0.dp),
@@ -188,7 +189,7 @@ private fun DayHead(day: LocalDate, today: LocalDate) {
 private fun MonthGrid(a: Agenda) {
     val context = LocalContext.current
     val open = actionStartActivity(
-        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "Calendar").setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, tr("Calendar")).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
     val month = YearMonth.from(a.today)
     val first = Dates.weekStart(month.atDay(1))

@@ -666,6 +666,8 @@ class User(SQLModel, table=True):
     evening_from: str = Field(default="19:00", max_length=5)
     full_day_min: int = 360
     closed_day: date | None = None
+    # The language of notifications and emails, and what a new device starts in (i18n.py).
+    language: str = Field(default="en", max_length=5)
 
     def hides(self, tab: str) -> bool:
         return tab in self.hidden_tabs.split(",")
@@ -681,6 +683,11 @@ class UserRead(SQLModel):
     is_child: bool
     is_owner: bool
     created_at: datetime
+    language: str = "en"
+
+
+class LanguageSetting(SQLModel):
+    language: Literal["en", "da", "es", "it", "ja"]
 
 
 class UserCreate(SQLModel):

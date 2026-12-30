@@ -18,6 +18,7 @@ from sqlmodel import Session, col, select
 
 from .auth import require_auth
 from .db import get_session
+from .i18n import tr
 from .models import (
     Note,
     NoteCreate,
@@ -97,19 +98,19 @@ def _read(session: Session, note: Note, user: User, people: dict[int, str] | Non
 def _get(session: Session, user: User, note_id: int, edit: bool = False) -> Note:
     note = session.get(Note, note_id)
     if note is None:
-        raise HTTPException(404, "Note not found")
+        raise HTTPException(404, tr("Note not found"))
     see, can_edit = _access(session, note, user)
     if not see:
-        raise HTTPException(404, "Note not found")
+        raise HTTPException(404, tr("Note not found"))
     if edit and not can_edit:
-        raise HTTPException(403, "This note is shared with you to read only")
+        raise HTTPException(403, tr("This note is shared with you to read only"))
     return note
 
 
 def _own(session: Session, user: User, note_id: int) -> Note:
     note = session.get(Note, note_id)
     if note is None or note.user_id != user.id:
-        raise HTTPException(404, "Note not found")
+        raise HTTPException(404, tr("Note not found"))
     return note
 
 
@@ -118,7 +119,7 @@ def _check_project(session: Session, user: User, project_id: int | None) -> int 
         return None
     p = session.get(Project, project_id)
     if p is None or p.user_id != user.id:
-        raise HTTPException(422, "No such project")
+        raise HTTPException(422, tr("No such project"))
     return project_id
 
 
@@ -377,7 +378,7 @@ def set_shares(
     wanted: dict[int, bool] = {}
     for s in shares:
         if s.user_id not in people:
-            raise HTTPException(422, "No such person")
+            raise HTTPException(422, tr("No such person"))
         if s.user_id != user.id:
             wanted[s.user_id] = s.can_edit
     have = {s.user_id: s for s in _shares(session, note.id)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { kitchen } from './kitchen.svelte'
   import { today } from './dates'
   import MealLine from './MealLine.svelte'
@@ -14,15 +15,15 @@
 {#if kitchen.data.connected && (isToday || dinners.length)}
   <section>
     <div class="section-head">
-      <h2><a href="#/kitchen">Dinner</a></h2>
-      {#if isToday}<a class="ghost small list" href="#/kitchen">🛒 {n ? `${n} to buy` : 'Shopping list'}</a>{/if}
+      <h2><a href="#/kitchen">{tr('Dinner')}</a></h2>
+      {#if isToday}<a class="ghost small list" href="#/kitchen">{n ? tr('🛒 {n} to buy', { n }) : tr('🛒 Shopping list')}</a>{/if}
     </div>
     {#each dinners as m (m.id)}
       <div class="line"><MealLine meal={m} /></div>
     {:else}
       <p class="line none">
         {#if kitchen.data.problem}{kitchen.data.problem}
-        {:else}Nothing planned. <a href="{kitchen.data.url}/plan" target="_blank" rel="noopener noreferrer">Plan it in PantryNanny</a>{/if}
+        {:else}{tr('Nothing planned.')} <a href="{kitchen.data.url}/plan" target="_blank" rel="noopener noreferrer">{tr('Plan it in PantryNanny')}</a>{/if}
       </p>
     {/each}
   </section>

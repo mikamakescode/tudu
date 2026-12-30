@@ -41,7 +41,7 @@ def test_ai_answer_is_cleaned(client, monkeypatch):
     monkeypatch.setattr(plants.settings, "ai_url", "http://ai.invalid/v1")
     seen = {}
 
-    async def fake_chat(messages, model=None):
+    async def fake_chat(messages, model=None, translate=True):
         seen["system"] = messages[0]["content"]
         return '```json\n{"events": [{"title": "Lunch with Bo", "date": "2026-12-25", "start": "12:00", "end": "11:00", "guests": ["bo@x.dk", "nope"], "url": "javascript:alert(1)"}, {"title": "No date"}, {"title": "Bad", "date": "2026-02-30"}]}\n```'
 

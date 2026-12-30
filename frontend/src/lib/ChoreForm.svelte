@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { api } from './api'
   import { canUntick, cleaning, sharedWith } from './cleaning.svelte'
   import { shortDate, today, addDays, validMinutes } from './dates'
@@ -54,7 +55,7 @@
   }
 
   async function remove() {
-    if (!from || !confirm(`Delete “${plainText(from.title)}”? The stars it earned stay in the jar.`)) return
+    if (!from || !confirm(tr('Delete “{title}”? The stars it earned stay in the jar.', { title: plainText(from.title) }))) return
     if (await cleaning.run(() => api.deleteChore(from.id))) onclose()
   }
 
@@ -78,7 +79,7 @@
 
 <form onsubmit={save}>
   {#if ideas.length}
-    <div class="ideas" role="group" aria-label="Ideas">
+    <div class="ideas" role="group" aria-label={tr('Ideas')}>
       {#each ideas as i (i.title)}
         <button type="button" class="ghost pill" onclick={() => ((title = i.title), (every = i.every_days), picked++)}>{i.title}</button>
       {/each}
@@ -86,45 +87,45 @@
   {/if}
   {#if !theirs}
   <!-- svelte-ignore a11y_autofocus -->
-  <input bind:value={title} placeholder="What needs cleaning?" aria-label="Chore" maxlength="120" required autofocus={!from} />
+  <input bind:value={title} placeholder={tr('What needs cleaning?')} aria-label={tr('Chore')} maxlength="120" required autofocus={!from} />
   {/if}
   <div class="row">
-    {#if !theirs}{#key picked}<EveryInput bind:days={every} name="Chore" />{/key}{/if}
-    <label>{from ? 'next' : 'first'} <input type="date" bind:value={due} /></label>
+    {#if !theirs}{#key picked}<EveryInput bind:days={every} name={tr('Chore')} />{/key}{/if}
+    <label>{from ? tr('next') : tr('first')} <input type="date" bind:value={due} /></label>
     {#if !theirs}
-    <label title="What a tick puts in the jar of whoever does it">
+    <label title={tr('What a tick puts in the jar of whoever does it')}>
       ⭐
-      <select bind:value={stars} aria-label="Stars">
-        {#each [0, 1, 2, 3, 4, 5] as n (n)}<option value={n}>{n === 0 ? 'no stars' : n === 1 ? '1 star' : `${n} stars`}</option>{/each}
+      <select bind:value={stars} aria-label={tr('Stars')}>
+        {#each [0, 1, 2, 3, 4, 5] as n (n)}<option value={n}>{n === 0 ? tr('no stars') : n === 1 ? tr('1 star') : tr('{n} stars', { n })}</option>{/each}
       </select>
     </label>
     {/if}
   </div>
   <div class="row once">
     <TimeAndLength bind:time bind:minutes />
-    <p>The time and length are only for {from ? 'the next time' : 'the first time'}. Once it's done, they're gone.</p>
+    <p>{from ? tr("The time and length are only for the next time. Once it's done, they're gone.") : tr("The time and length are only for the first time. Once it's done, they're gone.")}</p>
   </div>
   {#if chore}
     <div class="row history">
-      <span>{chore.done.length ? 'Done' : 'Not done yet.'}</span>
+      <span>{chore.done.length ? tr('Done') : tr('Not done yet.')}</span>
       {#each chore.done as day (day)}
-        <button type="button" class="ghost pill" title="Not done that day? Take it away" aria-label="Take away {shortDate(day)}" disabled={!canUntick(room, chore, day)} onclick={() => dropDay(day)}>{shortDate(day)}{chore.done_by[day] ? ` ${chore.done_by[day]}` : ''} ×</button>
+        <button type="button" class="ghost pill" title={tr('Not done that day? Take it away')} aria-label={tr('Take away {day}', { day: shortDate(day) })} disabled={!canUntick(room, chore, day)} onclick={() => dropDay(day)}>{shortDate(day)}{chore.done_by[day] ? ` ${chore.done_by[day]}` : ''} ×</button>
       {/each}
-      <label>Forgot to tick it? <input type="date" bind:value={doneOn} min={addDays(today(), -365)} max={today()} aria-label="Done on" /></label>
-      {#if doneOn}<button type="button" class="small" onclick={addDay}>Done that day</button>{/if}
+      <label>{tr('Forgot to tick it?')} <input type="date" bind:value={doneOn} min={addDays(today(), -365)} max={today()} aria-label={tr('Done on')} /></label>
+      {#if doneOn}<button type="button" class="small" onclick={addDay}>{tr('Done that day')}</button>{/if}
     </div>
   {/if}
   {#if chore && !theirs && others.length}
     <div class="row history">
-      <span>{room.people.length ? 'Share this chore with more people' : 'Share only this chore with'}</span>
+      <span>{room.people.length ? tr('Share this chore with more people') : tr('Share only this chore with')}</span>
       <PeoplePick people={others} picked={chore.people.filter((p) => others.some((x) => x.id === p.id))} onpick={(ids) => cleaning.run(() => api.shareChore(chore.id, ids))} />
     </div>
   {/if}
-  {#if chore && !theirs && room.people.length}<p>{sharedWith(room.people)}, like the whole room.</p>{/if}
+  {#if chore && !theirs && room.people.length}<p>{tr('{people}, like the whole room.', { people: sharedWith(room.people) })}</p>{/if}
   <div class="end">
-    {#if from && !theirs}<button type="button" class="ghost danger" onclick={remove}>Delete…</button>{/if}
-    <button type="button" class="ghost" onclick={onclose}>Cancel</button>
-    <button class="primary" disabled={saving || !title.trim()}>{from ? 'Save' : 'Add chore'}</button>
+    {#if from && !theirs}<button type="button" class="ghost danger" onclick={remove}>{tr('Delete…')}</button>{/if}
+    <button type="button" class="ghost" onclick={onclose}>{tr('Cancel')}</button>
+    <button class="primary" disabled={saving || !title.trim()}>{from ? tr('Save') : tr('Add chore')}</button>
   </div>
 </form>
 

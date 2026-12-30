@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, update
 from sqlmodel import Session, SQLModel, col, select
 
+from .i18n import tr
 from .wish_models import Wish, WishReservation
 
 
@@ -81,7 +82,7 @@ def change(session: Session, list_id: int, guest: str, wish_id: int, count: int,
     session.exec(update(Wish).where(Wish.id == wish_id).values(quantity=Wish.quantity))
     wish = session.get(Wish, wish_id)
     if wish is None or wish.list_id != list_id:
-        raise HTTPException(404, "This wish is no longer on the list")
+        raise HTTPException(404, tr("This wish is no longer on the list"))
     mine = session.exec(
         select(WishReservation).where(WishReservation.wish_id == wish.id, WishReservation.guest == guest)
     ).first()
@@ -89,13 +90,13 @@ def change(session: Session, list_id: int, guest: str, wish_id: int, count: int,
         drop(session, [mine] if mine else [])
     else:
         if wish.removed or wish.received:
-            raise HTTPException(409, "This wish is no longer on the list")
+            raise HTTPException(409, tr("This wish is no longer on the list"))
         others = session.exec(
             select(func.coalesce(func.sum(WishReservation.count), 0))
             .where(WishReservation.wish_id == wish.id, WishReservation.guest != guest)
         ).one()
         if others + count > wish.quantity:
-            raise HTTPException(409, "Someone else has just reserved this one")
+            raise HTTPException(409, tr("Someone else has just reserved this one"))
         mine = mine or WishReservation(wish_id=wish.id, list_id=wish.list_id, guest=guest)
         mine.count = count
         mine.word = hashed_word(wish.id, word) or mine.word

@@ -1,6 +1,8 @@
 package io.github.mikamakescode.tudu.data
 
 import android.content.Context
+import io.github.mikamakescode.tudu.listOfNames
+import io.github.mikamakescode.tudu.listOfNames
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +13,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.io.File
 import java.time.LocalDate
+import io.github.mikamakescode.tudu.tr
 
 /** A chore is due again [every_days] after it was last done. See backend/app/cleaning_routes.py. */
 @Serializable
@@ -36,16 +39,16 @@ data class Chore(
 
     fun dueText(today: LocalDate = Dates.today()): String {
         val late = daysLate(today)
-        return if (late > 0) "$late ${if (late == 1) "day" else "days"} late" else Dates.parse(due)?.let { nextText(it, today) } ?: ""
+        return if (late > 0) (if (late == 1) tr("{late} day late", "late" to late) else tr("{late} days late", "late" to late)) else Dates.parse(due)?.let { nextText(it, today) } ?: ""
     }
 
     fun lastText(today: LocalDate = Dates.today()): String {
-        val last = Dates.parse(done.firstOrNull()) ?: return "not done yet"
+        val last = Dates.parse(done.firstOrNull()) ?: return tr("not done yet")
         return when (val n = today.toEpochDay() - last.toEpochDay()) {
-            in Long.MIN_VALUE..0L -> "done today"
-            1L -> "done yesterday"
-            else -> "done $n days ago"
-        } + (done_by[done.first()]?.let { " by $it" } ?: "")
+            in Long.MIN_VALUE..0L -> tr("done today")
+            1L -> tr("done yesterday")
+            else -> tr("done {n} days ago", "n" to n)
+        } + (done_by[done.first()]?.let { " " + tr("by {name}", "name" to it) } ?: "")
     }
 
     /** Whether it belongs on this day's page: due (late ones wait in today), or done then. */
@@ -60,14 +63,21 @@ private fun nextText(d: LocalDate, today: LocalDate) =
 /** "Shared with Anna and Bob", or null when it isn't. */
 fun sharedWith(people: List<ChatPerson>): String? {
     val names = people.map { it.username }
-    return if (names.isEmpty()) null else "Shared with " + (names.dropLast(1).joinToString(", ") + " and ").takeIf { names.size > 1 }.orEmpty() + names.last()
+    return if (names.isEmpty()) null else tr("Shared with {names}", "names" to listOfNames(names))
 }
 
 /** 14 -> "Every 2 weeks" */
 fun everyText(days: Int): String {
-    val (size, name) = listOf(365 to "year", 30 to "month", 7 to "week", 1 to "day").first { days % it.first == 0 }
-    val n = days / size
-    return if (n == 1) "Every $name" else "Every $n ${name}s"
+    val size = listOf(365, 30, 7, 1).first { days % it == 0 }
+    return everyText(days / size, size)
+}
+
+/** The same with [n] periods of [size] days: a day, a week, a month (30) or a year. */
+fun everyText(n: Int, size: Int): String = when (size) {
+    365 -> if (n == 1) tr("Every year") else tr("Every {n} years", "n" to n)
+    30 -> if (n == 1) tr("Every month") else tr("Every {n} months", "n" to n)
+    7 -> if (n == 1) tr("Every week") else tr("Every {n} weeks", "n" to n)
+    else -> if (n == 1) tr("Every day") else tr("Every {n} days", "n" to n)
 }
 
 @Serializable
@@ -93,10 +103,10 @@ data class Room(
         val late = late(today)
         val due = due(today)
         return when {
-            chores.isEmpty() -> "No chores yet"
-            late > 0 -> "$due to do, up to $late ${if (late == 1) "day" else "days"} late"
-            due > 0 -> "$due to do today"
-            else -> "Fresh, next ${Dates.parse(chores.minOf { it.due })?.let { nextText(it, today) }.orEmpty().replace("Tomorrow", "tomorrow")}"
+            chores.isEmpty() -> tr("No chores yet")
+            late > 0 -> if (late == 1) tr("{due} to do, up to {late} day late", "due" to due, "late" to late) else tr("{due} to do, up to {late} days late", "due" to due, "late" to late)
+            due > 0 -> tr("{due} to do today", "due" to due)
+            else -> tr("Fresh, next {next}", "next" to Dates.parse(chores.minOf { it.due })?.let { nextText(it, today) }.orEmpty().replace(tr("Tomorrow"), tr("tomorrow")))
         }
     }
 }
@@ -207,7 +217,7 @@ object Cleaning {
                 if (e.code !in listOf(400, 404, 409, 422)) return e.message
                 sent(key, on)
             } catch (e: Exception) {
-                return e.message ?: "Couldn't reach the server"
+                return e.message ?: tr("Couldn't reach the server")
             }
         }
         return null
@@ -224,7 +234,7 @@ object Cleaning {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.message ?: "Couldn't reach the server"
+            e.message ?: tr("Couldn't reach the server")
         }
     }
 

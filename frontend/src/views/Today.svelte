@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { capital, locale, tr } from '../lib/i18n'
   import { store } from '../lib/store.svelte'
   import { calendar } from '../lib/calendar.svelte'
   import EventList from '../lib/EventList.svelte'
   import Deadlines from '../lib/Deadlines.svelte'
-  import { today, relativeLabel, parse, localDate, durationLabel, addDays } from '../lib/dates'
+  import { today, relativeInline, relativeLabel, parse, localDate, durationLabel, addDays } from '../lib/dates'
   import { go } from '../lib/router.svelte'
   import TaskList from '../lib/TaskList.svelte'
   import QuickAdd from '../lib/QuickAdd.svelte'
@@ -34,8 +35,8 @@
   function show(d: string) {
     go(d === real ? '#/today' : `#/today/${d}`)
   }
-  const weekday = $derived(parse(t).toLocaleDateString(undefined, { weekday: 'long' }))
-  const date = $derived(parse(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }))
+  const weekday = $derived(parse(t).toLocaleDateString(locale(), { weekday: 'long' }))
+  const date = $derived(parse(t).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }))
 
   const total = $derived(todays.length + doneToday.length)
   const cleaning = $derived(tabs.on('cleaning') ? choreMinutes(t) : 0)
@@ -43,10 +44,10 @@
   const note = $derived.by(() => {
     const d = doneToday.length
     if (!total) return ''
-    if (d === total) return 'all done, nice!'
-    if (d === 0) return `${total} to go`
-    if (d * 2 >= total) return `${d} of ${total} done, halfway there!`
-    return `${d} of ${total} done`
+    if (d === total) return tr('all done, nice!')
+    if (d === 0) return tr('{total} to go', { total })
+    if (d * 2 >= total) return tr('{day} of {total} done, halfway there!', { day: d, total })
+    return tr('{day} of {total} done', { day: d, total })
   })
 
   const showEvents = $derived(calendar.configured && calendar.showInPlanner)
@@ -63,21 +64,21 @@
 <article class="page">
   <header class="view-head head">
     <div>
-      <h1><span class="mark">{weekday}</span></h1>
-      <p class="hand">{date}{#if planned}<span class="planned">{` · ${durationLabel(planned)} planned`}</span>{/if}</p>
+      <h1><span class="mark">{capital(weekday)}</span></h1>
+      <p class="hand">{date}{#if planned}<span class="planned">{` · ${tr('{planned} planned', { planned: durationLabel(planned) })}`}</span>{/if}</p>
     </div>
-    <nav class="days" aria-label="Choose a day">
-      <button class="ghost small arrow" aria-label="Previous day" onclick={() => show(addDays(t, -1))}>‹</button>
-      <button class="ghost small" class:here={isToday} onclick={() => show(real)}>Today</button>
-      <button class="ghost small arrow" aria-label="Next day" onclick={() => show(addDays(t, 1))}>›</button>
-      {#if tabs.on('notes')}<a class="ghost small daynote" href="#/notes/daily:{t}" title="This day’s page in Notes">📓 Day note</a>{/if}
-      <label class="pick" title="Pick a day">
+    <nav class="days" aria-label={tr('Choose a day')}>
+      <button class="ghost small arrow" aria-label={tr('Previous day')} onclick={() => show(addDays(t, -1))}>‹</button>
+      <button class="ghost small" class:here={isToday} onclick={() => show(real)}>{tr('Today')}</button>
+      <button class="ghost small arrow" aria-label={tr('Next day')} onclick={() => show(addDays(t, 1))}>›</button>
+      {#if tabs.on('notes')}<a class="ghost small daynote" href="#/notes/daily:{t}" title={tr('This day’s page in Notes')}>{tr('📓 Day note')}</a>{/if}
+      <label class="pick" title={tr('Pick a day')}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /></svg>
-        <input type="date" value={t} aria-label="Pick a day" onchange={(e) => e.currentTarget.value && show(e.currentTarget.value)} />
+        <input type="date" value={t} aria-label={tr('Pick a day')} onchange={(e) => e.currentTarget.value && show(e.currentTarget.value)} />
       </label>
     </nav>
     {#if note}
-      <div class="progress" aria-label="Progress today">
+      <div class="progress" aria-label={tr('Progress today')}>
         <span class="hand">{note}</span>
         <span class="bar"><span style:width="{total ? (doneToday.length / total) * 100 : 0}%"></span></span>
       </div>
@@ -90,7 +91,7 @@
 
   <Deadlines day={t} />
   {#if appointments.length}
-    <section class="appointments" aria-label="Appointments today">
+    <section class="appointments" aria-label={tr('Appointments today')}>
       <EventList events={appointments} day={t} />
     </section>
   {/if}
@@ -98,8 +99,8 @@
   {#if overdue.length}
     <section>
       <div class="section-head">
-        <h2 class="danger-text">Overdue · {overdue.length}</h2>
-        <button class="ghost small" onclick={moveOverdue}>Move all to today</button>
+        <h2 class="danger-text">{`${tr('Overdue')} · ${overdue.length}`}</h2>
+        <button class="ghost small" onclick={moveOverdue}>{tr('Move all to today')}</button>
       </div>
       <TaskList tasks={overdue} />
     </section>
@@ -107,13 +108,13 @@
 
   <section>
     {#if overdue.length}<div class="section-head"><h2>{relativeLabel(t)}</h2></div>{/if}
-    {#key t}<QuickAdd due_date={t} placeholder={isToday ? 'Write a task for today' : `Write a task for ${label === 'Tomorrow' ? 'tomorrow' : label}`} />{/key}
+    {#key t}<QuickAdd due_date={t} placeholder={isToday ? tr('Write a task for today') : tr('Write a task for {n}', { n: relativeInline(t) })} />{/key}
     <TaskList
       tasks={todays}
       showDate={false}
       empty={isToday
-        ? doneToday.length ? 'Everything ticked off for today.' : 'Nothing planned for today yet.'
-        : 'Nothing planned for this day yet.'}
+        ? doneToday.length ? tr('Everything ticked off for today.') : tr('Nothing planned for today yet.')
+        : tr('Nothing planned for this day yet.')}
     />
   </section>
 
@@ -124,7 +125,7 @@
 
   {#if doneToday.length}
     <section>
-      <div class="section-head"><h2>Done · {doneToday.length}</h2></div>
+      <div class="section-head"><h2>{`${tr('Done')} · ${doneToday.length}`}</h2></div>
       <TaskList tasks={doneToday} showDate={false} />
     </section>
   {/if}

@@ -15,6 +15,7 @@ from . import plants as ai
 from . import workout_ai
 from .auth import require_auth
 from .db import get_session
+from .i18n import tr
 from .models import User
 from .routes import LocalDate, _local_today
 from .workout_models import (
@@ -61,7 +62,7 @@ class Context:
     def routine(self, routine_id: int) -> Routine:
         row = self.session.get(Routine, routine_id)
         if row is None or row.user_id != self.user.id:
-            raise HTTPException(404, "Routine not found")
+            raise HTTPException(404, tr("Routine not found"))
         return row
 
     def workout(self, uid: str) -> Workout | None:
@@ -154,7 +155,7 @@ def everything(c: Context = Depends()):
 def add_routines(body: list[RoutineFields], c: Context = Depends()):
     """Add one routine, or a whole suggested week of them."""
     if not 1 <= len(body) <= 20:
-        raise HTTPException(422, "Send 1 to 20 routines")
+        raise HTTPException(422, tr("Send 1 to 20 routines"))
     for r in body:
         c.session.add(Routine(**r.model_dump(), user_id=c.user.id, planned_from=c.today))
     return c.saved()
@@ -221,7 +222,7 @@ async def suggest(body: SuggestAsk, c: Context = Depends()):
 async def swap(body: SwapAsk, c: Context = Depends()):
     """Another idea for one routine of a suggested plan. Saves nothing."""
     if body.index >= len(body.routines):
-        raise HTTPException(422, "There is no such routine in the plan")
+        raise HTTPException(422, tr("There is no such routine in the plan"))
     try:
         return await workout_ai.swap(body, body.about or c.about(), _history(c))
     except ai.AIError as e:
@@ -277,7 +278,7 @@ UID = Path(pattern=r"^[A-Za-z0-9-]{1,64}$")
 def write_workout(body: WorkoutFields, uid: str = UID, c: Context = Depends()):
     """Write a workout as it is now: started, done, moved (another day) or skipped."""
     if body.status in ("done", "started") and body.day > c.today:
-        raise HTTPException(422, "That day hasn't come yet")
+        raise HTTPException(422, tr("That day hasn't come yet"))
     fields = body.model_dump()
     if body.routine_id is not None:
         routine = c.session.get(Routine, body.routine_id)

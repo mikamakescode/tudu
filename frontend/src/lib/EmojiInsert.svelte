@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import EmojiPicker from './EmojiPicker.svelte'
   import { textFor } from './myEmoji'
 
@@ -35,8 +36,8 @@
   }
 </script>
 
-<button type="button" class="emoji-insert" onclick={start} aria-label="Add an emoji" title="Add an emoji">☺︎</button>
-<EmojiPicker bind:open title="Add an emoji" several onpick={pick} ondone={done} />
+<button type="button" class="emoji-insert" onclick={start} aria-label={tr('Add an emoji')} title={tr('Add an emoji')}>☺︎</button>
+<EmojiPicker bind:open title={tr('Add an emoji')} several onpick={pick} ondone={done} />
 
 <style>
   .emoji-insert {

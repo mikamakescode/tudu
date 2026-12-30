@@ -156,12 +156,12 @@ def test_tabs_switched_off(client, monkeypatch):
     assert r.status_code < 300, r.text
     me = client.get("/api/me").json()["id"]
     with db.Session(db.engine) as session:
-        push.send_to(session, me, {"title": "chat", "body": "", "url": "#/chat/1"})
-        push.send_to(session, me, {"title": "topic", "body": "", "url": "#/boards/1/2"})
-        push.send_to(session, me, {"title": "task", "body": ""})
+        push.send_to(session, me, lambda: {"title": "chat", "body": "", "url": "#/chat/1"})
+        push.send_to(session, me, lambda: {"title": "topic", "body": "", "url": "#/boards/1/2"})
+        push.send_to(session, me, lambda: {"title": "task", "body": ""})
         client.put("/api/me/tabs", json={"hidden": []})
         session.expire_all()
-        push.send_to(session, me, {"title": "chat again", "body": "", "url": "#/chat/1"})
+        push.send_to(session, me, lambda: {"title": "chat again", "body": "", "url": "#/chat/1"})
     assert sent == ["task", "chat again"]
 
 

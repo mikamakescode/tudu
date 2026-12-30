@@ -10,6 +10,7 @@ from sqlmodel import Session, SQLModel, select
 
 from .config import settings
 from .db import get_session
+from .i18n import tr
 from .models import AuthToken, User, utcnow
 
 log = logging.getLogger("tudu")
@@ -101,10 +102,10 @@ def require_token(
     session: Session = Depends(get_session),
 ) -> AuthToken:
     if creds is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not logged in")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, tr("Not logged in"))
     row = find_token(session, creds.credentials)
     if row is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, tr("Invalid or expired token"))
     row.last_used_at = utcnow()
     session.add(row)
     session.commit()
@@ -117,20 +118,20 @@ def require_auth(
 ) -> User:
     user = session.get(User, token.user_id)
     if user is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "This account no longer exists")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, tr("This account no longer exists"))
     return user
 
 
 def require_login(token: AuthToken = Depends(require_token)) -> AuthToken:
     """For account settings: a person who logged in, not an API key."""
     if token.kind != "login":
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "API keys can't change account settings")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, tr("API keys can't change account settings"))
     return token
 
 
 def require_admin(user: User = Depends(require_auth), _login: AuthToken = Depends(require_login)) -> User:
     if not user.is_admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an admin can do that")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, tr("Only an admin can do that"))
     return user
 
 

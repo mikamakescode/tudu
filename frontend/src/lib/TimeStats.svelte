@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   /** Where the time goes: hours of appointments per calendar and per tag, for the days shown. */
   import { calendar } from './calendar.svelte'
 
@@ -28,7 +29,7 @@
         const c = byCal.get(e.calendar) ?? { name: e.calendar, minutes: 0, color: e.color }
         c.minutes += min
         byCal.set(e.calendar, c)
-        for (const t of e.categories?.length ? e.categories : ['No tag']) {
+        for (const t of e.categories?.length ? e.categories : [tr('No tag')]) {
           const r = byTag.get(t) ?? { name: t, minutes: 0, color: 'var(--muted)' }
           r.minutes += min
           byTag.set(t, r)
@@ -42,15 +43,15 @@
   const hours = (m: number) => {
     const h = Math.floor(m / 60)
     const r = m % 60
-    return h && r ? `${h} h ${r} min` : h ? `${h} h` : `${r} min`
+    return h && r ? tr('{h} h {n} min', { h, n: r }) : h ? tr('{h} h', { h }) : tr('{n} min', { n: r })
   }
 </script>
 
 <details class="stats">
-  <summary>Where the time goes · {hours(stats.total)} in appointments{stats.allDay ? ` · ${stats.allDay} all-day` : ''}</summary>
+  <summary>{`${tr('Where the time goes')} · ${tr('{total} in appointments{n}', { total: hours(stats.total), n: stats.allDay ? ` · ${tr('{allDay} all-day', { allDay: stats.allDay })}` : '' })}`}</summary>
   {#if stats.total}
     <div class="cols">
-      {#each [['Calendars', stats.cals], ['Tags', stats.tags]] as const as [label, rows] (label)}
+      {#each [[tr('Calendars'), stats.cals], [tr('Tags'), stats.tags]] as const as [label, rows] (label)}
         <div>
           <h4>{label}</h4>
           {#each rows as r (r.name)}
@@ -64,7 +65,7 @@
       {/each}
     </div>
   {:else}
-    <p class="sub">No timed appointments in these days.</p>
+    <p class="sub">{tr('No timed appointments in these days.')}</p>
   {/if}
 </details>
 

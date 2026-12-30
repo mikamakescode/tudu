@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import EmojiText from './EmojiText.svelte'
   import ToShopping from './ToShopping.svelte'
   import { linkParts } from './links'
@@ -84,7 +85,7 @@
 <section class="items" aria-label={title}>
   <div class="section-head">
     <h2>{title}</h2>
-    {#if material && items.length}<span class="count">{have} of {items.length} ready</span>{/if}
+    {#if material && items.length}<span class="count">{tr('{have} of {count} ready', { have, count: items.length })}</span>{/if}
   </div>
   {#if items.length}
     <ul>
@@ -92,13 +93,13 @@
         <li class:done={i.done}>
           {#if editing === i.id}
             <form class="row" onsubmit={(e) => save(e, i)}>
-              <input bind:value={editText} aria-label={material ? 'Material' : 'Idea'} maxlength="1000" use:focus onkeydown={(e) => e.key === 'Escape' && (editing = null)} />
-              {#if material}<input class="amount" bind:value={editAmount} aria-label="Amount" placeholder="Amount" maxlength="60" />{/if}
-              <button class="primary small">Save</button>
+              <input bind:value={editText} aria-label={material ? tr('Material') : tr('Idea')} maxlength="1000" use:focus onkeydown={(e) => e.key === 'Escape' && (editing = null)} />
+              {#if material}<input class="amount" bind:value={editAmount} aria-label={tr('Amount')} placeholder={tr('Amount')} maxlength="60" />{/if}
+              <button class="primary small">{tr('Save')}</button>
             </form>
           {:else}
             {#if material}
-              <input type="checkbox" checked={i.done} aria-label="Have {i.text}" onchange={(e) => onchange(i.id, { done: e.currentTarget.checked })} />
+              <input type="checkbox" checked={i.done} aria-label={tr('Have {text}', { text: i.text })} onchange={(e) => onchange(i.id, { done: e.currentTarget.checked })} />
             {:else}
               <span class="bullet" aria-hidden="true">✦</span>
             {/if}
@@ -109,9 +110,9 @@
             </span>
             {#if i.amount}<span class="hand">{i.amount}</span>{/if}
             <span class="acts">
-              {#if ontask}<button class="ghost small" onclick={() => ontask(i)} title="Make this a task">→ Task</button>{/if}
-              <button class="ghost small" onclick={() => edit(i)} aria-label="Edit {i.text}" title="Edit">✎</button>
-              <button class="ghost small" onclick={() => onremove(i)} aria-label="Delete {i.text}" title="Delete">✕</button>
+              {#if ontask}<button class="ghost small" onclick={() => ontask(i)} title={tr('Make this a task')}>{`→ ${tr('Task')}`}</button>{/if}
+              <button class="ghost small" onclick={() => edit(i)} aria-label={tr('Edit {text}', { text: i.text })} title={tr('Edit')}>✎</button>
+              <button class="ghost small" onclick={() => onremove(i)} aria-label={tr('Delete {text}', { text: i.text })} title={tr('Delete')}>✕</button>
             </span>
           {/if}
         </li>
@@ -120,10 +121,10 @@
   {/if}
   <form class="row add" onsubmit={add}>
     <input bind:value={text} {placeholder} aria-label={placeholder} maxlength="1000" onpaste={paste} />
-    {#if material}<input class="amount" bind:value={amount} placeholder="Amount" aria-label="Amount" maxlength="60" />{/if}
-    <button class="ghost small" disabled={!text.trim() || busy}>Add</button>
+    {#if material}<input class="amount" bind:value={amount} placeholder={tr('Amount')} aria-label={tr('Amount')} maxlength="60" />{/if}
+    <button class="ghost small" disabled={!text.trim() || busy}>{tr('Add')}</button>
   </form>
-  {#if shopFor}<div class="shop"><ToShopping lines={items.filter((i) => !i.done).map(({ text, amount }) => ({ text, amount }))} source={shopFor} label="Put what's missing on the shopping list" /></div>{/if}
+  {#if shopFor}<div class="shop"><ToShopping lines={items.filter((i) => !i.done).map(({ text, amount }) => ({ text, amount }))} source={shopFor} label={tr("Put what's missing on the shopping list")} /></div>{/if}
 </section>
 
 <style>

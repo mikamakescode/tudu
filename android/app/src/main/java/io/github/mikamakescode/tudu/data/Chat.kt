@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import io.github.mikamakescode.tudu.tr
 
 /** Chat rooms for everyone on the server. See backend/app/chat_routes.py. */
 @Serializable
@@ -50,9 +51,9 @@ data class ChatRoom(
     /** "sofie: See you then", or who's in it when nothing has been said yet. */
     val preview: String
         get() {
-            val m = last_message ?: return if (everyone) "Everyone here" else members.joinToString(", ") { it.username }
-            val text = if (m.deleted) "Message deleted" else m.body.replace(Regex("\\s+"), " ")
-            return "${if (m.mine) "You" else m.author}: $text"
+            val m = last_message ?: return if (everyone) tr("Everyone here") else members.joinToString(", ") { it.username }
+            val text = if (m.deleted) tr("Message deleted") else m.body.replace(Regex("\\s+"), " ")
+            return "${if (m.mine) tr("You") else m.author}: $text"
         }
 }
 
@@ -86,7 +87,7 @@ object Chat {
         set(api.chatRooms())
         null
     } catch (e: Exception) {
-        e.message ?: "Couldn't reach the server"
+        e.message ?: tr("Couldn't reach the server")
     }
 
     // ---------- What has been shown as a notification ----------
@@ -121,7 +122,7 @@ object ChatTime {
         val today = Dates.today()
         return when (d) {
             today -> clock(utc)
-            today.minusDays(1) -> "Yesterday"
+            today.minusDays(1) -> tr("Yesterday")
             else -> Dates.monthDay(d)
         }
     }
@@ -129,9 +130,9 @@ object ChatTime {
     fun dayLabel(d: java.time.LocalDate): String {
         val today = Dates.today()
         return when (d) {
-            today -> "Today"
-            today.minusDays(1) -> "Yesterday"
-            else -> Dates.dayName(d) + ", " + Dates.monthDay(d)
+            today -> tr("Today")
+            today.minusDays(1) -> tr("Yesterday")
+            else -> Dates.dayTitle(d) + ", " + Dates.monthDay(d)
         }
     }
 }

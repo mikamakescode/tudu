@@ -50,7 +50,7 @@ def test_settings_and_snooze(client, monkeypatch):
     assert client.put("/api/calendar/notify", json={"tz": "Mars/Base"}).status_code == 422
 
     sent = []
-    monkeypatch.setattr(push, "send_to", lambda s, uid, payload: sent.append(payload))
+    monkeypatch.setattr(push, "send_to", lambda s, uid, payload: sent.append(payload()))
 
     # One fixed start time: worked out on every call, a new second gave a "new" appointment.
     start_at = (datetime.now(timezone.utc) + timedelta(minutes=30)).astimezone(CPH).replace(microsecond=0)

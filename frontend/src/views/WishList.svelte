@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
@@ -69,9 +70,9 @@
   async function copy() {
     try {
       await navigator.clipboard.writeText(link)
-      store.say('Link copied')
+      store.say(tr('Link copied'))
     } catch {
-      store.say("Couldn't copy. Select the link and copy it yourself.")
+      store.say(tr("Couldn't copy. Select the link and copy it yourself."))
     }
   }
 
@@ -107,8 +108,8 @@
         <span class="pic none" aria-hidden="true">🎁</span>
       {/if}
       <div class="body">
-        <span class="name">{#if movable}<span class="place" title="Number {at + 1}">{at + 1}</span>{/if}<EmojiText text={x.title} />{#if x.quantity > 1}{' '}<span class="many">× {x.quantity}</span>{/if}</span>
-        {#if x.favourite && !w?.prioritized}<span class="most">Wished for the most</span>{/if}
+        <span class="name">{#if movable}<span class="place" title={tr('Number {at}', { at: at + 1 })}>{at + 1}</span>{/if}<EmojiText text={x.title} />{#if x.quantity > 1}{' '}<span class="many">× {x.quantity}</span>{/if}</span>
+        {#if x.favourite && !w?.prioritized}<span class="most">{tr('Wished for the most')}</span>{/if}
         {#if x.note}<span class="note"><EmojiText text={x.note} /></span>{/if}
         <span class="stats">
           {#if x.price != null}<span>{priceText(x)}</span>{/if}
@@ -116,16 +117,16 @@
         </span>
         <span class="tools actions">
           {#if movable}
-            <button class="ghost small" disabled={at === 0} onclick={() => step(at, -1)} title="Move up" aria-label="Move {plainText(x.title)} up">↑</button>
-            <button class="ghost small" disabled={at === open.length - 1} onclick={() => step(at, 1)} title="Move down" aria-label="Move {plainText(x.title)} down">↓</button>
+            <button class="ghost small" disabled={at === 0} onclick={() => step(at, -1)} title={tr('Move up')} aria-label={tr('Move {title} up', { title: plainText(x.title) })}>↑</button>
+            <button class="ghost small" disabled={at === open.length - 1} onclick={() => step(at, 1)} title={tr('Move down')} aria-label={tr('Move {title} down', { title: plainText(x.title) })}>↓</button>
           {/if}
-          <button class="ghost small" onclick={() => (editing = x.id)}>Edit</button>
-          <button class="ghost small" onclick={() => wishes.change(x.id, { received: !x.received })}>{x.received ? 'Wish for it again' : "I've got it"}</button>
+          <button class="ghost small" onclick={() => (editing = x.id)}>{tr('Edit')}</button>
+          <button class="ghost small" onclick={() => wishes.change(x.id, { received: !x.received })}>{x.received ? tr('Wish for it again') : tr("I've got it")}</button>
           {#if deleting === x.id}
-            <button class="danger small" onclick={() => wishes.removeWish(x.id)}>Really delete</button>
-            <button class="ghost small" onclick={() => (deleting = null)}>Keep</button>
+            <button class="danger small" onclick={() => wishes.removeWish(x.id)}>{tr('Really delete')}</button>
+            <button class="ghost small" onclick={() => (deleting = null)}>{tr('Keep')}</button>
           {:else}
-            <button class="ghost small danger-text" onclick={() => (deleting = x.id)} aria-label="Delete {plainText(x.title)}">Delete</button>
+            <button class="ghost small danger-text" onclick={() => (deleting = x.id)} aria-label={tr('Delete {title}', { title: plainText(x.title) })}>{tr('Delete')}</button>
           {/if}
         </span>
       </div>
@@ -134,80 +135,77 @@
 {/snippet}
 
 {#if !w}
-  <p class="sub">{wishes.loaded ? 'This list no longer exists.' : 'Loading…'}</p>
+  <p class="sub">{wishes.loaded ? tr('This list no longer exists.') : tr('Loading…')}</p>
 {:else}
   <header class="view-head">
-    <a class="back" href="#/wishes">‹ Wishes</a>
+    <a class="back" href="#/wishes">{tr('‹ Wishes')}</a>
     <h1 class="title">
-      <button class="icon-btn" onclick={() => (picking = true)} aria-label="Change icon" title="Change icon"><Emoji icon={w.icon || '🎁'} /></button>
-      <input class="plain" value={w.title} aria-label="Name of the list" maxlength="200" onchange={rename} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      <button class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Change icon')} title={tr('Change icon')}><Emoji icon={w.icon || '🎁'} /></button>
+      <input class="plain" value={w.title} aria-label={tr('Name of the list')} maxlength="200" onchange={rename} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
     </h1>
     <div class="about">
-      <label>Day <input type="date" value={w.day ?? ''} onchange={(e) => wishes.update(id, { day: e.currentTarget.value || null })} /></label>
+      <label>{tr('Day')} <input type="date" value={w.day ?? ''} onchange={(e) => wishes.update(id, { day: e.currentTarget.value || null })} /></label>
       {#if w.day}<span class="hand">{shortDate(w.day)}</span>{/if}
     </div>
-    <textarea class="hello" rows="2" value={w.note} maxlength="4000" aria-label="A note to your guests" placeholder="A note to whoever opens the list: your sizes, favourite colours, “no more mugs please”…" onchange={(e) => wishes.update(id, { note: e.currentTarget.value.trim() })}></textarea>
+    <textarea class="hello" rows="2" value={w.note} maxlength="4000" aria-label={tr('A note to your guests')} placeholder={tr('A note to whoever opens the list: your sizes, favourite colours, “no more mugs please”…')} onchange={(e) => wishes.update(id, { note: e.currentTarget.value.trim() })}></textarea>
   </header>
 
   <div class="sharing">
     <button type="button" class="fold" aria-expanded={sharing} onclick={() => { sharing = !sharing; asking = '' }}>
-      <span class="arrow" class:open={sharing} aria-hidden="true">›</span>Sharing
+      <span class="arrow" class:open={sharing} aria-hidden="true">›</span>{tr('Sharing')}
       <span class="who">{sharedText(w)}</span>
     </button>
     {#if sharing}
     {#if others.length}
       <section class="share">
-        <h2>Share with people here</h2>
+        <h2>{tr('Share with people here')}</h2>
         <div class="people">
           {#each others as p (p.id)}
             <button class="ghost small" class:on={w.people.some((x) => x.id === p.id)} aria-pressed={w.people.some((x) => x.id === p.id)} onclick={() => toggle(p)}>{p.username}</button>
           {/each}
         </div>
-        <p class="sub">They find the list in their own Wishes tab and can reserve a gift there. Tudu never tells you what is reserved.</p>
+        <p class="sub">{tr('They find the list in their own Wishes tab and can reserve a gift there. Tudu never tells you what is reserved.')}</p>
       </section>
     {/if}
     <section class="share">
       {#if w.link}
-        <h2>Send this link</h2>
+        <h2>{tr('Send this link')}</h2>
         <div class="link">
-          <input readonly value={link} aria-label="Link to the list" onfocus={(e) => e.currentTarget.select()} />
-          <button class="primary" onclick={copy}>Copy</button>
-          {#if canShare}<button class="ghost" onclick={send}>Send…</button>{/if}
+          <input readonly value={link} aria-label={tr('Link to the list')} onfocus={(e) => e.currentTarget.select()} />
+          <button class="primary" onclick={copy}>{tr('Copy')}</button>
+          {#if canShare}<button class="ghost" onclick={send}>{tr('Send…')}</button>{/if}
         </div>
         <p class="sub">
-          Anyone with the link can see the list and reserve a gift, without an account. Tudu never tells you what is reserved. To keep the
-          surprise, don't open the link yourself.
+          {tr("Anyone with the link can see the list and reserve a gift, without an account. Tudu never tells you what is reserved. To keep the surprise, don't open the link yourself.")}
         </p>
         {#if asking === 'unlink'}
-          <button class="danger small" onclick={() => { wishes.share(id, false); asking = '' }}>Stop sharing</button>
-          <button class="ghost small" onclick={() => (asking = '')}>Keep the link</button>
+          <button class="danger small" onclick={() => { wishes.share(id, false); asking = '' }}>{tr('Stop sharing')}</button>
+          <button class="ghost small" onclick={() => (asking = '')}>{tr('Keep the link')}</button>
         {:else}
-          <button class="ghost small" onclick={() => (asking = 'unlink')}>Stop sharing</button>
+          <button class="ghost small" onclick={() => (asking = 'unlink')}>{tr('Stop sharing')}</button>
         {/if}
       {:else}
-        <h2>Share the list</h2>
-        <p class="sub">Make a link that people can open without an account. They can reserve a gift, and Tudu never tells you which.</p>
-        <button class="primary" onclick={() => wishes.share(id, true)}>Make a link</button>
+        <h2>{tr('Share the list')}</h2>
+        <p class="sub">{tr('Make a link that people can open without an account. They can reserve a gift, and Tudu never tells you which.')}</p>
+        <button class="primary" onclick={() => wishes.share(id, true)}>{tr('Make a link')}</button>
       {/if}
     </section>
     {/if}
   </div>
 
   <section>
-    <div class="section-head"><h2>{open.length === 1 ? '1 wish' : `${open.length} wishes`}</h2></div>
+    <div class="section-head"><h2>{open.length === 1 ? tr('1 wish') : tr('{count} wishes', { count: open.length })}</h2></div>
     {#if adding}
       <WishForm listId={id} {canFindShops} ranked={w.prioritized} {currency} ondone={() => (adding = false)} />
     {:else}
-      <button class="primary" onclick={() => (adding = true)}>+ Add a wish</button>
+      <button class="primary" onclick={() => (adding = true)}>{tr('+ Add a wish')}</button>
     {/if}
     <label class="order">
       <input type="checkbox" role="switch" checked={w.prioritized} onchange={(e) => wishes.update(id, { prioritized: e.currentTarget.checked })} />
       <span>
-        In order of priority
+        {tr('In order of priority')}
         <span class="sub">
-          {w.prioritized
-            ? 'The one you want the most comes first. Hold a wish and drag it to its place. Whoever sees the list sees the numbers.'
-            : 'Off, so the list says “Not prioritized” to whoever sees it.'}
+          {w.prioritized ? tr('The one you want the most comes first. Hold a wish and drag it to its place. Whoever sees the list sees the numbers.') : tr('Off, so the list says “Not prioritized” to whoever sees it.')}
         </span>
       </span>
     </label>
@@ -215,26 +213,26 @@
       {#each open as x, i (x.id)}{@render item(x, i)}{/each}
     </ul>
     {#if got.length}
-      <button class="ghost small" onclick={() => (showGot = !showGot)}>{showGot ? 'Hide' : 'Show'} {got.length} you've got</button>
+      <button class="ghost small" onclick={() => (showGot = !showGot)}>{showGot ? tr("Hide {count} you've got", { count: got.length }) : tr("Show {count} you've got", { count: got.length })}</button>
       {#if showGot}<ul class="wishes">{#each got as x (x.id)}{@render item(x, -1)}{/each}</ul>{/if}
     {/if}
   </section>
 
   <footer>
     {#if asking === 'over'}
-      <span>This frees every gift anyone may have reserved, and can't be undone.</span>
-      <button class="danger small" onclick={async () => { asking = ''; if (await wishes.startOver(id)) store.say('The list is ready to use again') }}>Start over</button>
-      <button class="ghost small" onclick={() => (asking = '')}>Cancel</button>
+      <span>{tr("This frees every gift anyone may have reserved, and can't be undone.")}</span>
+      <button class="danger small" onclick={async () => { asking = ''; if (await wishes.startOver(id)) store.say(tr('The list is ready to use again')) }}>{tr('Start over')}</button>
+      <button class="ghost small" onclick={() => (asking = '')}>{tr('Cancel')}</button>
     {:else if asking === 'delete'}
-      <span>Delete the list, its wishes and its link?</span>
-      <button class="danger small" onclick={remove}>Delete</button>
-      <button class="ghost small" onclick={() => (asking = '')}>Keep</button>
+      <span>{tr('Delete the list, its wishes and its link?')}</span>
+      <button class="danger small" onclick={remove}>{tr('Delete')}</button>
+      <button class="ghost small" onclick={() => (asking = '')}>{tr('Keep')}</button>
     {:else}
-      <button class="ghost small" onclick={() => (asking = 'over')} title="Forget all reservations, to use the list again next year">Clear all reservations</button>
-      <button class="ghost small danger-text" onclick={() => (asking = 'delete')}>Delete the list</button>
+      <button class="ghost small" onclick={() => (asking = 'over')} title={tr('Forget all reservations, to use the list again next year')}>{tr('Clear all reservations')}</button>
+      <button class="ghost small danger-text" onclick={() => (asking = 'delete')}>{tr('Delete the list')}</button>
     {/if}
   </footer>
-  <EmojiPicker bind:open={picking} value={w.icon} title="Icon" onpick={(e) => wishes.update(id, { icon: e })} />
+  <EmojiPicker bind:open={picking} value={w.icon} title={tr('Icon')} onpick={(e) => wishes.update(id, { icon: e })} />
 {/if}
 
 <style>

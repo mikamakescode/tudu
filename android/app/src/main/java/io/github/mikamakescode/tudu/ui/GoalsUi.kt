@@ -75,6 +75,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.LocalDate
+import io.github.mikamakescode.tudu.tr
 
 internal val GOLD = Color(0xFFE0A526)
 internal val GOLD_LIGHT = Color(0xFFF3C74F)
@@ -84,7 +85,7 @@ private suspend fun reloadGoals(): String? = try {
     Goals.set(Tudu.api.goals())
     null
 } catch (e: Exception) {
-    e.message ?: "Couldn't reach the server"
+    e.message ?: tr("Couldn't reach the server")
 }
 
 @Composable
@@ -102,10 +103,10 @@ private fun whenLabel(g: Goal): String {
     val d = Dates.parse(g.target_date) ?: return ""
     val left = d.toEpochDay() - Dates.today().toEpochDay()
     return when {
-        left == 0L -> "target today"
-        left < 0 -> "target was ${Dates.monthDay(d)}"
-        left < 60 -> "$left day${if (left == 1L) "" else "s"} left"
-        else -> "by ${Dates.monthDay(d)}"
+        left == 0L -> tr("target today")
+        left < 0 -> tr("target was {monthDay}", "monthDay" to Dates.monthDay(d))
+        left < 60 -> if (left == 1L) tr("{left} day left", "left" to left) else tr("{left} days left", "left" to left)
+        else -> tr("by {day}##date", "day" to Dates.monthDay(d))
     }
 }
 
@@ -130,24 +131,24 @@ fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onHa
     Page(status, data.outbox.size) {
         item("top") { TopButtons(left = { GoalSwitch(habits = false) { onHabits() } }, onSettings = onSettings) }
         item("head") {
-            Text("The bigger things you're working towards, one step at a time.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            Text(tr("The bigger things you're working towards, one step at a time."), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }
         item("new") {
-            Row(Modifier.padding(vertical = 6.dp)) { PaperButton("New goal", icon = Icons.Outlined.Add) { adding = true } }
+            Row(Modifier.padding(vertical = 6.dp)) { PaperButton(tr("New goal"), icon = Icons.Outlined.Add) { adding = true } }
         }
         error?.let { e -> if (goals.isEmpty()) item("err") { Text(e, style = Type.small, color = paper.danger) } }
         failed?.let { e -> item("failed") { Text(e, style = Type.small, color = paper.danger) } }
         if (goals.isEmpty() && error == null) {
             item("empty") {
                 Text(
-                    "No goals yet. Pick something you'd love to have done in a few months, and break it into small steps. The steps show up in Today and Week once they have a day.",
+                    tr("No goals yet. Pick something you'd love to have done in a few months, and break it into small steps. The steps show up in Today and Week once they have a day."),
                     style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 12.dp),
                 )
             }
         }
         items(active, key = { "g" + it.id }) { g -> GoalCard(g, data, { failed = it }) { onOpen(g.id) } }
         if (achieved.isNotEmpty() || winners.isNotEmpty()) {
-            item("shelf") { SectionHead("🏆 Trophy shelf") }
+            item("shelf") { SectionHead(tr("🏆 Trophy shelf")) }
             items(achieved, key = { "a" + it.id }) { g -> GoalCard(g, data, { failed = it }) { onOpen(g.id) } }
             // What was won with stars from habits.
             items(winners, key = { "w" + it.id }) { p ->
@@ -160,7 +161,7 @@ fun GoalsScreen(data: Snapshot, status: SyncStatus, onOpen: (Long) -> Unit, onHa
         if (dropped.isNotEmpty()) {
             item("drop") {
                 Text(
-                    if (showDropped) "Hide ${dropped.size} set aside" else "Show ${dropped.size} set aside",
+                    if (showDropped) tr("Hide {count} set aside", "count" to dropped.size) else tr("Show {count} set aside", "count" to dropped.size),
                     style = Type.handSmall, color = paper.muted,
                     modifier = Modifier.clickable { showDropped = !showDropped }.padding(12.dp),
                 )
@@ -192,14 +193,14 @@ private fun GoalCard(g: Goal, data: Snapshot, onError: (String?) -> Unit, onClic
         Column(Modifier.weight(1f)) {
             EmojiText(g.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
             GoalBar(value, Modifier.fillMaxWidth().padding(vertical = 6.dp))
-            val extra = if (won && g.achieved_on != null) " · achieved ${Dates.monthDay(Dates.parse(g.achieved_on)!!)}" else whenLabel(g).let { if (it.isEmpty()) "" else " · $it" }
+            val extra = if (won && g.achieved_on != null) " · " + tr("achieved {achieved_on}", "achieved_on" to Dates.monthDay(Dates.parse(g.achieved_on)!!)) else whenLabel(g).let { if (it.isEmpty()) "" else " · $it" }
             Text(label + extra, style = Type.small, color = paper.muted)
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Options for ${g.title}", tint = paper.muted) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr("Options for {title}", "title" to g.title), tint = paper.muted) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (won) UndoAchievedItems(g, { menu = false }, onError)
-                DropdownMenuItem(text = { Text("Delete goal", color = paper.danger) }, onClick = { menu = false; deleting = true })
+                DropdownMenuItem(text = { Text(tr("Delete goal"), color = paper.danger) }, onClick = { menu = false; deleting = true })
             }
         }
     }
@@ -229,10 +230,10 @@ private fun NewGoalDialog(data: Snapshot, onDismiss: () -> Unit, onCreated: (Lon
     val targetValue = target.replace(',', '.').toDoubleOrNull()
     val ok = title.isNotBlank() && (!number || (targetValue != null && targetValue > 0))
 
-    if (picking) EmojiPicker(icon, "Goal icon", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
+    if (picking) EmojiPicker(icon, tr("Goal icon"), onPick = { icon = it; picking = false }, onDismiss = { picking = false })
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New goal") },
+        title = { Text(tr("New goal")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -241,30 +242,30 @@ private fun NewGoalDialog(data: Snapshot, onDismiss: () -> Unit, onCreated: (Lon
                         contentAlignment = Alignment.Center,
                     ) { Text(icon.ifEmpty { "🏆" }, fontSize = 26.sp) }
                     EmojiOutlinedField(
-                        title, { title = it }, singleLine = true, label = { Text("What do you want to achieve?") },
+                        title, { title = it }, singleLine = true, label = { Text(tr("What do you want to achieve?")) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
                 }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperButton("Steps", selected = !number) { number = false }
-                    PaperButton("A number", selected = number) { number = true }
+                    PaperButton(tr("Steps"), selected = !number) { number = false }
+                    PaperButton(tr("A number"), selected = number) { number = true }
                 }
                 if (number) {
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(target, { target = it }, singleLine = true, label = { Text("Target") },
+                        OutlinedTextField(target, { target = it }, singleLine = true, label = { Text(tr("Target")) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.weight(1f))
-                        EmojiOutlinedField(unit, { unit = it.take(30) }, singleLine = true, label = { Text("Unit") }, modifier = Modifier.weight(1f))
+                        EmojiOutlinedField(unit, { unit = it.take(30) }, singleLine = true, label = { Text(tr("Unit")) }, modifier = Modifier.weight(1f))
                     }
                 } else {
                     EmojiOutlinedField(
-                        steps, { steps = it }, label = { Text("First steps, one per line") }, minLines = 3,
+                        steps, { steps = it }, label = { Text(tr("First steps, one per line")) }, minLines = 3,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                 }
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperButton(date?.let { "By ${Dates.monthDay(it)}" } ?: "Target date") { pickDate(context, date ?: Dates.today().plusMonths(3)) { date = it } }
-                    if (date != null) TextButton(onClick = { date = null }) { Text("Clear") }
+                    PaperButton(date?.let { tr("By {target_date}", "target_date" to Dates.monthDay(it)) } ?: tr("Target date")) { pickDate(context, date ?: Dates.today().plusMonths(3)) { date = it } }
+                    if (date != null) TextButton(onClick = { date = null }) { Text(tr("Clear")) }
                 }
                 error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
             }
@@ -286,14 +287,14 @@ private fun NewGoalDialog(data: Snapshot, onDismiss: () -> Unit, onCreated: (Lon
                         Tudu.syncNow(context)
                         onCreated(g.id)
                     } catch (e: Exception) {
-                        error = e.message ?: "Couldn't reach the server"
+                        error = e.message ?: tr("Couldn't reach the server")
                     } finally {
                         busy = false
                     }
                 }
-            }) { Text(if (busy) "Saving…" else "Create") }
+            }) { Text(if (busy) tr("Saving…") else tr("Create")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -319,7 +320,7 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
             Goals.put(saved)
             then(saved)
         } catch (e: Exception) {
-            error = e.message ?: "Couldn't reach the server"
+            error = e.message ?: tr("Couldn't reach the server")
         }
     }
 
@@ -340,8 +341,8 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
 
     if (g == null) {
         Page(status, data.outbox.size) {
-            item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack) }
-            item("gone") { Text("This goal no longer exists.", style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
+            item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back"), onClick = onBack) }
+            item("gone") { Text(tr("This goal no longer exists."), style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
         }
         return
     }
@@ -353,27 +354,27 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
     Page(status, data.outbox.size) {
         item("top") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back"), onClick = onBack)
                 Spacer(Modifier.weight(1f))
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr("More"), tint = paper.text) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; editing = true })
-                        DropdownMenuItem(text = { Text("Change icon") }, onClick = { menu = false; picking = true })
-                        DropdownMenuItem(text = { Text(if (g.target_date == null) "Set a target date" else "Change target date") }, onClick = {
+                        DropdownMenuItem(text = { Text(tr("Rename")) }, onClick = { menu = false; editing = true })
+                        DropdownMenuItem(text = { Text(tr("Change icon")) }, onClick = { menu = false; picking = true })
+                        DropdownMenuItem(text = { Text(if (g.target_date == null) tr("Set a target date") else tr("Change target date")) }, onClick = {
                             menu = false
                             pickDate(context, Dates.parse(g.target_date) ?: Dates.today().plusMonths(3)) { d -> change(buildJsonObject { put("target_date", d.toString()) }) }
                         })
-                        if (g.target_date != null) DropdownMenuItem(text = { Text("Clear target date") }, onClick = { menu = false; change(buildJsonObject { put("target_date", JsonNull) }) })
+                        if (g.target_date != null) DropdownMenuItem(text = { Text(tr("Clear target date")) }, onClick = { menu = false; change(buildJsonObject { put("target_date", JsonNull) }) })
                         if (g.status == "active") {
-                            DropdownMenuItem(text = { Text("🏆 Achieved") }, onClick = { menu = false; change(buildJsonObject { put("status", "achieved") }) { cheer = true } })
-                            DropdownMenuItem(text = { Text("Set aside") }, onClick = { menu = false; change(buildJsonObject { put("status", "dropped") }) })
+                            DropdownMenuItem(text = { Text(tr("🏆 Achieved")) }, onClick = { menu = false; change(buildJsonObject { put("status", "achieved") }) { cheer = true } })
+                            DropdownMenuItem(text = { Text(tr("Set aside")) }, onClick = { menu = false; change(buildJsonObject { put("status", "dropped") }) })
                         } else if (g.status == "achieved") {
                             UndoAchievedItems(g, { menu = false }) { error = it }
                         } else {
-                            DropdownMenuItem(text = { Text("Work on it again") }, onClick = { menu = false; change(buildJsonObject { put("status", "active") }) })
+                            DropdownMenuItem(text = { Text(tr("Work on it again")) }, onClick = { menu = false; change(buildJsonObject { put("status", "active") }) })
                         }
-                        DropdownMenuItem(text = { Text("Delete goal", color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
+                        DropdownMenuItem(text = { Text(tr("Delete goal"), color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
                     }
                 }
             }
@@ -386,7 +387,7 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
                 }
                 if (g.why.isNotBlank()) Text(g.why, style = Type.body, color = paper.text, modifier = Modifier.padding(top = 8.dp))
                 GoalBar(value, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp, end = 8.dp))
-                val extra = if (g.status == "achieved" && g.achieved_on != null) " · achieved ${Dates.monthDay(Dates.parse(g.achieved_on)!!)} 🏆" else whenLabel(g).let { if (it.isEmpty()) "" else " · $it" }
+                val extra = if (g.status == "achieved" && g.achieved_on != null) " · " + tr("achieved {achieved_on} 🏆", "achieved_on" to Dates.monthDay(Dates.parse(g.achieved_on)!!)) else whenLabel(g).let { if (it.isEmpty()) "" else " · $it" }
                 Text(label + extra, style = Type.hand, color = paper.pen)
                 if (g.status == "achieved") UndoAchieved(g, Modifier.padding(top = 8.dp)) { error = it }
             }
@@ -404,11 +405,11 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
                     Text("🏆", fontSize = 30.sp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(if (g.status == "achieved") "Goal achieved!" else "Everything's done.", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
-                        Text(if (g.status == "achieved") "It's on the trophy shelf. Well done." else "Ready to call it achieved?", style = Type.small, color = paper.muted)
+                        Text(if (g.status == "achieved") tr("Goal achieved!") else tr("Everything's done."), style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
+                        Text(if (g.status == "achieved") tr("It's on the trophy shelf. Well done.") else tr("Ready to call it achieved?"), style = Type.small, color = paper.muted)
                     }
-                    if (g.status == "active") TextButton(onClick = { change(buildJsonObject { put("status", "achieved") }) { cheer = true } }) { Text("Achieved") }
-                    else TextButton(onClick = { cheer = false }) { Text("Close") }
+                    if (g.status == "active") TextButton(onClick = { change(buildJsonObject { put("status", "achieved") }) { cheer = true } }) { Text(tr("Achieved")) }
+                    else TextButton(onClick = { cheer = false }) { Text(tr("Close")) }
                 }
             }
         }
@@ -417,13 +418,13 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 0.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         amount, { amount = it }, singleLine = true,
-                        label = { Text(if (g.unit.isNotEmpty()) "Add ${g.unit}" else "Add") },
+                        label = { Text(if (g.unit.isNotEmpty()) tr("Add {unit}", "unit" to g.unit) else tr("Add")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
                     val n = amount.replace(',', '.').toDoubleOrNull()
-                    PaperButton("Add") {
+                    PaperButton(tr("Add")) {
                         if (n == null || n == 0.0) return@PaperButton
                         scope.launch {
                             try {
@@ -434,14 +435,14 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
                                 entries = Tudu.api.goalEntries(goalId)
                                 if (saved.target != null && before < saved.target && saved.amount >= saved.target) cheer = true
                             } catch (e: Exception) {
-                                error = e.message ?: "Couldn't reach the server"
+                                error = e.message ?: tr("Couldn't reach the server")
                             }
                         }
                     }
                 }
             }
             if (entries.isEmpty()) item("noentries") {
-                Text("Nothing added yet. Each time you make progress, add it here.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 8.dp))
+                Text(tr("Nothing added yet. Each time you make progress, add it here."), style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 8.dp))
             }
             items(entries, key = { "e" + it.id }) { e ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -457,47 +458,47 @@ fun GoalScreen(goalId: Long, data: Snapshot, status: SyncStatus, actions: Action
                 }
             }
         } else {
-            item("stepshead") { SectionHead("Steps") }
-            item("add") { TaskQuickAdd("Add a step", askDate = true) { t, picked -> actions.quickAdd(t, goalId = goalId, picked = picked) } }
+            item("stepshead") { SectionHead(tr("Steps")) }
+            item("add") { TaskQuickAdd(tr("Add a step"), askDate = true) { t, picked -> actions.quickAdd(t, goalId = goalId, picked = picked) } }
             taskItems(open, data, h, showDate = true, keyPrefix = "o")
             if (open.isEmpty()) item("nosteps") {
-                Text("No open steps. Add the next small thing you can do.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 8.dp))
+                Text(tr("No open steps. Add the next small thing you can do."), style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 8.dp))
             }
             if (done.isNotEmpty()) {
-                item("done") { SectionHead("Done") }
+                item("done") { SectionHead(tr("Done")) }
                 taskItems(done, data, h, keyPrefix = "d")
             }
         }
         if (history.isNotEmpty()) {
-            item("history") { SectionHead("History") }
+            item("history") { SectionHead(tr("History")) }
             items(if (allHistory) history else history.take(8), key = { "h" + it.id }) { e -> HistoryRow(g, e) { error = it } }
             if (history.size > 8) item("morehistory") {
-                TextButton(onClick = { allHistory = !allHistory }) { Text(if (allHistory) "Show less" else "Show all ${history.size}", color = paper.muted) }
+                TextButton(onClick = { allHistory = !allHistory }) { Text(if (allHistory) tr("Show less") else tr("Show all {count}", "count" to history.size), color = paper.muted) }
             }
         }
         item("lines") { RuledLines(2) }
     }
 
-    if (picking) EmojiPicker(g.icon, "Goal icon", onPick = { icon -> picking = false; change(buildJsonObject { put("icon", icon) }) }, onDismiss = { picking = false })
+    if (picking) EmojiPicker(g.icon, tr("Goal icon"), onPick = { icon -> picking = false; change(buildJsonObject { put("icon", icon) }) }, onDismiss = { picking = false })
     if (editing) {
         var title by remember { mutableStateOf(g.title) }
         var why by remember { mutableStateOf(g.why) }
         AlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text("Goal") },
+            title = { Text(tr("Goal")) },
             text = {
                 Column {
-                    EmojiOutlinedField(title, { title = it }, singleLine = true, label = { Text("Goal") })
-                    EmojiOutlinedField(why, { why = it }, label = { Text("Why it matters") }, minLines = 2, modifier = Modifier.padding(top = 8.dp))
+                    EmojiOutlinedField(title, { title = it }, singleLine = true, label = { Text(tr("Goal")) })
+                    EmojiOutlinedField(why, { why = it }, label = { Text(tr("Why it matters")) }, minLines = 2, modifier = Modifier.padding(top = 8.dp))
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (title.isNotBlank()) change(buildJsonObject { put("title", title.trim()); put("why", why.trim()) })
                     editing = false
-                }) { Text("Save") }
+                }) { Text(tr("Save")) }
             },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Cancel")) } },
         )
     }
     if (confirmDelete) DeleteGoalDialog(g, data, onDismiss = { confirmDelete = false }, onDeleted = onBack, onError = { error = it })
@@ -513,7 +514,7 @@ private suspend fun changeSteps(context: Context, call: suspend () -> Goal): Str
     Tudu.syncNow(context)
     null
 } catch (e: Exception) {
-    e.message ?: "Couldn't reach the server"
+    e.message ?: tr("Couldn't reach the server")
 }
 
 /** The two ways to take a goal off the trophy shelf. */
@@ -534,10 +535,10 @@ private fun UndoAchievedItems(g: Goal, onPicked: () -> Unit, onError: (String?) 
         // Not the screen's own scope: the card this menu sits on moves out of the shelf.
         onClick = { onPicked(); Tudu.scope.launch { onError(changeSteps(context, action)) } },
     )
-    item("Only undo Achieved", if (number) "Keeps the amounts you added" else "Keeps your ticked boxes") {
+    item(tr("Only undo Achieved"), if (number) tr("Keeps the amounts you added") else tr("Keeps your ticked boxes")) {
         Tudu.api.updateGoal(g.id, buildJsonObject { put("status", "active") })
     }
-    item("Reset the whole goal", if (number) "Removes every amount and starts over" else "Unticks every box and starts over") {
+    item(tr("Reset the whole goal"), if (number) tr("Removes every amount and starts over") else tr("Unticks every box and starts over")) {
         Tudu.api.resetGoal(g.id)
     }
 }
@@ -546,7 +547,7 @@ private fun UndoAchievedItems(g: Goal, onPicked: () -> Unit, onError: (String?) 
 private fun UndoAchieved(g: Goal, modifier: Modifier = Modifier, onError: (String?) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box(modifier) {
-        PaperButton("↶ Undo Achieved ▾") { menu = true }
+        PaperButton(tr("↶ Undo Achieved ▾")) { menu = true }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) { UndoAchievedItems(g, { menu = false }, onError) }
     }
 }
@@ -564,13 +565,13 @@ private fun HistoryRow(g: Goal, e: GoalEvent, onError: (String?) -> Unit) {
                 color = if (e.undone) paper.muted else paper.text,
             )
             val time = at?.let { "${Dates.relative(it.toLocalDate())} ${Dates.time(it.toLocalTime().withSecond(0).withNano(0).toString()) ?: ""}" } ?: ""
-            Text(if (e.undone) "$time · undone" else time, style = Type.small, color = paper.muted)
+            Text(if (e.undone) tr("{time} · undone", "time" to time) else time, style = Type.small, color = paper.muted)
         }
         if (e.can_undo && e.kind == "achieved") UndoAchieved(g, onError = onError)
         else if (e.can_undo) TextButton(enabled = !busy, onClick = {
             busy = true
             Tudu.scope.launch { onError(changeSteps(context) { Tudu.api.undoGoalEvent(g.id, e.id) }); busy = false }
-        }) { Text("↶ Undo", color = paper.text) }
+        }) { Text(tr("↶ Undo"), color = paper.text) }
     }
 }
 
@@ -594,19 +595,19 @@ private fun DeleteGoalDialog(g: Goal, data: Snapshot, onDismiss: () -> Unit, onD
                 Goals.remove(g.id)
             } catch (e: Exception) {
                 onDismiss()
-                onError(e.message ?: "Couldn't reach the server")
+                onError(e.message ?: tr("Couldn't reach the server"))
             }
         }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete “${g.title}”?") },
-        text = { Text((if (own) "Its steps can be deleted with it, or kept as ordinary tasks. " else "") + "This can't be undone.") },
-        confirmButton = { TextButton(enabled = !busy, onClick = { delete(false) }) { Text(if (own) "Delete with steps" else "Delete", color = paper.danger) } },
+        title = { Text(tr("Delete “{g}”?", "g" to g.title)) },
+        text = { Text((if (own) tr("Its steps can be deleted with it, or kept as ordinary tasks.") + " " else "") + tr("This can't be undone.")) },
+        confirmButton = { TextButton(enabled = !busy, onClick = { delete(false) }) { Text(if (own) tr("Delete with steps") else tr("Delete"), color = paper.danger) } },
         dismissButton = {
             Row {
-                if (own) TextButton(enabled = !busy, onClick = { delete(true) }) { Text("Keep steps") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                if (own) TextButton(enabled = !busy, onClick = { delete(true) }) { Text(tr("Keep steps")) }
+                TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
             }
         },
     )

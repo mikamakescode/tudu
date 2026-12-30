@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import java.io.File
+import io.github.mikamakescode.tudu.tr
 
 /** A planned meal in PantryNanny. See backend/app/kitchen_routes.py. */
 @Serializable
@@ -63,11 +64,11 @@ data class KitchenState(
 
     /** What happened after adding, in words. */
     fun told(): String = when {
-        added.size == 1 -> "${added[0]} is on the shopping list"
-        added.isNotEmpty() -> "${added.size} things put on the shopping list"
-        skipped.size == 1 -> "${skipped[0]} is on the list already"
-        skipped.isNotEmpty() -> "They are on the list already"
-        else -> "Nothing is missing"
+        added.size == 1 -> tr("{added} is on the shopping list", "added" to added[0])
+        added.isNotEmpty() -> tr("{n} things put on the shopping list", "n" to added.size)
+        skipped.size == 1 -> tr("{skipped} is on the list already", "skipped" to skipped[0])
+        skipped.isNotEmpty() -> tr("They are on the list already")
+        else -> tr("Nothing is missing")
     }
 }
 
@@ -167,7 +168,7 @@ object Kitchen {
         // It's gone from the list, or PantryNanny was disconnected: sending it again won't help.
         if (e.code in listOf(400, 404, 409, 422)) { done(); null } else e.message
     } catch (e: Exception) {
-        e.message ?: "Couldn't reach the server"
+        e.message ?: tr("Couldn't reach the server")
     }
 
     /** Send what waits, then fetch everything. Returns an error message, or null. */
@@ -181,7 +182,7 @@ object Kitchen {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.message ?: "Couldn't reach the server"
+            e.message ?: tr("Couldn't reach the server")
         }
     }
 

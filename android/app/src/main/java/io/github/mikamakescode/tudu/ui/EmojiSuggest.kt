@@ -51,6 +51,7 @@ import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.EmojiWords
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.mikamakescode.tudu.tr
 
 /*
  * Type a word such as "cat" or "kat" and the matching emoji pop up; tap one and
@@ -148,7 +149,7 @@ internal fun SuggestPopup(suggest: Suggest, text: String, line: (Int) -> IntRect
         Row(
             Modifier.widthIn(max = minOf(420, LocalConfiguration.current.screenWidthDp - 16).dp).shadow(6.dp, shape).background(paper.surface, shape).border(1.dp, paper.borderStrong, shape)
                 .clip(shape).horizontalScroll(rememberScrollState()).padding(4.dp)
-                .semantics { contentDescription = "Matching emoji" },
+                .semantics { contentDescription = tr("Matching emoji") },
         ) {
             hits.forEach { e ->
                 Box(

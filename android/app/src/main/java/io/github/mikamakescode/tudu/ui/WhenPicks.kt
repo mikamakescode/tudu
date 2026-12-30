@@ -32,6 +32,7 @@ import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.parseQuick
 import java.time.LocalDate
 import java.time.LocalTime
+import io.github.mikamakescode.tudu.tr
 
 /** What was picked for a new task with the buttons. A pick wins over what's typed ("14:30 45m"). */
 data class Picked(val date: LocalDate? = null, val time: String? = null, val minutes: Int? = null)
@@ -46,8 +47,8 @@ private fun localTime(hhmm: String?) = hhmm?.let { runCatching { LocalTime.parse
 fun TimeChips(time: String?, onPick: (String?) -> Unit) {
     val context = LocalContext.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PaperChip("Any time", time == null) { onPick(null) }
-        PaperChip(Dates.time(time) ?: "Set a time…", time != null) { pickTime(context, localTime(time)) { onPick(it.toString().take(5)) } }
+        PaperChip(tr("Any time"), time == null) { onPick(null) }
+        PaperChip(Dates.time(time) ?: tr("Set a time…"), time != null) { pickTime(context, localTime(time)) { onPick(it.toString().take(5)) } }
     }
 }
 
@@ -60,7 +61,7 @@ fun DurationChips(minutes: Int?, onPick: (Int?) -> Unit) {
         PaperChip("—", minutes == null) { onPick(null) }
         DURATIONS.forEach { m -> PaperChip(Dates.duration(m)!!, minutes == m) { onPick(if (minutes == m) null else m) } }
         val other = minutes?.takeIf { it !in DURATIONS }
-        PaperChip(Dates.duration(other) ?: "Other…", other != null) { asking = true }
+        PaperChip(Dates.duration(other) ?: tr("Other…"), other != null) { asking = true }
     }
     if (asking) {
         val paper = LocalPaper.current
@@ -72,7 +73,7 @@ fun DurationChips(minutes: Int?, onPick: (Int?) -> Unit) {
         AlertDialog(
             onDismissRequest = { asking = false },
             containerColor = paper.surface,
-            title = { Text("How many minutes?", style = Type.heading, color = paper.text) },
+            title = { Text(tr("How many minutes?"), style = Type.heading, color = paper.text) },
             text = {
                 OutlinedTextField(
                     value = text,
@@ -83,8 +84,8 @@ fun DurationChips(minutes: Int?, onPick: (Int?) -> Unit) {
                     keyboardActions = KeyboardActions(onDone = { done() }),
                 )
             },
-            confirmButton = { TextButton(onClick = ::done) { Text("Set", style = Type.label, color = paper.text) } },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel", style = Type.label, color = paper.muted) } },
+            confirmButton = { TextButton(onClick = ::done) { Text(tr("Set##save"), style = Type.label, color = paper.text) } },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(tr("Cancel"), style = Type.label, color = paper.muted) } },
         )
     }
 }
@@ -97,17 +98,17 @@ fun WhenPicks(text: String, picked: Picked, onPick: (Picked) -> Unit, askDate: B
     val typed = parseQuick(text)
     Column(Modifier.fillMaxWidth()) {
         if (askDate) {
-            Text("Date", style = Type.handSmall, color = paper.muted)
+            Text(tr("Date"), style = Type.handSmall, color = paper.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PaperChip("No date", picked.date == null) { onPick(picked.copy(date = null)) }
-                PaperChip(picked.date?.let { Dates.relative(it) } ?: "Pick a date…", picked.date != null) {
+                PaperChip(tr("No date"), picked.date == null) { onPick(picked.copy(date = null)) }
+                PaperChip(picked.date?.let { Dates.relative(it) } ?: tr("Pick a date…"), picked.date != null) {
                     pickDate(context, picked.date) { onPick(picked.copy(date = it)) }
                 }
             }
         }
-        Text("Time", style = Type.handSmall, color = paper.muted)
+        Text(tr("Time"), style = Type.handSmall, color = paper.muted)
         TimeChips(picked.time ?: typed.dueTime) { onPick(picked.copy(time = it)) }
-        Text("How long it takes", style = Type.handSmall, color = paper.muted)
+        Text(tr("How long it takes"), style = Type.handSmall, color = paper.muted)
         DurationChips(picked.minutes ?: typed.durationMin) { onPick(picked.copy(minutes = it)) }
     }
 }
@@ -135,7 +136,7 @@ fun TaskQuickAdd(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (says.isNotEmpty()) Text(says, style = Type.small, color = paper.pen)
                 IconButton(onClick = { open = !open }) {
-                    Icon(Icons.Outlined.Schedule, "Set a time and how long it takes", tint = if (says.isEmpty()) paper.muted else paper.pen)
+                    Icon(Icons.Outlined.Schedule, tr("Set a time and how long it takes"), tint = if (says.isEmpty()) paper.muted else paper.pen)
                 }
             }
         },

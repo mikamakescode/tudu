@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { store } from './store.svelte'
   import TaskList from './TaskList.svelte'
   import QuickAdd from './QuickAdd.svelte'
@@ -30,14 +31,14 @@
 <section>
   <h2>
     <button type="button" class="fold" aria-expanded={open} onclick={toggle}>
-      <span class="arrow" class:open aria-hidden="true">›</span>Someday{#if todo.length}{` · ${todo.length}`}{/if}
+      <span class="arrow" class:open aria-hidden="true">›</span>{tr('Someday')}{#if todo.length}{` · ${todo.length}`}{/if}
     </button>
   </h2>
   {#if open}
-    <QuickAdd placeholder="Write something down for later" />
-    <TaskList tasks={todo} empty="Tasks without a date wait here." />
+    <QuickAdd placeholder={tr('Write something down for later')} />
+    <TaskList tasks={todo} empty={tr('Tasks without a date wait here.')} />
     {#if done.length}
-      <button class="ghost small done" onclick={() => (showDone = !showDone)}>{showDone ? 'Hide' : 'Show'} {done.length} done</button>
+      <button class="ghost small done" onclick={() => (showDone = !showDone)}>{showDone ? tr('Hide {count} done', { count: done.length }) : tr('Show {count} done', { count: done.length })}</button>
       {#if showDone}<TaskList tasks={done} />{/if}
     {/if}
   {/if}

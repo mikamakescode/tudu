@@ -22,6 +22,7 @@ from sqlmodel import Session, col, select
 from .auth import require_auth
 from .config import settings
 from .db import get_session
+from .i18n import tr
 from .models import Note, NoteFile, NoteFileRead, NoteFolder, NoteShare, User, utcnow
 from .note_routes import _revision, clean_folder
 
@@ -62,7 +63,7 @@ def list_folders(session: Session = Depends(get_session), user: User = Depends(r
 def add_folder(body: dict, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     path = clean_folder(str(body.get("path", "")))
     if not path:
-        raise HTTPException(422, "Give the folder a name")
+        raise HTTPException(422, tr("Give the folder a name"))
     if path not in _all_folders(session, user):
         session.add(NoteFolder(user_id=user.id, path=path))
         session.commit()
@@ -79,9 +80,9 @@ def move_folder(body: dict, session: Session = Depends(get_session), user: User 
     old = clean_folder(str(body.get("from", "")))
     new = clean_folder(str(body.get("to", "")))
     if not old or not new:
-        raise HTTPException(422, "Say which folder and its new name")
+        raise HTTPException(422, tr("Say which folder and its new name"))
     if _under(new, old) and new != old:
-        raise HTTPException(422, "A folder can't go inside itself")
+        raise HTTPException(422, tr("A folder can't go inside itself"))
     for n in session.exec(select(Note).where(Note.user_id == user.id)):
         if _under(n.notebook, old):
             n.notebook = new + n.notebook[len(old):]
@@ -164,7 +165,7 @@ def list_files(owner: int | None = None, session: Session = Depends(get_session)
     """Your files (or, with owner=, the files of someone who shares notes with you)."""
     owner_id = owner or user.id
     if not _can_see_files_of(session, user, owner_id):
-        raise HTTPException(404, "No such files")
+        raise HTTPException(404, tr("No such files"))
     files = session.exec(select(NoteFile).where(NoteFile.user_id == owner_id).order_by(col(NoteFile.name)))
     return [_read_file(f) for f in files]
 
@@ -174,9 +175,9 @@ async def upload(request: Request, name: str = Query(..., max_length=255), sessi
     """Upload a file: its bytes as the body, its name as ?name=. A name in use gets a number."""
     data = await request.body()
     if not data:
-        raise HTTPException(422, "The file is empty")
+        raise HTTPException(422, tr("The file is empty"))
     if len(data) > MAX_FILE:
-        raise HTTPException(413, "The file is too big (25 MB at most)")
+        raise HTTPException(413, tr("The file is too big (25 MB at most)"))
     mime = request.headers.get("content-type", "").split(";")[0].strip()
     return _read_file(_store(session, user, name, data, "" if mime in ("", "application/octet-stream") else mime))
 
@@ -185,7 +186,7 @@ async def upload(request: Request, name: str = Query(..., max_length=255), sessi
 def download(file_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     f = session.get(NoteFile, file_id)
     if f is None or not _can_see_files_of(session, user, f.user_id) or not file_path(f).exists():
-        raise HTTPException(404, "No such file")
+        raise HTTPException(404, tr("No such file"))
     return Response(
         file_path(f).read_bytes(),
         media_type=f.mime,
@@ -197,7 +198,7 @@ def download(file_id: int, session: Session = Depends(get_session), user: User =
 def delete_file(file_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     f = session.get(NoteFile, file_id)
     if f is None or f.user_id != user.id:
-        raise HTTPException(404, "No such file")
+        raise HTTPException(404, tr("No such file"))
     file_path(f).unlink(missing_ok=True)
     session.delete(f)
     session.commit()
@@ -208,7 +209,7 @@ def delete_file(file_id: int, session: Session = Depends(get_session), user: Use
 
 def _file_title(title: str) -> str:
     t = re.sub(r'[\\/:*?"<>|#^\[\]]', "-", title).strip(" .")
-    return t or "Untitled"
+    return t or tr("Untitled")
 
 
 def _front_matter(note: Note) -> str:
@@ -267,11 +268,11 @@ async def import_vault(request: Request, session: Session = Depends(get_session)
     """
     data = await request.body()
     if len(data) > MAX_VAULT:
-        raise HTTPException(413, "The zip is too big (300 MB at most)")
+        raise HTTPException(413, tr("The zip is too big (300 MB at most)"))
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile:
-        raise HTTPException(422, "That isn't a zip file")
+        raise HTTPException(422, tr("That isn't a zip file"))
     names = [i for i in z.infolist() if not i.is_dir()]
     # One folder around everything (how zips of a folder usually look) is the vault itself.
     parts = [PurePosixPath(i.filename).parts for i in names]

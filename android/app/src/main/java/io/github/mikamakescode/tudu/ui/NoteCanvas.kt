@@ -55,6 +55,7 @@ import kotlinx.serialization.json.Json
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import io.github.mikamakescode.tudu.tr
 
 // JSON Canvas (jsoncanvas.org), the format Obsidian's canvas files use.
 
@@ -154,22 +155,22 @@ fun CanvasBoard(body: String, canEdit: Boolean, owner: Long, onChange: (String) 
         ) {
             val sel = board.nodes.find { it.id == selected }
             if (sel == null) {
-                BoardTool("+ Card") {
+                BoardTool(tr("+ Card")) {
                     val (cx, cy) = centre()
                     val n = CanvasNode(newId(), "text", (cx - 130).roundToInt().toDouble(), (cy - 60).roundToInt().toDouble(), 260.0, 120.0, text = "")
                     save(board.copy(nodes = board.nodes + n))
                     editing = n
                 }
-                BoardTool("Fit") { fit() }
+                BoardTool(tr("Fit")) { fit() }
             } else {
-                if (sel.type == "text" || sel.type == "group") BoardTool(if (sel.type == "group") "Name" else "Edit") { editing = sel }
-                BoardTool(if (connecting) "Tap a card…" else "Connect") { connecting = !connecting }
+                if (sel.type == "text" || sel.type == "group") BoardTool(if (sel.type == "group") tr("Name") else tr("Edit")) { editing = sel }
+                BoardTool(if (connecting) tr("Tap a card…") else tr("Connect")) { connecting = !connecting }
                 CANVAS_COLOURS.forEach { (key, c) ->
                     Box(Modifier.size(28.dp).clip(CircleShape).background(c).clickable {
                         save(board.copy(nodes = board.nodes.map { if (it.id == sel.id) it.copy(color = if (it.color == key) null else key) else it }))
                     })
                 }
-                BoardTool("Delete", danger = true) {
+                BoardTool(tr("Delete"), danger = true) {
                     save(CanvasData(board.nodes.filter { it.id != sel.id }, board.edges.filter { it.fromNode != sel.id && it.toNode != sel.id }))
                     selected = null
                 }
@@ -290,7 +291,7 @@ fun CanvasBoard(body: String, canEdit: Boolean, owner: Long, onChange: (String) 
                 }
             }
             if (board.nodes.isEmpty()) Text(
-                if (canEdit) "Tap “+ Card” to start. Pick a card, then “Connect” and tap another card to draw a line." else "This canvas is empty.",
+                if (canEdit) tr("Tap “+ Card” to start. Pick a card, then “Connect” and tap another card to draw a line.") else tr("This canvas is empty."),
                 style = Type.small, color = paper.muted, modifier = Modifier.align(Alignment.Center).padding(24.dp),
             )
         }
@@ -300,15 +301,15 @@ fun CanvasBoard(body: String, canEdit: Boolean, owner: Long, onChange: (String) 
         var text by remember(n.id) { mutableStateOf(if (n.type == "group") n.label.orEmpty() else n.text.orEmpty()) }
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text(if (n.type == "group") "Group name" else "Card") },
+            title = { Text(if (n.type == "group") tr("Group name") else tr("Card")) },
             text = { EmojiOutlinedField(text, { text = it }, minLines = if (n.type == "group") 1 else 4, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(onClick = {
                     save(board.copy(nodes = board.nodes.map { if (it.id == n.id) (if (n.type == "group") it.copy(label = text) else it.copy(text = text)) else it }))
                     editing = null
-                }) { Text("Save") }
+                }) { Text(tr("Save")) }
             },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -319,21 +320,21 @@ private fun CardContent(n: CanvasNode, owner: Long) {
     when (n.type) {
         "group" -> Text(n.label.orEmpty(), style = Type.label, color = paper.text, modifier = Modifier.offset(y = (-26).dp).padding(start = 4.dp))
         "text" -> Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).clipToBounds()) {
-            if (n.text.isNullOrBlank()) Text("Empty card", style = Type.small, color = paper.muted)
+            if (n.text.isNullOrBlank()) Text(tr("Empty card"), style = Type.small, color = paper.muted)
             else NoteText(n.text, owner)
         }
         "file" -> {
             val name = n.file.orEmpty().removeSuffix(".md")
             val target = Notes.findByTitle(name) ?: Notes.findByTitle(name.substringAfterLast('/'))
             Column(Modifier.clipToBounds()) {
-                Text(target?.title?.ifBlank { "Untitled" } ?: name.substringAfterLast('/'), style = Type.label.copy(fontSize = 14.sp), color = if (target != null) paper.pen else paper.muted,
+                Text(target?.title?.ifBlank { tr("Untitled") } ?: name.substringAfterLast('/'), style = Type.label.copy(fontSize = 14.sp), color = if (target != null) paper.pen else paper.muted,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp))
                 Box(Modifier.fillMaxWidth().heightIn(min = 1.dp, max = 1.dp).background(paper.border))
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     when {
                         target?.hidden == true -> Text(HIDDEN_TEXT, style = Type.small, color = paper.muted)
                         target != null && target.kind != "canvas" -> NoteText(target.body, owner)
-                        target != null -> Text("A canvas", style = Type.small, color = paper.muted)
+                        target != null -> Text(tr("A canvas"), style = Type.small, color = paper.muted)
                         else -> Notes.findFile(n.file.orEmpty(), owner)?.let { NotePicture(it.id, it.name) }
                     }
                 }

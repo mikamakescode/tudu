@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import EmojiText from './EmojiText.svelte'
   import Emoji from './Emoji.svelte'
   /** Project deadlines and milestones falling on a day, as small flags. */
@@ -20,8 +21,8 @@
   <ul class="flags" class:compact>
     {#each projects as p (p.id)}
       <li>
-        <a class="flag" class:late style:--p={p.color} href="#/projects/{p.id}" title="Deadline: {p.name}">
-          <span aria-hidden="true">⚑</span>{#if !compact} Deadline:{/if} {p.name}{#if p.deadline_time} {timeLabel(p.deadline_time)}{/if}
+        <a class="flag" class:late style:--p={p.color} href="#/projects/{p.id}" title={tr('Deadline: {name}', { name: p.name })}>
+          <span aria-hidden="true">⚑</span>{#if !compact} {tr('Deadline:')}{/if} {p.name}{#if p.deadline_time} {timeLabel(p.deadline_time)}{/if}
         </a>
       </li>
     {/each}
@@ -34,14 +35,14 @@
     {/each}
     {#each goalsDue as g (g.id)}
       <li>
-        <a class="flag" class:late style:--p={g.color || 'var(--prio-2)'} href="#/goals/{g.id}" title="Goal: {g.title}">
-          <span aria-hidden="true"><Emoji icon={g.icon || '🏆'} /></span>{#if !compact} Goal:{/if} <EmojiText text={g.title} />
+        <a class="flag" class:late style:--p={g.color || 'var(--prio-2)'} href="#/goals/{g.id}" title={tr('Goal: {title}', { title: g.title })}>
+          <span aria-hidden="true"><Emoji icon={g.icon || '🏆'} /></span>{#if !compact} {tr('Goal:')}{/if} <EmojiText text={g.title} />
         </a>
       </li>
     {/each}
     {#if compact}
       {#each milestones as m (m.id)}
-        <li><button type="button" class="flag" class:done={m.done} onclick={() => (store.editing = m.id)} title="Milestone"><span aria-hidden="true">◆</span> <EmojiText text={m.title} /></button></li>
+        <li><button type="button" class="flag" class:done={m.done} onclick={() => (store.editing = m.id)} title={tr('Milestone')}><span aria-hidden="true">◆</span> <EmojiText text={m.title} /></button></li>
       {/each}
     {/if}
   </ul>

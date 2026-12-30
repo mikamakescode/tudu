@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   /** Where the calendars live: in Tudu, or on another server such as Nextcloud, and moving from there to Tudu. */
   import { onMount } from 'svelte'
   import { api } from '../api'
@@ -106,26 +107,25 @@
   {#if offer}
     <div class="move">
       <p class="sub">
-        Pick the calendars to copy into Tudu. Nothing is changed or deleted in Nextcloud. The ones you leave out no longer
-        show in Tudu.
-        {#if offer.some((c) => c.here)}Calendars you copied before only get what is new.{/if}
+        {tr('Pick the calendars to copy into Tudu. Nothing is changed or deleted in Nextcloud. The ones you leave out no longer show in Tudu.')}
+        {#if offer.some((c) => c.here)}{tr('Calendars you copied before only get what is new.')}{/if}
       </p>
       <div class="picks">
       {#each offer as c (c.url)}
         <label class="toggle">
           <input type="checkbox" bind:checked={c.picked} />
           <span class="dot" style:background={c.color}></span>{c.name}
-          {#if c.shared_by}<span class="note">shared with you by {c.shared_by}</span>
-          {:else if c.source === 'subscribed'}<span class="note">subscribed</span>
-          {:else if c.here}<span class="note">copied before</span>{/if}
+          {#if c.shared_by}<span class="note">{tr('shared with you by {shared_by}', { shared_by: c.shared_by })}</span>
+          {:else if c.source === 'subscribed'}<span class="note">{tr('subscribed')}</span>
+          {:else if c.here}<span class="note">{tr('copied before')}</span>{/if}
         </label>
       {/each}
       </div>
       <div class="row">
         <button class="primary small" disabled={busy || !offer.some((c) => c.picked)} onclick={copy}>
-          {busy ? 'Copying…' : 'Copy to Tudu'}
+          {busy ? tr('Copying…') : tr('Copy to Tudu')}
         </button>
-        <button class="ghost small" disabled={busy} onclick={() => (offer = null)}>Cancel</button>
+        <button class="ghost small" disabled={busy} onclick={() => (offer = null)}>{tr('Cancel')}</button>
       </div>
     </div>
   {/if}
@@ -135,12 +135,11 @@
   {#if done}
     <div class="move">
       <p class="sub">
-        <strong>Done: {done.added} appointment{done.added === 1 ? '' : 's'} copied. Your calendars now live in Tudu.</strong>
-        The Tudu app on your phone follows by itself. Other apps that show your Nextcloud calendar don't: connect them to
-        Tudu under “Phones and other calendar apps” below, and turn the Nextcloud calendar off in them.
+        <strong>{done.added === 1 ? tr('Done: {added} appointment copied. Your calendars now live in Tudu.', { added: done.added }) : tr('Done: {added} appointments copied. Your calendars now live in Tudu.', { added: done.added })}</strong>
+        {tr("The Tudu app on your phone follows by itself. Other apps that show your Nextcloud calendar don't: connect them to Tudu under “Phones and other calendar apps” below, and turn the Nextcloud calendar off in them.")}
       </p>
       {#if done.problems.length}
-        <p class="sub">These couldn't be read and were left in Nextcloud:</p>
+        <p class="sub">{tr("These couldn't be read and were left in Nextcloud:")}</p>
         <ul>{#each done.problems as p (p)}<li>{p}</li>{/each}</ul>
       {/if}
     </div>
@@ -149,26 +148,25 @@
   {#if editing}
     <form class="form" onsubmit={save}>
       <p class="sub">
-        In Nextcloud, make an app password under Settings → Security → Devices &amp; sessions, and paste it here. The
-        address is your Nextcloud address, like <code>https://cloud.example.com</code>. Then pick what to copy into Tudu.
+        {`${tr('In Nextcloud, make an app password under Settings')} → ${tr('Security')} → ${tr('Devices & sessions, and paste it here. The address is your Nextcloud address, like')}`} <code>{tr('https://cloud.example.com')}</code>{tr('. Then pick what to copy into Tudu.')}
       </p>
-      <label><span>Nextcloud address</span>
+      <label><span>{tr('Nextcloud address')}</span>
         <input bind:value={url} inputmode="url" placeholder="https://cloud.example.com" required /></label>
-      <label><span>Nextcloud user name</span>
+      <label><span>{tr('Nextcloud user name')}</span>
         <input bind:value={username} autocapitalize="none" autocomplete="off" required /></label>
-      <label><span>App password</span>
+      <label><span>{tr('App password')}</span>
         <input
           type="password"
           bind:value={password}
           autocomplete="off"
-          placeholder={saved.has_password && !saved.from_server ? 'Saved (leave empty to keep it)' : ''}
+          placeholder={saved.has_password && !saved.from_server ? tr('Saved (leave empty to keep it)') : ''}
           required={!(saved.has_password && !saved.from_server)}
         /></label>
-      <label><span>Only these calendars (optional)</span>
-        <input bind:value={calendars} placeholder="Personal, Work" /></label>
+      <label><span>{tr('Only these calendars (optional)')}</span>
+        <input bind:value={calendars} placeholder={tr('Personal, Work')} /></label>
       <div class="row">
-        <button class="primary small" disabled={busy}>{busy ? 'Connecting…' : 'Connect'}</button>
-        <button type="button" class="ghost small" onclick={() => (editing = false)}>Cancel</button>
+        <button class="primary small" disabled={busy}>{busy ? tr('Connecting…') : tr('Connect')}</button>
+        <button type="button" class="ghost small" onclick={() => (editing = false)}>{tr('Cancel')}</button>
       </div>
     </form>
   {:else if here}
@@ -176,41 +174,39 @@
       <details>
         <summary>Nextcloud</summary>
         <p class="sub">
-          Tudu no longer uses your calendars in Nextcloud ({saved.username}). If you added something there since, you can
-          still bring it over.
+          {tr('Tudu no longer uses your calendars in Nextcloud ({username}). If you added something there since, you can still bring it over.', { username: saved.username })}
         </p>
         {@render picker()}
         {#if !offer}
           <div class="row">
-            <button class="ghost small" disabled={busy} onclick={look}>Bring over what's new</button>
-            <button class="ghost small" disabled={busy} onclick={() => use(false)}>Use Nextcloud again</button>
+            <button class="ghost small" disabled={busy} onclick={look}>{tr("Bring over what's new")}</button>
+            <button class="ghost small" disabled={busy} onclick={() => use(false)}>{tr('Use Nextcloud again')}</button>
             {#if !saved.from_server}
-              <button class="ghost small" disabled={busy} onclick={() => apply({ url: '', username: '', calendars: '' })}>Forget the login</button>
+              <button class="ghost small" disabled={busy} onclick={() => apply({ url: '', username: '', calendars: '' })}>{tr('Forget the login')}</button>
             {/if}
           </div>
         {/if}
       </details>
     {:else}
-      <div class="row"><button class="ghost small" onclick={edit}>Bring calendars over from Nextcloud</button></div>
+      <div class="row"><button class="ghost small" onclick={edit}>{tr('Bring calendars over from Nextcloud')}</button></div>
     {/if}
   {:else}
     <div class="move">
-      <h3>Move your calendars into Tudu</h3>
+      <h3>{tr('Move your calendars into Tudu')}</h3>
       <p class="sub">
-        Your calendars are in Nextcloud ({saved.username}). Tudu can keep them itself: faster, in the nightly backup, and
-        your phone's calendar app connects straight to Tudu.
+        {tr("Your calendars are in Nextcloud ({username}). Tudu can keep them itself: faster, in the nightly backup, and your phone's calendar app connects straight to Tudu.", { username: saved.username })}
       </p>
       {#if !offer}
-        <div class="row"><button class="primary small" disabled={busy} onclick={look}>{busy ? 'Looking…' : 'Choose calendars'}</button></div>
+        <div class="row"><button class="primary small" disabled={busy} onclick={look}>{busy ? tr('Looking…') : tr('Choose calendars')}</button></div>
       {/if}
     </div>
     {@render picker()}
     <div class="row">
-      <button class="ghost small" onclick={edit}>{saved.from_server ? 'Use another login' : 'Change Nextcloud login'}</button>
+      <button class="ghost small" onclick={edit}>{saved.from_server ? tr('Use another login') : tr('Change Nextcloud login')}</button>
       {#if saved.from_server}
-        <button class="ghost small" disabled={busy} onclick={() => use(true)}>Use Tudu without copying</button>
+        <button class="ghost small" disabled={busy} onclick={() => use(true)}>{tr('Use Tudu without copying')}</button>
       {:else}
-        <button class="ghost small" disabled={busy} onclick={() => apply({ url: '', username: '', calendars: '' })}>Disconnect</button>
+        <button class="ghost small" disabled={busy} onclick={() => apply({ url: '', username: '', calendars: '' })}>{tr('Disconnect')}</button>
       {/if}
     </div>
   {/if}

@@ -27,6 +27,7 @@ from . import db, push
 from .auth import require_auth
 from .chat_routes import _people, mentioned
 from .db import get_session
+from .i18n import N_, renamed, shown, tr
 from .models import (
     ChatPerson,
     ForumBoard,
@@ -63,7 +64,8 @@ log = logging.getLogger("tudu")
 
 forum_api = APIRouter(prefix="/api/forum", dependencies=[Depends(require_auth)])
 
-DEFAULT_BOARD = "General"
+DEFAULT_BOARD = N_("General")
+DEFAULT_ABOUT = N_("Anything that deserves more than a quick chat message.")
 PAGE = 100
 # New topics (and, on "all" boards, replies) older than this don't show up as news,
 # so turning the feature on doesn't bring up every old topic at once.
@@ -74,7 +76,7 @@ def ensure_default_board(session: Session) -> None:
     if session.exec(select(ForumBoard).where(ForumBoard.is_default == True)).first() is None:  # noqa: E712
         session.add(ForumBoard(
             name=DEFAULT_BOARD, icon="📌", is_default=True,
-            description="Anything that deserves more than a quick chat message.",
+            description=DEFAULT_ABOUT,
         ))
         session.commit()
 
@@ -101,17 +103,17 @@ def _board(session: Session, board_id: int, user: User) -> ForumBoard:
     """A board you can see; a private one you're not invited to is "not found"."""
     board = session.get(ForumBoard, board_id)
     if board is None or not _can_see(session, board, user):
-        raise HTTPException(404, "Board not found")
+        raise HTTPException(404, tr("Board not found"))
     return board
 
 
 def _topic(session: Session, topic_id: int, user: User) -> tuple[ForumTopic, ForumBoard]:
     topic = session.get(ForumTopic, topic_id)
     if topic is None:
-        raise HTTPException(404, "Topic not found")
+        raise HTTPException(404, tr("Topic not found"))
     board = session.get(ForumBoard, topic.board_id)
     if board is None or not _can_see(session, board, user):
-        raise HTTPException(404, "Topic not found")
+        raise HTTPException(404, tr("Topic not found"))
     return topic, board
 
 
@@ -124,7 +126,7 @@ def _visible(user: User):
 def _set_members(session: Session, board: ForumBoard, ids: list[int], me: User) -> None:
     people = _people(session)
     if any(i not in people for i in ids):
-        raise HTTPException(404, "Account not found")
+        raise HTTPException(404, tr("Account not found"))
     session.exec(delete(ForumBoardMember).where(ForumBoardMember.board_id == board.id))
     for i in sorted(set(ids) | {me.id}):
         session.add(ForumBoardMember(board_id=board.id, user_id=i))
@@ -243,7 +245,7 @@ def _board_read(session: Session, board: ForumBoard, user: User) -> ForumBoardRe
         people = _people(session)
         members = sorted((ChatPerson(id=i, username=people[i]) for i in _member_ids(session, board) if i in people), key=lambda p: p.username)
     return ForumBoardRead(
-        **board.model_dump(), members=members, topics=len(topic_ids), posts=int(posts or 0), unread_topics=unread_topics,
+        **board.model_dump() | {"name": shown(board.name, DEFAULT_BOARD), "description": shown(board.description, DEFAULT_ABOUT)}, members=members, topics=len(topic_ids), posts=int(posts or 0), unread_topics=unread_topics,
         last=last, can_manage=_can_manage(board, user), notify=_levels(session, user.id, [board.id]).get(board.id, FORUM_NOTIFY_DEFAULT),
     )
 
@@ -346,16 +348,17 @@ def update_board(
 ):
     board = _board(session, board_id, user)
     if not _can_manage(board, user):
-        raise HTTPException(403, "Only the person who made this board (or an admin) can change it")
+        raise HTTPException(403, tr("Only the person who made this board (or an admin) can change it"))
     changes = body.model_dump(exclude_unset=True)
     if changes.get("name"):
-        board.name = changes["name"].strip() or board.name
+        board.name = renamed(changes["name"], board.name, DEFAULT_BOARD)
     if changes.get("icon") is not None:
         board.icon = changes["icon"]
     if changes.get("description") is not None:
-        board.description = changes["description"].strip()
+        text = changes["description"].strip()
+        board.description = renamed(text, board.description, DEFAULT_ABOUT) if text else ""
     if board.is_default and changes.get("everyone") is False:
-        raise HTTPException(409, "The General board is always for everyone")
+        raise HTTPException(409, tr("The General board is always for everyone"))
     if changes.get("everyone") is not None:
         if changes["everyone"]:
             session.exec(delete(ForumBoardMember).where(ForumBoardMember.board_id == board.id))
@@ -375,9 +378,9 @@ def update_board(
 def delete_board(board_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     board = _board(session, board_id, user)
     if board.is_default:
-        raise HTTPException(409, "The General board can't be deleted")
+        raise HTTPException(409, tr("The General board can't be deleted"))
     if not _can_manage(board, user):
-        raise HTTPException(403, "Only the person who made this board (or an admin) can delete it")
+        raise HTTPException(403, tr("Only the person who made this board (or an admin) can delete it"))
     _delete_topics(session, list(session.exec(select(ForumTopic.id).where(ForumTopic.board_id == board.id))))
     session.exec(delete(ForumBoardMember).where(ForumBoardMember.board_id == board.id))
     session.exec(delete(ForumBoardNotify).where(ForumBoardNotify.board_id == board.id))
@@ -427,7 +430,7 @@ def create_topic(
     board = _board(session, board_id, user)
     title, text = body.title.strip(), body.body.strip()
     if not title or not text:
-        raise HTTPException(422, "Give the topic a title and write something")
+        raise HTTPException(422, tr("Give the topic a title and write something"))
     topic = ForumTopic(board_id=board.id, user_id=user.id, author=user.username, title=title)
     session.add(topic)
     session.flush()
@@ -458,11 +461,11 @@ def update_topic(
     changes = body.model_dump(exclude_unset=True)
     if changes.get("title") is not None:
         if not (mod or topic.user_id == user.id):
-            raise HTTPException(403, "Only the person who started this topic can rename it")
+            raise HTTPException(403, tr("Only the person who started this topic can rename it"))
         topic.title = changes["title"].strip() or topic.title
     for key in ("pinned", "locked", "board_id"):
         if changes.get(key) is not None and not mod:
-            raise HTTPException(403, "Only the board's maker (or an admin) can do that")
+            raise HTTPException(403, tr("Only the board's maker (or an admin) can do that"))
     if changes.get("pinned") is not None:
         topic.pinned = changes["pinned"]
     if changes.get("locked") is not None:
@@ -482,10 +485,10 @@ def delete_topic(topic_id: int, session: Session = Depends(get_session), user: U
     topic, board = _topic(session, topic_id, user)
     if not _can_manage(board, user):
         if topic.user_id != user.id:
-            raise HTTPException(403, "That's someone else's topic")
+            raise HTTPException(403, tr("That's someone else's topic"))
         answered = session.exec(select(func.count()).where(ForumPost.topic_id == topic.id, _others(user))).one()
         if answered:
-            raise HTTPException(409, "Others have answered here. Ask the board's maker or an admin to delete it.")
+            raise HTTPException(409, tr("Others have answered here. Ask the board's maker or an admin to delete it."))
     _delete_topics(session, [topic.id])
     session.commit()
     return Response(status_code=204)
@@ -606,7 +609,7 @@ def changed_posts(topic_id: int, since: str, session: Session = Depends(get_sess
     try:
         t = as_utc(datetime.fromisoformat(since.replace("Z", "+00:00")))
     except ValueError:
-        raise HTTPException(422, "since must be a time") from None
+        raise HTTPException(422, tr("since must be a time")) from None
     rows = session.exec(
         select(ForumPost).where(ForumPost.topic_id == topic.id, (ForumPost.edited_at > t) | (ForumPost.reacted_at > t))
         .order_by(col(ForumPost.id)).limit(200)
@@ -641,17 +644,17 @@ def _notify(topic_id: int, post_id: int, called: set[int] | None = None, new_top
                 read = reads.get(uid)
                 say = body
                 if uid in called:
-                    title = f"{p.author} mentioned you in “{topic.title}”"
+                    title = lambda: tr("{author} mentioned you in “{title}”", author=p.author, title=topic.title)
                 elif only_mentions or (read and read.muted) or level == "off":
                     continue
                 elif new_topic and level in ("all", "topics"):
-                    title = f"New topic on {board.name}: “{topic.title}”"
+                    title = lambda: tr("New topic on {board}: “{title}”", board=shown(board.name, DEFAULT_BOARD), title=topic.title)
                     say = f"{p.author}: {body}"
                 elif not new_topic and (level == "all" or uid in involved):
-                    title = f"{p.author} in “{topic.title}”"
+                    title = lambda: tr("{author} in “{title}”", author=p.author, title=topic.title)
                 else:
                     continue
-                push.send_to(session, uid, {"title": title, "body": say, "tag": f"topic-{topic.id}", "url": f"#/boards/{board.id}/{topic.id}"})
+                push.send_to(session, uid, lambda: {"title": title(), "body": say, "tag": f"topic-{topic.id}", "url": f"#/boards/{board.id}/{topic.id}"})
     except Exception as e:  # never let a notification break posting
         log.warning("Board notification failed: %s", e)
 
@@ -666,15 +669,15 @@ def create_post(
 ):
     topic, board = _topic(session, topic_id, user)
     if topic.locked and not _can_manage(board, user):
-        raise HTTPException(409, "This topic is locked")
+        raise HTTPException(409, tr("This topic is locked"))
     text = body.body.strip()
     if not text:
-        raise HTTPException(422, "Write something first")
+        raise HTTPException(422, tr("Write something first"))
     reply_to = None
     if body.reply_to is not None:
         q = session.get(ForumPost, body.reply_to)
         if q is None or q.topic_id != topic.id:
-            raise HTTPException(404, "The post you're answering isn't in this topic")
+            raise HTTPException(404, tr("The post you're answering isn't in this topic"))
         reply_to = q.id
     p = ForumPost(topic_id=topic.id, user_id=user.id, author=user.username, body=text, reply_to=reply_to)
     session.add(p)
@@ -692,9 +695,9 @@ def _editable(session: Session, user: User, topic_id: int, post_id: int, moderat
     topic, board = _topic(session, topic_id, user)
     p = session.get(ForumPost, post_id)
     if p is None or p.topic_id != topic.id or p.deleted:
-        raise HTTPException(404, "Post not found")
+        raise HTTPException(404, tr("Post not found"))
     if p.user_id != user.id and not (moderator_ok and _can_manage(board, user)):
-        raise HTTPException(403, "That's someone else's post")
+        raise HTTPException(403, tr("That's someone else's post"))
     return p
 
 
@@ -706,7 +709,7 @@ def edit_post(
     p = _editable(session, user, topic_id, post_id, moderator_ok=False)
     text = body.body.strip()
     if not text:
-        raise HTTPException(422, "Write something first")
+        raise HTTPException(422, tr("Write something first"))
     p.body = text
     p.edited_at = utcnow()
     session.add(p)
@@ -742,7 +745,7 @@ def react(
     topic, _ = _topic(session, topic_id, user)
     p = session.get(ForumPost, post_id)
     if p is None or p.topic_id != topic.id or p.deleted:
-        raise HTTPException(404, "Post not found")
+        raise HTTPException(404, tr("Post not found"))
     set_reaction(session, ForumReaction, "post_id", p, body, user)
     return _posts(session, [p], user)[0]
 

@@ -1,6 +1,7 @@
 package io.github.mikamakescode.tudu.data
 
 import android.content.Context
+import io.github.mikamakescode.tudu.listOfNames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,6 +11,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
 import java.net.URI
 import java.time.LocalDate
+import io.github.mikamakescode.tudu.tr
 
 /**
  * A wish list. See backend/app/wish_routes.py. The server never tells the person who made the
@@ -39,8 +41,8 @@ data class WishList(
     /** Who can see it, in a few words. */
     val sharedText: String
         get() {
-            val with = people.map { it.username } + if (link != null) listOf("a link") else emptyList()
-            return if (with.isEmpty()) "Only you can see it" else "Shared with " + (if (with.size > 1) with.dropLast(1).joinToString(", ") + " and " else "") + with.last()
+            val with = people.map { it.username } + if (link != null) listOf(tr("a link")) else emptyList()
+            return if (with.isEmpty()) tr("Only you can see it") else tr("Shared with {names}", "names" to listOfNames(with))
         }
 
     /** The whole address to send to people; the server gives only the path when it has no guest site. */
@@ -75,9 +77,9 @@ data class SharedWishList(
 
     val orderText: String
         get() = when {
-            prioritized -> "Numbered by what's wished for the most"
-            wishes.any { it.favourite } -> "Not prioritized, apart from the ones wished for the most"
-            else -> "Not prioritized"
+            prioritized -> tr("Numbered by what's wished for the most")
+            wishes.any { it.favourite } -> tr("Not prioritized, apart from the ones wished for the most")
+            else -> tr("Not prioritized")
         }
 
     /** What is all taken by others goes last. */
@@ -136,12 +138,12 @@ data class SavedShop(val id: Long, val site: String)
 data class ShopChoices(val places: List<ShopPlace>, val place: String, val shops: List<SavedShop> = emptyList()) {
     /** What to choose from: saved shops ("shop:12") first, then countries. */
     val options: List<Pair<String, String>>
-        get() = listOfNotNull(("mine" to "All my shops").takeIf { shops.size > 1 }) + shops.map { "shop:${it.id}" to it.site } + places.map { it.key to it.name }
+        get() = listOfNotNull(("mine" to tr("All my shops")).takeIf { shops.size > 1 }) + shops.map { "shop:${it.id}" to it.site } + places.map { it.key to it.name }
 
     /** [where] if it can still be chosen. */
     fun keep(where: String): String = if (options.any { it.first == where } || (where == "mine" && shops.isNotEmpty())) where else place
 
-    fun nameOf(where: String): String = options.find { it.first == where }?.second ?: "All my shops"
+    fun nameOf(where: String): String = options.find { it.first == where }?.second ?: tr("All my shops")
 }
 
 /** A picture on the web that may show the wish. */

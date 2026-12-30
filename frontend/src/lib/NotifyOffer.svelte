@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   /**
    * Offers to turn on notifications, once per person on each device. Browsers only show their own
    * permission question well after a click, so TUDU asks first.
@@ -14,8 +15,8 @@
   async function turnOn() {
     await push.enable()
     const state = push.state
-    if (state === 'on') store.say('Notifications are on for this device.')
-    else if (state === 'denied') store.say('Your browser blocked notifications. Settings says how to allow them.')
+    if (state === 'on') store.say(tr('Notifications are on for this device.'))
+    else if (state === 'denied') store.say(tr('Your browser blocked notifications. Settings says how to allow them.'))
   }
 </script>
 
@@ -23,17 +24,16 @@
   <section class="offer" aria-labelledby="notify-offer">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9zM10 20a2.2 2.2 0 0 0 4 0" /></svg>
     <div class="body">
-      <h2 id="notify-offer">Turn on notifications?</h2>
+      <h2 id="notify-offer">{tr('Turn on notifications?')}</h2>
       <p>
-        Hear about {tabs.on('chat') ? 'new Pigeon Post messages, reminders and appointments' : 'reminders and appointments'} on
-        this device, even when TUDU is closed. Your browser will ask for permission.
+        {tabs.on('chat') ? tr('Hear about new Pigeon Post messages, reminders and appointments on this device, even when TUDU is closed. Your browser will ask for permission.') : tr('Hear about reminders and appointments on this device, even when TUDU is closed. Your browser will ask for permission.')}
       </p>
       {#if push.message}<p class="danger-text" role="alert">{push.message}</p>{/if}
       <div class="row">
-        <button type="button" class="primary small" disabled={push.busy} onclick={turnOn}>Turn on</button>
-        <button type="button" class="ghost small" disabled={push.busy} onclick={() => push.decline()}>No thanks</button>
+        <button type="button" class="primary small" disabled={push.busy} onclick={turnOn}>{tr('Turn on')}</button>
+        <button type="button" class="ghost small" disabled={push.busy} onclick={() => push.decline()}>{tr('No thanks')}</button>
       </div>
-      <p class="later">You can always change this in Settings.</p>
+      <p class="later">{tr('You can always change this in Settings.')}</p>
     </div>
   </section>
 {/if}

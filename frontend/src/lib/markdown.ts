@@ -10,6 +10,8 @@
  * click can open the editor right there; checklist boxes carry data-check.
  */
 
+import { tr } from './i18n'
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 export const CHECK = /^(\s*)[-*+] \[( |x|X|\/|-)\] ?(.*)$/
@@ -209,7 +211,7 @@ export function renameLinks(text: string, from: string, to: string): string {
 // ---------- Reading ----------
 
 /** Shown in place of the text of a note whose contents are hidden. */
-export const HIDDEN = '🙈 Contents hidden'
+export const HIDDEN = tr('🙈 Contents hidden')
 
 /** What a link or embed points at: a note (its body), or an attached file. */
 export type Resolved =
@@ -459,7 +461,7 @@ export function render(text: string, opts: RenderOptions | boolean = {}): string
         const state = it.mark === '-' ? ' cancelled' : it.mark === '/' ? ' half' : ''
         if (it.check)
           out.push(
-            `<li class="task${it.done ? ' done' : ''}${state}" data-line="${it.line}"${style}><button type="button" class="box" data-check="${it.line}" aria-pressed="${it.done}" aria-label="${it.done ? 'Done' : 'Not done'}"></button><span>${it.html || '&nbsp;'}</span>${o.editable && !it.done && it.html ? `<button type="button" class="to-task" data-task="${it.line}" title="Add to your tasks">+ task</button>` : ''}</li>`,
+            `<li class="task${it.done ? ' done' : ''}${state}" data-line="${it.line}"${style}><button type="button" class="box" data-check="${it.line}" aria-pressed="${it.done}" aria-label="${it.done ? esc(tr('Done')) : esc(tr('Not done'))}"></button><span>${it.html || '&nbsp;'}</span>${o.editable && !it.done && it.html ? `<button type="button" class="to-task" data-task="${it.line}" title="${esc(tr('Add to your tasks'))}">${esc(tr('+ task'))}</button>` : ''}</li>`,
           )
         else out.push(`<li data-line="${it.line}"${style}>${it.html}</li>`)
       }

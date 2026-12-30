@@ -21,6 +21,7 @@ from .db import get_session
 from .event_ai import _clock, _day
 from .event_ai import _text as line
 from .gather_ai import Said, calendar_text
+from .i18n import tr
 from .models import Project, Task, User, _check_time, as_utc, utcnow
 from .routes import LocalDate, _local_today, outside_project
 
@@ -85,7 +86,7 @@ class DayAsk(BaseModel):
     @classmethod
     def _v_now(cls, v):
         if not _check_time(v):
-            raise ValueError("Time must look like HH:MM")
+            raise ValueError(tr("Time must look like HH:MM"))
         return v
 
 
@@ -186,9 +187,9 @@ class Suggest:
         if w.day is None or w.time is None:
             return ""
         if w.day == self.today and w.time < self.now:
-            return "That time has passed"
-        same = [b.title or "an appointment" for b in self.busy if b.day == w.day and (s := self._span(b)) and day_plan.overlaps(s, w.span)]
-        return f"At the same time as {' and '.join(same[:3])}"[:500] if same else ""
+            return tr("That time has passed")
+        same = [b.title or tr("an appointment") for b in self.busy if b.day == w.day and (s := self._span(b)) and day_plan.overlaps(s, w.span)]
+        return tr("At the same time as {names}", names=tr(" and ").join(same[:3]))[:500] if same else ""
 
     def _reminder(self, item: Item, to: When) -> str | None:
         """The reminder moves along with the task."""
@@ -220,7 +221,7 @@ class Suggest:
                 continue
             for b in self.busy:
                 if b.day == day and (s := self._span(b)) and 0 <= at - s[1] < 5:
-                    p.note = f"Moved further, to after {b.title or 'an appointment'}"[:500]
+                    p.note = tr("Moved further, to after {title}", title=b.title or tr("an appointment"))[:500]
                     break
 
     def together(self, found: list[DayProposal]) -> None:
@@ -236,7 +237,7 @@ class Suggest:
             mine = When(p.to.day, minutes(p.to.time), p.to.minutes).span
             same = [title for title, to, span in placed if to is not p.to and to.day == p.to.day and day_plan.overlaps(span, mine)]
             if same:
-                p.note = f"At the same time as {' and '.join(same[:3])}"[:500]
+                p.note = tr("At the same time as {names}", names=tr(" and ").join(same[:3]))[:500]
 
 
 def _quick(ask: DayAsk, s: Suggest) -> DayAnswer:
@@ -244,18 +245,20 @@ def _quick(ask: DayAsk, s: Suggest) -> DayAnswer:
     if ask.quick == "later":
         found = s.changes(day_plan.later(items, ask.minutes, today, s.now, s.taken(today)))
         s.pushed(found, ask.minutes, today)
-        return DayAnswer(say="Everything with a time moves along." if found else "Nothing with a time is left today, so there is nothing to move.", proposals=found)
+        return DayAnswer(say=tr("Everything with a time moves along.") if found else tr("Nothing with a time is left today, so there is nothing to move."), proposals=found)
     if ask.quick == "tomorrow":
         found = s.changes(day_plan.next_day(items, today))
-        return DayAnswer(say="Untick what you still want to do today." if found else "Nothing is left today.", proposals=found)
+        return DayAnswer(say=tr("Untick what you still want to do today.") if found else tr("Nothing is left today."), proposals=found)
     found = s.changes(day_plan.fit(items, today, s.now, s.taken(today)))
     over = sum(p.to.day != today for p in found)
     if not found:
-        say = "Everything left today has a time already."
+        say = tr("Everything left today has a time already.")
     elif over == len(found):
-        say = "There is no room left today, so this goes to tomorrow."
+        say = tr("There is no room left today, so this goes to tomorrow.")
     else:
-        say = "This is how the rest fits in." + (f" {'One thing doesn’t' if over == 1 else f'{over} things don’t'} fit, and {'goes' if over == 1 else 'go'} to tomorrow." if over else "")
+        say = tr("This is how the rest fits in.")
+        if over:
+            say += " " + (tr("One thing doesn’t fit, and goes to tomorrow.") if over == 1 else tr("{n} things don’t fit, and go to tomorrow.", n=over))
     return DayAnswer(say=say, proposals=found)
 
 
@@ -398,7 +401,7 @@ def read(raw: Any, s: Suggest, projects: list[Project]) -> DayAnswer:
     s.together(found)
     say = line(raw.get("say"), 1500)
     if not say and not found:
-        raise ai.AIError("The AI didn't come up with anything this time. Try again, or say it another way.")
+        raise ai.AIError(tr("The AI didn't come up with anything this time. Try again, or say it another way."))
     return DayAnswer(say=say, proposals=found)
 
 
@@ -418,7 +421,7 @@ async def ask_day(body: DayAsk, session: Session = Depends(get_session), user: U
     if body.quick:
         return _quick(body, s)
     if not body.messages:
-        raise HTTPException(422, "Say what you'd like to do")
+        raise HTTPException(422, tr("Say what you'd like to do"))
     projects = list(session.exec(select(Project).where(Project.user_id == user.id, Project.archived == False, Project.kind == "")))  # noqa: E712
     talk = [{"role": "user" if m.me else "assistant", "content": m.text} for m in body.messages[-20:]]
     try:

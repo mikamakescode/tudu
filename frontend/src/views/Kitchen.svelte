@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { flip } from 'svelte/animate'
   import { api } from '../lib/api'
   import { addDays, relativeLabel, today } from '../lib/dates'
@@ -61,71 +62,71 @@
 </script>
 
 <header class="view-head">
-  <h1>Kitchen</h1>
-  {#if kitchen.data.connected}<p class="sub">Dinners and the shopping list from <a href={kitchen.data.url} target="_blank" rel="noopener noreferrer">PantryNanny</a>. Changes here show up there too.</p>{/if}
+  <h1>{tr('Kitchen')}</h1>
+  {#if kitchen.data.connected}<p class="sub">{tr('Dinners and the shopping list from')} <a href={kitchen.data.url} target="_blank" rel="noopener noreferrer">PantryNanny</a>{tr('. Changes here show up there too.')}</p>{/if}
 </header>
 
 {#if !kitchen.loaded}
-  <p class="sub">Loading…</p>
+  <p class="sub">{tr('Loading…')}</p>
 {:else if !kitchen.data.connected}
   <section class="card setup">
-    <h2>Connect PantryNanny</h2>
-    <p>Then tonight's dinner shows up in Today, and you get one shopping list here that meals, parties, projects and SHTF can all put things on. The recipes, the plan and the list stay in PantryNanny.</p>
+    <h2>{tr('Connect PantryNanny')}</h2>
+    <p>{tr("Then tonight's dinner shows up in Today, and you get one shopping list here that meals, parties, projects and SHTF can all put things on. The recipes, the plan and the list stay in PantryNanny.")}</p>
     <PantrySetup />
   </section>
 {:else}
-  {#if kitchen.data.problem}<p class="problem" role="alert">{kitchen.data.problem} <a href="#/settings/pantrynanny">Settings</a></p>{/if}
+  {#if kitchen.data.problem}<p class="problem" role="alert">{kitchen.data.problem} <a href="#/settings/pantrynanny">{tr('Settings')}</a></p>{/if}
   <div class="cols">
-    <section class="card" aria-label="Shopping list">
+    <section class="card" aria-label={tr('Shopping list')}>
       <div class="section-head">
-        <h2>Shopping list</h2>
-        {#if kitchen.open.length}<span class="count">{kitchen.open.length} to buy</span>{/if}
+        <h2>{tr('Shopping list')}</h2>
+        {#if kitchen.open.length}<span class="count">{tr('{count} to buy', { count: kitchen.open.length })}</span>{/if}
       </div>
       <form class="add" onsubmit={submit}>
-        <input bind:value={text} placeholder="2 l milk" aria-label="Add to the shopping list" maxlength="200" enterkeyhint="done" onpaste={paste} />
-        <button class="ghost small" disabled={!text.trim() || busy}>Add</button>
+        <input bind:value={text} placeholder={tr('2 l milk')} aria-label={tr('Add to the shopping list')} maxlength="200" enterkeyhint="done" onpaste={paste} />
+        <button class="ghost small" disabled={!text.trim() || busy}>{tr('Add')}</button>
       </form>
       <ul>
         {#each [...kitchen.open, ...kitchen.ticked] as i (i.id)}
           <li class:ticked={i.checked} animate:flip={{ duration: 250 }}>
-            <input type="checkbox" checked={i.checked} aria-label="Got {i.name}" onchange={(e) => kitchen.tick(i, e.currentTarget.checked)} />
+            <input type="checkbox" checked={i.checked} aria-label={tr('Got {name}', { name: i.name })} onchange={(e) => kitchen.tick(i, e.currentTarget.checked)} />
             {#if editing === i.id}
               <form class="add" onsubmit={(e) => save(e, i)}>
-                <input bind:value={edited} aria-label="Change {i.name}" maxlength="200" use:focus onkeydown={(e) => e.key === 'Escape' && (editing = null)} />
-                <button class="primary small">Save</button>
+                <input bind:value={edited} aria-label={tr('Change {name}', { name: i.name })} maxlength="200" use:focus onkeydown={(e) => e.key === 'Escape' && (editing = null)} />
+                <button class="primary small">{tr('Save')}</button>
               </form>
             {:else}
-              <button type="button" class="name" title="Change" onclick={() => edit(i)}>
+              <button type="button" class="name" title={tr('Change')} onclick={() => edit(i)}>
                 <span>{#if i.amount}<b>{i.amount}</b>{' '}{/if}<EmojiText text={i.name} /></span>
                 {#if i.store || i.note}<small>{[i.store, i.note].filter(Boolean).join(' · ')}</small>{/if}
               </button>
-              <button class="ghost small x" onclick={() => kitchen.remove(i)} aria-label="Take {i.name} off the list" title="Take it off the list">✕</button>
+              <button class="ghost small x" onclick={() => kitchen.remove(i)} aria-label={tr('Take {name} off the list', { name: i.name })} title={tr('Take it off the list')}>✕</button>
             {/if}
           </li>
         {/each}
       </ul>
-      {#if !kitchen.data.items.length}<p class="sub">Nothing to buy.</p>{/if}
+      {#if !kitchen.data.items.length}<p class="sub">{tr('Nothing to buy.')}</p>{/if}
       {#if kitchen.ticked.length}
-        <button class="ghost small clear" onclick={() => kitchen.run(() => api.clearShopItems())}>Clear the {kitchen.ticked.length} ticked</button>
+        <button class="ghost small clear" onclick={() => kitchen.run(() => api.clearShopItems())}>{tr('Clear the {count} ticked', { count: kitchen.ticked.length })}</button>
       {/if}
     </section>
 
-    <section class="card" aria-label="Meals this week">
+    <section class="card" aria-label={tr('Meals this week')}>
       <div class="section-head">
-        <h2>This week</h2>
-        <a class="plan" href="{kitchen.data.url}/plan" target="_blank" rel="noopener noreferrer">Plan meals ↗</a>
+        <h2>{tr('This week')}</h2>
+        <a class="plan" href="{kitchen.data.url}/plan" target="_blank" rel="noopener noreferrer">{tr('Plan meals ↗')}</a>
       </div>
       <ul class="days">
         {#each days as d (d.day)}
           <li class:now={d.day === t}>
             <span class="day">{relativeLabel(d.day)}</span>
             <div class="meals">
-              {#each d.meals as m (m.id)}<MealLine meal={m} slot={m.slot !== 'dinner'} />{:else}<span class="none">Nothing planned</span>{/each}
+              {#each d.meals as m (m.id)}<MealLine meal={m} slot={m.slot !== 'dinner'} />{:else}<span class="none">{tr('Nothing planned')}</span>{/each}
             </div>
           </li>
         {/each}
       </ul>
-      {#if missing}<button class="ghost small clear" disabled={busy} onclick={week}>🛒 Put what's missing this week on the list</button>{/if}
+      {#if missing}<button class="ghost small clear" disabled={busy} onclick={week}>{tr("🛒 Put what's missing this week on the list")}</button>{/if}
     </section>
   </div>
 {/if}

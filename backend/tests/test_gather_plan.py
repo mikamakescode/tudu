@@ -10,7 +10,7 @@ TODAY = {"X-Local-Date": "2027-01-01"}
 @pytest.fixture(autouse=True)
 def sent(monkeypatch):
     out = []
-    monkeypatch.setattr(push, "send_to", lambda session, user_id, payload: out.append((user_id, payload)))
+    monkeypatch.setattr(push, "send_to", lambda session, user_id, payload: out.append((user_id, payload())))
     return out
 
 

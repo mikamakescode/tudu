@@ -28,6 +28,7 @@ from sqlmodel import Session, select
 
 from .config import settings
 from .db import get_session
+from .i18n import N_, tr
 from .models import PublicLink, PublicLinkRead
 
 
@@ -84,7 +85,7 @@ def read_link(link: PublicLink | None) -> PublicLinkRead | None:
 
 # ---------- For visitors ----------
 
-GONE = "This link doesn't work any more. Ask the person who sent it for a new one."
+GONE = N_("This link doesn't work any more. Ask the person who sent it for a new one.")
 
 # How many changes visitors can make through one link, and in how many seconds.
 MAX_CHANGES, WINDOW = 120, 600
@@ -100,7 +101,7 @@ def _count_change(token: str) -> None:
     while times and times[0] < now - WINDOW:
         times.popleft()
     if len(times) >= MAX_CHANGES:
-        raise HTTPException(429, "Too many changes at once. Try again in a few minutes.")
+        raise HTTPException(429, tr("Too many changes at once. Try again in a few minutes."))
     times.append(now)
 
 
@@ -117,7 +118,7 @@ def visitor(kind: str | None = None):
         _private(response)
         link = session.get(PublicLink, token)
         if link is None or (kind is not None and link.kind != kind):
-            raise HTTPException(404, GONE)
+            raise HTTPException(404, tr(GONE))
         if request.method not in ("GET", "HEAD"):
             _count_change(token)
         return link
@@ -137,7 +138,7 @@ def new_key() -> str:
 def show(session: Session, link: PublicLink, key: str | None = None) -> dict:
     page = _pages[link.kind](session, link, key) if link.kind in _pages else None
     if page is None:
-        raise HTTPException(404, GONE)
+        raise HTTPException(404, tr(GONE))
     return {"kind": link.kind, "title": page.title, "data": page.data}
 
 

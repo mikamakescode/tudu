@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { dayHelper as helper } from './dayHelper.svelte'
   import { durationLabel, relativeLabel, timeLabel } from './dates'
   import Emoji from './Emoji.svelte'
@@ -11,10 +12,10 @@
   let late = $state(false)
   const count = $derived(helper.kept.filter(Boolean).length)
 
-  const REPEATS: Record<string, string> = { daily: 'every day', weekdays: 'every weekday', weekly: 'every week', monthly: 'every month', yearly: 'every year' }
+  const REPEATS: Record<string, string> = { daily: tr('every day'), weekdays: tr('every weekday'), weekly: tr('every week'), monthly: tr('every month'), yearly: tr('every year') }
 
   /** "Tomorrow 10:00", without the day when that isn't what changes. */
-  const when = (s: DaySpot, day = true) => [day || !s.time ? (s.day ? relativeLabel(s.day) : 'Someday') : '', s.time ? timeLabel(s.time) : ''].filter(Boolean).join(' ')
+  const when = (s: DaySpot, day = true) => [day || !s.time ? (s.day ? relativeLabel(s.day) : tr('Someday')) : '', s.time ? timeLabel(s.time) : ''].filter(Boolean).join(' ')
 
   function was(p: DayProposal): string {
     if (p.op !== 'change') return ''
@@ -28,7 +29,7 @@
       onlyLength ? '' : when(p.to, p.op === 'add' || p.was.day !== p.to.day),
       p.to.minutes ? durationLabel(p.to.minutes) : '',
       p.repeat ? REPEATS[p.repeat] : '',
-      p.remind_before != null ? (p.remind_before ? `reminder ${durationLabel(p.remind_before)} before` : 'with a reminder') : '',
+      p.remind_before != null ? (p.remind_before ? tr('reminder {remind_before} before', { remind_before: durationLabel(p.remind_before) }) : tr('with a reminder')) : '',
     ].filter(Boolean).join(' · ')
   }
 
@@ -38,26 +39,26 @@
   }
 </script>
 
-<button class="ghost small opener" aria-expanded={helper.open} onclick={() => helper.toggle()}><Emoji icon="✨" size={16} /> {helper.open ? 'Put the helper away' : 'Help me with today'}</button>
+<button class="ghost small opener" aria-expanded={helper.open} onclick={() => helper.toggle()}><Emoji icon="✨" size={16} /> {helper.open ? tr('Put the helper away') : tr('Help me with today')}</button>
 
 {#if helper.open}
-  <section class="helper" aria-label="Helper for today">
+  <section class="helper" aria-label={tr('Helper for today')}>
     <div class="quick">
-      <button class="ghost small" class:here={late} aria-expanded={late} onclick={() => (late = !late)}>Running late</button>
-      <button class="ghost small" onclick={() => quick('fit')}>Fit in what’s left</button>
-      <button class="ghost small" onclick={() => quick('tomorrow')}>Rest to tomorrow</button>
+      <button class="ghost small" class:here={late} aria-expanded={late} onclick={() => (late = !late)}>{tr('Running late')}</button>
+      <button class="ghost small" onclick={() => quick('fit')}>{tr('Fit in what’s left')}</button>
+      <button class="ghost small" onclick={() => quick('tomorrow')}>{tr('Rest to tomorrow')}</button>
     </div>
     {#if late}
-      <div class="quick" role="group" aria-label="How late?">
-        <span>How late?</span>
+      <div class="quick" role="group" aria-label={tr('How late?')}>
+        <span>{tr('How late?')}</span>
         {#each [15, 30, 60, 120] as m (m)}<button class="ghost small" onclick={() => quick('later', m)}>{durationLabel(m)}</button>{/each}
       </div>
     {/if}
 
     {#if helper.ready}
-      <Talk talk={helper} placeholder="Milk, bank tomorrow at 10…" />
+      <Talk talk={helper} placeholder={tr('Milk, bank tomorrow at 10…')} />
     {:else}
-      {#if helper.busy}<p>Looking at your day…</p>{/if}
+      {#if helper.busy}<p>{tr('Looking at your day…')}</p>{/if}
       {#each helper.messages as m, i (i)}<p class="hand">{m.text}</p>{/each}
       {#if helper.error}<p class="danger-text" role="alert">{helper.error}</p>{/if}
     {/if}
@@ -70,7 +71,7 @@
               <label>
                 <input type="checkbox" bind:checked={helper.kept[i]} />
                 <span>
-                  {#if p.op !== 'change'}<b class="tag">{p.op === 'add' ? 'New' : 'Done'}</b>{/if}
+                  {#if p.op !== 'change'}<b class="tag">{p.op === 'add' ? tr('New') : tr('Done')}</b>{/if}
                   <EmojiText text={p.title} />
                   <small>{#if was(p)}<s>{was(p)}</s> →&nbsp;{/if}{detail(p)}</small>
                   {#if p.note}<small class="note">{p.note}</small>{/if}
@@ -80,9 +81,9 @@
           {/each}
         </ul>
         <div class="end">
-          <button class="ghost" onclick={() => helper.clear()}>No thanks</button>
+          <button class="ghost" onclick={() => helper.clear()}>{tr('No thanks')}</button>
           <button class="primary" disabled={!count || helper.saving || !!helper.busy} onclick={() => helper.use()}>
-            {helper.saving ? 'Saving…' : count === 1 ? 'Do this' : `Do these ${count}`}
+            {helper.saving ? tr('Saving…') : count === 1 ? tr('Do this') : tr('Do these {count}', { count })}
           </button>
         </div>
       </div>

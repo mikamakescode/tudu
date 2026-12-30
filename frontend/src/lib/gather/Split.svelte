@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { gather, money } from '../gather.svelte'
   import type { Gathering } from '../types'
 
@@ -23,32 +24,32 @@
 </script>
 
 <section class="gather-part">
-  <div class="section-head"><h2>Split the costs</h2></div>
+  <div class="section-head"><h2>{tr('Split the costs')}</h2></div>
   <form class="add" onsubmit={add}>
     <span class="plus" aria-hidden="true">+</span>
-    <input bind:value={name} list="gather-guests-split" placeholder="Who shares the costs? You too" aria-label="Add someone who shares the costs" maxlength="100" />
+    <input bind:value={name} list="gather-guests-split" placeholder={tr('Who shares the costs? You too')} aria-label={tr('Add someone who shares the costs')} maxlength="100" />
   </form>
   <datalist id="gather-guests-split">{#each g.guests as x (x.id)}<option value={x.name}></option>{/each}</datalist>
   <ul class="lines">
     {#each g.sharers as n (n)}
       <li>
         <span class="what">{n}</span>
-        <span class="tag">{paid[n] ? `paid ${money(g, paid[n])}` : 'paid nothing yet'}</span>
-        <button class="ghost small x" onclick={() => gather.update(g.id, { sharers: g.sharers.filter((x) => x !== n) })} aria-label="Take {n} off">✕</button>
+        <span class="tag">{paid[n] ? tr('paid {g}', { g: money(g, paid[n]) }) : tr('paid nothing yet')}</span>
+        <button class="ghost small x" onclick={() => gather.update(g.id, { sharers: g.sharers.filter((x) => x !== n) })} aria-label={tr('Take {n} off', { n })}>✕</button>
       </li>
     {/each}
   </ul>
   {#if g.sharers.length < 2}
-    <p class="hint">Add everyone who shares, yourself too. Then note who paid for each thing under {g.parts.includes('budget') ? 'Budget and bookings' : 'To get and bring'}{g.parts.includes('budget') && g.parts.includes('supplies') ? ' or To get and bring' : ''}.</p>
+    <p class="hint">{!g.parts.includes('budget') ? tr('Add everyone who shares, yourself too. Then note who paid for each thing under To get and bring.') : g.parts.includes('supplies') ? tr('Add everyone who shares, yourself too. Then note who paid for each thing under Budget and bookings or To get and bring.') : tr('Add everyone who shares, yourself too. Then note who paid for each thing under Budget and bookings.')}</p>
   {:else if g.settle.length}
-    <h3>To make it even</h3>
+    <h3>{tr('To make it even')}</h3>
     <ul class="lines">
       {#each g.settle as s (s.from_name + s.to_name)}
-        <li><span><b>{s.from_name}</b> pays <b>{s.to_name}</b></span><span class="sum">{money(g, s.amount)}</span></li>
+        <li><span><b>{s.from_name}</b> {tr('pays')} <b>{s.to_name}</b></span><span class="sum">{money(g, s.amount)}</span></li>
       {/each}
     </ul>
   {:else}
-    <p class="hint">{Object.values(paid).some(Boolean) ? 'All even.' : 'Nothing paid yet. Tick what has been paid, and by whom.'}</p>
+    <p class="hint">{Object.values(paid).some(Boolean) ? tr('All even.') : tr('Nothing paid yet. Tick what has been paid, and by whom.')}</p>
   {/if}
 </section>
 

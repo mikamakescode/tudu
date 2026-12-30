@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { capital, locale, tr } from '../lib/i18n'
   import { onMount } from 'svelte'
   import { journal, MOODS, promptFor, wordCount } from '../lib/journal.svelte'
   import { store } from '../lib/store.svelte'
@@ -87,8 +88,8 @@
     go(day === real ? '#/journal' : `#/journal/${day}`)
   }
 
-  const weekday = $derived(parse(d).toLocaleDateString(undefined, { weekday: 'long' }))
-  const dateLabel = $derived(parse(d).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }))
+  const weekday = $derived(parse(d).toLocaleDateString(locale(), { weekday: 'long' }))
+  const dateLabel = $derived(parse(d).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }))
   const words = $derived(wordCount(text))
   const otherMood = $derived(mood && !MOODS.some((m) => m.icon === mood) ? mood : '')
 
@@ -112,7 +113,7 @@
     return days
   })
   const byDay = $derived(new Map(journal.pages.map((p) => [p.day, p])))
-  const weekdays = $derived(grid.slice(0, 7).map((x) => parse(x).toLocaleDateString(undefined, { weekday: 'narrow' })))
+  const weekdays = $derived(grid.slice(0, 7).map((x) => parse(x).toLocaleDateString(locale(), { weekday: 'narrow' })))
   const written = $derived(journal.pages.filter((p) => p.day.startsWith(month.slice(0, 7))).length)
 
   // Past pages, newest first; the search keeps pages with all its words.
@@ -125,48 +126,48 @@
 
   function snippet(p: JournalPage): string {
     const flat = p.text.replace(/\s+/g, ' ').trim()
-    return flat.length > 140 ? `${flat.slice(0, 140)}…` : flat || 'No words, just a mood.'
+    return flat.length > 140 ? `${flat.slice(0, 140)}…` : flat || tr('No words, just a mood.')
   }
   function ago(day: string): string {
     const n = Number(d.slice(0, 4)) - Number(day.slice(0, 4))
-    return n > 0 ? `${day.slice(0, 4)} · ${n} year${n === 1 ? '' : 's'} ago` : day.slice(0, 4)
+    return n > 0 ? n === 1 ? `${day.slice(0, 4)} · ${tr('{n} year ago', { n })}` : `${day.slice(0, 4)} · ${tr('{n} years ago', { n })}` : day.slice(0, 4)
   }
   const longDate = (s: string, year = false) =>
-    parse(s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
+    parse(s).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
 </script>
 
 <div class="journal">
   <div class="main-col">
     <header class="view-head head">
-      <nav class="days" aria-label="Choose a day">
-        <button class="ghost small arrow" aria-label="Previous day" onclick={() => show(addDays(d, -1))}>‹</button>
-        <button class="ghost small" class:here={isToday} onclick={() => show(real)}>Today</button>
-        <button class="ghost small arrow" aria-label="Next day" onclick={() => show(addDays(d, 1))} disabled={isToday}>›</button>
-        <label class="pick" title="Pick a day">
+      <nav class="days" aria-label={tr('Choose a day')}>
+        <button class="ghost small arrow" aria-label={tr('Previous day')} onclick={() => show(addDays(d, -1))}>‹</button>
+        <button class="ghost small" class:here={isToday} onclick={() => show(real)}>{tr('Today')}</button>
+        <button class="ghost small arrow" aria-label={tr('Next day')} onclick={() => show(addDays(d, 1))} disabled={isToday}>›</button>
+        <label class="pick" title={tr('Pick a day')}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /></svg>
-          <input type="date" value={d} max={real} aria-label="Pick a day" onchange={(e) => e.currentTarget.value && show(e.currentTarget.value)} />
+          <input type="date" value={d} max={real} aria-label={tr('Pick a day')} onchange={(e) => e.currentTarget.value && show(e.currentTarget.value)} />
         </label>
       </nav>
-      <h1><span class="mark">{weekday}</span></h1>
+      <h1><span class="mark">{capital(weekday)}</span></h1>
       <p class="hand">{dateLabel}</p>
     </header>
 
-    <article class="page" aria-label="Journal page for {dateLabel}">
-      <div class="moods" role="group" aria-label="How was the day?">
-        <span class="ask">How was the day?</span>
+    <article class="page" aria-label={tr('Journal page for {dateLabel}', { dateLabel })}>
+      <div class="moods" role="group" aria-label={tr('How was the day?')}>
+        <span class="ask">{tr('How was the day?')}</span>
         {#each MOODS as m (m.icon)}
           <button class="mood" aria-pressed={mood === m.icon} title={m.label} aria-label={m.label} onclick={() => setMood(m.icon)}>
             <Emoji icon={m.icon} size={24} />
           </button>
         {/each}
-        <button class="mood" aria-pressed={!!otherMood} title="Another emoji" aria-label="Another emoji" onclick={() => (picking = true)}>
+        <button class="mood" aria-pressed={!!otherMood} title={tr('Another emoji')} aria-label={tr('Another emoji')} onclick={() => (picking = true)}>
           {#if otherMood}<Emoji icon={otherMood} size={24} />{:else}<span class="plus">+</span>{/if}
         </button>
       </div>
 
       <div class="prompt">
-        <button class="ghost prompt-text" onclick={usePrompt} title="Write about this">✎ {prompt}</button>
-        <button class="ghost small again" onclick={() => promptShift++} aria-label="Another idea" title="Another idea">↻</button>
+        <button class="ghost prompt-text" onclick={usePrompt} title={tr('Write about this')}>✎ {prompt}</button>
+        <button class="ghost small again" onclick={() => promptShift++} aria-label={tr('Another idea')} title={tr('Another idea')}>↻</button>
       </div>
 
       <textarea
@@ -174,23 +175,23 @@
         bind:value={text}
         oninput={changed}
         onblur={send}
-        placeholder={isToday ? 'Dear diary…' : 'What happened this day?'}
-        aria-label="Journal page"
+        placeholder={isToday ? tr('Dear diary…') : tr('What happened this day?')}
+        aria-label={tr('Journal page')}
         maxlength="100000"
         spellcheck="true"
       ></textarea>
 
       <footer class="foot">
-        <span>{words ? `${words.toLocaleString()} word${words === 1 ? '' : 's'}` : ''}</span>
+        <span>{words ? words === 1 ? tr('{words} word', { words: words.toLocaleString(locale()) }) : tr('{words} words', { words: words.toLocaleString(locale()) }) : ``}</span>
         <span class="status" class:waiting={journal.status === 'waiting'}>
-          {#if journal.status === 'saving'}Saving…{:else if journal.status === 'waiting'}Not sent yet, kept on this device{:else if text || mood}Saved{/if}
+          {#if journal.status === 'saving'}{tr('Saving…')}{:else if journal.status === 'waiting'}{tr('Not sent yet, kept on this device')}{:else if text || mood}{tr('Saved')}{/if}
         </span>
       </footer>
     </article>
 
     {#if onThisDay.length}
       <section class="on-this-day">
-        <h2 class="side-title">On this day</h2>
+        <h2 class="side-title">{tr('On this day')}</h2>
         {#each onThisDay as p (p.day)}
           <a class="past card" href="#/journal/{p.day}">
             <span class="when">{ago(p.day)}{#if p.mood} <Emoji icon={p.mood} size={18} />{/if}</span>
@@ -204,7 +205,7 @@
   <aside class="side-col">
     {#if events.length || doneThatDay.length}
       <section class="card box">
-        <h2 class="side-title">{isToday ? 'Your day' : 'That day'}</h2>
+        <h2 class="side-title">{isToday ? tr('Your day') : tr('That day')}</h2>
         <ul class="day-list">
           {#each events as e (e.id)}
             <li><span class="dot ev" style:background={e.color || 'var(--accent)'}></span>{#if !e.all_day}<span class="time">{timeOf(e.start)}</span>{/if}{e.title}</li>
@@ -218,11 +219,11 @@
 
     <section class="card box">
       <div class="month-head">
-        <button class="ghost small" aria-label="Previous month" onclick={() => (month = addMonths(month, -1))}>‹</button>
+        <button class="ghost small" aria-label={tr('Previous month')} onclick={() => (month = addMonths(month, -1))}>‹</button>
         <h2 class="side-title">{monthName(month, 'long', true)}</h2>
-        <button class="ghost small" aria-label="Next month" onclick={() => (month = addMonths(month, 1))} disabled={month >= monthStart(real)}>›</button>
+        <button class="ghost small" aria-label={tr('Next month')} onclick={() => (month = addMonths(month, 1))} disabled={month >= monthStart(real)}>›</button>
       </div>
-      <div class="cal" role="grid" aria-label="Moods this month">
+      <div class="cal" role="grid" aria-label={tr('Moods this month')}>
         {#each weekdays as w, i (i)}<span class="wd">{w}</span>{/each}
         {#each grid as x (x)}
           {@const p = byDay.get(x)}
@@ -233,22 +234,22 @@
             class:written={!!p}
             disabled={x > real}
             onclick={() => show(x)}
-            aria-label={longDate(x) + (p ? ' (written)' : '')}
+            aria-label={longDate(x) + (p ? ` ${tr('(written)')}` : '')}
           >
             {#if p?.mood}<Emoji icon={p.mood} size={17} />{:else}<span class="num">{Number(x.slice(8))}</span>{/if}
           </button>
         {/each}
       </div>
-      <p class="count">{written ? `${written} page${written === 1 ? '' : 's'} written` : 'No pages yet this month'}</p>
+      <p class="count">{written ? written === 1 ? tr('{written} page written', { written }) : tr('{written} pages written', { written }) : tr('No pages yet this month')}</p>
     </section>
 
     <section class="past-pages">
-      <h2 class="side-title">Past pages</h2>
-      <input type="search" bind:value={search} placeholder="Search your journal" aria-label="Search your journal" />
+      <h2 class="side-title">{tr('Past pages')}</h2>
+      <input type="search" bind:value={search} placeholder={tr('Search your journal')} aria-label={tr('Search your journal')} />
       {#if !journal.loaded}
-        <p class="sub">Loading…</p>
+        <p class="sub">{tr('Loading…')}</p>
       {:else if !found.length}
-        <p class="sub">{search ? 'Nothing found.' : 'Your earlier pages will be listed here.'}</p>
+        <p class="sub">{search ? tr('Nothing found.') : tr('Your earlier pages will be listed here.')}</p>
       {:else}
         {#each listed as p (p.day)}
           <a class="past card" href="#/journal/{p.day}">
@@ -257,14 +258,14 @@
           </a>
         {/each}
         {#if !search && !more && found.length > listed.length}
-          <button class="ghost small" onclick={() => (more = true)}>Show all {found.length}</button>
+          <button class="ghost small" onclick={() => (more = true)}>{tr('Show all {count}', { count: found.length })}</button>
         {/if}
       {/if}
     </section>
   </aside>
 </div>
 
-<EmojiPicker bind:open={picking} value={mood} title="How was the day?" onpick={(e) => ((mood = e), changed())} />
+<EmojiPicker bind:open={picking} value={mood} title={tr('How was the day?')} onpick={(e) => ((mood = e), changed())} />
 
 <style>
   .journal {

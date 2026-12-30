@@ -93,7 +93,7 @@ def test_notifies_people_in_the_topic_and_deleted_account(client, monkeypatch):
     from app import push
 
     sent = []
-    monkeypatch.setattr(push, "send_to", lambda session, uid, payload: sent.append((uid, payload)))
+    monkeypatch.setattr(push, "send_to", lambda session, uid, payload: sent.append((uid, payload())))
     bob = _login(client, "bob")
     _login(client, "carl")
     general = client.get("/api/forum/boards").json()[0]
@@ -157,7 +157,7 @@ def test_notification_settings_follow_and_mentions(client, monkeypatch):
     from app import push
 
     sent = []
-    monkeypatch.setattr(push, "send_to", lambda session, uid, payload: sent.append((uid, payload)))
+    monkeypatch.setattr(push, "send_to", lambda session, uid, payload: sent.append((uid, payload())))
     bob = _login(client, "bob")
     carl = _login(client, "carl")
     dina = _login(client, "dina")

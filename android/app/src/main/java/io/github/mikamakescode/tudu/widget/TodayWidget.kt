@@ -65,6 +65,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import io.github.mikamakescode.tudu.tr
 
 /** The paper colours, light and dark, as the widget needs them. */
 internal object W {
@@ -203,14 +204,14 @@ fun TodayContent(list: TodayList, loggedIn: Boolean, scrolling: Boolean = true) 
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(GlanceModifier.defaultWeight().clickable(open)) {
                 Text(
-                    Dates.dayName(list.day),
+                    Dates.dayTitle(list.day),
                     style = TextStyle(color = W.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif),
                     maxLines = 1,
                 )
                 val left = when (list.left) {
-                    0 -> if (list.done.isEmpty()) "" else " · all done"
-                    1 -> " · 1 to do"
-                    else -> " · ${list.left} to do"
+                    0 -> if (list.done.isEmpty()) "" else " · " + tr("all done")
+                    1 -> " · " + tr("1 to do")
+                    else -> " · " + tr("{left} to do", "left" to list.left)
                 }
                 Text(
                     Dates.monthDay(list.day) + left,
@@ -224,7 +225,7 @@ fun TodayContent(list: TodayList, loggedIn: Boolean, scrolling: Boolean = true) 
                         .clickable(actionStartActivity(Intent(context, QuickAddActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Image(ImageProvider(R.drawable.widget_add), contentDescription = "Add a task", modifier = GlanceModifier.size(24.dp))
+                    Image(ImageProvider(R.drawable.widget_add), contentDescription = tr("Add a task"), modifier = GlanceModifier.size(24.dp))
                 }
             }
         }
@@ -233,7 +234,7 @@ fun TodayContent(list: TodayList, loggedIn: Boolean, scrolling: Boolean = true) 
 
         if (!loggedIn) {
             Text(
-                "Open TUDU and log in to see your day here.",
+                tr("Open TUDU and log in to see your day here."),
                 style = TextStyle(color = W.muted, fontSize = 14.sp),
                 modifier = GlanceModifier.padding(top = 10.dp).clickable(open),
             )
@@ -241,7 +242,7 @@ fun TodayContent(list: TodayList, loggedIn: Boolean, scrolling: Boolean = true) 
         }
         if (list.events.isEmpty() && list.left == 0 && list.done.isEmpty()) {
             Text(
-                "Nothing planned. Enjoy the day.",
+                tr("Nothing planned. Enjoy the day."),
                 style = TextStyle(color = W.muted, fontSize = 14.sp),
                 modifier = GlanceModifier.padding(top = 10.dp).clickable(open),
             )
@@ -277,7 +278,7 @@ internal fun cardBackground(): GlanceModifier = (if (Build.VERSION.SDK_INT >= 31
 @Composable
 internal fun DoneHead() {
     Text(
-        "Done",
+        tr("Done"),
         style = TextStyle(color = W.muted, fontSize = 12.sp, fontWeight = FontWeight.Bold),
         modifier = GlanceModifier.padding(top = 8.dp, bottom = 2.dp),
     )
@@ -285,11 +286,11 @@ internal fun DoneHead() {
 
 /** Just the start ("9:00", "All day", "until 11:00") so it fits beside the title. */
 internal fun shortTime(e: CalEvent, day: LocalDate): String {
-    if (e.all_day) return "All day"
+    if (e.all_day) return tr("All day")
     val (first, last) = e.days()
     return when {
-        first < day && last > day -> "All day"
-        first < day -> "until " + Dates.time(e.endLocal.toLocalTime().toString().take(5))
+        first < day && last > day -> tr("All day")
+        first < day -> tr("until {text}", "text" to Dates.time(e.endLocal.toLocalTime().toString().take(5)))
         else -> Dates.time(e.startLocal.toLocalTime().toString().take(5)) ?: ""
     }
 }
@@ -300,7 +301,7 @@ internal fun EventLine(e: CalEvent, day: LocalDate) {
     val color = io.github.mikamakescode.tudu.ui.eventColor(e, Color(0xFF3B7FC4))
     Row(
         GlanceModifier.fillMaxWidth().height(36.dp)
-            .clickable(actionStartActivity(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "Calendar").setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))),
+            .clickable(actionStartActivity(Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, tr("Calendar")).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK))),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(GlanceModifier.width(4.dp).height(20.dp).cornerRadius(2.dp).background(ColorProvider(color, color))) {}
@@ -312,7 +313,7 @@ internal fun EventLine(e: CalEvent, day: LocalDate) {
             maxLines = 1,
         )
         Text(
-            MyEmoji.plain(e.title).ifBlank { "(no title)" },
+            MyEmoji.plain(e.title).ifBlank { tr("(no title)") },
             style = TextStyle(color = W.ink, fontSize = 15.sp),
             modifier = GlanceModifier.defaultWeight(),
             maxLines = 1,
@@ -339,7 +340,7 @@ internal fun TaskLine(
         ) {
             Image(
                 ImageProvider(if (t.done) R.drawable.widget_box_done else R.drawable.widget_box),
-                contentDescription = if (t.done) "Not done" else "Done",
+                contentDescription = if (t.done) tr("Not done") else tr("Done"),
                 modifier = GlanceModifier.size(22.dp),
                 colorFilter = if (!t.done && t.priority > 0) ColorFilter.tint(W.prio[t.priority.coerceIn(0, 3)]) else null,
             )

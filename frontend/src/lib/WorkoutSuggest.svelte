@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { api } from './api'
   import { store } from './store.svelte'
   import { daysText, EASY_ON, EFFORTS, EQUIPMENT, GOALS, KIND_LIST, KINDS, LEVELS, NOTHING, routineText, setText, workouts } from './workouts.svelte'
@@ -71,7 +72,7 @@
     const ok = await workouts.run(() => api.addRoutines(list))
     adding = false
     if (ok) {
-      store.say(`Added ${list.length} ${list.length === 1 ? 'routine' : 'routines'}`)
+      store.say(list.length === 1 ? tr('Added {count} routine', { count: list.length }) : tr('Added {count} routines', { count: list.length }))
       onclose()
     }
   }
@@ -87,8 +88,8 @@
 {/snippet}
 
 {#if !workouts.data.ai}
-  <p>Suggestions come from your own AI server. Add TUDU_AI_URL to the server's .env file to use them.</p>
-  <button class="ghost" onclick={onclose}>Close</button>
+  <p>{tr("Suggestions come from your own AI server. Add TUDU_AI_URL to the server's .env file to use them.")}</p>
+  <button class="ghost" onclick={onclose}>{tr('Close')}</button>
 {:else if found}
   <p>{found.summary}</p>
   <ul>
@@ -102,42 +103,42 @@
             {#each r.exercises as x, n (n)}<li>{x.name}: {x.sets > 1 ? `${x.sets} × ` : ''}{setText(x, x.measure)}{x.note ? `. ${x.note}` : ''}</li>{/each}
           </ul>
         {/if}
-        {#if r.link}<a href={r.link} target="_blank" rel="noopener noreferrer">Look for videos on YouTube</a>{/if}
-        <button class="ghost small swap" disabled={swapping !== null || adding} aria-label={`Swap ${r.name}`} onclick={() => swap(i)}>{swapping === i ? 'Finding another…' : 'Swap this one'}</button>
+        {#if r.link}<a href={r.link} target="_blank" rel="noopener noreferrer">{tr('Look for videos on YouTube')}</a>{/if}
+        <button class="ghost small swap" disabled={swapping !== null || adding} aria-label={tr('Swap {name}', { name: r.name })} onclick={() => swap(i)}>{swapping === i ? tr('Finding another…') : tr('Swap this one')}</button>
       </li>
     {/each}
   </ul>
-  <p class="sub">This comes from an AI, so use your own judgement. You can change everything after adding it, and the routines you already have stay.</p>
+  <p class="sub">{tr('This comes from an AI, so use your own judgement. You can change everything after adding it, and the routines you already have stay.')}</p>
   {#if error}<p class="danger-text" role="alert">{error}</p>{/if}
   <div class="end">
-    <button class="ghost" disabled={swapping !== null} onclick={() => { found = null; error = '' }}>Ask again</button>
-    <button class="ghost" onclick={onclose}>Close</button>
-    <button class="primary" disabled={!count || adding || swapping !== null} onclick={add}>Add {count === 1 ? 'this routine' : `these ${count}`}</button>
+    <button class="ghost" disabled={swapping !== null} onclick={() => { found = null; error = '' }}>{tr('Ask again')}</button>
+    <button class="ghost" onclick={onclose}>{tr('Close')}</button>
+    <button class="primary" disabled={!count || adding || swapping !== null} onclick={add}>{count === 1 ? tr('Add this routine') : tr('Add these {count}', { count })}</button>
   </div>
 {:else}
   <form onsubmit={ask}>
-    <span class="q">What would you like to do?</span>
-    <div class="kinds" role="group" aria-label="Kinds of workout">
+    <span class="q">{tr('What would you like to do?')}</span>
+    <div class="kinds" role="group" aria-label={tr('Kinds of workout')}>
       {#each KIND_LIST.filter((k) => k !== 'other') as k (k)}
         <button type="button" class="ghost small" aria-pressed={kinds.includes(k)} onclick={() => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k])}><Emoji icon={KINDS[k].icon} /> {KINDS[k].label}</button>
       {/each}
     </div>
     {#each KIND_LIST.filter((k) => kinds.includes(k)) as k (k)}
-      {@render choices(`Your level: ${KINDS[k].label}`, LEVELS, (l) => about.levels[k] === l, (l) => (about.levels[k] = about.levels[k] === l ? undefined : (l as (typeof LEVELS)[number][0])))}
+      {@render choices(tr('Your level: {label}', { label: KINDS[k].label }), LEVELS, (l) => about.levels[k] === l, (l) => (about.levels[k] = about.levels[k] === l ? undefined : (l as (typeof LEVELS)[number][0])))}
     {/each}
-    {@render choices('What is it for?', GOALS, (g) => goals.includes(g), (g) => (goals = toggled(goals, g)))}
-    <span class="q">On which days?</span>
+    {@render choices(tr('What is it for?'), GOALS, (g) => goals.includes(g), (g) => (goals = toggled(goals, g)))}
+    <span class="q">{tr('On which days?')}</span>
     <WeekdayPick {days} onchange={(d) => (days = d)} />
-    <label><span class="q">Minutes each time</span><span class="num"><NumberField value={minutes} max={240} label="Minutes each time" onchange={(v) => (minutes = v)} /></span></label>
-    {@render choices('How hard?', EFFORTS, (e) => effort === e, (e) => (effort = effort === e ? '' : e))}
-    {@render choices('What do you have?', EQUIPMENT, (e) => about.equipment.includes(e), (e) => (about.equipment = withEquipment(e)))}
-    {@render choices('Go easy on', EASY_ON, (e) => about.easy_on.includes(e), (e) => (about.easy_on = toggled(about.easy_on, e)))}
-    <p class="hint">Only the days are needed. Your levels, what you have and what to go easy on are remembered for next time.</p>
-    <label><span class="q">Anything it should know?</span><textarea bind:value={wishes} rows="3" maxlength="2000" placeholder="I'd like the evenings free, and I get bored of long runs."></textarea></label>
+    <label><span class="q">{tr('Minutes each time')}</span><span class="num"><NumberField value={minutes} max={240} label={tr('Minutes each time')} onchange={(v) => (minutes = v)} /></span></label>
+    {@render choices(tr('How hard?'), EFFORTS, (e) => effort === e, (e) => (effort = effort === e ? '' : e))}
+    {@render choices(tr('What do you have?'), EQUIPMENT, (e) => about.equipment.includes(e), (e) => (about.equipment = withEquipment(e)))}
+    {@render choices(tr('Go easy on'), EASY_ON, (e) => about.easy_on.includes(e), (e) => (about.easy_on = toggled(about.easy_on, e)))}
+    <p class="hint">{tr('Only the days are needed. Your levels, what you have and what to go easy on are remembered for next time.')}</p>
+    <label><span class="q">{tr('Anything it should know?')}</span><textarea bind:value={wishes} rows="3" maxlength="2000" placeholder={tr("I'd like the evenings free, and I get bored of long runs.")}></textarea></label>
     {#if error}<p class="danger-text" role="alert">{error}</p>{/if}
     <div class="end">
-      <button type="button" class="ghost" onclick={onclose}>Cancel</button>
-      <button class="primary" disabled={busy || !days}>{busy ? 'Thinking… this can take a minute or two' : 'Suggest a plan'}</button>
+      <button type="button" class="ghost" onclick={onclose}>{tr('Cancel')}</button>
+      <button class="primary" disabled={busy || !days}>{busy ? tr('Thinking… this can take a minute or two') : tr('Suggest a plan')}</button>
     </div>
   </form>
 {/if}

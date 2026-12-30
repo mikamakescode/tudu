@@ -2,8 +2,9 @@ import { api } from './api'
 import { habits } from './habits.svelte'
 import { store } from './store.svelte'
 import { tabs } from './tabs.svelte'
-import { addDays, daysBetween, relativeLabel, today } from './dates'
+import { addDays, daysBetween, relativeInline, relativeLabel, today } from './dates'
 import type { ChatPerson, Chore, Cleaning, Room } from './types'
+import { listOf, tr } from './i18n'
 
 /** The cleaning schedule: rooms with their chores. */
 class CleaningPlan {
@@ -104,7 +105,7 @@ class CleaningPlan {
   async putOff(c: Chore) {
     const { id, due } = c
     if (await this.run(() => api.updateChore(id, { due: addDays(today(), 1) })))
-      store.say('Moved to tomorrow', () => this.run(() => api.updateChore(id, { due })))
+      store.say(tr('Moved to tomorrow'), () => this.run(() => api.updateChore(id, { due })))
   }
 }
 
@@ -122,33 +123,38 @@ export function choresOn(day: string): { room: Room; chore: Chore; done: boolean
 /** How many minutes the chores still to do on a day take, as far as they were given a length. */
 export const choreMinutes = (day: string) => choresOn(day).reduce((sum, x) => sum + (x.done ? 0 : (x.chore.minutes ?? 0)), 0)
 
-const UNITS = [[365, 'year'], [30, 'month'], [7, 'week'], [1, 'day']] as const
+const UNITS = [
+  [365, tr('Every year'), (n: number) => tr('Every {n} years', { n })],
+  [30, tr('Every month'), (n: number) => tr('Every {n} months', { n })],
+  [7, tr('Every week'), (n: number) => tr('Every {n} weeks', { n })],
+  [1, tr('Every day'), (n: number) => tr('Every {n} days', { n })],
+] as const
 
 /** 14 -> "Every 2 weeks" */
 export function everyText(days: number): string {
-  const [size, name] = UNITS.find(([n]) => days % n === 0)!
+  const [size, one, more] = UNITS.find(([n]) => days % n === 0)!
   const n = days / size
-  return n === 1 ? `Every ${name}` : `Every ${n} ${name}s`
+  return n === 1 ? one : more(n)
 }
 
 export const daysLate = (c: Chore) => Math.max(0, daysBetween(c.due, today()))
 
 export function dueText(c: Chore): string {
   const late = daysLate(c)
-  return late ? `${late} ${late === 1 ? 'day' : 'days'} late` : relativeLabel(c.due)
+  return late ? late === 1 ? tr('{late} day late', { late }) : tr('{late} days late', { late }) : relativeLabel(c.due)
 }
 
 export function lastText(c: Chore): string {
-  if (!c.done.length) return 'not done yet'
+  if (!c.done.length) return tr('not done yet')
   const n = daysBetween(c.done[0], today())
-  const by = c.done_by[c.done[0]] ? ` by ${c.done_by[c.done[0]]}` : ''
-  return (n <= 0 ? 'done today' : n === 1 ? 'done yesterday' : `done ${n} days ago`) + by
+  const by = c.done_by[c.done[0]] ? ` ${tr('by {done_by}', { done_by: c.done_by[c.done[0]] })}` : ''
+  return (n <= 0 ? tr('done today') : n === 1 ? tr('done yesterday') : tr('done {n} days ago', { n })) + by
 }
 
 /** "Shared with Anna and Bob", or "" when it isn't. */
 export function sharedWith(people: ChatPerson[]): string {
   const names = people.map((p) => p.username)
-  return names.length ? `Shared with ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ` : ''}${names.at(-1)}` : ''
+  return names.length ? tr('Shared with {names}', { names: listOf(names) }) : ''
 }
 
 /** Whoever ticked a shared chore keeps it; only they and the owner can take it away. */
@@ -159,12 +165,12 @@ const chorePart = (c: Chore) => Math.min(1, Math.max(0, daysBetween(today(), c.d
 
 /** How a room is doing: the average of its chores, and what to say about it. */
 export function roomState(r: Room): { fresh: number; level: 'none' | 'fresh' | 'due' | 'late'; text: string } {
-  if (!r.chores.length) return { fresh: 0, level: 'none', text: 'No chores yet' }
+  if (!r.chores.length) return { fresh: 0, level: 'none', text: tr('No chores yet') }
   const fresh = r.chores.reduce((sum, c) => sum + chorePart(c), 0) / r.chores.length
   const due = r.chores.filter((c) => c.due <= today()).length
   const late = Math.max(...r.chores.map(daysLate))
-  if (late) return { fresh, level: 'late', text: `${due} to do, up to ${late} ${late === 1 ? 'day' : 'days'} late` }
-  if (due) return { fresh, level: 'due', text: `${due} to do today` }
+  if (late) return { fresh, level: 'late', text: late === 1 ? tr('{due} to do, up to {late} day late', { due, late }) : tr('{due} to do, up to {late} days late', { due, late }) }
+  if (due) return { fresh, level: 'due', text: tr('{due} to do today', { due }) }
   const next = r.chores.map((c) => c.due).sort()[0]
-  return { fresh, level: 'fresh', text: `Fresh, next ${relativeLabel(next).replace('Tomorrow', 'tomorrow')}` }
+  return { fresh, level: 'fresh', text: tr('Fresh, next {next}', { next: relativeInline(next) }) }
 }

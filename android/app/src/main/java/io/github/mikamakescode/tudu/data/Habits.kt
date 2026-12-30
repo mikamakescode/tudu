@@ -11,6 +11,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import java.io.File
 import java.time.LocalDate
+import io.github.mikamakescode.tudu.tr
 
 /** Someone in the family. They need no account. See backend/app/habit_routes.py. */
 @Serializable
@@ -57,18 +58,22 @@ data class Habit(
 
     val whenText: String
         get() = when {
-            per_week == 1 -> "Once a week"
-            per_week > 0 -> "$per_week times a week"
-            days == "0123456" -> "Every day"
-            days == "01234" -> "Weekdays"
-            days == "56" -> "Weekends"
+            per_week == 1 -> tr("Once a week")
+            per_week > 0 -> tr("{per_week} times a week", "per_week" to per_week)
+            days == "0123456" -> tr("Every day")
+            days == "01234" -> tr("Weekdays")
+            days == "56" -> tr("Weekends")
             else -> days.map { WEEKDAYS[it - '0'] }.joinToString(", ")
         }
 
-    val rateText: String get() = "${rate.shown} of ${rate.due} ${if (per_week > 0) "times" else if (rate.due == 1) "day" else "days"}"
+    val rateText: String get() = when {
+        per_week > 0 -> tr("{done} of {due} times", "done" to rate.shown, "due" to rate.due)
+        rate.due == 1 -> tr("{done} of {due} day", "done" to rate.shown, "due" to rate.due)
+        else -> tr("{done} of {due} days", "done" to rate.shown, "due" to rate.due)
+    }
 }
 
-val WEEKDAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+val WEEKDAYS = listOf(tr("Mon"), tr("Tue"), tr("Wed"), tr("Thu"), tr("Fri"), tr("Sat"), tr("Sun"))
 
 @Serializable
 data class Reward(val id: Long, val person_id: Long, val title: String, val icon: String = "", val price: Int = 20, val trophy: String = "")
@@ -184,7 +189,7 @@ object Habits {
                 if (e.code !in listOf(400, 404, 409, 422)) return e.message
                 sent(key, level)
             } catch (e: Exception) {
-                return e.message ?: "Couldn't reach the server"
+                return e.message ?: tr("Couldn't reach the server")
             }
         }
         return null
@@ -204,7 +209,7 @@ object Habits {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.message ?: "Couldn't reach the server"
+            e.message ?: tr("Couldn't reach the server")
         }
     }
 

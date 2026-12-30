@@ -1,0 +1,13 @@
+<!-- What the launcher shows, in the phone's own language. Everything else is in frontend/src/i18n. -->
+<resources>
+    <string name="widget_today">Oggi</string>
+    <string name="widget_today_description">Gli appuntamenti e le attività di oggi. Spunta le attività dalla schermata Home.</string>
+    <string name="widget_calendar">Calendario</string>
+    <string name="widget_calendar_description">Questo mese e i tuoi appuntamenti delle prossime due settimane. Allungalo per vedere il mese.</string>
+    <string name="widget_projects">Progetti</string>
+    <string name="widget_projects_description">Un progetto e le sue attività, o tutti. Passa da un progetto all\'altro con le frecce e spunta le attività.</string>
+    <string name="quick_add">Aggiungi un\'attività</string>
+    <string name="quick_add_short">Aggiungi attività</string>
+    <string name="open_today">Oggi</string>
+    <string name="open_calendar">Calendario</string>
+</resources>

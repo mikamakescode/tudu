@@ -13,17 +13,18 @@ import java.io.File
 import java.text.NumberFormat
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import io.github.mikamakescode.tudu.tr
 
 /** Each kind of workout, and what is worth writing down about it. [km]: distance in km, or metres in the water. */
 enum class WorkoutKind(val key: String, val label: String, val icon: String, val km: Boolean? = null, val link: Boolean = false, val exercises: Boolean = false) {
-    Strength("strength", "Strength", "🏋️", exercises = true),
-    Run("run", "Run", "🏃", km = true),
-    Rebounder("rebounder", "Rebounder", "🤸", link = true, exercises = true),
-    Yoga("yoga", "Yoga", "🧘", link = true),
-    Video("video", "YouTube class", "📺", link = true),
-    Vr("vr", "VR", "🥽"),
-    Swim("swim", "Swim", "🏊", km = false),
-    Other("other", "Something else", "⭐", link = true, exercises = true);
+    Strength("strength", tr("Strength"), "🏋️", exercises = true),
+    Run("run", tr("Run##workout"), "🏃", km = true),
+    Rebounder("rebounder", tr("Rebounder"), "🤸", link = true, exercises = true),
+    Yoga("yoga", tr("Yoga"), "🧘", link = true),
+    Video("video", tr("YouTube class"), "📺", link = true),
+    Vr("vr", tr("VR"), "🥽"),
+    Swim("swim", tr("Swim"), "🏊", km = false),
+    Other("other", tr("Something else"), "⭐", link = true, exercises = true);
 
     companion object {
         /** A kind this version doesn't know counts as something else. */
@@ -32,12 +33,12 @@ enum class WorkoutKind(val key: String, val label: String, val icon: String, val
 }
 
 /** What a suggested plan can take into account: the server's key and the words on the button. */
-val LEVELS = listOf("new" to "New to it", "some" to "Some experience", "experienced" to "Experienced")
-val GOALS = listOf("strength" to "Get stronger", "stamina" to "Better stamina", "flexibility" to "More flexible", "weight" to "Lose weight", "energy" to "More energy", "moving" to "Just get moving")
-val EFFORTS = listOf("gentle" to "Gentle", "moderate" to "Moderate", "hard" to "Hard")
+val LEVELS = listOf("new" to tr("New to it"), "some" to tr("Some experience"), "experienced" to tr("Experienced"))
+val GOALS = listOf("strength" to tr("Get stronger"), "stamina" to tr("Better stamina"), "flexibility" to tr("More flexible"), "weight" to tr("Lose weight"), "energy" to tr("More energy"), "moving" to tr("Just get moving"))
+val EFFORTS = listOf("gentle" to tr("Gentle"), "moderate" to tr("Moderate"), "hard" to tr("Hard"))
 const val NOTHING = "none"
-val EQUIPMENT = listOf("dumbbells" to "Dumbbells", "kettlebell" to "Kettlebell", "bands" to "Bands", "mat" to "Mat", "pullup" to "Pull-up bar", "gym" to "Gym", NOTHING to "Nothing")
-val EASY_ON = listOf("knees" to "Knees", "back" to "Back", "shoulders" to "Shoulders", "wrists" to "Wrists", "impact" to "Low impact only")
+val EQUIPMENT = listOf("dumbbells" to tr("Dumbbells"), "kettlebell" to tr("Kettlebell"), "bands" to tr("Bands"), "mat" to tr("Mat"), "pullup" to tr("Pull-up bar"), "gym" to tr("Gym"), NOTHING to tr("Nothing##equipment"))
+val EASY_ON = listOf("knees" to tr("Knees"), "back" to tr("Back##body"), "shoulders" to tr("Shoulders"), "wrists" to tr("Wrists"), "impact" to tr("Low impact only"))
 
 const val WEIGHT = "weight"
 const val REPS = "reps"
@@ -77,16 +78,16 @@ data class Routine(
 
     val daysText: String
         get() = when (days) {
-            "" -> "No fixed day"
-            "0123456" -> "Every day"
+            "" -> tr("No fixed day")
+            "0123456" -> tr("Every day")
             else -> days.map { WEEKDAYS[it - '0'] }.joinToString(", ")
         }
 
     val about: String
         get() = listOf(
-            if (exercises.isEmpty()) "" else if (exercises.size == 1) "1 exercise" else "${exercises.size} exercises",
+            if (exercises.isEmpty()) "" else if (exercises.size == 1) tr("1 exercise") else tr("{count} exercises", "count" to exercises.size),
             if (metres > 0) distanceText(metres, type) else "",
-            if (minutes > 0) "$minutes min" else "",
+            if (minutes > 0) tr("{duration_min} min", "duration_min" to minutes) else "",
         ).filter { it.isNotEmpty() }.joinToString(" · ")
 
     /** Without what this kind doesn't use, ready to be saved. */
@@ -107,14 +108,14 @@ data class Routine(
         fun blank(kind: WorkoutKind) = if (kind != WorkoutKind.Rebounder) Routine(kind = kind.key) else {
             fun step(name: String, seconds: Int, note: String = "", sets: Int = 1) = RoutineExercise(name, TIME, sets, seconds = seconds, note = note)
             Routine(
-                kind = kind.key, name = "First bounces", minutes = 10,
-                note = "Keep the jumps low, just a few centimetres, and press down into the mat. Stop if you feel faint or something hurts. When this gets easy, add a minute or two at a time.",
+                kind = kind.key, name = tr("First bounces"), minutes = 10,
+                note = tr("Keep the jumps low, just a few centimetres, and press down into the mat. Stop if you feel faint or something hurts. When this gets easy, add a minute or two at a time."),
                 exercises = listOf(
-                    step("Gentle bounce", 120, "Feet stay on the mat. Soft knees."),
-                    step("March on the spot", 60),
-                    step("Low jumps", 60, "Then march until your breath is back.", 2),
-                    step("Easy jog", 60, "Back straight, knees only a little up.", 2),
-                    step("Gentle bounce to finish", 120, "Slow down bit by bit before stepping off."),
+                    step(tr("Gentle bounce"), 120, tr("Feet stay on the mat. Soft knees.")),
+                    step(tr("March on the spot"), 60),
+                    step(tr("Low jumps"), 60, tr("Then march until your breath is back."), 2),
+                    step(tr("Easy jog"), 60, tr("Back straight, knees only a little up."), 2),
+                    step(tr("Gentle bounce to finish"), 120, tr("Slow down bit by bit before stepping off.")),
                 ),
             )
         }
@@ -159,7 +160,7 @@ data class Workout(
         get() {
             val km = type.km
             if (km == null || seconds == 0 || metres == 0) return ""
-            return clockText((seconds.toDouble() / metres * if (km) 1000 else 100).roundToInt()) + if (km) " per km" else " per 100 m"
+            return clockText((seconds.toDouble() / metres * if (km) 1000 else 100).roundToInt()) + if (km) " " + tr("per km") else " " + tr("per 100 m")
         }
 
     val doneText: String
@@ -295,19 +296,19 @@ fun keyOf(name: String) = name.lowercase().trim().split(Regex("\\s+")).joinToStr
 private fun number(n: Double) = NumberFormat.getInstance().apply { maximumFractionDigits = 2 }.format(n)
 /** 95 -> "1:35", 3725 -> "1:02:05" */
 fun clockText(s: Int): String = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
-fun secondsText(s: Int): String = if (s < 60) "$s s" else if (s % 60 == 0) "${s / 60} min" else "${clockText(s)} min"
-fun distanceText(m: Int, kind: WorkoutKind): String = if (kind.km == false) "${number(m.toDouble())} m" else "${number(m / 1000.0)} km"
+fun secondsText(s: Int): String = if (s < 60) "$s s" else if (s % 60 == 0) tr("{duration_min} min", "duration_min" to s / 60) else tr("{duration_min} min", "duration_min" to clockText(s))
+fun distanceText(m: Int, kind: WorkoutKind): String = if (kind.km == false) "${number(m.toDouble())} m" else tr("{n} km", "n" to number(m / 1000.0))
 
 fun setText(measure: String, reps: Int, weight: Double, seconds: Int): String = when {
     measure == TIME -> secondsText(seconds)
-    measure == WEIGHT && weight > 0 -> "$reps × ${number(weight)} kg"
-    else -> "$reps reps"
+    measure == WEIGHT && weight > 0 -> tr("{reps} × {number} kg", "reps" to reps, "number" to number(weight))
+    else -> tr("{reps} reps", "reps" to reps)
 }
 
 /** "3 sets of 8 × 20 kg" when they are all alike, otherwise each of them. */
 fun setsText(sets: List<WorkoutSet>, measure: String): String {
     val all = sets.map { setText(measure, it.reps, it.weight, it.seconds) }
-    return if (all.size > 1 && all.distinct().size == 1) "${all.size} sets of ${all[0]}" else all.joinToString(", ")
+    return if (all.size > 1 && all.distinct().size == 1) tr("{count} sets of {all}", "count" to all.size, "all" to all[0]) else all.joinToString(", ")
 }
 
 /**
@@ -400,7 +401,7 @@ object Workouts {
                 if (e.code !in listOf(400, 404, 409, 422)) return e.message
                 sent(w)
             } catch (e: Exception) {
-                return e.message ?: "Couldn't reach the server"
+                return e.message ?: tr("Couldn't reach the server")
             }
         }
         return null
@@ -417,7 +418,7 @@ object Workouts {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.message ?: "Couldn't reach the server"
+            e.message ?: tr("Couldn't reach the server")
         }
     }
 

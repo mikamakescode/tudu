@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { api } from './api'
   import { goals, stepsOf } from './goals.svelte'
   import { localDate, relativeLabel, timeLabel, toLocalInput } from './dates'
@@ -30,7 +31,7 @@
 </script>
 
 {#if events.length}
-  <h2 class="section-title">History</h2>
+  <h2 class="section-title">{tr('History')}</h2>
   <ul>
     {#each all ? events : events.slice(0, FEW) as e (e.id)}
       <li class:undone={e.undone}>
@@ -39,17 +40,17 @@
           <span class="what"><EmojiText text={e.text} /></span>
         </span>
         {#if e.undone}
-          <span class="note">undone</span>
+          <span class="note">{tr('undone')}</span>
         {:else if e.can_undo && e.kind === 'achieved'}
           <GoalMenu {goal} only="undo" />
         {:else if e.can_undo}
-          <button class="ghost small" disabled={busy} onclick={() => undo(e)} aria-label="Undo: {e.text}">↶ Undo</button>
+          <button class="ghost small" disabled={busy} onclick={() => undo(e)} aria-label={tr('Undo: {text}', { text: e.text })}>{tr('↶ Undo')}</button>
         {/if}
       </li>
     {/each}
   </ul>
   {#if events.length > FEW}
-    <button class="ghost small" onclick={() => (all = !all)}>{all ? 'Show less' : `Show all ${events.length}`}</button>
+    <button class="ghost small" onclick={() => (all = !all)}>{all ? tr('Show less') : tr('Show all {count}', { count: events.length })}</button>
   {/if}
 {/if}
 

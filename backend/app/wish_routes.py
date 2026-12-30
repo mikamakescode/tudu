@@ -17,6 +17,7 @@ from . import picture_search, push, shop_page, shop_search
 from .auth import require_auth
 from .config import settings
 from .db import get_session
+from .i18n import tr
 from .models import ChatPerson, User, utcnow
 from .public_links import drop_link, find_link, make_link, read_link
 from .wish_giving import account_guest, drop
@@ -77,7 +78,7 @@ def drop_pictures(names: list[str]) -> None:
 def picture_response(name: str) -> Response:
     path = _picture_path(name)
     if not name or not path.exists():
-        raise HTTPException(404, "No such picture")
+        raise HTTPException(404, tr("No such picture"))
     data = path.read_bytes()
     return Response(
         data,
@@ -117,14 +118,14 @@ def _read(session: Session, w: WishList) -> WishListRead:
 def _get_list(session: Session, user: User, list_id: int) -> WishList:
     w = session.get(WishList, list_id)
     if w is None or w.user_id != user.id:
-        raise HTTPException(404, "Wish list not found")
+        raise HTTPException(404, tr("Wish list not found"))
     return w
 
 
 def _get_wish(session: Session, user: User, wish_id: int) -> tuple[WishList, Wish]:
     wish = session.get(Wish, wish_id)
     if wish is None or wish.user_id != user.id or wish.removed:
-        raise HTTPException(404, "Wish not found")
+        raise HTTPException(404, tr("Wish not found"))
     return _get_list(session, user, wish.list_id), wish
 
 
@@ -237,15 +238,15 @@ def set_people(list_id: int, body: WishListPeople, session: Session = Depends(ge
     w = _get_list(session, user, list_id)
     wanted = set(body.user_ids) - {user.id}
     if set(session.exec(select(User.id).where(col(User.id).in_(wanted)))) != wanted:
-        raise HTTPException(404, "There's no such account")
+        raise HTTPException(404, tr("There's no such account"))
     now = set(session.exec(select(WishListShare.user_id).where(WishListShare.list_id == w.id)))
     session.exec(delete(WishListShare).where(WishListShare.list_id == w.id, col(WishListShare.user_id).in_(now - wanted)))
     for uid in wanted - now:
         session.add(WishListShare(list_id=w.id, user_id=uid))
     saved = _save(session, w)
     for uid in wanted - now:
-        push.send_to(session, uid, {
-            "title": saved.title, "body": f"{user.username} shared a wish list with you.",
+        push.send_to(session, uid, lambda: {
+            "title": saved.title, "body": tr("{username} shared a wish list with you.", username=user.username),
             "tag": f"wishes-{saved.id}", "url": f"#/wishes/shared/{saved.id}",
         })
     return saved
@@ -271,13 +272,19 @@ async def find_pictures(body: PictureSearch):
         raise HTTPException(503, str(e)) from None
 
 
-_PLACES = {**{k: f"{c.name} ({c.ending})" for k, c in shop_search.COUNTRIES.items()}, "any": "Anywhere"}
+_PLACES = (*shop_search.COUNTRIES, "any")
+
+
+def _place_name(key: str) -> str:
+    c = shop_search.COUNTRIES.get(key)
+    return f"{tr(c.name)} ({c.ending})" if c else tr("Anywhere")
+
 MOST_SHOPS = 30
 
 
 def _grown_up(user: User = Depends(require_auth)) -> User:
     if user.is_child:
-        raise HTTPException(403, "This account can't search for shops")
+        raise HTTPException(403, tr("This account can't search for shops"))
     return user
 
 
@@ -288,7 +295,7 @@ def _shops(session: Session, user: User) -> list[WishShop]:
 def _choices(session: Session, user: User) -> ShopChoices:
     shops = [ShopSaved(id=s.id, site=s.site) for s in _shops(session, user)]
     place = user.shop_place if user.shop_place in _PLACES or (user.shop_place == "mine" and shops) else "dk"
-    return ShopChoices(places=[ShopPlace(key=k, name=n) for k, n in _PLACES.items()], place=place, shops=shops)
+    return ShopChoices(places=[ShopPlace(key=k, name=_place_name(k)) for k in _PLACES], place=place, shops=shops)
 
 
 @wish_api.get("/wish-shops", response_model=ShopChoices)
@@ -301,11 +308,11 @@ def save_shop(body: ShopAdd, session: Session = Depends(get_session), user: User
     """Saves the shop an address belongs to. Saving it again changes nothing."""
     site = shop_search.site_of(body.url)
     if not site:
-        raise HTTPException(422, "That isn't a shop's web address")
+        raise HTTPException(422, tr("That isn't a shop's web address"))
     saved = [s.site for s in _shops(session, user)]
     if site not in saved:
         if len(saved) >= MOST_SHOPS:
-            raise HTTPException(409, f"You can save {MOST_SHOPS} shops. Remove one first.")
+            raise HTTPException(409, tr("You can save {MOST_SHOPS} shops. Remove one first.", MOST_SHOPS=MOST_SHOPS))
         session.add(WishShop(user_id=user.id, site=site))
         session.commit()
     return _choices(session, user)
@@ -325,9 +332,9 @@ async def find_shops(body: ShopSearch, session: Session = Depends(get_session), 
     if body.shop_id is not None or body.place == "mine":
         sites = [s.site for s in _shops(session, user) if body.shop_id in (None, s.id)]
         if not sites:
-            raise HTTPException(404, "That shop isn't saved any more" if body.shop_id else "You haven't saved any shops yet")
+            raise HTTPException(404, tr("That shop isn't saved any more") if body.shop_id else tr("You haven't saved any shops yet"))
     elif body.place not in _PLACES:
-        raise HTTPException(422, "Tudu doesn't know that country")
+        raise HTTPException(422, tr("Tudu doesn't know that country"))
     if body.shop_id is None and user.shop_place != body.place:
         user.shop_place = body.place
         session.add(user)
@@ -343,7 +350,7 @@ async def fetch_picture(body: PictureFetch):
     """The picture that was chosen. The browser can't read pictures on other sites itself."""
     data = await shop_page.picture(body.url)
     if data is None:
-        raise HTTPException(422, "That site didn't let Tudu copy the picture")
+        raise HTTPException(422, tr("That site didn't let Tudu copy the picture"))
     return Response(data, media_type=shop_page.picture_type(data), headers={"X-Content-Type-Options": "nosniff"})
 
 
@@ -394,9 +401,9 @@ async def set_picture(wish_id: int, request: Request, session: Session = Depends
     w, wish = _get_wish(session, user, wish_id)
     data = await request.body()
     if len(data) > shop_page.MAX_PICTURE:
-        raise HTTPException(413, "The picture is too big (10 MB at most)")
+        raise HTTPException(413, tr("The picture is too big (10 MB at most)"))
     if shop_page.picture_type(data) is None:
-        raise HTTPException(415, "Send a JPEG, PNG, WebP or GIF picture")
+        raise HTTPException(415, tr("Send a JPEG, PNG, WebP or GIF picture"))
     old, wish.image = wish.image, _keep_picture(data)
     session.add(wish)
     saved = _save(session, w)

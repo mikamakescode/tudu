@@ -2,6 +2,7 @@ import { api } from './api'
 import { store } from './store.svelte'
 import { addDays, mondayOf, parse, today } from './dates'
 import type { Family, Habit, HabitLevel } from './types'
+import { tr } from './i18n'
 
 /** Habits of everyone in the family, with their stars, rewards and trophies. */
 class Habits {
@@ -92,14 +93,17 @@ export function isOn(h: Habit, day: string): boolean {
   return n < h.per_week
 }
 
-const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const NAMES = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')]
 
 export function whenText(h: { days: string; per_week: number }): string {
-  if (h.per_week) return h.per_week === 1 ? 'Once a week' : `${h.per_week} times a week`
-  if (h.days === '0123456') return 'Every day'
-  if (h.days === '01234') return 'Weekdays'
-  if (h.days === '56') return 'Weekends'
+  if (h.per_week) return h.per_week === 1 ? tr('Once a week') : tr('{per_week} times a week', { per_week: h.per_week })
+  if (h.days === '0123456') return tr('Every day')
+  if (h.days === '01234') return tr('Weekdays')
+  if (h.days === '56') return tr('Weekends')
   return [...h.days].map((d) => NAMES[Number(d)]).join(', ')
 }
 
-export const rateText = (h: Habit) => `${h.rate.shown} of ${h.rate.due} ${h.per_week ? 'times' : h.rate.due === 1 ? 'day' : 'days'}`
+export const rateText = (h: Habit) => {
+  const n = { shown: h.rate.shown, due: h.rate.due }
+  return h.per_week ? tr('{shown} of {due} times', n) : h.rate.due === 1 ? tr('{shown} of {due} day', n) : tr('{shown} of {due} days', n)
+}

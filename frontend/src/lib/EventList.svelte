@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
   import { calendar, colorOf, timeOf, dayOf } from './calendar.svelte'
@@ -16,19 +17,19 @@
     if (now >= s && now < end) return 'now'
     const min = Math.round((s - now) / 60000)
     if (min <= 0 || min > 180) return ''
-    return min < 60 ? `in ${min} min` : `in ${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ''}`.trim()
+    return min < 60 ? tr('in {min} min', { min }) : (min % 60 ? tr('in {min} h {min2} min', { min: Math.floor(min / 60), min2: min % 60 }) : `${tr('in {min} h', { min: Math.floor(min / 60) })} `).trim()
   }
   const PRIO = ['', '!', '!!', '!!!']
   $effect(() => tick.use())
 
   function when(e: CalEvent): string {
-    if (e.all_day) return 'All day'
+    if (e.all_day) return tr('All day')
     const startsToday = dayOf(e.start, false) === day
     const endsToday = dayOf(e.end, false) === day
     if (startsToday && endsToday) return e.end === e.start ? timeOf(e.start) : `${timeOf(e.start)}–${timeOf(e.end)}`
-    if (startsToday) return `From ${timeOf(e.start)}`
-    if (endsToday) return `Until ${timeOf(e.end)}`
-    return 'All day'
+    if (startsToday) return tr('From {start}', { start: timeOf(e.start) })
+    if (endsToday) return tr('Until {end}', { end: timeOf(e.end) })
+    return tr('All day')
   }
 </script>
 
@@ -53,32 +54,32 @@
           <span class="what">
             <span class="title">
               {#if e.icon}<span class="ic" aria-hidden="true"><Emoji icon={e.icon} /></span>{/if}<EmojiText text={e.title} />
-              {#if e.priority}<span class="prio" title="Priority">{PRIO[e.priority]}</span>{/if}
-              {#if e.recurring}<svg viewBox="0 0 24 24" aria-label="Repeats"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" /></svg>{/if}
-              {#if e.private}<svg viewBox="0 0 24 24" aria-label="Private"><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3" /></svg>{/if}
-              {#if e.shared_with?.length}<span class="st">with {e.shared_with.map((p) => p.username).join(', ')}</span>{/if}
-              {#if e.share_id}<span class="st">from {e.owner}{e.my_answer === 'waiting' ? ' · are you coming?' : e.my_answer === 'maybe' ? ' · maybe going' : e.my_answer === 'no' ? ' · not going' : ''}</span>{/if}
-              {#if e.status === 'tentative'}<span class="st">maybe</span>{/if}
-              {#if e.status === 'cancelled'}<span class="st">cancelled</span>{/if}
-              {#if e.status === 'done'}<span class="st">done ✓</span>{/if}
+              {#if e.priority}<span class="prio" title={tr('Priority')}>{PRIO[e.priority]}</span>{/if}
+              {#if e.recurring}<svg viewBox="0 0 24 24" aria-label={tr('Repeats')}><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" /></svg>{/if}
+              {#if e.private}<svg viewBox="0 0 24 24" aria-label={tr('Private')}><path d="M6 11h12v10H6zM8 11V8a4 4 0 0 1 8 0v3" /></svg>{/if}
+              {#if e.shared_with?.length}<span class="st">{tr('with {shared_with}', { shared_with: e.shared_with.map((p) => p.username).join(', ') })}</span>{/if}
+              {#if e.share_id}<span class="st">{tr('from {owner}{n}', { owner: e.owner, n: e.my_answer === 'waiting' ? ` · ${tr('are you coming?')}` : e.my_answer === 'maybe' ? ` · ${tr('maybe going')}` : e.my_answer === 'no' ? ` · ${tr('not going')}` : '' })}</span>{/if}
+              {#if e.status === 'tentative'}<span class="st">{tr('maybe')}</span>{/if}
+              {#if e.status === 'cancelled'}<span class="st">{tr('cancelled')}</span>{/if}
+              {#if e.status === 'done'}<span class="st">{`${tr('done')} ✓`}</span>{/if}
               {#if store.tasksFor(e.uid).length}
                 {@const list = store.tasksFor(e.uid)}
-                <span class="prep" class:all={list.every((x) => x.done)} title="Checklist">☑ {list.filter((x) => x.done).length}/{list.length}</span>
+                <span class="prep" class:all={list.every((x) => x.done)} title={tr('Checklist')}>☑ {list.filter((x) => x.done).length}/{list.length}</span>
               {/if}
             </span>
             {#if !compact}
-              {#if e.location}<span class="where">{e.location}{#if e.travel_before} · leave {e.travel_before} min before{/if}</span>{/if}
+              {#if e.location}<span class="where">{e.location}{#if e.travel_before} {`· ${tr('leave {travel_before} min before', { travel_before: e.travel_before })}`}{/if}</span>{/if}
               {#if e.categories?.length}<span class="cats">{#each e.categories as c (c)}<span class="cat">{c}</span>{/each}</span>{/if}
             {/if}
           </span>
         </button>
         {#if calendar.selecting && e.writable}
-          <label class="pick" title="Select">
-            <input type="checkbox" checked={calendar.selected.includes(e.id)} onchange={() => calendar.toggleSelected(e.id)} aria-label="Select {e.title}" />
+          <label class="pick" title={tr('Select')}>
+            <input type="checkbox" checked={calendar.selected.includes(e.id)} onchange={() => calendar.toggleSelected(e.id)} aria-label={tr('Select {title}', { title: e.title })} />
           </label>
         {/if}
         {#if e.meeting && !compact && e.status !== 'cancelled'}
-          <a class="join" href={e.meeting} target="_blank" rel="noopener noreferrer">Join</a>
+          <a class="join" href={e.meeting} target="_blank" rel="noopener noreferrer">{tr('Join')}</a>
         {/if}
       </li>
     {/each}

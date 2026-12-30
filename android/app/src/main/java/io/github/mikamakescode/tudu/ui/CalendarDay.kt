@@ -78,6 +78,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import kotlin.math.roundToInt
+import io.github.mikamakescode.tudu.tr
 
 private val HOUR = 56.dp
 private val GUTTER = 50.dp
@@ -209,7 +210,7 @@ private fun AllDay(day: LocalDate, data: Snapshot, events: List<CalEvent>, h: Ro
     ) {
         projects.forEach { p -> AllDayChip("⚑", p.name, parseColor(p.color)) { openProject(p.id) } }
         events.forEach { e ->
-            AllDayChip(e.icon, e.title.ifBlank { "(no title)" }, eventColor(e, paper.prio[1]), faded = e.status == "cancelled") { onEvent(EventEdit.Existing(e)) }
+            AllDayChip(e.icon, e.title.ifBlank { tr("(no title)") }, eventColor(e, paper.prio[1]), faded = e.status == "cancelled") { onEvent(EventEdit.Existing(e)) }
         }
         tasks.forEach { t -> AllDayChip("☐", t.title, paper.pen) { h.open(t) } }
     }
@@ -242,7 +243,7 @@ private fun Timeline(
     BoxWithConstraints(
         Modifier.fillMaxWidth().then(if (scroll != null) Modifier.verticalScroll(scroll) else Modifier)
             .padding(start = 8.dp, end = 10.dp, top = 10.dp, bottom = 24.dp).height(HOUR * 24)
-            .semantics { contentDescription = "Hours of ${Dates.dayName(day)}" }
+            .semantics { contentDescription = tr("Hours of {dayName}", "dayName" to Dates.dayName(day)) }
             .drawBehind {
                 val left = GUTTER.toPx()
                 for (i in 0..24) {
@@ -314,7 +315,7 @@ private fun Block(day: LocalDate, b: DayBlock, width: Dp, h: RowHandlers, onEven
                     drawLine(color.copy(alpha = 0.4f), Offset(x, size.height), Offset(x + size.height, 0f), 1.5.dp.toPx())
                     x += step
                 }
-            }.semantics { contentDescription = "Travel time" },
+            }.semantics { contentDescription = tr("Travel time") },
         )
     }
 
@@ -377,13 +378,13 @@ private fun Block(day: LocalDate, b: DayBlock, width: Dp, h: RowHandlers, onEven
         ) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(color))
             val room = end - start
-            val title = listOfNotNull("☐".takeIf { b.task?.done == false }, "☑".takeIf { b.task?.done == true }, (e?.title ?: b.task?.title).orEmpty().ifBlank { "(no title)" }).joinToString(" ")
+            val title = listOfNotNull("☐".takeIf { b.task?.done == false }, "☑".takeIf { b.task?.done == true }, (e?.title ?: b.task?.title).orEmpty().ifBlank { tr("(no title)") }).joinToString(" ")
             val time = when {
                 resizing != null -> "${clock(start)} – ${clock(end)}"
                 e != null -> eventTime(e, day)
                 else -> Dates.time(b.task?.due_time).orEmpty()
             }
-            val words = listOfNotNull(time, "Maybe".takeIf { e?.status == "tentative" }, "Cancelled".takeIf { e?.status == "cancelled" }, e?.location?.ifBlank { null }).joinToString(" · ")
+            val words = listOfNotNull(time, tr("Maybe").takeIf { e?.status == "tentative" }, tr("Cancelled").takeIf { e?.status == "cancelled" }, e?.location?.ifBlank { null }).joinToString(" · ")
             Column(Modifier.padding(horizontal = 7.dp, vertical = if (room < 60) 2.dp else 5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (!e?.icon.isNullOrEmpty()) {

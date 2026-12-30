@@ -7,6 +7,7 @@ from pydantic import field_validator
 from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
+from .i18n import tr
 from .models import utcnow
 
 Kind = Literal["strength", "run", "swim", "vr", "yoga", "video", "rebounder", "other"]
@@ -23,13 +24,13 @@ Effort = Literal["", "gentle", "moderate", "hard"]
 
 def _check_link(v: str | None) -> str | None:
     if v and not v.startswith(("https://", "http://")):
-        raise ValueError("The link must start with https://")
+        raise ValueError(tr("The link must start with https://"))
     return v
 
 
 def _check_days(v: str | None) -> str | None:
     if v is not None and any(c not in "0123456" for c in v):
-        raise ValueError("days must be some of 0 (Monday) to 6 (Sunday)")
+        raise ValueError(tr("days must be some of 0 (Monday) to 6 (Sunday)"))
     return v if v is None else "".join(sorted(set(v)))
 
 

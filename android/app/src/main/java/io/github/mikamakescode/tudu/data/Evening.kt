@@ -14,6 +14,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import io.github.mikamakescode.tudu.tr
 
 /** The evening close, the same on all of a person's devices. See /api/me/evening in backend/app/accounts.py. */
 @Serializable
@@ -111,7 +112,7 @@ object Evening {
             if (e.code == 422) save(state.value, EveningChange())
             e.message
         } catch (e: Exception) {
-            e.message ?: "Couldn't reach the server"
+            e.message ?: tr("Couldn't reach the server")
         }
     }
 

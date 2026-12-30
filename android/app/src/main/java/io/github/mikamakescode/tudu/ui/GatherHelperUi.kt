@@ -58,6 +58,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import java.time.LocalTime
+import io.github.mikamakescode.tudu.tr
 
 /** What [TalkBox] shows: a talk about an event, or about the day (see [DayHelper]). */
 interface Conversation {
@@ -88,7 +89,7 @@ class HelperTalk(private val id: Long? = null) : Conversation {
     /** Counts up when the person starts again, so that a late answer to the old conversation is dropped. */
     private var round = 0
 
-    private fun opening() = if (id == null) listOf(HelperMessage(false, "What are you planning?")) else emptyList()
+    private fun opening() = if (id == null) listOf(HelperMessage(false, tr("What are you planning?"))) else emptyList()
 
     val started get() = messages.any { it.me }
     val chosen get() = proposals.filterIndexed { i, _ -> i !in left }
@@ -229,12 +230,12 @@ internal fun TalkBox(talk: Conversation, placeholder: String) {
     }
     when (talk.busy) {
         HelperTalk.Busy.No -> {}
-        HelperTalk.Busy.Asking -> Text("Thinking…", style = Type.body, color = paper.muted)
-        HelperTalk.Busy.Drafting -> Text("Drafting your plan. This can take a minute or two…", style = Type.body, color = paper.muted)
+        HelperTalk.Busy.Asking -> Text(tr("Thinking…"), style = Type.body, color = paper.muted)
+        HelperTalk.Busy.Drafting -> Text(tr("Drafting your plan. This can take a minute or two…"), style = Type.body, color = paper.muted)
     }
     talk.error?.let {
         Text(it, style = Type.small, color = paper.danger)
-        PaperButton("Try again") { talk.retry() }
+        PaperButton(tr("Try again")) { talk.retry() }
     }
     if (talk.choices.isNotEmpty() && talk.busy == HelperTalk.Busy.No) Bubbles(talk.choices, ::send)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,7 +244,7 @@ internal fun TalkBox(talk: Conversation, placeholder: String) {
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { send(words) }),
         )
-        PaperButton("Send", selected = words.isNotBlank() && talk.busy == HelperTalk.Busy.No) { send(words) }
+        PaperButton(tr("Send"), selected = words.isNotBlank() && talk.busy == HelperTalk.Busy.No) { send(words) }
     }
 }
 
@@ -260,12 +261,12 @@ internal fun Bubbles(list: List<String>, onPick: (String) -> Unit) {
 }
 
 private val PART_NAMES = mapOf(
-    "event" to "The event", "tasks" to "To do", "moments" to "Programme", "dishes" to "Menu", "supplies" to "To get and bring", "packing" to "Packing list", "costs" to "Budget and bookings",
+    "event" to tr("The event"), "tasks" to tr("To do"), "moments" to tr("Programme"), "dishes" to tr("Menu"), "supplies" to tr("To get and bring"), "packing" to tr("Packing list"), "costs" to tr("Budget and bookings"),
 )
 
 /** What the helper suggests, line by line. Untick what you don't want. */
 private fun LazyListScope.proposals(talk: HelperTalk) {
-    talk.proposals.withIndex().groupBy { (_, p) -> if (p.part == "checks") "Checklist: ${p.list}" else PART_NAMES[p.part] ?: p.part }.forEach { (name, rows) ->
+    talk.proposals.withIndex().groupBy { (_, p) -> if (p.part == "checks") tr("Checklist: {list}", "list" to p.list) else PART_NAMES[p.part] ?: p.part }.forEach { (name, rows) ->
         val ids = rows.map { it.index }.toSet()
         val all = ids.none { it in talk.left }
         item("ph$name") {
@@ -273,7 +274,7 @@ private fun LazyListScope.proposals(talk: HelperTalk) {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 TickBox(all, 0) { talk.left = if (all) talk.left + ids else talk.left - ids }
                 Text(name, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text, modifier = Modifier.weight(1f).padding(horizontal = 4.dp))
-                Text("${ids.count { it !in talk.left }} of ${ids.size}", style = Type.small, color = paper.muted)
+                Text(tr("{done} of {count}", "done" to ids.count { it !in talk.left }, "count" to ids.size), style = Type.small, color = paper.muted)
             }
         }
         items(rows, key = { "pr${it.index}" }) { (i, p) ->
@@ -283,7 +284,7 @@ private fun LazyListScope.proposals(talk: HelperTalk) {
             Line(onClick = ::flip) {
                 TickBox(!off, 0, onToggle = ::flip)
                 Column(Modifier.weight(1f).padding(start = 4.dp, end = 12.dp)) {
-                    val what = when (p.op) { "change" -> "Change: "; "remove" -> "Remove: "; else -> "" }
+                    val what = when (p.op) { "change" -> tr("Change") + ": "; "remove" -> tr("Remove") + ": "; else -> "" }
                     EmojiText(what + p.text, style = Type.body, color = if (off) paper.muted else if (p.op == "remove") paper.danger else paper.text)
                     val detail = p.words(p.detail)
                     if (p.op == "change" && p.before.isNotBlank()) Text(
@@ -311,11 +312,11 @@ internal fun LazyListScope.startPart(talk: HelperTalk, saving: Boolean, onMyself
     val drafted = talk.proposals.isNotEmpty()
     item("talk") {
         HelperCard {
-            TalkBox(talk, if (drafted) "Anything to change?" else if (talk.started) "Your answer" else "A birthday, a weekend away…")
+            TalkBox(talk, if (drafted) tr("Anything to change?") else if (talk.started) tr("Your answer") else tr("A birthday, a weekend away…"))
             if (!drafted) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (talk.started && talk.busy == HelperTalk.Busy.No) PaperButton("That's all, draft the plan") { talk.go(true) }
-                if (talk.started) PaperButton("Start over") { talk.restart() }
-                PaperButton("Fill it in myself", onClick = onMyself)
+                if (talk.started && talk.busy == HelperTalk.Busy.No) PaperButton(tr("That's all, draft the plan")) { talk.go(true) }
+                if (talk.started) PaperButton(tr("Start over")) { talk.restart() }
+                PaperButton(tr("Fill it in myself"), onClick = onMyself)
             }
         }
     }
@@ -325,11 +326,11 @@ internal fun LazyListScope.startPart(talk: HelperTalk, saving: Boolean, onMyself
     item("draftend") {
         val paper = LocalPaper.current
         Column(Modifier.padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("An AI made this draft, so read it through, and check allergies yourself. Untick what you don't want; you can change everything afterwards.", style = Type.small, color = paper.muted)
+            Text(tr("An AI made this draft, so read it through, and check allergies yourself. Untick what you don't want; you can change everything afterwards."), style = Type.small, color = paper.muted)
             val ok = !saving && talk.busy == HelperTalk.Busy.No && talk.event.title.isNotBlank()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PaperButton(if (saving) "Saving…" else "Start planning with ${talk.chosen.size.let { if (it == 1) "this one" else "these $it" }}", selected = ok) { if (ok) onCreate() }
-                PaperButton("Start over") { talk.restart() }
+                PaperButton(if (saving) tr("Saving…") else talk.chosen.size.let { if (it == 1) tr("Start planning with this one") else tr("Start planning with these {count}", "count" to it) }, selected = ok) { if (ok) onCreate() }
+                PaperButton(tr("Start over")) { talk.restart() }
             }
         }
     }
@@ -343,23 +344,23 @@ private fun DraftEvent(talk: HelperTalk) {
     val first = Dates.parse(e.start_date)
     val last = Dates.parse(e.end_date)
     Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        EventField(e.title, "Name") { talk.event = e.copy(title = it.take(200)) }
-        Picked(first, "Pick a day", { Dates.monthDay(it) }, onPick = {
+        EventField(e.title, tr("Name")) { talk.event = e.copy(title = it.take(200)) }
+        Picked(first, tr("Pick a day"), { Dates.monthDay(it) }, onPick = {
             pickDate(context, first) { d ->
                 // The last day keeps its distance from the first.
                 val until = if (first != null && last != null) last.plusDays(d.toEpochDay() - first.toEpochDay()) else null
                 talk.event = e.copy(start_date = d.toString(), end_date = until?.toString() ?: "")
             }
         }, onClear = { talk.event = e.copy(start_date = "", end_date = "") })
-        if (first != null) Picked(last, "Last day, if more than one", { "Until ${Dates.monthDay(it)}" }, onPick = {
+        if (first != null) Picked(last, tr("Last day, if more than one"), { tr("Until {end}", "end" to Dates.monthDay(it)) }, onPick = {
             pickDate(context, last ?: first.plusDays(1)) { d -> talk.event = e.copy(end_date = if (d > first) d.toString() else "") }
         }, onClear = { talk.event = e.copy(end_date = "") })
         fun clock(s: String) = runCatching { LocalTime.parse(s) }.getOrNull()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Picked(clock(e.start_time), "Starts at", { "From ${Dates.time(it.hhmm())}" }, onPick = { pickTime(context, clock(e.start_time) ?: LocalTime.of(18, 0)) { talk.event = e.copy(start_time = it.hhmm()) } }, onClear = { talk.event = e.copy(start_time = "") })
-            Picked(clock(e.end_time), "Ends at", { "To ${Dates.time(it.hhmm())}" }, onPick = { pickTime(context, clock(e.end_time) ?: LocalTime.of(22, 0)) { talk.event = e.copy(end_time = it.hhmm()) } }, onClear = { talk.event = e.copy(end_time = "") })
+            Picked(clock(e.start_time), tr("Starts at"), { tr("From {start}", "start" to Dates.time(it.hhmm())) }, onPick = { pickTime(context, clock(e.start_time) ?: LocalTime.of(18, 0)) { talk.event = e.copy(start_time = it.hhmm()) } }, onClear = { talk.event = e.copy(start_time = "") })
+            Picked(clock(e.end_time), tr("Ends at"), { tr("To {hhmm}", "hhmm" to Dates.time(it.hhmm())) }, onPick = { pickTime(context, clock(e.end_time) ?: LocalTime.of(22, 0)) { talk.event = e.copy(end_time = it.hhmm()) } }, onClear = { talk.event = e.copy(end_time = "") })
         }
-        EventField(e.place, "Where") { talk.event = e.copy(place = it.take(300)) }
+        EventField(e.place, tr("Where")) { talk.event = e.copy(place = it.take(300)) }
     }
 }
 
@@ -383,12 +384,12 @@ internal suspend fun createFrom(talk: HelperTalk): Gathering {
 private fun Gathering.asks(): List<String> {
     val trip = has(GatheringPart.Trip)
     return listOfNotNull(
-        "What am I forgetting?",
-        if (moments.isNotEmpty()) "Does the timing hold?" else if (trip) "Suggest a plan for each day" else "Plan the day hour by hour",
-        "Suggest a menu everyone can eat".takeIf { !trip && dishes.isEmpty() },
-        "Do we have enough of everything?".takeIf { !trip && supplies.isNotEmpty() },
-        "What should we pack?".takeIf { trip && packing.isEmpty() },
-        "Make a checklist for setting up".takeIf { !trip && lists.isEmpty() },
+        tr("What am I forgetting?"),
+        if (moments.isNotEmpty()) tr("Does the timing hold?") else if (trip) tr("Suggest a plan for each day") else tr("Plan the day hour by hour"),
+        tr("Suggest a menu everyone can eat").takeIf { !trip && dishes.isEmpty() },
+        tr("Do we have enough of everything?").takeIf { !trip && supplies.isNotEmpty() },
+        tr("What should we pack?").takeIf { trip && packing.isEmpty() },
+        tr("Make a checklist for setting up").takeIf { !trip && lists.isEmpty() },
     )
 }
 
@@ -398,16 +399,16 @@ internal fun LazyListScope.helperPart(p: GatherEditor, talk: HelperTalk) {
         val paper = LocalPaper.current
         HelperCard {
             if (!talk.started) {
-                Text("Need a hand?", style = Type.hand, color = paper.pen)
+                Text(tr("Need a hand?"), style = Type.hand, color = paper.pen)
                 Bubbles(p.g.asks()) { talk.say(it) }
             }
-            TalkBox(talk, "Ask, or say what to change")
+            TalkBox(talk, tr("Ask, or say what to change"))
             if (talk.undo.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("The plan is changed.", style = Type.small, color = paper.muted)
-                TextButton(onClick = { val back = talk.undo; talk.undo = emptyList(); p.run(true) { applyToGathering(p.g.id, back).gathering } }) { Text("Undo") }
+                Text(tr("The plan is changed."), style = Type.small, color = paper.muted)
+                TextButton(onClick = { val back = talk.undo; talk.undo = emptyList(); p.run(true) { applyToGathering(p.g.id, back).gathering } }) { Text(tr("Undo")) }
             }
             if (talk.started && talk.proposals.isEmpty() && talk.busy == HelperTalk.Busy.No)
-                Text("Clear the conversation", style = Type.small, color = paper.muted, modifier = Modifier.clickable { talk.restart() }.padding(vertical = 8.dp))
+                Text(tr("Clear the conversation"), style = Type.small, color = paper.muted, modifier = Modifier.clickable { talk.restart() }.padding(vertical = 8.dp))
         }
     }
     if (talk.proposals.isEmpty()) return
@@ -416,7 +417,7 @@ internal fun LazyListScope.helperPart(p: GatherEditor, talk: HelperTalk) {
         val n = talk.chosen.size
         val ok = n > 0 && talk.busy == HelperTalk.Busy.No
         FlowRow(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PaperButton("Use ${if (n == 1) "this one" else "these $n"}", selected = ok) {
+            PaperButton(if (n == 1) tr("Use this one") else tr("Use these {count}", "count" to n), selected = ok) {
                 if (ok) p.run(true) {
                     val done = applyToGathering(p.g.id, talk.chosen)
                     talk.putAway()
@@ -424,7 +425,7 @@ internal fun LazyListScope.helperPart(p: GatherEditor, talk: HelperTalk) {
                     done.gathering
                 }
             }
-            PaperButton("No thanks") { talk.putAway() }
+            PaperButton(tr("No thanks")) { talk.putAway() }
         }
     }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from '../lib/i18n'
   import { plainText } from '../lib/myEmoji'
   import { onDestroy, tick, untrack } from 'svelte'
   import { forum } from '../lib/forum.svelte'
@@ -49,21 +50,20 @@
 
   const t = today()
   const yesterday = addDays(t, -1)
-  const timeOf = (utc: string) => new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const timeOf = (utc: string) => new Date(utc).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
   function stamp(utc: string) {
     const d = iso(new Date(utc))
-    return d === t ? timeOf(utc) : d === yesterday ? `Yesterday ${timeOf(utc)}` : shortDate(d)
+    return d === t ? timeOf(utc) : d === yesterday ? tr('Yesterday {utc}', { utc: timeOf(utc) }) : shortDate(d)
   }
-  const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
   const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase()
 
   // ---------- Notifications ----------
 
   const NOTIFY: { level: ForumNotify; label: string; hint: string }[] = [
-    { level: 'all', label: 'Everything', hint: 'Every new topic and every reply' },
-    { level: 'topics', label: 'New topics and my topics', hint: 'New topics, and replies where I wrote or follow' },
-    { level: 'mine', label: 'Only my topics', hint: 'Replies where I wrote or follow' },
-    { level: 'off', label: 'Nothing', hint: 'Only when someone writes @me' },
+    { level: 'all', label: tr('Everything'), hint: tr('Every new topic and every reply') },
+    { level: 'topics', label: tr('New topics and my topics'), hint: tr('New topics, and replies where I wrote or follow') },
+    { level: 'mine', label: tr('Only my topics'), hint: tr('Replies where I wrote or follow') },
+    { level: 'off', label: tr('Nothing'), hint: tr('Only when someone writes @me') },
   ]
 
   // ---------- Board form ----------
@@ -228,15 +228,15 @@
 </script>
 
 <div class="forum" class:in-board={view !== 'list'}>
-  <section class="boards" aria-label="Boards">
+  <section class="boards" aria-label={tr('Boards')}>
     <header class="view-head">
-      <h1>Pigeon Post</h1>
-      <p class="sub">Message boards: topics with replies, for longer talks.</p>
+      <h1>{tr('Pigeon Post')}</h1>
+      <p class="sub">{tr('Message boards: topics with replies, for longer talks.')}</p>
     </header>
     <ChatSwitch on="boards" />
-    <button class="primary new" onclick={newBoard}>+ New board</button>
+    <button class="primary new" onclick={newBoard}>{tr('+ New board')}</button>
     {#if !forum.loaded}
-      <p class="sub">Loading…</p>
+      <p class="sub">{tr('Loading…')}</p>
     {:else}
       <ul>
         {#each forum.boards as b (b.id)}
@@ -244,12 +244,12 @@
             <a href="#/boards/{b.id}" class="board" class:active={b.id === boardId} class:unread={b.unread_topics > 0}>
               <span class="board-icon" aria-hidden="true"><Emoji icon={b.icon || '📋'} /></span>
               <span class="board-body">
-                <span class="board-name">{#if !b.everyone}<span class="flag" title="Private, invite only">🔒</span>{/if}{b.name}</span>
+                <span class="board-name">{#if !b.everyone}<span class="flag" title={tr('Private, invite only')}>🔒</span>{/if}{b.name}</span>
                 <span class="board-meta">
-                  {[plural(b.topics, 'topic'), plural(b.posts, 'post'), b.last ? stamp(b.last.created_at) : ''].filter(Boolean).join(' · ')}
+                  {[b.topics === 1 ? tr('1 topic') : tr('{n} topics', { n: b.topics }), b.posts === 1 ? tr('1 post') : tr('{n} posts', { n: b.posts }), b.last ? stamp(b.last.created_at) : ''].filter(Boolean).join(' · ')}
                 </span>
               </span>
-              {#if b.unread_topics}<span class="count" aria-label="{b.unread_topics} topics with new posts">{b.unread_topics}</span>{/if}
+              {#if b.unread_topics}<span class="count" aria-label={tr('{unread_topics} topics with new posts', { unread_topics: b.unread_topics })}>{b.unread_topics}</span>{/if}
             </a>
           </li>
         {/each}
@@ -257,27 +257,27 @@
     {/if}
   </section>
 
-  <section class="pane" aria-label={topic?.title ?? board?.name ?? 'Board'}>
+  <section class="pane" aria-label={topic?.title ?? board?.name ?? tr('Board')}>
     {#if view === 'list'}
-      <p class="sub pad">Pick a board.</p>
+      <p class="sub pad">{tr('Pick a board.')}</p>
     {:else if !board && forum.loaded}
-      <p class="sub pad">This board is gone. <a href="#/boards">Back to the boards</a></p>
+      <p class="sub pad">{tr('This board is gone.')} <a href="#/boards">{tr('Back to the boards')}</a></p>
     {:else if view === 'board' && board}
       <!-- One board: its topics. -->
       <header class="pane-head">
-        <a href="#/boards" class="back" aria-label="All boards">‹</a>
+        <a href="#/boards" class="back" aria-label={tr('All boards')}>‹</a>
         <span class="head-icon" aria-hidden="true"><Emoji icon={board.icon || '📋'} /></span>
         <div class="head-text">
-          <h2>{board.name}{#if board.notify === 'off'} <span class="flag" title="Notifications off">🔕</span>{:else if board.notify === 'all'} <span class="flag" title="Notified about everything">🔔</span>{/if}</h2>
+          <h2>{board.name}{#if board.notify === 'off'} <span class="flag" title={tr('Notifications off')}>🔕</span>{:else if board.notify === 'all'} <span class="flag" title={tr('Notified about everything')}>🔔</span>{/if}</h2>
           {#if board.description}<p class="desc">{board.description}</p>{/if}
-          {#if !board.everyone}<p class="desc">🔒 Private · {board.members.map((p) => p.username).join(', ')}</p>{/if}
+          {#if !board.everyone}<p class="desc">{`${tr('🔒 Private')} · ${board.members.map((p) => p.username).join(', ')}`}</p>{/if}
         </div>
         <div class="menu-wrap">
-          <button class="ghost small" aria-haspopup="menu" aria-expanded={menu === 'board'} onclick={() => ((menu = menu === 'board' ? null : 'board'), (confirm = null))} aria-label="Board options">⋯</button>
+          <button class="ghost small" aria-haspopup="menu" aria-expanded={menu === 'board'} onclick={() => ((menu = menu === 'board' ? null : 'board'), (confirm = null))} aria-label={tr('Board options')}>⋯</button>
           {#if menu === 'board'}
             <div class="menu" role="menu">
-              <button role="menuitem" onclick={() => ((menu = null), forum.markBoardRead(board.id))}>✔️ Mark all as read</button>
-              <p class="menu-label">Notify me about</p>
+              <button role="menuitem" onclick={() => ((menu = null), forum.markBoardRead(board.id))}>{tr('✔️ Mark all as read')}</button>
+              <p class="menu-label">{tr('Notify me about')}</p>
               {#each NOTIFY as n (n.level)}
                 <button role="menuitemradio" aria-checked={board.notify === n.level} class="pick" class:on={board.notify === n.level}
                   onclick={() => ((menu = null), forum.setBoardNotify(board.id, n.level))}>
@@ -287,10 +287,10 @@
               {/each}
               <hr />
               {#if board.can_manage}
-                <button role="menuitem" onclick={() => editBoard(board)}>✏️ Name, description and who's invited</button>
+                <button role="menuitem" onclick={() => editBoard(board)}>{tr("✏️ Name, description and who's invited")}</button>
                 {#if !board.is_default}
                   <button role="menuitem" class="danger" onclick={() => deleteBoard(board)}>
-                    {confirm === `b${board.id}` ? 'Click again to delete it and all its topics' : '🗑️ Delete board'}
+                    {confirm === `b${board.id}` ? tr('Click again to delete it and all its topics') : tr('🗑️ Delete board')}
                   </button>
                 {/if}
               {/if}
@@ -300,12 +300,12 @@
       </header>
       <div class="topics">
         <div class="topics-top">
-          <button class="primary" onclick={() => (topicForm = { title: '', body: '' })}>+ New topic</button>
+          <button class="primary" onclick={() => (topicForm = { title: '', body: '' })}>{tr('+ New topic')}</button>
         </div>
         {#if !forum.topicsLoaded}
-          <p class="sub pad">Loading…</p>
+          <p class="sub pad">{tr('Loading…')}</p>
         {:else if !forum.topics.length}
-          <p class="empty">No topics yet. Start the first one! ✍️</p>
+          <p class="empty">{tr('No topics yet. Start the first one! ✍️')}</p>
         {:else}
           <ul>
             {#each forum.topics as tp (tp.id)}
@@ -313,22 +313,22 @@
                 <a href="#/boards/{tp.board_id}/{tp.id}" class="topic-row" class:unread={tp.unread > 0}>
                   <span class="topic-main">
                     <span class="topic-title">
-                      {#if tp.pinned}<span class="flag" title="Pinned">📌</span>{/if}
-                      {#if tp.locked}<span class="flag" title="Locked">🔒</span>{/if}
-                      {#if tp.following}<span class="flag" title="Following">🔔</span>{:else if tp.muted}<span class="flag" title="Muted">🔇</span>{/if}
+                      {#if tp.pinned}<span class="flag" title={tr('Pinned')}>📌</span>{/if}
+                      {#if tp.locked}<span class="flag" title={tr('Locked')}>🔒</span>{/if}
+                      {#if tp.following}<span class="flag" title={tr('Following')}>🔔</span>{:else if tp.muted}<span class="flag" title={tr('Muted')}>🔇</span>{/if}
                       <EmojiText text={tp.title} />
                     </span>
                     {#if tp.excerpt}<span class="excerpt"><EmojiText text={tp.excerpt} /></span>{/if}
                     <span class="topic-meta">
-                      {tp.mine ? 'You' : tp.author} · {stamp(tp.created_at)}
-                      {#if tp.last && tp.replies} · last reply {tp.last.mine ? 'from you' : `by ${tp.last.author}`} {stamp(tp.last.created_at)}{/if}
+                      {tp.mine ? tr('You') : tp.author} · {stamp(tp.created_at)}
+                      {#if tp.last && tp.replies} {tp.last.mine ? `· ${tr('last reply from you {created_at}', { created_at: stamp(tp.last.created_at) })}` : `· ${tr('last reply by {author} {created_at}', { author: tp.last.author, created_at: stamp(tp.last.created_at) })}`}{/if}
                     </span>
                   </span>
-                  <span class="replies" aria-label={plural(tp.replies, 'reply', 'replies')}>
+                  <span class="replies" aria-label={tp.replies === 1 ? tr('1 reply') : tr('{n} replies', { n: tp.replies })}>
                     <b>{tp.replies}</b>
-                    <small>{tp.replies === 1 ? 'reply' : 'replies'}</small>
+                    <small>{tp.replies === 1 ? tr('reply') : tr('replies')}</small>
                   </span>
-                  {#if tp.unread}<span class="count" aria-label="{tp.unread} new">{tp.unread} new</span>{/if}
+                  {#if tp.unread}<span class="count" aria-label={tr('{unread} new', { unread: tp.unread })}>{tr('{unread} new', { unread: tp.unread })}</span>{/if}
                 </a>
               </li>
             {/each}
@@ -337,54 +337,54 @@
       </div>
     {:else if view === 'topic'}
       {#if forum.topicMissing}
-        <p class="sub pad">This topic is gone. <a href="#/boards/{boardId}">Back to {board?.name ?? 'the board'}</a></p>
+        <p class="sub pad">{tr('This topic is gone.')} <a href="#/boards/{boardId}">{tr('Back to {name}', { name: board?.name ?? tr('the board') })}</a></p>
       {:else}
         <!-- One topic: the posts, oldest first, and a reply box. -->
         <header class="pane-head">
-          <a href="#/boards/{boardId}" class="back always" aria-label="Back to {board?.name ?? 'the board'}">‹</a>
+          <a href="#/boards/{boardId}" class="back always" aria-label={tr('Back to {name}', { name: board?.name ?? tr('the board') })}>‹</a>
           <div class="head-text">
             <p class="crumb"><a href="#/boards/{boardId}">{board?.name ?? ''}</a></p>
             {#if renaming != null}
               <form class="rename" onsubmit={saveTitle}>
                 <!-- svelte-ignore a11y_autofocus -->
-                <input bind:value={renaming} maxlength="160" autofocus aria-label="Topic title" onkeydown={(e) => e.key === 'Escape' && (renaming = null)} />
-                <button class="primary small">Save</button>
-                <button type="button" class="ghost small" onclick={() => (renaming = null)}>Cancel</button>
+                <input bind:value={renaming} maxlength="160" autofocus aria-label={tr('Topic title')} onkeydown={(e) => e.key === 'Escape' && (renaming = null)} />
+                <button class="primary small">{tr('Save')}</button>
+                <button type="button" class="ghost small" onclick={() => (renaming = null)}>{tr('Cancel')}</button>
               </form>
             {:else}
               <h2>
-                {#if topic?.pinned}<span class="flag" title="Pinned">📌</span>{/if}
-                {#if topic?.locked}<span class="flag" title="Locked">🔒</span>{/if}
+                {#if topic?.pinned}<span class="flag" title={tr('Pinned')}>📌</span>{/if}
+                {#if topic?.locked}<span class="flag" title={tr('Locked')}>🔒</span>{/if}
                 <EmojiText text={topic?.title ?? ''} />
               </h2>
             {/if}
           </div>
           {#if topic}
             <div class="menu-wrap">
-              <button class="ghost small" aria-haspopup="menu" aria-expanded={menu === 'topic'} onclick={() => ((menu = menu === 'topic' ? null : 'topic'), (confirm = null))} aria-label="Topic options">⋯</button>
+              <button class="ghost small" aria-haspopup="menu" aria-expanded={menu === 'topic'} onclick={() => ((menu = menu === 'topic' ? null : 'topic'), (confirm = null))} aria-label={tr('Topic options')}>⋯</button>
               {#if menu === 'topic'}
                 <div class="menu" role="menu">
                   {#if !topic.muted && !topic.mine}
                     <button role="menuitem" onclick={() => ((menu = null), forum.setFollowing(topic.id, !topic.following))}>
-                      {topic.following ? '🔕 Stop following' : '🔔 Follow (tell me about every reply)'}
+                      {topic.following ? tr('🔕 Stop following') : tr('🔔 Follow (tell me about every reply)')}
                     </button>
                   {/if}
                   <button role="menuitem" onclick={() => ((menu = null), forum.setMuted(topic.id, !topic.muted))}>
-                    {topic.muted ? '🔔 Unmute replies' : '🔇 Mute replies (only @mentions come through)'}
+                    {topic.muted ? tr('🔔 Unmute replies') : tr('🔇 Mute replies (only @mentions come through)')}
                   </button>
                   {#if topic.can_edit}
-                    <button role="menuitem" onclick={() => ((menu = null), (renaming = topic.title))}>✏️ Rename topic</button>
+                    <button role="menuitem" onclick={() => ((menu = null), (renaming = topic.title))}>{tr('✏️ Rename topic')}</button>
                   {/if}
                   {#if topic.can_moderate}
                     <button role="menuitem" onclick={() => ((menu = null), forum.updateTopic(topic.id, { pinned: !topic.pinned }))}>
-                      {topic.pinned ? '📌 Unpin' : '📌 Pin to the top'}
+                      {topic.pinned ? tr('📌 Unpin') : tr('📌 Pin to the top')}
                     </button>
                     <button role="menuitem" onclick={() => ((menu = null), forum.updateTopic(topic.id, { locked: !topic.locked }))}>
-                      {topic.locked ? '🔓 Open for replies' : '🔒 Lock (no new replies)'}
+                      {topic.locked ? tr('🔓 Open for replies') : tr('🔒 Lock (no new replies)')}
                     </button>
                     {#if forum.boards.length > 1}
                       <label class="move">
-                        ↪️ Move to
+                        {tr('↪️ Move to')}
                         <select
                           value={topic.board_id}
                           onchange={async (e) => {
@@ -400,7 +400,7 @@
                   {/if}
                   {#if topic.can_moderate || (topic.mine && topic.replies === 0)}
                     <button role="menuitem" class="danger" onclick={() => deleteTopic(topic)}>
-                      {confirm === `t${topic.id}` ? 'Click again to delete the whole topic' : '🗑️ Delete topic'}
+                      {confirm === `t${topic.id}` ? tr('Click again to delete the whole topic') : tr('🗑️ Delete topic')}
                     </button>
                   {/if}
                 </div>
@@ -410,21 +410,21 @@
         </header>
 
         <div class="posts" bind:this={scroller}>
-          {#if !forum.posts.length}<p class="sub pad">Loading…</p>{/if}
+          {#if !forum.posts.length}<p class="sub pad">{tr('Loading…')}</p>{/if}
           {#each forum.posts as p, i (p.id)}
-            {#if p.id === firstUnread}<div class="new-line"><span>New since you were here</span></div>{/if}
+            {#if p.id === firstUnread}<div class="new-line"><span>{tr('New since you were here')}</span></div>{/if}
             <article class="post" class:first={i === 0} class:mine={p.mine} id="post-{p.id}">
               <header class="post-head">
                 <span class="avatar" aria-hidden="true">{initial(p.author)}</span>
-                <span class="who">{p.author}{#if i === 0}<span class="tag">started the topic</span>{/if}</span>
-                <span class="when" title={new Date(p.created_at).toLocaleString()}>
-                  {stamp(p.created_at)}{p.edited_at && !p.deleted ? ' · edited' : ''}
+                <span class="who">{p.author}{#if i === 0}<span class="tag">{tr('started the topic')}</span>{/if}</span>
+                <span class="when" title={new Date(p.created_at).toLocaleString(locale())}>
+                  {stamp(p.created_at)}{p.edited_at && !p.deleted ? ` · ${tr('edited')}` : ''}
                 </span>
               </header>
               {#if p.reply_to}
-                <button class="quote" onclick={() => jumpTo(p.reply_to!.id)} title="Go to that post">
+                <button class="quote" onclick={() => jumpTo(p.reply_to!.id)} title={tr('Go to that post')}>
                   <b>{p.reply_to.author}</b>
-                  {#if p.reply_to.deleted}<em>post deleted</em>{:else}<EmojiText text={p.reply_to.body} />{/if}
+                  {#if p.reply_to.deleted}<em>{tr('post deleted')}</em>{:else}<EmojiText text={p.reply_to.body} />{/if}
                 </button>
               {/if}
               {#if editing === p.id}
@@ -433,12 +433,12 @@
                   <textarea bind:value={editText} rows="4" maxlength="10000" autofocus
                     onkeydown={(e) => (e.key === 'Escape' ? (editing = null) : e.key === 'Enter' && (e.ctrlKey || e.metaKey) ? saveEdit(e) : null)}></textarea>
                   <div class="row end">
-                    <button type="button" class="ghost small" onclick={() => (editing = null)}>Cancel</button>
-                    <button class="primary small">Save</button>
+                    <button type="button" class="ghost small" onclick={() => (editing = null)}>{tr('Cancel')}</button>
+                    <button class="primary small">{tr('Save')}</button>
                   </div>
                 </form>
               {:else if p.deleted}
-                <p class="body deleted"><em>Post deleted</em></p>
+                <p class="body deleted"><em>{tr('Post deleted')}</em></p>
               {:else}
                 {@const size = emojiSize(p.body)}
                 <p class="body" class:big={size} class:large={size === 'large'}>{#each linkParts(p.body) as part}{#if part.href}<a href={part.href} target="_blank" rel="noopener noreferrer">{part.text}</a>{:else}<EmojiText text={part.text} />{/if}{/each}</p>
@@ -446,11 +446,11 @@
               {#if !p.deleted && editing !== p.id}
                 <Reactions list={p.reactions} onreact={(emoji, on) => forum.react(p.id, emoji, on)} onadd={(b) => reactPicker?.open(p.id, b)} />
                 <footer class="post-tools">
-                  <button class="ghost small" onclick={(e) => reactPicker?.open(p.id, e.currentTarget)}>☺ React</button>
-                  {#if canReply}<button class="ghost small" onclick={() => answer(p)}>↩ Reply</button>{/if}
-                  {#if p.mine}<button class="ghost small" onclick={() => ((editing = p.id), (editText = p.body))}>✏️ Edit</button>{/if}
+                  <button class="ghost small" onclick={(e) => reactPicker?.open(p.id, e.currentTarget)}>{tr('☺ React')}</button>
+                  {#if canReply}<button class="ghost small" onclick={() => answer(p)}>{tr('↩ Reply')}</button>{/if}
+                  {#if p.mine}<button class="ghost small" onclick={() => ((editing = p.id), (editText = p.body))}>{tr('✏️ Edit')}</button>{/if}
                   {#if (p.mine && i > 0) || (topic?.can_moderate && i > 0)}
-                    <button class="ghost small" onclick={() => forum.deletePost(p.id)}>🗑️ Delete</button>
+                    <button class="ghost small" onclick={() => forum.deletePost(p.id)}>{tr('🗑️ Delete')}</button>
                   {/if}
                 </footer>
               {/if}
@@ -464,19 +464,19 @@
           <form class="composer" onsubmit={send}>
             {#if replyTo}
               <div class="replying">
-                <span class="snip">Replying to <b>{replyTo.author}</b>: {replyTo.body}</span>
-                <button type="button" class="ghost small" onclick={() => (replyTo = null)} aria-label="Don't quote">✕</button>
+                <span class="snip">{tr('Replying to')} <b>{replyTo.author}</b>: {replyTo.body}</span>
+                <button type="button" class="ghost small" onclick={() => (replyTo = null)} aria-label={tr("Don't quote")}>✕</button>
               </div>
             {/if}
             <div class="compose-row">
-              <button type="button" class="ghost emoji-btn" onclick={() => (pickingEmoji = true)} aria-label="Add an emoji" title="Emoji">☺</button>
-              <textarea bind:this={input} bind:value={text} onkeydown={onKey} rows="2" maxlength="10000" placeholder="Write a reply (@name tells someone)" aria-label="Reply"></textarea>
-              <button class="primary send" disabled={!text.trim() || sending} title="Ctrl+Enter">Reply</button>
+              <button type="button" class="ghost emoji-btn" onclick={() => (pickingEmoji = true)} aria-label={tr('Add an emoji')} title={tr('Emoji')}>☺</button>
+              <textarea bind:this={input} bind:value={text} onkeydown={onKey} rows="2" maxlength="10000" placeholder={tr('Write a reply (@name tells someone)')} aria-label={tr('Reply')}></textarea>
+              <button class="primary send" disabled={!text.trim() || sending} title={tr('Ctrl+Enter')}>{tr('Reply')}</button>
             </div>
           </form>
-          <EmojiPicker bind:open={pickingEmoji} title="Emoji" several onpick={insertEmoji} ondone={() => input?.focus()} />
+          <EmojiPicker bind:open={pickingEmoji} title={tr('Emoji')} several onpick={insertEmoji} ondone={() => input?.focus()} />
         {:else if topic?.locked}
-          <p class="locked">🔒 This topic is locked, so there are no new replies.</p>
+          <p class="locked">{tr('🔒 This topic is locked, so there are no new replies.')}</p>
         {/if}
       {/if}
     {/if}
@@ -485,24 +485,24 @@
 
 {#if boardForm}
   <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && (boardForm = null)}>
-    <form class="dialog" onsubmit={saveBoard} aria-label={boardForm.editing ? 'Change board' : 'New board'}>
-      <h2>{boardForm.editing ? 'Change board' : 'New board'}</h2>
+    <form class="dialog" onsubmit={saveBoard} aria-label={boardForm.editing ? tr('Change board') : tr('New board')}>
+      <h2>{boardForm.editing ? tr('Change board') : tr('New board')}</h2>
       <div class="title-row">
-        <button type="button" class="icon-btn" onclick={() => (pickingIcon = true)} aria-label="Choose an icon" title="Choose an icon">
+        <button type="button" class="icon-btn" onclick={() => (pickingIcon = true)} aria-label={tr('Choose an icon')} title={tr('Choose an icon')}>
           <Emoji icon={boardForm.icon || '📋'} />
         </button>
         <!-- svelte-ignore a11y_autofocus -->
-        <input bind:value={boardForm.name} placeholder="Board name, e.g. House or Recipes" maxlength="80" required autofocus aria-label="Board name" />
+        <input bind:value={boardForm.name} placeholder={tr('Board name, e.g. House or Recipes')} maxlength="80" required autofocus aria-label={tr('Board name')} />
       </div>
-      <textarea bind:value={boardForm.description} rows="2" maxlength="300" placeholder="What is it for? (optional)" aria-label="Description"></textarea>
+      <textarea bind:value={boardForm.description} rows="2" maxlength="300" placeholder={tr('What is it for? (optional)')} aria-label={tr('Description')}></textarea>
       {#if !boardForm.editing || !forum.board(boardForm.editing)?.is_default}
-        <div class="seg" role="group" aria-label="Who can see it">
-          <button type="button" aria-pressed={boardForm.everyone} onclick={() => boardForm && (boardForm.everyone = true)}>Everyone</button>
-          <button type="button" aria-pressed={!boardForm.everyone} onclick={() => boardForm && (boardForm.everyone = false)}>🔒 Private (invite only)</button>
+        <div class="seg" role="group" aria-label={tr('Who can see it')}>
+          <button type="button" aria-pressed={boardForm.everyone} onclick={() => boardForm && (boardForm.everyone = true)}>{tr('Everyone')}</button>
+          <button type="button" aria-pressed={!boardForm.everyone} onclick={() => boardForm && (boardForm.everyone = false)}>{tr('🔒 Private (invite only)')}</button>
         </div>
       {/if}
       {#if boardForm.everyone}
-        <p class="sub">Everyone on this TUDU can read and write here. You (and admins) can pin, lock and remove topics.</p>
+        <p class="sub">{tr('Everyone on this TUDU can read and write here. You (and admins) can pin, lock and remove topics.')}</p>
       {:else}
         <ul class="people">
           {#each chat.people as p (p.id)}
@@ -514,27 +514,27 @@
             </li>
           {/each}
         </ul>
-        <p class="sub">Only the people you invite can see this board and its topics. You're always in your own boards.</p>
+        <p class="sub">{tr("Only the people you invite can see this board and its topics. You're always in your own boards.")}</p>
       {/if}
       <div class="row end">
-        <button type="button" class="ghost" onclick={() => (boardForm = null)}>Cancel</button>
-        <button class="primary" disabled={!boardForm.name.trim()}>{boardForm.editing ? 'Save' : 'Create board'}</button>
+        <button type="button" class="ghost" onclick={() => (boardForm = null)}>{tr('Cancel')}</button>
+        <button class="primary" disabled={!boardForm.name.trim()}>{boardForm.editing ? tr('Save') : tr('Create board')}</button>
       </div>
     </form>
   </div>
-  <EmojiPicker bind:open={pickingIcon} value={boardForm.icon} title="Board icon" onpick={(e) => boardForm && (boardForm.icon = e)} />
+  <EmojiPicker bind:open={pickingIcon} value={boardForm.icon} title={tr('Board icon')} onpick={(e) => boardForm && (boardForm.icon = e)} />
 {/if}
 
 {#if topicForm}
   <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && (topicForm = null)}>
-    <form class="dialog wide" onsubmit={saveTopic} aria-label="New topic">
-      <h2>{board ? `New topic in ${board.name}` : 'New topic'}</h2>
+    <form class="dialog wide" onsubmit={saveTopic} aria-label={tr('New topic')}>
+      <h2>{board ? tr('New topic in {name}', { name: board.name }) : tr('New topic')}</h2>
       <!-- svelte-ignore a11y_autofocus -->
-      <input bind:value={topicForm.title} placeholder="Title" maxlength="160" required autofocus aria-label="Title" class="big" />
-      <textarea bind:value={topicForm.body} rows="8" maxlength="10000" placeholder="Write the first post (@name tells someone)" aria-label="First post" required></textarea>
+      <input bind:value={topicForm.title} placeholder={tr('Title')} maxlength="160" required autofocus aria-label={tr('Title')} class="big" />
+      <textarea bind:value={topicForm.body} rows="8" maxlength="10000" placeholder={tr('Write the first post (@name tells someone)')} aria-label={tr('First post')} required></textarea>
       <div class="row end">
-        <button type="button" class="ghost" onclick={() => (topicForm = null)}>Cancel</button>
-        <button class="primary" disabled={!topicForm.title.trim() || !topicForm.body.trim() || saving}>Post topic</button>
+        <button type="button" class="ghost" onclick={() => (topicForm = null)}>{tr('Cancel')}</button>
+        <button class="primary" disabled={!topicForm.title.trim() || !topicForm.body.trim() || saving}>{tr('Post topic')}</button>
       </div>
     </form>
   </div>

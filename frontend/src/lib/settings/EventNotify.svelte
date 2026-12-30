@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   /** Which appointment notifications this person gets (on every device with notifications on). */
   import { onMount } from 'svelte'
   import { api } from '../api'
@@ -37,13 +38,13 @@
 
 {#if n}
   <div class="opts">
-    <label class="check"><input type="checkbox" bind:checked={n.alarms} onchange={save} /> Appointment reminders (the ones set on each appointment, with Snooze)</label>
+    <label class="check"><input type="checkbox" bind:checked={n.alarms} onchange={save} /> {tr('Appointment reminders (the ones set on each appointment, with Snooze)')}</label>
     <div class="line">
-      <label class="check"><input type="checkbox" bind:checked={agendaOn} onchange={save} /> Morning agenda at</label>
-      <input type="time" bind:value={agendaTime} onchange={save} disabled={!agendaOn} aria-label="Morning agenda time" />
+      <label class="check"><input type="checkbox" bind:checked={agendaOn} onchange={save} /> {tr('Morning agenda at')}</label>
+      <input type="time" bind:value={agendaTime} onchange={save} disabled={!agendaOn} aria-label={tr('Morning agenda time')} />
     </div>
-    <label class="check"><input type="checkbox" bind:checked={n.weekly} onchange={save} /> Week ahead on Mondays</label>
-    <p class="sub">These go to every phone and computer where notifications are on. Your calendar is checked about every two minutes.</p>
+    <label class="check"><input type="checkbox" bind:checked={n.weekly} onchange={save} /> {tr('Week ahead on Mondays')}</label>
+    <p class="sub">{tr('These go to every phone and computer where notifications are on. Your calendar is checked about every two minutes.')}</p>
   </div>
 {/if}
 {#if err}<p class="msg danger-text">{err}</p>{/if}

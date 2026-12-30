@@ -33,6 +33,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.ConcurrentHashMap
+import io.github.mikamakescode.tudu.tr
 
 /**
  * M's own painted emoji (made by scripts/my_emoji.py), shipped in assets/my-emoji/.
@@ -261,7 +262,7 @@ fun EmojiAddButton(onAdd: (String) -> Unit) {
     androidx.compose.material3.IconButton(onClick = { open = true }) {
         Text("☺\uFE0E", fontSize = 22.sp, color = LocalPaper.current.muted)
     }
-    if (open) EmojiPicker("", "Add an emoji", several = true, onPick = { choice ->
+    if (open) EmojiPicker("", tr("Add an emoji"), several = true, onPick = { choice ->
         if (choice.isNotEmpty()) onAdd(MyEmoji.textFor(context, choice))
     }, onDismiss = { open = false })
 }

@@ -17,6 +17,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from .i18n import tr
 from .wish_models import PreviewRead
 
 # Tests swap this for an httpx.MockTransport.
@@ -43,17 +44,17 @@ async def _addresses(host: str) -> list[str]:
     try:
         found = await asyncio.get_running_loop().getaddrinfo(host, None, type=socket.SOCK_STREAM)
     except (OSError, UnicodeError):
-        raise ShopError("Couldn't find that website") from None
+        raise ShopError(tr("Couldn't find that website")) from None
     return [f[4][0] for f in found]
 
 
 async def _check_public(url: str) -> None:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        raise ShopError("That isn't a web address")
+        raise ShopError(tr("That isn't a web address"))
     for a in await _addresses(parts.hostname):
         if not ipaddress.ip_address(a.split("%")[0]).is_global:
-            raise ShopError("That address is on a private network")
+            raise ShopError(tr("That address is on a private network"))
 
 
 async def _get(url: str, accept: str, limit: int) -> tuple[str, str, bytes, str]:
@@ -67,19 +68,19 @@ async def _get(url: str, accept: str, limit: int) -> tuple[str, str, bytes, str]
                         url = urljoin(url, r.headers.get("location", ""))
                         continue
                     if r.status_code in (404, 410):
-                        raise PageGone("The shop didn't let Tudu read that page")
+                        raise PageGone(tr("The shop didn't let Tudu read that page"))
                     if r.status_code != 200:
-                        raise ShopError("The shop didn't let Tudu read that page")
+                        raise ShopError(tr("The shop didn't let Tudu read that page"))
                     body = b""
                     async for chunk in r.aiter_bytes():
                         body += chunk
                         if len(body) > limit:
-                            raise ShopError("That page is too big")
+                            raise ShopError(tr("That page is too big"))
                     mime = r.headers.get("content-type", "").split(";")[0].strip().lower()
                     return url, mime, body, r.charset_encoding or "utf-8"
             except (httpx.HTTPError, httpx.InvalidURL):
-                raise ShopError("Couldn't reach that website") from None
-    raise ShopError("That address keeps sending Tudu elsewhere")
+                raise ShopError(tr("Couldn't reach that website")) from None
+    raise ShopError(tr("That address keeps sending Tudu elsewhere"))
 
 
 class _Head(HTMLParser):
@@ -210,7 +211,7 @@ def parse(url: str, page: str) -> PreviewRead:
 async def preview(url: str) -> PreviewRead:
     final, mime, body, charset = await _get(url, "text/html,application/xhtml+xml", MAX_PAGE)
     if "html" not in mime:
-        raise ShopError("That isn't a web page")
+        raise ShopError(tr("That isn't a web page"))
     try:
         page = body.decode(charset, "replace")
     except LookupError:

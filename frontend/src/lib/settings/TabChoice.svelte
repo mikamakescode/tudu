@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { TABS, tabs } from '../tabs.svelte'
   import TabPicture from '../TabPicture.svelte'
 </script>
@@ -8,7 +9,7 @@
     {@const always = t.key === 'today'}
     <label class:off={!tabs.on(t.key)}>
       <TabPicture tab={t.key} />
-      <span class="name">{t.label}{#if always}<small>always on</small>{/if}</span>
+      <span class="name">{t.label}{#if always}<small>{tr('always on')}</small>{/if}</span>
       <input type="checkbox" role="switch" checked={tabs.on(t.key)} disabled={always} onchange={(e) => tabs.set(t.key, e.currentTarget.checked)} />
     </label>
   {/each}

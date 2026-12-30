@@ -13,6 +13,7 @@ from sqlmodel import Session, col, select
 from . import prepare as cat
 from .auth import require_auth
 from .db import get_session
+from .i18n import everything, short_date, tr
 from .models import (
     PrepHome,
     PrepHomeUpdate,
@@ -48,7 +49,7 @@ def _contacts(home: PrepHome) -> list[dict[str, str]]:
     except ValueError:
         data = None
     if not isinstance(data, list):
-        return [{"name": n, "number": ""} for n in cat.OWN_NUMBERS]
+        return [{"name": tr(n), "number": ""} for n in cat.OWN_NUMBERS]
     return [{"name": str(c.get("name", "")), "number": str(c.get("number", ""))} for c in data if isinstance(c, dict)]
 
 
@@ -87,7 +88,7 @@ def _project(session: Session, user: User, home: PrepHome) -> int:
 
 def _title(item: PrepItem) -> str:
     if item.key in cat.ITEMS:
-        return cat.ITEMS[item.key][1]["title"]
+        return tr(cat.ITEMS[item.key][1]["title"])
     return item.title
 
 
@@ -98,7 +99,7 @@ def _open_tasks(session: Session, item: PrepItem) -> list[Task]:
 
 
 def _short(d: date) -> str:
-    return f"{d.day} {d.strftime('%b')} {d.year}"
+    return short_date(d)
 
 
 def sync_reminders(session: Session, user: User, item: PrepItem, today: date) -> None:
@@ -114,9 +115,9 @@ def sync_reminders(session: Session, user: User, item: PrepItem, today: date) ->
         due = max(today, item.expires - timedelta(days=home.remind_days))
         if swap is None:
             swap = Task(title="", user_id=user.id, prep_item_id=item.id)
-        swap.title = f"Replace {name.lower() if item.key else name} before it expires"
-        swap.notes = (f"Best before {_short(item.expires)}. Use it up or swap it for new, "
-                      "then put the new date in SHTF.")
+        swap.title = tr("Replace {name} before it expires", name=name.lower() if item.key else name)
+        swap.notes = tr("Best before {date}. Use it up or swap it for new, "
+                        "then put the new date in SHTF.", date=_short(item.expires))
         swap.due_date = due
         swap.project_id = _project(session, user, home)
         swap.updated_at = utcnow()
@@ -130,8 +131,8 @@ def sync_reminders(session: Session, user: User, item: PrepItem, today: date) ->
                          due_date=_add_months(today, item.check_months))
         elif check.recur_every != item.check_months:
             check.due_date = _add_months(today, item.check_months)
-        check.title = f"Check {name.lower() if item.key else name}"
-        check.notes = "Your own repeating check from SHTF."
+        check.title = tr("Check {name}", name=name.lower() if item.key else name)
+        check.notes = tr("Your own repeating check from SHTF.")
         check.recurrence = "monthly"
         check.recur_every = item.check_months
         check.project_id = _project(session, user, home)
@@ -163,8 +164,8 @@ def _item_out(item: PrepItem, people: int, today: date, remind_days: int) -> dic
         "key": item.key,
         "custom": not item.key,
         "title": _title(item),
-        "detail": base.get("detail", ""),
-        "hint": base.get("hint", ""),
+        "detail": everything(base.get("detail", "")),
+        "hint": everything(base.get("hint", "")),
         "page": base.get("page"),
         "unit": base.get("unit", ""),
         "per_person": per,
@@ -197,27 +198,27 @@ def state(session: Session, user: User, today: date) -> dict[str, Any]:
             total += len(counted)
             done += sum(1 for o in counted if o["have"])
         sections.append({
-            "key": s["key"], "title": s["title"], "icon": s["icon"], "intro": s["intro"],
+            "key": s["key"], "title": tr(s["title"]), "icon": s["icon"], "intro": everything(s["intro"]),
             "applies": applies, "items": out,
         })
     return {
-        "intro": cat.INTRO,
-        "source": cat.SOURCE,
+        "intro": tr(cat.INTRO),
+        "source": {**cat.SOURCE, "links": [{**x, "title": tr(x["title"])} for x in cat.SOURCE["links"]]},
         "household": {
             "people": home.people, "pets": home.pets, "remind_days": home.remind_days,
             "contacts": _contacts(home), "p4": home.p4, "plan": home.plan,
         },
         "progress": {"done": done, "total": total},
         "sections": sections,
-        "guide": cat.GUIDE,
-        "numbers": cat.NUMBERS,
+        "guide": [{**g, "title": tr(g["title"]), "lines": everything(g["lines"])} for g in cat.GUIDE],
+        "numbers": [{**n, "name": tr(n["name"]), "note": everything(n["note"])} for n in cat.NUMBERS],
     }
 
 
 def _get(session: Session, user: User, item_id: int) -> PrepItem:
     item = session.get(PrepItem, item_id)
     if item is None or item.user_id != user.id:
-        raise HTTPException(404, "Item not found")
+        raise HTTPException(404, tr("Item not found"))
     return item
 
 
@@ -252,7 +253,7 @@ def update_household(body: PrepHomeUpdate, session: Session = Depends(get_sessio
 def add_item(body: PrepItemCreate, session: Session = Depends(get_session), user: User = Depends(require_auth),
              x_local_date: str | None = LocalDate):
     if body.section not in {s["key"] for s in cat.SECTIONS}:
-        raise HTTPException(422, "Unknown section")
+        raise HTTPException(422, tr("Unknown section"))
     session.add(PrepItem(user_id=user.id, section=body.section, title=body.title.strip()))
     session.commit()
     return state(session, user, _local_today(x_local_date))
@@ -288,7 +289,7 @@ def delete_item(item_id: int, session: Session = Depends(get_session), user: Use
                 x_local_date: str | None = LocalDate):
     item = _get(session, user, item_id)
     if item.key:
-        raise HTTPException(422, "Items from the authorities' list can be hidden, not deleted")
+        raise HTTPException(422, tr("Items from the authorities' list can be hidden, not deleted"))
     for t in _open_tasks(session, item):
         session.delete(t)
     session.delete(item)

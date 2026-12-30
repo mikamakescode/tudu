@@ -1,6 +1,7 @@
 import { api, AuthError } from './api'
 import type { Note, NoteFile, NoteInput } from './types'
 import { aliasesOf, fillTemplate, formatDate, linksOf, renameLinks, type Resolved } from './markdown'
+import { tr } from './i18n'
 
 const CACHE_KEY = 'tudu.notes'
 const UNSENT_KEY = 'tudu.notes.unsent'
@@ -343,8 +344,8 @@ class Notes {
           // Nothing new typed meanwhile: take the server's copy (it may hold others' words too).
           delete this.unsent[uid]
           this.put(fresh)
-          if (fresh.merge === 'merged') this.mergedNote = `${fresh.merged_with || 'Someone'} was writing here too: both of your changes are kept.`
-          if (fresh.merge === 'conflict') this.mergedNote = `You and ${fresh.merged_with || 'someone'} changed the same lines at once: both versions are kept, one under the other.`
+          if (fresh.merge === 'merged') this.mergedNote = tr('{merged_with} was writing here too: both of your changes are kept.', { merged_with: fresh.merged_with || tr('Someone') })
+          if (fresh.merge === 'conflict') this.mergedNote = tr('You and {merged_with} changed the same lines at once: both versions are kept, one under the other.', { merged_with: fresh.merged_with || tr('someone') })
         } else if (now) {
           // More was typed while this was on its way: send that next, from the same starting point
           // and as the same writer, so the server adds it to this save, and anything merged in

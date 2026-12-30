@@ -138,6 +138,7 @@ object Tudu {
             // Gatherings, for the flags on their days in Today.
             runCatching { io.github.mikamakescode.tudu.data.Gather.refresh(api) }
             runCatching { prefs.syncTabs(api) }
+            runCatching { I18n.matchAccount(context, api) }
             runCatching { io.github.mikamakescode.tudu.data.Evening.sync(api) }
         }
         when (result) {
@@ -152,11 +153,22 @@ object Tudu {
 }
 
 class TuduApp : Application() {
+    /** The language comes first: everything after this can use it. */
+    override fun attachBaseContext(base: Context) {
+        I18n.load(base)
+        super.attachBaseContext(I18n.wrap(base))
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        I18n.setLocale()
+    }
+
     /** "Add task" when the app icon is long-pressed. */
     private fun addQuickAddShortcut() = runCatching {
         val shortcut = ShortcutInfoCompat.Builder(this, "add")
-            .setShortLabel(getString(R.string.quick_add_short))
-            .setLongLabel(getString(R.string.quick_add))
+            .setShortLabel(tr("Add task"))
+            .setLongLabel(tr("Add a task"))
             .setIcon(IconCompat.createWithResource(this, R.drawable.shortcut_add))
             .setIntent(Intent(this, QuickAddActivity::class.java).setAction(Intent.ACTION_VIEW))
             .build()

@@ -88,6 +88,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.time.Instant
+import io.github.mikamakescode.tudu.tr
 
 /** Opens the chat (the room list) from any page's top buttons. */
 val LocalOpenChat = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -104,7 +105,7 @@ fun ChatButton() {
     // Unread chat messages, and topics you take part in with new replies.
     val unread = rooms.sumOf { if (it.muted) 0 else it.unread } + news.size
     val width = if (paper.bigTabs) 36.dp else 30.dp
-    IconButton(onClick = open, modifier = (if (paper.bigTabs) Modifier.size(48.dp) else Modifier).semantics { contentDescription = if (unread > 0) "Pigeon Post, $unread unread" else "Pigeon Post" }) {
+    IconButton(onClick = open, modifier = (if (paper.bigTabs) Modifier.size(48.dp) else Modifier).semantics { contentDescription = if (unread > 0) tr("Pigeon Post, {chatUnread} unread", "chatUnread" to unread) else tr("Pigeon Post") }) {
         BadgedBox(badge = { if (unread > 0) Badge(containerColor = paper.pen, contentColor = paper.onPen) { Text("$unread") } }) {
             Image(
                 painterResource(pigeonIcon(paper)), null,
@@ -161,20 +162,20 @@ private fun ChatList(onOpen: (Long) -> Unit, onClose: () -> Unit, onBoards: () -
     ) {
         item("top") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onClose)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back"), onClick = onClose)
                 Spacer(Modifier.width(16.dp))
-                Highlighted("Pigeon Post")
+                Highlighted(tr("Pigeon Post"))
             }
         }
         item("head") {
-            Text("Chat rooms: quick talk, with everyone or just the people you invite.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            Text(tr("Chat rooms: quick talk, with everyone or just the people you invite."), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }
         item("sides") { ChatSides(boards = false) { if (it) onBoards() } }
         item("new") {
-            Row(Modifier.padding(vertical = 6.dp)) { PaperButton("New room", icon = Icons.Outlined.Add) { adding = true } }
+            Row(Modifier.padding(vertical = 6.dp)) { PaperButton(tr("New room"), icon = Icons.Outlined.Add) { adding = true } }
         }
         error?.let { e -> if (rooms.isEmpty()) item("err") { Text(e, style = Type.small, color = paper.danger) } }
-        if (!loaded) item("loading") { Text("Loading…", style = Type.small, color = paper.muted) }
+        if (!loaded) item("loading") { Text(tr("Loading…"), style = Type.small, color = paper.muted) }
         items(rooms, key = { "r" + it.id }) { r -> RoomRow(r) { onOpen(r.id) } }
     }
     if (adding) RoomDialog(null, onDismiss = { adding = false }, onSaved = { adding = false; onOpen(it.id) })
@@ -289,7 +290,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
             follow = true
             markRead()
         } catch (e: Exception) {
-            error = e.message ?: "Couldn't reach the server"
+            error = e.message ?: tr("Couldn't reach the server")
             loaded = true
         }
         // New messages, and edits or deletes, every few seconds while the room is open.
@@ -336,7 +337,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                 room?.let { Chat.put(it.copy(last_message = m, last_at = m.created_at, last_read_id = m.id)) }
                 follow = true
             } catch (e: Exception) {
-                error = e.message ?: "Couldn't send"
+                error = e.message ?: tr("Couldn't send")
             } finally {
                 sending = false
             }
@@ -348,7 +349,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
             try {
                 merge(listOf(Tudu.api.reactChat(roomId, m.id, emoji, on)))
             } catch (e: Exception) {
-                android.widget.Toast.makeText(context, e.message ?: "Couldn't reach the server", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, e.message ?: tr("Couldn't reach the server"), android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -360,27 +361,27 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
             Modifier.fillMaxWidth().background(paper.surface).padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "All rooms", tint = paper.text) }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr("All rooms"), tint = paper.text) }
             EmojiIcon(room?.shownIcon ?: "💬", 26.sp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(room?.name ?: "Chat", style = Type.heading.copy(fontSize = 20.sp, lineHeight = 24.sp), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(room?.name ?: tr("Chat"), style = Type.heading.copy(fontSize = 20.sp, lineHeight = 24.sp), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 room?.let { r ->
                     Text(
-                        if (r.everyone) "Everyone · ${r.members.size} people" else "🔒 Private · " + r.members.joinToString(", ") { it.username },
+                        if (r.everyone) tr("Everyone · {members} people", "members" to r.members.size) else tr("🔒 Private") + " · " + r.members.joinToString(", ") { it.username },
                         style = Type.small.copy(fontSize = 13.sp), color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             if (room != null) Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Room options", tint = paper.text) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr("Room options"), tint = paper.text) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
-                        text = { Text(if (room.muted) "🔔 Turn notifications on" else "🔕 Mute notifications") },
+                        text = { Text(if (room.muted) tr("🔔 Turn notifications on") else tr("🔕 Mute notifications")) },
                         onClick = { menu = false; scope.launch { runCatching { Chat.put(Tudu.api.chatRead(roomId, muted = !room.muted)) } } },
                     )
-                    if (room.can_manage) DropdownMenuItem(text = { Text("✏️ Name and who's invited") }, onClick = { menu = false; editRoom = true })
-                    if (!room.everyone) DropdownMenuItem(text = { Text("🚪 Leave room") }, onClick = {
+                    if (room.can_manage) DropdownMenuItem(text = { Text(tr("✏️ Name and who's invited")) }, onClick = { menu = false; editRoom = true })
+                    if (!room.everyone) DropdownMenuItem(text = { Text(tr("🚪 Leave room")) }, onClick = {
                         menu = false
                         scope.launch {
                             try {
@@ -390,7 +391,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                             }
                         }
                     })
-                    if (room.can_manage && !room.is_default) DropdownMenuItem(text = { Text("🗑️ Delete room", color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
+                    if (room.can_manage && !room.is_default) DropdownMenuItem(text = { Text(tr("🗑️ Delete room"), color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
                 }
             }
         }
@@ -404,7 +405,7 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
         ) {
             if (loaded && messages.isEmpty()) {
                 item("empty") {
-                    Text(error ?: "No messages yet. Say hello! 👋", style = Type.body, color = if (error != null) paper.danger else paper.muted,
+                    Text(error ?: tr("No messages yet. Say hello! 👋"), style = Type.body, color = if (error != null) paper.danger else paper.muted,
                         modifier = Modifier.fillMaxWidth().padding(top = 40.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
             }
@@ -440,53 +441,53 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
             EmojiOutlinedField(
                 text, { text = it.take(4000) },
                 textStyle = Type.message,
-                placeholder = { Text("Message ${room?.name ?: ""}".trim(), style = Type.message) },
+                placeholder = { Text(tr("Message {name}", "name" to (room?.name ?: "")).trim(), style = Type.message) },
                 maxLines = 5,
                 shape = RoundedCornerShape(22.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = ::send, enabled = text.isNotBlank() && !sending) {
-                Icon(Icons.AutoMirrored.Outlined.Send, "Send", tint = if (text.isNotBlank()) paper.text else paper.muted)
+                Icon(Icons.AutoMirrored.Outlined.Send, tr("Send"), tint = if (text.isNotBlank()) paper.text else paper.muted)
             }
         }
     }
 
-    if (picking) EmojiPicker("", "Emoji", several = true, onPick = { e ->
+    if (picking) EmojiPicker("", tr("Emoji"), several = true, onPick = { e ->
         // Own painted emoji go in as the ordinary emoji they stand for, or ":name:".
         if (e.isNotEmpty()) text += MyEmoji.textFor(context, e)
     }, onDismiss = { picking = false })
 
     acting?.let { m ->
         ReactDialog(m.body, messages.find { it.id == m.id }?.reactions.orEmpty(), { e, on -> react(m, e, on) }, onDismiss = { acting = null }) {
-            if (m.mine) TextButton(onClick = { acting = null; editing = m }) { Text("Edit") }
+            if (m.mine) TextButton(onClick = { acting = null; editing = m }) { Text(tr("Edit")) }
             if (m.mine || isAdmin) TextButton(onClick = {
                 acting = null
                 scope.launch { runCatching { merge(listOf(Tudu.api.deleteChat(roomId, m.id))) } }
-            }) { Text("Delete", color = paper.danger) }
+            }) { Text(tr("Delete"), color = paper.danger) }
         }
     }
     editing?.let { m ->
         var t by remember(m.id) { mutableStateOf(m.body) }
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("Edit message") },
+            title = { Text(tr("Edit message")) },
             text = { EmojiOutlinedField(t, { t = it.take(4000) }, textStyle = Type.message, maxLines = 8, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(enabled = t.isNotBlank(), onClick = {
                     editing = null
                     scope.launch { runCatching { merge(listOf(Tudu.api.editChat(roomId, m.id, t.trim()))) } }
-                }) { Text("Save") }
+                }) { Text(tr("Save")) }
             },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Cancel")) } },
         )
     }
     if (editRoom && room != null) RoomDialog(room, onDismiss = { editRoom = false }, onSaved = { editRoom = false })
     if (confirmDelete && room != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete “${room.name}”?") },
-            text = { Text("All its messages go too, for everyone in it.") },
+            title = { Text(tr("Delete “{room}”?", "room" to room.name)) },
+            text = { Text(tr("All its messages go too, for everyone in it.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -497,9 +498,9 @@ private fun ChatRoomView(roomId: Long, onBack: () -> Unit) {
                             error = e.message
                         }
                     }
-                }) { Text("Delete", color = paper.danger) }
+                }) { Text(tr("Delete"), color = paper.danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -529,10 +530,10 @@ private fun Bubble(m: ChatMessage, cont: Boolean, onLongPress: (() -> Unit)?, on
                 .then(if (onLongPress != null) Modifier.combinedClickable(onClick = {}, onLongClick = onLongPress) else Modifier)
                 .padding(horizontal = if (big) 2.dp else 12.dp, vertical = 7.dp),
         ) {
-            if (m.deleted) Text("Message deleted", style = Type.message.copy(fontStyle = FontStyle.Italic), color = paper.muted)
+            if (m.deleted) Text(tr("Message deleted"), style = Type.message.copy(fontStyle = FontStyle.Italic), color = paper.muted)
             else MessageText(m.body, color = fg)
             Text(
-                ChatTime.clock(m.created_at) + if (m.edited_at != null && !m.deleted) " · edited" else "",
+                ChatTime.clock(m.created_at) + if (m.edited_at != null && !m.deleted) " · " + tr("edited") else "",
                 style = Type.small.copy(fontSize = 11.sp, lineHeight = 13.sp), color = fg.copy(alpha = 0.65f),
                 modifier = Modifier.align(Alignment.End),
             )
@@ -556,10 +557,10 @@ private fun RoomDialog(room: ChatRoom?, onDismiss: () -> Unit, onSaved: (ChatRoo
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { runCatching { people = Tudu.api.chatPeople() }.onFailure { error = it.message } }
 
-    if (picking) EmojiPicker(icon, "Room icon", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
+    if (picking) EmojiPicker(icon, tr("Room icon"), onPick = { icon = it; picking = false }, onDismiss = { picking = false })
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (room == null) "New room" else "Change room") },
+        title = { Text(if (room == null) tr("New room") else tr("Change room")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -568,16 +569,16 @@ private fun RoomDialog(room: ChatRoom?, onDismiss: () -> Unit, onSaved: (ChatRoo
                         contentAlignment = Alignment.Center,
                     ) { EmojiIcon(icon.ifEmpty { "💬" }, 26.sp) }
                     EmojiOutlinedField(
-                        name, { name = it.take(80) }, singleLine = true, label = { Text("Room name") },
+                        name, { name = it.take(80) }, singleLine = true, label = { Text(tr("Room name")) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
                 }
                 Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperButton("Everyone", selected = everyone) { everyone = true }
-                    PaperButton("🔒 Private", selected = !everyone) { everyone = false }
+                    PaperButton(tr("Everyone"), selected = everyone) { everyone = true }
+                    PaperButton(tr("🔒 Private"), selected = !everyone) { everyone = false }
                 }
                 if (everyone) {
-                    Text("Everyone with an account here, also people added later.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 10.dp))
+                    Text(tr("Everyone with an account here, also people added later."), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 10.dp))
                 } else {
                     Column(Modifier.padding(top = 6.dp)) {
                         people.forEach { p ->
@@ -589,7 +590,7 @@ private fun RoomDialog(room: ChatRoom?, onDismiss: () -> Unit, onSaved: (ChatRoo
                                 Text(p.username, style = Type.body, color = paper.text)
                             }
                         }
-                        Text("Invite only: just these people can see this room. You're always in your own rooms.", style = Type.small, color = paper.muted)
+                        Text(tr("Invite only: just these people can see this room. You're always in your own rooms."), style = Type.small, color = paper.muted)
                     }
                 }
                 error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
@@ -605,13 +606,13 @@ private fun RoomDialog(room: ChatRoom?, onDismiss: () -> Unit, onSaved: (ChatRoo
                         Chat.put(saved)
                         onSaved(saved)
                     } catch (e: Exception) {
-                        error = e.message ?: "Couldn't reach the server"
+                        error = e.message ?: tr("Couldn't reach the server")
                     } finally {
                         busy = false
                     }
                 }
-            }) { Text(if (room == null) "Create room" else "Save") }
+            }) { Text(if (room == null) tr("Create room") else tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

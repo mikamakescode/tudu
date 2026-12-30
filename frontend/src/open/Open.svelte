@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { onMount, type Component } from 'svelte'
   import { call } from './client'
+  import LanguagePick from '../lib/LanguagePick.svelte'
+  import OopsBar from '../lib/OopsBar.svelte'
   import Appointment from './Appointment.svelte'
   import Invitation from './Invitation.svelte'
   import WishList from './WishList.svelte'
@@ -47,22 +50,26 @@
   const Page = $derived(page ? pages[page.kind] : null)
 </script>
 
+<OopsBar />
 <main>
   {#if page && Page}
     {#if page.away}
-      <p class="away" role="status">You can read this page, but answers can't be saved right now. Try again a little later.</p>
+      <p class="away" role="status">{tr("You can read this page, but answers can't be saved right now. Try again a little later.")}</p>
     {/if}
     <Page data={page.data} {refresh} />
   {:else if error || page}
     <div class="gone">
-      <p class="hand">Hmm.</p>
-      <p>{error || "This page can't be shown."}</p>
-      <button class="ghost" onclick={refresh}>Try again</button>
+      <p class="hand">{tr('Hmm.')}</p>
+      <p>{error || tr("This page can't be shown.")}</p>
+      <button class="ghost" onclick={refresh}>{tr('Try again')}</button>
     </div>
   {:else}
-    <p class="sub">Loading…</p>
+    <p class="sub">{tr('Loading…')}</p>
   {/if}
-  <footer>Made with <a href="https://github.com/mikamakescode/tudu" target="_blank" rel="noreferrer">TUDU</a></footer>
+  <footer>
+    <LanguagePick />
+    {tr('Made with')} <a href="https://github.com/mikamakescode/tudu" target="_blank" rel="noreferrer">TUDU</a>
+  </footer>
 </main>
 
 <style>

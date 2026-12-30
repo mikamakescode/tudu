@@ -12,6 +12,7 @@ import kotlinx.serialization.builtins.serializer
 import java.io.File
 import java.io.IOException
 import java.time.Instant
+import io.github.mikamakescode.tudu.tr
 
 /** One journal page: what was written on a day, and how it felt. See backend/app/journal_routes.py. */
 @Serializable
@@ -28,34 +29,34 @@ data class JournalPage(
 data class JournalDraft(val mood: String, val text: String)
 
 /** How the day felt, from great to rough. Any other emoji can be picked too. */
-val MOODS = listOf("😄" to "Great", "🙂" to "Good", "😐" to "Okay", "😕" to "Low", "😢" to "Rough")
+val MOODS = listOf("😄" to tr("Great##mood"), "🙂" to tr("Good##mood"), "😐" to tr("Okay##mood"), "😕" to tr("Low##mood"), "😢" to tr("Rough##mood"))
 
 /** Gentle things to write about, one picked for each day (same list as the web app). */
 val JOURNAL_PROMPTS = listOf(
-    "What made you smile today?",
-    "Three small good things from today.",
-    "What did you get done that you are proud of?",
-    "What was hard today, and how did you handle it?",
-    "Who did you talk to today, and what stayed with you?",
-    "What are you looking forward to?",
-    "What did you notice outside today?",
-    "What would you like to remember about today in a year?",
-    "What drained your energy today? What gave you energy?",
-    "What did you learn today?",
-    "What are you grateful for right now?",
-    "How did you take care of yourself today?",
-    "What is on your mind that you want to put down?",
-    "What would make tomorrow a good day?",
-    "Describe today in three words, then explain them.",
-    "What did you eat today that was good?",
-    "Something kind you did, or someone did for you.",
-    "What is one thing you could let go of?",
-    "What surprised you today?",
-    "Where were you happiest today?",
-    "What song, book or show fits your mood today?",
-    "Write a short note to yourself a week from now.",
-    "What did the weather, the plants or the pets get up to today?",
-    "What are you worried about, and what can you actually do about it?",
+    tr("What made you smile today?"),
+    tr("Three small good things from today."),
+    tr("What did you get done that you are proud of?"),
+    tr("What was hard today, and how did you handle it?"),
+    tr("Who did you talk to today, and what stayed with you?"),
+    tr("What are you looking forward to?"),
+    tr("What did you notice outside today?"),
+    tr("What would you like to remember about today in a year?"),
+    tr("What drained your energy today? What gave you energy?"),
+    tr("What did you learn today?"),
+    tr("What are you grateful for right now?"),
+    tr("How did you take care of yourself today?"),
+    tr("What is on your mind that you want to put down?"),
+    tr("What would make tomorrow a good day?"),
+    tr("Describe today in three words, then explain them."),
+    tr("What did you eat today that was good?"),
+    tr("Something kind you did, or someone did for you."),
+    tr("What is one thing you could let go of?"),
+    tr("What surprised you today?"),
+    tr("Where were you happiest today?"),
+    tr("What song, book or show fits your mood today?"),
+    tr("Write a short note to yourself a week from now."),
+    tr("What did the weather, the plants or the pets get up to today?"),
+    tr("What are you worried about, and what can you actually do about it?"),
 )
 
 fun journalPrompt(day: String, shift: Int = 0): String {
@@ -123,7 +124,7 @@ object Journal {
         } catch (e: AuthException) {
             throw e
         } catch (e: Exception) {
-            e.message ?: "Couldn't reach the server"
+            e.message ?: tr("Couldn't reach the server")
         }
     }
 
@@ -136,7 +137,7 @@ object Journal {
             } catch (e: AuthException) {
                 throw e
             } catch (e: IOException) {
-                return "Offline: kept on this phone, sent later"
+                return tr("Offline: kept on this phone, sent later")
             } catch (e: ServerException) {
                 return e.message
             }

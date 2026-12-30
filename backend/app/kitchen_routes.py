@@ -12,6 +12,7 @@ from sqlmodel import Session, col, delete, select
 
 from .auth import require_auth
 from .habit_routes import Context as HabitContext
+from .i18n import tr
 from .kitchen_models import (
     Kitchen,
     Meal,
@@ -49,7 +50,7 @@ class Context(HabitContext):
     def pantry(self) -> Pantry:
         link = self.link()
         if link is None:
-            raise HTTPException(409, "PantryNanny isn't connected. Connect it in Settings.")
+            raise HTTPException(409, tr("PantryNanny isn't connected. Connect it in Settings."))
         return Pantry(link.url, link.token)
 
 
@@ -57,7 +58,7 @@ def _meal(p: Pantry, m: dict) -> Meal:
     recipe = m.get("recipe_id")
     return Meal(
         id=m["id"], day=m["day"], slot=m["slot"],
-        title=m.get("recipe_title") or m.get("title") or "Something",
+        title=m.get("recipe_title") or m.get("title") or tr("Something"),
         url=f"{p.url}/recipes/{recipe}" if recipe else "",
         minutes=p.recipe_minutes(recipe) if recipe else None,
         note=m.get("note") or "", cooked=bool(m.get("cooked_at")), missing=m.get("missing_items") or [],
@@ -137,7 +138,7 @@ def change_item(item_id: UUID, body: ShopChange, c: Context = Depends()):
         if body.text is not None:
             now = next((i for i in p.shopping() if i["id"] == str(item_id)), None)
             if now is None:
-                raise PantryError("That isn't in PantryNanny anymore", 404)
+                raise PantryError(tr("That isn't in PantryNanny anymore"), 404)
             item = read_line(body.text)
             fields = {"name": item["name"], "quantity": item["quantity"], "unit": item["unit"]}
             p.call("PATCH", path, json=fields, headers={"If-Match": str(now["version"])})
@@ -180,7 +181,7 @@ def add_missing(body: MissingAsk, c: Context = Depends()):
         if body.meal_id is not None:
             meals = [m for m in meals if m["id"] == str(body.meal_id)]
             if not meals:
-                raise PantryError("That isn't in PantryNanny anymore", 404)
+                raise PantryError(tr("That isn't in PantryNanny anymore"), 404)
         else:
             meals = [m for m in meals if not m.get("cooked_at")]
             listed = _listed_for(p)
@@ -256,7 +257,7 @@ def connect(body: PantryLogin, c: Context = Depends()):
 def _own(c: Context) -> PantryLink:
     link = c.session.get(PantryLink, c.user.id)
     if link is None:
-        raise HTTPException(404, "You haven't connected PantryNanny")
+        raise HTTPException(404, tr("You haven't connected PantryNanny"))
     return link
 
 
@@ -273,7 +274,7 @@ def share(body: PantryPeople, c: Context = Depends()):
         if guest is None:
             c.session.add(PantryGuest(user_id=user_id, owner_id=c.user.id))
         elif guest.owner_id != c.user.id:
-            raise HTTPException(409, "Someone else already shares their PantryNanny with that person")
+            raise HTTPException(409, tr("Someone else already shares their PantryNanny with that person"))
     c.session.commit()
     return _connection(c)
 

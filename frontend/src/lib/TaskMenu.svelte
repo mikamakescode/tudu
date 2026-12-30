@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from './i18n'
   import EmojiText from './EmojiText.svelte'
   import { store } from './store.svelte'
   import { calendar } from './calendar.svelte'
@@ -53,7 +54,7 @@
     close()
     const p = await store.taskToProject(t.id)
     if (!p) return
-    store.say(`“${p.name}” is now a project`)
+    store.say(tr('“{name}” is now a project', { name: p.name }))
     go(`/projects/${p.id}`)
   }
 
@@ -65,20 +66,20 @@
   const options = $derived.by(() => {
     const sat = addDays(mondayOf(t), 5)
     const list: { label: string; hint: string; date: string | null }[] = [
-      { label: 'Today', hint: weekday(t), date: t },
-      { label: 'Tomorrow', hint: weekday(addDays(t, 1)), date: addDays(t, 1) },
+      { label: tr('Today'), hint: weekday(t), date: t },
+      { label: tr('Tomorrow'), hint: weekday(addDays(t, 1)), date: addDays(t, 1) },
     ]
-    if (sat > addDays(t, 1)) list.push({ label: 'This weekend', hint: weekday(sat), date: sat })
+    if (sat > addDays(t, 1)) list.push({ label: tr('This weekend'), hint: weekday(sat), date: sat })
     const mon = addDays(mondayOf(t), 7)
-    list.push({ label: 'Next week', hint: weekday(mon), date: mon })
+    list.push({ label: tr('Next week'), hint: weekday(mon), date: mon })
     if (task?.due_date && task.due_date >= t)
-      list.push({ label: 'One day later', hint: relativeLabel(addDays(task.due_date, 1)), date: addDays(task.due_date, 1) })
-    list.push({ label: 'Someday', hint: 'no date', date: null })
+      list.push({ label: tr('One day later'), hint: relativeLabel(addDays(task.due_date, 1)), date: addDays(task.due_date, 1) })
+    list.push({ label: tr('Someday'), hint: tr('no date'), date: null })
     return list
   })
 
   function weekday(d: string) {
-    return parse(d).toLocaleDateString(undefined, { weekday: 'short' })
+    return parse(d).toLocaleDateString(locale(), { weekday: 'short' })
   }
 
   function move(date: string | null) {
@@ -143,7 +144,7 @@
   onclick={(e) => e.target === dialog && close()}
   style:--top="{pos.top}px"
   style:--left="{pos.left}px"
-  aria-label="Quick changes"
+  aria-label={tr('Quick changes')}
 >
   {#if task}
     <p class="name"><EmojiText text={task.title} /></p>
@@ -156,16 +157,16 @@
     </div>
     <div class="row">
       <label class="mini">
-        <span>Date</span>
+        <span>{tr('Date')}</span>
         <input type="date" bind:value={pick} onchange={() => pick && move(pick)} />
       </label>
       <label class="mini">
-        <span>Time</span>
+        <span>{tr('Time')}</span>
         <input type="time" bind:value={time} onchange={setTime} />
       </label>
     </div>
     <div class="mini block">
-      <span>How long it takes</span>
+      <span>{tr('How long it takes')}</span>
       <div class="chips">
         {#each DURATIONS as d (d)}
           <button class="chip" class:sel={task.duration_min === d} aria-pressed={task.duration_min === d} onclick={() => setDuration(d)}>
@@ -176,12 +177,12 @@
     </div>
     {#if !task.done}
       <div class="mini block">
-        <span>Timer</span>
+        <span>{tr('Timer')}</span>
         <div class="chips">
           {#if task.timer_started_at}
-            <button class="chip sel" onclick={timer}>■ Stop</button>
+            <button class="chip sel" onclick={timer}>{tr('■ Stop')}</button>
           {:else}
-            <button class="chip sel" onclick={timer}>▶ {task.duration_min ? shortDuration(task.duration_min) : 'Start'}</button>
+            <button class="chip sel" onclick={timer}>▶ {task.duration_min ? shortDuration(task.duration_min) : tr('Start')}</button>
             {#each TIMERS as m (m)}
               <button class="chip" onclick={() => countdown(m)}>▶ {shortDuration(m)}</button>
             {/each}
@@ -192,7 +193,7 @@
     {#if task.plant_care?.startsWith('round-') && !task.done}
       {@const kids = store.subtasksOf(task.id).filter((k) => !k.done)}
       <div class="mini block">
-        <span>Skip one, soil still wet? (+2 days)</span>
+        <span>{tr('Skip one, soil still wet? (+2 days)')}</span>
         <div class="chips">
           {#each kids as k (k.id)}
             <button class="chip" onclick={() => { close(); store.snooze(k.id, 2, 'wet') }}>{k.title.replace(/^\S+ /, '')}</button>
@@ -202,32 +203,32 @@
     {/if}
     {#if (task.plant_id || task.plant_care?.startsWith('round-')) && !task.done}
       <div class="mini block">
-        <span>Soil still wet?</span>
+        <span>{tr('Soil still wet?')}</span>
         <div class="chips">
           {#each [1, 2, 3, 5] as d (d)}
-            <button class="chip" onclick={() => snooze(d)}>+{d} {d === 1 ? 'day' : 'days'}</button>
+            <button class="chip" onclick={() => snooze(d)}>{d === 1 ? tr('+{day} day', { day: d }) : tr('+{day} days', { day: d })}</button>
           {/each}
-          <a class="chip plant-link" href="#/plants{task.plant_id ? `/${task.plant_id}` : ''}" onclick={close}>🌱 {task.plant_id ? 'Plant' : 'Plants'}</a>
+          <a class="chip plant-link" href="#/plants{task.plant_id ? `/${task.plant_id}` : ''}" onclick={close}>{task.plant_id ? tr('🌱 Plant') : tr('🌱 Plants')}</a>
         </div>
       </div>
     {/if}
     {#if task.prep_item_id}
       <div class="mini block">
-        <span>From your crisis preparedness list</span>
+        <span>{tr('From your crisis preparedness list')}</span>
         <div class="chips">
-          <a class="chip plant-link" href="#/prepare" onclick={close}>🛡️ SHTF</a>
+          <a class="chip plant-link" href="#/prepare" onclick={close}>{tr('🛡️ SHTF')}</a>
         </div>
       </div>
     {/if}
     {#if !task.plant_id && !task.prep_item_id && (calendar.writable.length || (!task.project_id && !task.parent_id))}
       <div class="turn">
-        <span>Turn into</span>
+        <span>{tr('Turn into')}</span>
         <div class="chips">
           {#if calendar.writable.length}
-            <button class="chip" onclick={toAppointment} title="Put it in your calendar as an appointment">📅 Appointment</button>
+            <button class="chip" onclick={toAppointment} title={tr('Put it in your calendar as an appointment')}>{tr('📅 Appointment')}</button>
           {/if}
           {#if !task.project_id && !task.parent_id}
-            <button class="chip" onclick={toProject} title="Turn it into a project">🗂️ Project</button>
+            <button class="chip" onclick={toProject} title={tr('Turn it into a project')}>{tr('🗂️ Project')}</button>
           {/if}
         </div>
       </div>
@@ -235,10 +236,10 @@
     <div class="actions">
       <button class="ghost small danger" onclick={remove}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-        Delete
+        {tr('Delete')}
       </button>
       <span class="spacer"></span>
-      <button class="ghost small" onclick={edit}>Edit…</button>
+      <button class="ghost small" onclick={edit}>{tr('Edit…')}</button>
     </div>
   {/if}
 </dialog>

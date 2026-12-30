@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { cleaning } from './cleaning.svelte'
   import { today } from './dates'
   import { plainText } from './myEmoji'
@@ -19,7 +20,7 @@
     // The line leaves this day, or comes round on it again unticked.
     e.currentTarget.checked = false
     cleaning.tick(chore, now, true)
-    store.say(`Done today: ${plainText(title)}`, () => cleaning.tick(chore, now, false))
+    store.say(tr('Done today: {title}', { title: plainText(title) }), () => cleaning.tick(chore, now, false))
   }
 </script>
 
@@ -28,7 +29,7 @@
   class="check"
   checked={done}
   aria-label={chore.title}
-  title={locked ? `${chore.done_by[day]} did this` : early ? 'Already done today, and due again on this day' : ahead ? 'Done early, today' : done ? 'Not done after all' : 'Done'}
+  title={locked ? tr('{done_by} did this', { done_by: chore.done_by[day] }) : early ? tr('Already done today, and due again on this day') : ahead ? tr('Done early, today') : done ? tr('Not done after all') : tr('Done')}
   disabled={locked || early}
   onchange={toggle}
 />

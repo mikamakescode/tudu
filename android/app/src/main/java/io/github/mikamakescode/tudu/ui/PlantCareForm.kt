@@ -35,11 +35,13 @@ import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Dates
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import io.github.mikamakescode.tudu.listOfNames
+import io.github.mikamakescode.tudu.tr
 
 /** The kinds of care that can be noted, with the same pictures as the web app. */
 val CARE_KINDS = listOf(
-    "water" to "💧 Water", "feed" to "🧪 Feed", "mist" to "💦 Mist", "rotate" to "🔄 Turn",
-    "clean" to "🧽 Dust leaves", "prune" to "✂️ Prune", "repot" to "🪴 Repot", "check" to "🔍 Check",
+    "water" to tr("💧 Water"), "feed" to tr("🧪 Feed"), "mist" to tr("💦 Mist"), "rotate" to tr("🔄 Turn"),
+    "clean" to tr("🧽 Dust leaves"), "prune" to tr("✂️ Prune"), "repot" to tr("🪴 Repot"), "check" to tr("🔍 Check"),
 )
 
 /**
@@ -63,30 +65,30 @@ fun PlantCareForm(startDay: LocalDate, onDone: (String) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var loaded by remember { mutableStateOf(plants.isNotEmpty()) }
     LaunchedEffect(Unit) {
-        runCatching { Tudu.plants.load() }.onFailure { if (plants.isEmpty()) error = "Couldn't reach the server" }
+        runCatching { Tudu.plants.load() }.onFailure { if (plants.isEmpty()) error = tr("Couldn't reach the server") }
         loaded = true
     }
     val list = plants.filter { !it.archived }
 
-    Text("Done but not ticked off? Note it here. Care on the calendar counts on from the day you pick.", style = Type.small, color = paper.muted)
-    Text("What", style = Type.handSmall, color = paper.muted, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+    Text(tr("Done but not ticked off? Note it here. Care on the calendar counts on from the day you pick."), style = Type.small, color = paper.muted)
+    Text(tr("What"), style = Type.handSmall, color = paper.muted, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         CARE_KINDS.forEach { (k, label) -> PaperButton(label, selected = kind == k) { kind = k } }
     }
-    Text("Day it was done", style = Type.handSmall, color = paper.muted, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+    Text(tr("Day it was done"), style = Type.handSmall, color = paper.muted, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PaperButton(Dates.relative(day)) { pickDate(context, day) { day = minOf(it, today) } }
-        if (day != today) PaperButton("Today") { day = today }
+        if (day != today) PaperButton(tr("Today")) { day = today }
     }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Which plants", style = Type.handSmall, color = paper.muted, modifier = Modifier.weight(1f))
+        Text(tr("Which plants"), style = Type.handSmall, color = paper.muted, modifier = Modifier.weight(1f))
         if (list.size > 1) TextButton(onClick = { picked = if (picked.size == list.size) emptySet() else list.map { it.id }.toSet() }) {
-            Text(if (picked.size == list.size) "None" else "All", style = Type.label, color = paper.text)
+            Text(if (picked.size == list.size) tr("None") else tr("All"), style = Type.label, color = paper.text)
         }
     }
     when {
-        !loaded && list.isEmpty() -> Text("Loading…", style = Type.small, color = paper.muted)
-        list.isEmpty() -> Text("No plants yet. Add them in the Plants tab.", style = Type.small, color = paper.muted)
+        !loaded && list.isEmpty() -> Text(tr("Loading…"), style = Type.small, color = paper.muted)
+        list.isEmpty() -> Text(tr("No plants yet. Add them in the Plants tab."), style = Type.small, color = paper.muted)
         else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             list.forEach { p ->
                 val on = p.id in picked
@@ -109,7 +111,7 @@ fun PlantCareForm(startDay: LocalDate, onDone: (String) -> Unit) {
             }
         }
     }
-    EmojiOutlinedField(note, { note = it }, singleLine = true, placeholder = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+    EmojiOutlinedField(note, { note = it }, singleLine = true, placeholder = { Text(tr("Note (optional)")) }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
     error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 10.dp)) }
     HorizontalDivider(Modifier.padding(top = 16.dp), color = paper.border)
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
@@ -124,14 +126,14 @@ fun PlantCareForm(startDay: LocalDate, onDone: (String) -> Unit) {
                         Tudu.syncNow(context)
                         val names = list.filter { it.id in picked }.map { it.name }
                         val what = CARE_KINDS.first { it.first == kind }.second.substringAfter(' ')
-                        onDone("$what: ${if (names.size > 2) "${names.size} plants" else names.joinToString(" and ")}, ${Dates.relative(day).lowercase()}")
+                        onDone("$what: ${if (names.size > 2) tr("{n} plants", "n" to names.size) else listOfNames(names)}, ${Dates.relative(day).lowercase()}")
                     } catch (e: Exception) {
-                        error = e.message ?: "Couldn't save"
+                        error = e.message ?: tr("Couldn't save")
                     } finally {
                         busy = false
                     }
                 }
             },
-        ) { Text(if (busy) "Saving…" else "Save", style = Type.label, color = paper.text) }
+        ) { Text(if (busy) tr("Saving…") else tr("Save"), style = Type.label, color = paper.text) }
     }
 }

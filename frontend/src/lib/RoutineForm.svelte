@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import Emoji from './Emoji.svelte'
   import EmojiPicker from './EmojiPicker.svelte'
   import NumberField from './NumberField.svelte'
@@ -68,27 +69,27 @@
 </script>
 
 <form onsubmit={save} oninput={() => (untouched = false)}>
-  <div class="kinds" role="group" aria-label="Kind of workout">
+  <div class="kinds" role="group" aria-label={tr('Kind of workout')}>
     {#each KIND_LIST as k (k)}
       <button type="button" class="ghost small" aria-pressed={r.kind === k} onclick={() => setKind(k)}><Emoji icon={KINDS[k].icon} /> {KINDS[k].label}</button>
     {/each}
   </div>
   <div class="title-row">
-    <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon"><Emoji icon={r.icon || kind.icon} /></button>
-    <input bind:value={r.name} placeholder={r.kind === 'strength' ? 'Strength A' : kind.label} aria-label="Name" maxlength="80" required />
+    <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Choose an icon')}><Emoji icon={r.icon || kind.icon} /></button>
+    <input bind:value={r.name} placeholder={r.kind === 'strength' ? tr('Strength A') : kind.label} aria-label={tr('Name')} maxlength="80" required />
   </div>
   <WeekdayPick days={r.days} onchange={(d) => (r.days = d)} />
   <div class="two">
-    <label><span>Minutes to aim for</span><NumberField value={r.minutes} max={1440} label="Minutes to aim for" onchange={(v) => (r.minutes = v)} /></label>
+    <label><span>{tr('Minutes to aim for')}</span><NumberField value={r.minutes} max={1440} label={tr('Minutes to aim for')} onchange={(v) => (r.minutes = v)} /></label>
     {#if kind.distance === 'km'}
-      <label><span>Kilometres to aim for</span><NumberField value={r.metres / 1000} decimals max={500} label="Kilometres to aim for" onchange={(v) => (r.metres = Math.round(v * 1000))} /></label>
+      <label><span>{tr('Kilometres to aim for')}</span><NumberField value={r.metres / 1000} decimals max={500} label={tr('Kilometres to aim for')} onchange={(v) => (r.metres = Math.round(v * 1000))} /></label>
     {:else if kind.distance}
-      <label><span>Metres to aim for</span><NumberField value={r.metres} max={100000} label="Metres to aim for" onchange={(v) => (r.metres = v)} /></label>
+      <label><span>{tr('Metres to aim for')}</span><NumberField value={r.metres} max={100000} label={tr('Metres to aim for')} onchange={(v) => (r.metres = v)} /></label>
     {/if}
   </div>
   {#if kind.link}
-    <label class="field"><span>Link to the video</span><input bind:value={r.link} inputmode="url" maxlength="500" placeholder="https://www.youtube.com/…" /></label>
-    {#if badLink}<small class="danger-text">The link must start with https://</small>{/if}
+    <label class="field"><span>{tr('Link to the video')}</span><input bind:value={r.link} inputmode="url" maxlength="500" placeholder="https://www.youtube.com/…" /></label>
+    {#if badLink}<small class="danger-text">{tr('The link must start with https://')}</small>{/if}
   {/if}
 
   {#if kind.exercises}
@@ -96,44 +97,44 @@
       {#each r.exercises as x, i (i)}
         <fieldset>
           <div class="ex-row">
-            <input class="ex-name" bind:value={x.name} list="routine-exercises" placeholder={r.kind === 'rebounder' ? 'Gentle bounce' : 'Goblet squat'} aria-label="Exercise {i + 1}" maxlength="80" />
-            {#if i > 0}<button type="button" class="ghost small" aria-label="Move {x.name || 'exercise'} up" title="Move up" onclick={() => up(i)}>↑</button>{/if}
-            <button type="button" class="ghost small" aria-label="Remove {x.name || 'exercise'}" title="Remove" onclick={() => r.exercises.splice(i, 1)}>✕</button>
+            <input class="ex-name" bind:value={x.name} list="routine-exercises" placeholder={r.kind === 'rebounder' ? tr('Gentle bounce') : tr('Goblet squat')} aria-label={tr('Exercise {n}', { n: i + 1 })} maxlength="80" />
+            {#if i > 0}<button type="button" class="ghost small" aria-label={tr('Move {name} up', { name: x.name || 'exercise' })} title={tr('Move up')} onclick={() => up(i)}>↑</button>{/if}
+            <button type="button" class="ghost small" aria-label={tr('Remove {name}', { name: x.name || 'exercise' })} title={tr('Remove')} onclick={() => r.exercises.splice(i, 1)}>✕</button>
           </div>
           <div class="ex-row">
-            <select bind:value={x.measure} aria-label="Counted in">
-              <option value="weight">Weight and reps</option>
-              <option value="reps">Reps</option>
-              <option value="time">Time</option>
+            <select bind:value={x.measure} aria-label={tr('Counted in')}>
+              <option value="weight">{tr('Weight and reps')}</option>
+              <option value="reps">{tr('Reps')}</option>
+              <option value="time">{tr('Time##length')}</option>
             </select>
-            <label><span class="num"><NumberField value={x.sets} max={20} label="Sets" onchange={(v) => (x.sets = v)} /></span> sets of</label>
+            <label><span class="num"><NumberField value={x.sets} max={20} label={tr('Sets')} onchange={(v) => (x.sets = v)} /></span> {tr('sets of')}</label>
             {#if x.measure === 'time'}
-              <label><span class="num"><NumberField value={x.seconds} time max={7200} label="Seconds" onchange={(v) => (x.seconds = v)} /></span> {x.seconds < 60 ? 'seconds' : 'min'}</label>
+              <label><span class="num"><NumberField value={x.seconds} time max={7200} label={tr('Seconds')} onchange={(v) => (x.seconds = v)} /></span> {x.seconds < 60 ? tr('seconds') : tr('min')}</label>
             {:else}
-              <label><span class="num"><NumberField value={x.reps} label="Repetitions" onchange={(v) => (x.reps = v)} /></span> reps</label>
+              <label><span class="num"><NumberField value={x.reps} label={tr('Repetitions')} onchange={(v) => (x.reps = v)} /></span> {tr('reps')}</label>
             {/if}
             {#if x.measure === 'weight'}
-              <label>from <span class="num"><NumberField value={x.weight} decimals label="Kilos to begin with" onchange={(v) => (x.weight = v)} /></span> kg</label>
+              <label>{tr('from')} <span class="num"><NumberField value={x.weight} decimals label={tr('Kilos to begin with')} onchange={(v) => (x.weight = v)} /></span> {tr('kg')}</label>
             {/if}
           </div>
-          <input class="tip" bind:value={x.note} placeholder="A tip to yourself" aria-label="Tip for {x.name || 'this exercise'}" maxlength="300" />
+          <input class="tip" bind:value={x.note} placeholder={tr('A tip to yourself')} aria-label={tr('Tip for {name}', { name: x.name || tr('this exercise') })} maxlength="300" />
         </fieldset>
       {/each}
-      <button type="button" class="ghost small" onclick={addExercise}>+ Exercise</button>
+      <button type="button" class="ghost small" onclick={addExercise}>{tr('+ Exercise')}</button>
       <datalist id="routine-exercises">
         {#each new Set([...workouts.data.routines.flatMap((x) => x.exercises.map((e) => e.name))]) as name (name)}<option value={name}></option>{/each}
       </datalist>
     </div>
   {/if}
-  <label class="field"><span>Notes</span><textarea bind:value={r.note} rows="2" maxlength="2000"></textarea></label>
+  <label class="field"><span>{tr('Notes')}</span><textarea bind:value={r.note} rows="2" maxlength="2000"></textarea></label>
 
   <div class="end">
-    {#if ondelete}<button type="button" class="ghost danger" onclick={ondelete}>Delete…</button>{/if}
-    <button type="button" class="ghost" onclick={oncancel}>Cancel</button>
-    <button class="primary" disabled={saving || !r.name.trim() || badLink}>{from ? 'Save' : 'Add routine'}</button>
+    {#if ondelete}<button type="button" class="ghost danger" onclick={ondelete}>{tr('Delete…')}</button>{/if}
+    <button type="button" class="ghost" onclick={oncancel}>{tr('Cancel')}</button>
+    <button class="primary" disabled={saving || !r.name.trim() || badLink}>{from ? tr('Save') : tr('Add routine')}</button>
   </div>
 </form>
-<EmojiPicker bind:open={picking} value={r.icon} title="Routine icon" onpick={(e) => (r.icon = e)} />
+<EmojiPicker bind:open={picking} value={r.icon} title={tr('Routine icon')} onpick={(e) => (r.icon = e)} />
 
 <style>
   form {

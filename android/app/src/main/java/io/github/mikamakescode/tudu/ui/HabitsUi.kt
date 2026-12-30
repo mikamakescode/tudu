@@ -79,6 +79,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import io.github.mikamakescode.tudu.tr
 
 /** Opens the Habits page, with this habit unfolded (0 = none). */
 val LocalOpenHabit = compositionLocalOf<(Long) -> Unit> { {} }
@@ -88,8 +89,8 @@ private val SHELF = Color(0xFF8A5A33)
 /** The two halves of the Goals tab, in place of its heading. */
 @Composable
 fun GoalSwitch(habits: Boolean, onSwitch: () -> Unit) {
-    PaperButton("Goals", selected = !habits) { if (habits) onSwitch() }
-    PaperButton("Habits", selected = habits) { if (!habits) onSwitch() }
+    PaperButton(tr("Goals"), selected = !habits) { if (habits) onSwitch() }
+    PaperButton(tr("Habits"), selected = habits) { if (!habits) onSwitch() }
 }
 
 /** The two ways to tick a habit on a day: the target, or the bad-day floor. */
@@ -100,8 +101,8 @@ private fun HabitTicks(h: Habit, day: LocalDate, modifier: Modifier = Modifier) 
     val level = h.level(day)
     fun set(to: String) = Tudu.tickHabit(context, h.id, day, if (level == to) null else to)
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Tick(h.target.ifEmpty { "Done" }, level == TARGET, dashed = false, "${h.title}: ${h.target.ifEmpty { "done" }}") { set(TARGET) }
-        if (h.floor.isNotEmpty()) Tick(h.floor, level == FLOOR, dashed = true, "${h.title}, bad day: ${h.floor}") { set(FLOOR) }
+        Tick(h.target.ifEmpty { tr("Done") }, level == TARGET, dashed = false, "${h.title}: ${h.target.ifEmpty { tr("done") }}") { set(TARGET) }
+        if (h.floor.isNotEmpty()) Tick(h.floor, level == FLOOR, dashed = true, tr("{title}, bad day: {floor}", "title" to h.title, "floor" to h.floor)) { set(FLOOR) }
     }
 }
 
@@ -141,7 +142,7 @@ fun LazyListScope.habitItems(family: Family, day: LocalDate) {
     val all = groups.flatMap { it.second }
     item("habits-head") {
         val open = LocalOpenHabit.current
-        SectionHead("Habits · ${all.count { it.level(day) != null }} of ${all.size}", Modifier.clickable { open(0) })
+        SectionHead(tr("Habits · {done} of {all}", "done" to all.count { it.level(day) != null }, "all" to all.size), Modifier.clickable { open(0) })
     }
     groups.forEach { (person, list) ->
         // Just your own habits need no name above them.
@@ -203,7 +204,7 @@ fun HabitsScreen(openHabit: Long, status: SyncStatus, pending: Int, onGoals: () 
         item("top") { TopButtons(left = { GoalSwitch(habits = true, onGoals) }, onSettings = onSettings) }
         item("head") {
             Column {
-                Text("Small things, often. A missed day takes a little away, never everything.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+                Text(tr("Small things, often. A missed day takes a little away, never everything."), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
                 error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(bottom = 6.dp)) }
             }
         }
@@ -214,47 +215,47 @@ fun HabitsScreen(openHabit: Long, status: SyncStatus, pending: Int, onGoals: () 
                     .border(BorderStroke(1.dp, paper.border), shape).padding(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).clickable(onClickLabel = "Change name or icon") { personEdit = p to Unit }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).clickable(onClickLabel = tr("Change name or icon")) { personEdit = p to Unit }, verticalAlignment = Alignment.CenterVertically) {
                         EmojiIcon(p.icon.ifEmpty { "🙂" }, 24.sp)
                         Spacer(Modifier.width(10.dp))
                         EmojiText(p.name, style = Type.title.copy(fontSize = 21.sp, lineHeight = 26.sp), color = paper.text)
                     }
                     Row(
                         Modifier.clip(RoundedCornerShape(50)).background(GOLD_LIGHT.copy(alpha = 0.28f)).border(1.dp, GOLD, RoundedCornerShape(50))
-                            .clickable(onClickLabel = "What went in and out of the jar") { jar = p.id }.padding(horizontal = 14.dp, vertical = 8.dp),
+                            .clickable(onClickLabel = tr("What went in and out of the jar")) { jar = p.id }.padding(horizontal = 14.dp, vertical = 8.dp),
                     ) { EmojiText("⭐ ${p.stars}", style = Type.label, color = paper.text) }
                 }
                 family.habits.filter { it.person_id == p.id }.sortedBy { it.level(Dates.today()) != null }.forEach { h ->
                     HabitCard(h, shown == h.id, onToggle = { shown = if (shown == h.id) 0 else h.id }, onEdit = { habitEdit = p to h }) { error = it }
                 }
-                TextButton(onClick = { habitEdit = p to null }) { Text("+ Habit", color = paper.text) }
+                TextButton(onClick = { habitEdit = p to null }) { Text(tr("+ Habit"), color = paper.text) }
 
                 val rewards = family.rewards.filter { it.person_id == p.id }
-                if (rewards.isNotEmpty()) Text("Rewards", style = Type.label, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
+                if (rewards.isNotEmpty()) Text(tr("Rewards"), style = Type.label, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
                 rewards.forEach { r ->
                     val left = r.price - p.stars
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).clickable(onClickLabel = "Change this reward") { rewardEdit = p to r }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).clickable(onClickLabel = tr("Change this reward")) { rewardEdit = p to r }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             EmojiIcon(r.icon.ifEmpty { "🎁" }, 18.sp)
                             Spacer(Modifier.width(8.dp))
                             Column {
                                 EmojiText(r.title, style = Type.body, color = paper.text)
-                                EmojiText("⭐ ${r.price}" + if (r.trophy.isNotEmpty()) " · trophy “${r.trophy}”" else "", style = Type.small, color = paper.muted)
+                                EmojiText("⭐ ${r.price}" + if (r.trophy.isNotEmpty()) " · " + tr("trophy “{trophy}”", "trophy" to r.trophy) else "", style = Type.small, color = paper.muted)
                             }
                         }
                         Spacer(Modifier.width(8.dp))
-                        if (left <= 0) PaperButton("Use ${r.price} stars", selected = true) { claim(r) }
-                        else Text("$left to go", style = Type.small, color = paper.muted)
+                        if (left <= 0) PaperButton(tr("Use {price} stars", "price" to r.price), selected = true) { claim(r) }
+                        else Text(tr("{left} to go", "left" to left), style = Type.small, color = paper.muted)
                     }
                 }
-                TextButton(onClick = { rewardEdit = p to null }) { Text("+ Reward", color = paper.text) }
+                TextButton(onClick = { rewardEdit = p to null }) { Text(tr("+ Reward"), color = paper.text) }
                 TrophyShelf(family.trophies.filter { it.person_id == p.id })
             }
         }
         item("someone") {
             Column {
-                PaperButton("+ Someone in the family") { personEdit = null to Unit }
-                Text("They don't need an account. Only you see this page.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
+                PaperButton(tr("+ Someone in the family")) { personEdit = null to Unit }
+                Text(tr("They don't need an account. Only you see this page."), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }
@@ -279,12 +280,12 @@ private fun HabitCard(h: Habit, open: Boolean, onToggle: () -> Unit, onEdit: () 
         if (open && unsent.isEmpty()) runCatching { stats = Tudu.api.habitStats(h.id) }
     }
     Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Fold" else "Unfold", onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(onClickLabel = if (open) tr("Fold") else tr("Unfold"), onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
             EmojiIcon(h.icon.ifEmpty { "🌱" }, 22.sp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 EmojiText(h.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
-                Text(if (h.paused) "Taking a break" else h.whenText, style = Type.small, color = paper.muted)
+                Text(if (h.paused) tr("Taking a break") else h.whenText, style = Type.small, color = paper.muted)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.width(104.dp), horizontalAlignment = Alignment.End) {
@@ -303,17 +304,17 @@ private fun HabitCard(h: Habit, open: Boolean, onToggle: () -> Unit, onEdit: () 
                     HabitTicks(h, day)
                 } else {
                     Text(
-                        "Forgot one? Tap the day." + if (h.floor.isNotEmpty()) " Lighter days are the bad-day ones; they count just as much." else "",
+                        tr("Forgot one? Tap the day.") + if (h.floor.isNotEmpty()) " " + tr("Lighter days are the bad-day ones; they count just as much.") else "",
                         style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
                 stats?.let { s -> Statistics(h, s) }
                 Row {
-                    TextButton(onClick = onEdit) { Text("Change", color = paper.text) }
+                    TextButton(onClick = onEdit) { Text(tr("Change"), color = paper.text) }
                     TextButton(onClick = {
                         scope.launch { onError(Habits.change(Tudu.api) { Tudu.api.saveInFamily("habits", h.id, body("paused" to !h.paused)) }) }
-                    }) { Text(if (h.paused) "Start again" else "Take a break", color = paper.text) }
-                    TextButton(onClick = { deleting = true }) { Text("Delete…", color = paper.danger) }
+                    }) { Text(if (h.paused) tr("Start again") else tr("Take a break"), color = paper.text) }
+                    TextButton(onClick = { deleting = true }) { Text(tr("Delete…"), color = paper.danger) }
                 }
             }
         }
@@ -321,16 +322,16 @@ private fun HabitCard(h: Habit, open: Boolean, onToggle: () -> Unit, onEdit: () 
     }
     if (deleting) AlertDialog(
         onDismissRequest = { deleting = false },
-        title = { EmojiText("Delete “${h.title}”?") },
-        text = { Text("Its days are deleted too. The stars stay in the jar. This can't be undone.") },
+        title = { EmojiText(tr("Delete “{h}”?", "h" to h.title)) },
+        text = { Text(tr("Its days are deleted too. The stars stay in the jar. This can't be undone.")) },
         confirmButton = {
             TextButton(onClick = {
                 deleting = false
                 // Not the card's own scope: the card goes away with the habit.
                 Tudu.scope.launch { onError(Habits.change(Tudu.api) { Tudu.api.deleteInFamily("habits", h.id) }) }
-            }) { Text("Delete", color = paper.danger) }
+            }) { Text(tr("Delete"), color = paper.danger) }
         },
-        dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("Cancel")) } },
     )
 }
 
@@ -348,11 +349,11 @@ private fun HabitDays(h: Habit, today: LocalDate, picked: LocalDate?, onPick: (L
             val level = h.level(day)
             val shape = RoundedCornerShape(8.dp)
             val about = "${Dates.monthDay(day)}: " + when {
-                level == TARGET -> h.target.ifEmpty { "done" }
-                level == FLOOR -> "${h.floor.ifEmpty { "done" }} (bad day)"
-                day > today -> "to come"
-                h.isOn(day) -> "not done"
-                else -> "not planned"
+                level == TARGET -> h.target.ifEmpty { tr("done") }
+                level == FLOOR -> tr("{floor} (bad day)", "floor" to h.floor.ifEmpty { tr("done") })
+                day > today -> tr("to come")
+                h.isOn(day) -> tr("not done")
+                else -> tr("not planned")
             }
             Box(
                 Modifier.weight(1f).padding(2.dp).height(38.dp).clip(shape)
@@ -379,9 +380,9 @@ private fun HabitDays(h: Habit, today: LocalDate, picked: LocalDate?, onPick: (L
 @Composable
 private fun Statistics(h: Habit, s: HabitStats) {
     val paper = LocalPaper.current
-    val since = Dates.parse(h.started_on)?.let { " since ${Dates.monthDay(it)}" } ?: ""
+    val since = Dates.parse(h.started_on)?.let { " " + tr("since {monthDay}", "monthDay" to Dates.monthDay(it)) } ?: ""
     Text(
-        "${s.total} ${if (s.total == 1) "day" else "days"}$since" + if (h.floor.isNotEmpty() && s.total > 0) ", ${s.target} of them on target" else "",
+        "${if (s.total == 1) tr("{n} day", "n" to 1) else tr("{n} days", "n" to s.total)}$since" + if (h.floor.isNotEmpty() && s.total > 0) tr(", {target} of them on target", "target" to s.target) else "",
         style = Type.small, color = paper.text, modifier = Modifier.padding(top = 14.dp),
     )
 
@@ -391,16 +392,16 @@ private fun Statistics(h: Habit, s: HabitStats) {
         GoalBar(part, Modifier.weight(1f))
         Text(text, style = Type.small.copy(textAlign = TextAlign.End), color = paper.text, modifier = Modifier.width(76.dp))
     }
-    Text("By month", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+    Text(tr("By month"), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
     s.months.forEach { m ->
         val name = YearMonth.parse(m.month).month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-        line(name, if (m.due > 0) m.shown.toFloat() / m.due else 0f, "${m.shown} of ${m.due}")
+        line(name, if (m.due > 0) m.shown.toFloat() / m.due else 0f, tr("{done} of {count}", "done" to m.shown, "count" to m.due))
     }
-    Text("By weekday", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+    Text(tr("By weekday"), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
     // "Times a week" has no planned weekday, so the days are compared with each other.
     val most = s.weekdays.maxOfOrNull { it.shown }?.coerceAtLeast(1) ?: 1
     s.weekdays.forEachIndexed { i, w ->
-        if (w.due > 0) line(WEEKDAYS[i], w.part, "${w.shown} of ${w.due}")
+        if (w.due > 0) line(WEEKDAYS[i], w.part, tr("{done} of {count}", "done" to w.shown, "count" to w.due))
         else if (w.shown > 0 || h.per_week > 0) line(WEEKDAYS[i], w.shown.toFloat() / most, "${w.shown}")
     }
 }
@@ -461,11 +462,11 @@ private fun SaveDialog(
                 error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
             }
         },
-        confirmButton = { TextButton(enabled = ok && !busy, onClick = { go(save) }) { Text(if (busy) "Saving…" else "Save") } },
+        confirmButton = { TextButton(enabled = ok && !busy, onClick = { go(save) }) { Text(if (busy) tr("Saving…") else tr("Save")) } },
         dismissButton = {
             Row {
                 remove?.let { (label, call) -> TextButton(enabled = !busy, onClick = { go(call) }) { Text(label, color = paper.danger) } }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
             }
         },
     )
@@ -476,10 +477,10 @@ private fun SaveDialog(
 internal fun IconAndName(icon: String, fallback: String, onIcon: (String) -> Unit, name: String, label: String, onName: (String) -> Unit) {
     val paper = LocalPaper.current
     var picking by remember { mutableStateOf(false) }
-    if (picking) EmojiPicker(icon, "Icon", onPick = { onIcon(it); picking = false }, onDismiss = { picking = false })
+    if (picking) EmojiPicker(icon, tr("Icon"), onPick = { onIcon(it); picking = false }, onDismiss = { picking = false })
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable(onClickLabel = "Choose an icon") { picking = true },
+            Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable(onClickLabel = tr("Choose an icon")) { picking = true },
             contentAlignment = Alignment.Center,
         ) { EmojiIcon(icon.ifEmpty { fallback }, 24.sp) }
         EmojiOutlinedField(
@@ -504,15 +505,15 @@ private fun HabitDialog(person: Person, h: Habit?, onDismiss: () -> Unit) {
         "days" to days, "per_week" to if (weekly) times else 0,
     )
     SaveDialog(
-        if (h == null) "New habit" else "Habit", title.isNotBlank() && (weekly || days.isNotEmpty()), onDismiss,
+        if (h == null) tr("New habit") else tr("Habit"), title.isNotBlank() && (weekly || days.isNotEmpty()), onDismiss,
         save = { Tudu.api.saveInFamily("habits", h?.id, if (h == null) kotlinx.serialization.json.JsonObject(fields + body("person_id" to person.id)) else fields) },
     ) {
-        IconAndName(icon, "🌱", { icon = it }, title, "Habit, such as Read") { title = it }
-        EmojiOutlinedField(target, { target = it.take(120) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Target, such as 15 minutes") })
-        EmojiOutlinedField(floor, { floor = it.take(120) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Counts too on a bad day") })
+        IconAndName(icon, "🌱", { icon = it }, title, tr("Habit, such as Read")) { title = it }
+        EmojiOutlinedField(target, { target = it.take(120) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(tr("Target, such as 15 minutes")) })
+        EmojiOutlinedField(floor, { floor = it.take(120) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(tr("Counts too on a bad day")) })
         Row(Modifier.padding(top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PaperButton("On days", selected = !weekly) { weekly = false }
-            PaperButton("Times a week", selected = weekly) { weekly = true }
+            PaperButton(tr("On days"), selected = !weekly) { weekly = false }
+            PaperButton(tr("Times a week"), selected = weekly) { weekly = true }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (weekly) (1..7).forEach { n -> PaperButton("$n", selected = n == times) { times = n } }
@@ -532,16 +533,16 @@ private fun RewardDialog(person: Person, r: Reward?, onDismiss: () -> Unit) {
     val stars = price.toIntOrNull()?.takeIf { it in 1..10000 }
     val fields = body("title" to title.trim(), "icon" to icon, "price" to (stars ?: 20), "trophy" to trophy.trim())
     SaveDialog(
-        if (r == null) "New reward" else "Reward", title.isNotBlank() && stars != null, onDismiss,
+        if (r == null) tr("New reward") else tr("Reward"), title.isNotBlank() && stars != null, onDismiss,
         save = { Tudu.api.saveInFamily("rewards", r?.id, if (r == null) kotlinx.serialization.json.JsonObject(fields + body("person_id" to person.id)) else fields) },
-        remove = r?.let { "Delete" to { Tudu.api.deleteInFamily("rewards", it.id) } },
+        remove = r?.let { tr("Delete") to { Tudu.api.deleteInFamily("rewards", it.id) } },
     ) {
-        IconAndName(icon, "🎁", { icon = it }, title, "Choose the Friday film") { title = it }
+        IconAndName(icon, "🎁", { icon = it }, title, tr("Choose the Friday film")) { title = it }
         OutlinedTextField(
-            price, { price = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Stars") },
+            price, { price = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(tr("Stars")) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
-        EmojiOutlinedField(trophy, { trophy = it.take(120) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text("Trophy with it, such as Cat Keeper") })
+        EmojiOutlinedField(trophy, { trophy = it.take(120) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(tr("Trophy with it, such as Cat Keeper")) })
     }
 }
 
@@ -552,14 +553,14 @@ private fun PersonDialog(p: Person?, onDismiss: () -> Unit) {
     var icon by remember { mutableStateOf(p?.icon ?: "") }
     var sure by remember { mutableStateOf(false) }
     if (sure && p != null) {
-        SaveDialog("Remove them?", ok = false, onDismiss, save = { Tudu.api.family() }, remove = "Remove" to { Tudu.api.deleteInFamily("family", p.id) }) {
-            EmojiText("${p.name}'s habits, stars and trophies go too. This can't be undone.", style = Type.body, color = paper.text)
+        SaveDialog(tr("Remove them?"), ok = false, onDismiss, save = { Tudu.api.family() }, remove = tr("Remove") to { Tudu.api.deleteInFamily("family", p.id) }) {
+            EmojiText(tr("{name}'s habits, stars and trophies go too. This can't be undone.", "name" to p.name), style = Type.body, color = paper.text)
         }
         return
     }
-    SaveDialog(if (p == null) "Someone in the family" else "Name and icon", name.isNotBlank(), onDismiss, save = { Tudu.api.saveInFamily("family", p?.id, body("name" to name.trim(), "icon" to icon)) }) {
-        IconAndName(icon, "🙂", { icon = it }, name, "Name") { name = it.take(60) }
-        if (p != null && !p.is_me) TextButton(onClick = { sure = true }) { Text("Remove from the family…", color = paper.danger) }
+    SaveDialog(if (p == null) tr("Someone in the family") else tr("Name and icon"), name.isNotBlank(), onDismiss, save = { Tudu.api.saveInFamily("family", p?.id, body("name" to name.trim(), "icon" to icon)) }) {
+        IconAndName(icon, "🙂", { icon = it }, name, tr("Name")) { name = it.take(60) }
+        if (p != null && !p.is_me) TextButton(onClick = { sure = true }) { Text(tr("Remove from the family…"), color = paper.danger) }
     }
 }
 
@@ -576,7 +577,7 @@ private fun JarDialog(p: Person, onDismiss: () -> Unit) {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Couldn't reach the server"
+            error = e.message ?: tr("Couldn't reach the server")
         }
     }
     AlertDialog(
@@ -585,7 +586,7 @@ private fun JarDialog(p: Person, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 error?.let { Text(it, style = Type.small, color = paper.danger) }
-                if (lines?.isEmpty() == true) Text("Each habit or chore you tick puts a star in the jar.", style = Type.small, color = paper.muted)
+                if (lines?.isEmpty() == true) Text(tr("Each habit or chore you tick puts a star in the jar."), style = Type.small, color = paper.muted)
                 lines?.forEach { s ->
                     Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -593,13 +594,13 @@ private fun JarDialog(p: Person, onDismiss: () -> Unit) {
                             Text(Dates.parse(s.day)?.let(Dates::monthDay) ?: "", style = Type.small, color = paper.muted)
                         }
                         s.trophy_id?.let { id ->
-                            TextButton(onClick = { scope.launch { error = Habits.change(Tudu.api) { Tudu.api.undoTrophy(id) } } }) { Text("↶ Undo", color = paper.text) }
+                            TextButton(onClick = { scope.launch { error = Habits.change(Tudu.api) { Tudu.api.undoTrophy(id) } } }) { Text(tr("↶ Undo"), color = paper.text) }
                         }
                         Text(if (s.amount > 0) "+${s.amount}" else "−${-s.amount}", style = Type.label, color = paper.text)
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
     )
 }

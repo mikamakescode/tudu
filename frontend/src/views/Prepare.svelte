@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from '../lib/i18n'
   import { flip } from 'svelte/animate'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
@@ -51,7 +52,7 @@
     error = ''
     try {
       take(await api.saveHousehold({ contacts, p4, plan }))
-      savedNote = 'Saved'
+      savedNote = tr('Saved')
       setTimeout(() => (savedNote = ''), 2000)
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
@@ -67,8 +68,8 @@
 
   function qty(n: number | null, unit: string): string {
     if (n == null) return ''
-    if (unit === 'g' && n >= 1000) return `${+(n / 1000).toFixed(1)} kg`
-    if (unit === 'kr') return `${n.toLocaleString('da-DK')} kr`
+    if (unit === 'g' && n >= 1000) return tr('{n} kg', { n: +(n / 1000).toFixed(1) })
+    if (unit === 'kr') return tr('{n} kr', { n: n.toLocaleString('da-DK') })
     return `${+n.toFixed(1)} ${unit}`
   }
 
@@ -79,7 +80,7 @@
   }
 
   function dateLabel(d: string): string {
-    return new Date(d + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+    return new Date(d + 'T12:00').toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
   }
 
   const pct = $derived(data && data.progress.total ? Math.round((data.progress.done / data.progress.total) * 100) : 0)
@@ -90,59 +91,59 @@
 </script>
 
 <header class="view-head">
-  <h1>SHTF</h1>
-  <p class="sub">Your home preparedness: manage on your own for three days if a crisis hits.</p>
+  <h1>{tr('SHTF')}</h1>
+  <p class="sub">{tr('Your home preparedness: manage on your own for three days if a crisis hits.')}</p>
 </header>
 
 {#if error}<p class="err" role="alert">{error}</p>{/if}
 
 {#if !data}
-  {#if !error}<p class="sub">Loading…</p>{/if}
+  {#if !error}<p class="sub">{tr('Loading…')}</p>{/if}
 {:else}
   <section class="top">
     <div class="card progress">
-      <span class="hand">{data.progress.done} of {data.progress.total} ready</span>
+      <span class="hand">{tr('{done} of {total} ready', { done: data.progress.done, total: data.progress.total })}</span>
       <span class="bar" aria-hidden="true"><span style:width="{pct}%"></span></span>
       <p class="intro">{data.intro}</p>
     </div>
     <div class="card household">
-      <h2>Your household</h2>
+      <h2>{tr('Your household')}</h2>
       <div class="row">
-        <span>People</span>
+        <span>{tr('People')}</span>
         <div class="stepper">
-          <button class="ghost small" aria-label="Fewer people" disabled={data.household.people <= 1}
+          <button class="ghost small" aria-label={tr('Fewer people')} disabled={data.household.people <= 1}
             onclick={() => household({ people: data!.household.people - 1 })}>−</button>
           <b>{data.household.people}</b>
-          <button class="ghost small" aria-label="More people" onclick={() => household({ people: data!.household.people + 1 })}>+</button>
+          <button class="ghost small" aria-label={tr('More people')} onclick={() => household({ people: data!.household.people + 1 })}>+</button>
         </div>
       </div>
       <div class="row">
-        <span>Pets</span>
+        <span>{tr('Pets')}</span>
         <div class="stepper">
-          <button class="ghost small" aria-label="Fewer pets" disabled={data.household.pets <= 0}
+          <button class="ghost small" aria-label={tr('Fewer pets')} disabled={data.household.pets <= 0}
             onclick={() => household({ pets: data!.household.pets - 1 })}>−</button>
           <b>{data.household.pets}</b>
-          <button class="ghost small" aria-label="More pets" onclick={() => household({ pets: data!.household.pets + 1 })}>+</button>
+          <button class="ghost small" aria-label={tr('More pets')} onclick={() => household({ pets: data!.household.pets + 1 })}>+</button>
         </div>
       </div>
       <label class="row">
-        <span>Remind me to swap things</span>
+        <span>{tr('Remind me to swap things')}</span>
         <select value={data.household.remind_days} onchange={(e) => household({ remind_days: Number((e.target as HTMLSelectElement).value) })}>
-          {#each [7, 14, 30, 60] as d (d)}<option value={d}>{d} days before</option>{/each}
+          {#each [7, 14, 30, 60] as d (d)}<option value={d}>{tr('{day} days before', { day: d })}</option>{/each}
         </select>
       </label>
-      <p class="fine">Amounts are worked out for {data.household.people} {data.household.people === 1 ? 'person' : 'people'} for three days.</p>
+      <p class="fine">{data.household.people === 1 ? tr('Amounts are worked out for {people} person for three days.', { people: data.household.people }) : tr('Amounts are worked out for {people} people for three days.', { people: data.household.people })}</p>
     </div>
   </section>
 
   {#if attention.length}
     <section class="card attention">
-      <h2>Needs swapping</h2>
+      <h2>{tr('Needs swapping')}</h2>
       <ul>
         {#each attention as it (it.id)}
           <li>
             <button class="link" onclick={() => { open = it.id; setTimeout(() => document.getElementById(`prep-${it.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })) }}>{it.title}</button>
-            <span class="due-tag {it.status}">{it.status === 'expired' ? 'Expired' : 'Expires'} {dateLabel(it.expires!)}</span>
+            <span class="due-tag {it.status}">{it.status === 'expired' ? tr('Expired {expires}', { expires: dateLabel(it.expires!) }) : tr('Expires {expires}', { expires: dateLabel(it.expires!) })}</span>
           </li>
         {/each}
       </ul>
@@ -165,31 +166,31 @@
           {#each visible as it (it.id)}
             <li id="prep-{it.id}" class:have={it.have} class:hidden={it.hidden} class:open={open === it.id} animate:flip={{ duration: 250 }}>
               <div class="line">
-                <input type="checkbox" checked={it.have} aria-label="Have it: {it.title}"
+                <input type="checkbox" checked={it.have} aria-label={tr('Have it: {title}', { title: it.title })}
                   onchange={() => update(it, { have: !it.have })} />
                 <button class="body" onclick={() => (open = open === it.id ? null : it.id)} aria-expanded={open === it.id}>
                   <span class="title">{it.title}</span>
                   <span class="meta">
                     {#if it.target}
-                      <span class="chip need">{it.amount != null ? `${qty(it.amount, it.unit)} of ` : 'Need '}{qty(it.target, it.unit)}</span>
+                      <span class="chip need">{it.amount != null ? tr('{amount} of {target}', { amount: qty(it.amount, it.unit), target: qty(it.target, it.unit) }) : tr('Need {target}', { target: qty(it.target, it.unit) })}</span>
                     {/if}
                     {#if it.expires}
-                      <span class="chip {it.status}">Best before {dateLabel(it.expires)}</span>
+                      <span class="chip {it.status}">{tr('Best before {expires}', { expires: dateLabel(it.expires) })}</span>
                     {/if}
-                    {#if it.check_months}<span class="chip">Check every {it.check_months === 1 ? 'month' : `${it.check_months} months`}</span>{/if}
-                    {#if it.custom}<span class="chip">Your own</span>{/if}
-                    {#if it.hidden}<span class="chip">Hidden</span>{/if}
+                    {#if it.check_months}<span class="chip">{it.check_months === 1 ? tr('Check every month') : tr('Check every {check_months} months', { check_months: it.check_months })}</span>{/if}
+                    {#if it.custom}<span class="chip">{tr('Your own')}</span>{/if}
+                    {#if it.hidden}<span class="chip">{tr('Hidden')}</span>{/if}
                   </span>
                 </button>
               </div>
               {#if open === it.id}
                 <div class="details">
                   {#if it.detail}<p>{it.detail}</p>{/if}
-                  {#if it.hint}<p class="fine">Per person: {qty(it.per_person, it.unit)} ({it.hint}).</p>{/if}
+                  {#if it.hint}<p class="fine">{tr('Per person: {per_person} ({hint}).', { per_person: qty(it.per_person, it.unit), hint: it.hint })}</p>{/if}
                   <div class="fields">
                     {#if it.unit}
                       <label>
-                        <span>You have ({it.unit})</span>
+                        <span>{tr('You have ({unit})', { unit: it.unit })}</span>
                         <input type="number" min="0" step="any" value={it.amount ?? ''}
                           onchange={(e) => {
                             const v = (e.target as HTMLInputElement).value
@@ -198,36 +199,36 @@
                       </label>
                     {/if}
                     <label>
-                      <span>Best before</span>
+                      <span>{tr('Best before')}</span>
                       <input type="date" value={it.expires ?? ''}
                         onchange={(e) => update(it, { expires: (e.target as HTMLInputElement).value || null })} />
                     </label>
                     <label>
-                      <span>Check it</span>
+                      <span>{tr('Check it')}</span>
                       <select value={it.check_months} onchange={(e) => update(it, { check_months: Number((e.target as HTMLSelectElement).value) })}>
                         {#each EVERY as m (m)}
-                          <option value={m}>{m === 0 ? 'No reminder' : m === 1 ? 'Every month' : `Every ${m} months`}</option>
+                          <option value={m}>{m === 0 ? tr('No reminder') : m === 1 ? tr('Every month') : tr('Every {n} months', { n: m })}</option>
                         {/each}
                       </select>
                     </label>
                   </div>
                   <label class="note">
-                    <span>Note</span>
-                    <input value={it.note} placeholder="Where it's kept, brand…" maxlength="1000"
+                    <span>{tr('Note')}</span>
+                    <input value={it.note} placeholder={tr("Where it's kept, brand…")} maxlength="1000"
                       onchange={(e) => update(it, { note: (e.target as HTMLInputElement).value })} />
                   </label>
                   {#if it.expires}
-                    <p class="fine">A task to swap it comes {data.household.remind_days} days before the date.</p>
+                    <p class="fine">{tr('A task to swap it comes {remind_days} days before the date.', { remind_days: data.household.remind_days })}</p>
                   {/if}
                   <div class="acts">
-                    {#if it.page}<span class="fine">Forberedt på kriser, page {it.page}</span>{/if}
+                    {#if it.page}<span class="fine">{tr('Forberedt på kriser, page {page}', { page: it.page })}</span>{/if}
                     <span class="spacer"></span>
-                    <ToShopping lines={[toBuy(it)]} source="SHTF" label="To the shopping list" />
+                    <ToShopping lines={[toBuy(it)]} source="SHTF" label={tr('To the shopping list')} />
                     {#if it.custom}
-                      <button class="ghost small danger" onclick={() => run(api.deletePrepItem(it.id), true)}>Delete</button>
+                      <button class="ghost small danger" onclick={() => run(api.deletePrepItem(it.id), true)}>{tr('Delete')}</button>
                     {:else}
                       <button class="ghost small" onclick={() => update(it, { hidden: !it.hidden })}>
-                        {it.hidden ? 'Show it again' : "Doesn't apply to us"}
+                        {it.hidden ? tr('Show it again') : tr("Doesn't apply to us")}
                       </button>
                     {/if}
                   </div>
@@ -237,12 +238,12 @@
           {/each}
         </ul>
         <form class="add" onsubmit={(e) => { e.preventDefault(); addOwn(s.key) }}>
-          <input placeholder="+ Add your own" aria-label="Add your own item to {s.title}" maxlength="200"
+          <input placeholder={tr('+ Add your own')} aria-label={tr('Add your own item to {title}', { title: s.title })} maxlength="200"
             value={adding[s.key] ?? ''} oninput={(e) => (adding[s.key] = (e.target as HTMLInputElement).value)} />
         </form>
         {#if hidden}
           <button class="link fine" onclick={() => (showHidden[s.key] = !showHidden[s.key])}>
-            {showHidden[s.key] ? 'Hide' : 'Show'} {hidden} that {hidden === 1 ? "doesn't" : "don't"} apply
+            {showHidden[s.key] ? hidden === 1 ? tr("Hide {hidden} that doesn't apply", { hidden }) : tr("Hide {hidden} that don't apply", { hidden }) : hidden === 1 ? tr("Show {hidden} that doesn't apply", { hidden }) : tr("Show {hidden} that don't apply", { hidden })}
           </button>
         {/if}
       </section>
@@ -250,32 +251,32 @@
   </div>
 
   <section class="card numbers-own">
-    <h2>Your numbers and plan</h2>
-    <p class="fine">Write down the numbers you'd need if the internet is down. They're also kept on your phone in the Tudu app.</p>
+    <h2>{tr('Your numbers and plan')}</h2>
+    <p class="fine">{tr("Write down the numbers you'd need if the internet is down. They're also kept on your phone in the Tudu app.")}</p>
     <div class="contacts">
       {#each contacts as c, i (i)}
-        <input bind:value={c.name} placeholder="Who" aria-label="Who" maxlength="100" />
-        <input bind:value={c.number} placeholder="Number" aria-label="Number" maxlength="100" inputmode="tel" />
-        <button class="ghost small" aria-label="Remove" onclick={() => (contacts = contacts.filter((_, j) => j !== i))}>×</button>
+        <input bind:value={c.name} placeholder={tr('Who')} aria-label={tr('Who')} maxlength="100" />
+        <input bind:value={c.number} placeholder={tr('Number')} aria-label={tr('Number')} maxlength="100" inputmode="tel" />
+        <button class="ghost small" aria-label={tr('Remove')} onclick={() => (contacts = contacts.filter((_, j) => j !== i))}>×</button>
       {/each}
     </div>
-    <button class="ghost small" onclick={() => (contacts = [...contacts, { name: '', number: '' }])}>+ Add a number</button>
+    <button class="ghost small" onclick={() => (contacts = [...contacts, { name: '', number: '' }])}>{tr('+ Add a number')}</button>
     <label class="block">
-      <span>Your P4 channel on FM (find it on kriseinformation.dk)</span>
-      <input bind:value={p4} placeholder="e.g. P4 København 96.5 MHz" maxlength="100" />
+      <span>{tr('Your P4 channel on FM (find it on kriseinformation.dk)')}</span>
+      <input bind:value={p4} placeholder={tr('e.g. P4 København 96.5 MHz')} maxlength="100" />
     </label>
     <label class="block">
-      <span>Your plan: medicine and doses, aids, who helps whom, where you meet…</span>
+      <span>{tr('Your plan: medicine and doses, aids, who helps whom, where you meet…')}</span>
       <textarea bind:value={plan} rows="5" maxlength="4000"></textarea>
     </label>
     <div class="acts">
-      <button class="primary" onclick={saveNumbers}>Save</button>
+      <button class="primary" onclick={saveNumbers}>{tr('Save')}</button>
       {#if savedNote}<span class="fine">{savedNote}</span>{/if}
     </div>
   </section>
 
   <section class="card">
-    <h2>Important numbers</h2>
+    <h2>{tr('Important numbers')}</h2>
     <ul class="numbers">
       {#each data.numbers as n (n.number)}
         <li>
@@ -284,23 +285,22 @@
         </li>
       {/each}
     </ul>
-    <p class="fine">Forberedt på kriser, page 20–21.</p>
+    <p class="fine">{tr('Forberedt på kriser, page 20–21.')}</p>
   </section>
 
   <section class="guide">
-    <h2 class="hand">What to do if…</h2>
+    <h2 class="hand">{tr('What to do if…')}</h2>
     {#each data.guide as g (g.key)}
       <details class="card">
         <summary>{g.title}</summary>
         {#each g.lines as l, i (i)}<p>{l}</p>{/each}
-        <p class="fine">Forberedt på kriser, page {g.page}.</p>
+        <p class="fine">{tr('Forberedt på kriser, page {page}.', { page: g.page })}</p>
       </details>
     {/each}
   </section>
 
   <footer class="source fine">
-    From the Danish authorities' pamphlet <i>{data.source.title}</i> ({data.source.publisher}, {data.source.year},
-    ISBN {data.source.isbn}), in English. The advice is a guide: fit it to your household.
+    {tr("From the Danish authorities' pamphlet")} <i>{data.source.title}</i> {tr('({publisher}, {year}, ISBN {isbn}), in English. The advice is a guide: fit it to your household.', { publisher: data.source.publisher, year: data.source.year, isbn: data.source.isbn })}
     {#each data.source.links as l (l.url)}
       <br /><a href={l.url} target="_blank" rel="noopener">{l.title}</a>
     {/each}

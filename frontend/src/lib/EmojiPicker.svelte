@@ -40,7 +40,7 @@
       const groups = supported((m.default as unknown as { groups: Group[] }).groups)
       if (!MY_EMOJI.length) return groups
       // Your own painted emoji come first.
-      const mine: Group = { name: 'My emoji', icon: `my:${MY_EMOJI[0].id}`, emoji: MY_EMOJI.map((e) => [`my:${e.id}`, e.name, 'my own', 0]) }
+      const mine: Group = { name: tr('My emoji'), icon: `my:${MY_EMOJI[0].id}`, emoji: MY_EMOJI.map((e) => [`my:${e.id}`, e.name, tr('my own'), 0]) }
       return [mine, ...groups]
     })
     return cached
@@ -48,13 +48,14 @@
 </script>
 
 <script lang="ts">
+  import { tr } from './i18n'
   import EmojiIcon from './Emoji.svelte'
   import { emojiFor, loadEmojiWords, type EmojiWords } from './emojiWords'
 
   let {
     open = $bindable(false),
     value = '',
-    title = 'Choose an icon',
+    title = tr('Choose an icon'),
     several = false,
     onpick,
     ondone,
@@ -141,17 +142,17 @@
 <dialog bind:this={dialog} onclose={closed} onclick={(e) => e.target === dialog && (open = false)} aria-label={title}>
   <div class="head">
     <h2>{title}</h2>
-    <button type="button" class="ghost small" onclick={() => (open = false)} aria-label="Close">✕</button>
+    <button type="button" class="ghost small" onclick={() => (open = false)} aria-label={tr('Close')}>✕</button>
   </div>
   <div class="tools">
     <!-- svelte-ignore a11y_autofocus -->
-    <input type="search" bind:value={query} placeholder="Search, e.g. heart, plant, car" aria-label="Search emoji" autofocus />
+    <input type="search" bind:value={query} placeholder={tr('Search, e.g. heart, plant, car')} aria-label={tr('Search emoji')} autofocus />
     {#if value}
-      <button type="button" class="ghost small" onclick={() => pick('')}>No icon</button>
+      <button type="button" class="ghost small" onclick={() => pick('')}>{tr('No icon')}</button>
     {/if}
   </div>
   {#if !found}
-    <nav class="tabs" aria-label="Emoji groups">
+    <nav class="tabs" aria-label={tr('Emoji groups')}>
       {#each groups as g, i (g.name)}
         <button type="button" class:on={tab === i} title={g.name} aria-label={g.name} onclick={() => jump(i)}><EmojiIcon icon={g.icon} /></button>
       {/each}
@@ -159,9 +160,9 @@
   {/if}
   <div class="grid-wrap" bind:this={grid} onscroll={onScroll}>
     {#if failed}
-      <p class="sub">Couldn't load the emoji. Check the connection and try again.</p>
+      <p class="sub">{tr("Couldn't load the emoji. Check the connection and try again.")}</p>
     {:else if !groups.length}
-      <p class="sub">Loading…</p>
+      <p class="sub">{tr('Loading…')}</p>
     {:else if found}
       {#if found.length}
         <div class="grid">
@@ -170,7 +171,7 @@
           {/each}
         </div>
       {:else}
-        <p class="sub">No emoji match “{query}”.</p>
+        <p class="sub">{tr('No emoji match “{query}”.', { query })}</p>
       {/if}
     {:else}
       {#each groups as g, i (g.name)}
@@ -186,9 +187,9 @@
   {#if several}
     <div class="foot">
       <div class="picked" aria-live="polite">
-        {#each picked.slice(-8) as e}<EmojiIcon icon={e} />{:else}<span class="sub">Pick as many as you like</span>{/each}
+        {#each picked.slice(-8) as e}<EmojiIcon icon={e} />{:else}<span class="sub">{tr('Pick as many as you like')}</span>{/each}
       </div>
-      <button type="button" onclick={() => (open = false)}>Done</button>
+      <button type="button" onclick={() => (open = false)}>{tr('Done')}</button>
     </div>
   {/if}
 </dialog>

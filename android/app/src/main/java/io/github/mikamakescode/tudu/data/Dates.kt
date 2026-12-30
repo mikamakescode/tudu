@@ -1,6 +1,8 @@
 package io.github.mikamakescode.tudu.data
 
 import java.time.DayOfWeek
+import io.github.mikamakescode.tudu.N_
+import io.github.mikamakescode.tudu.dateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -9,6 +11,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import io.github.mikamakescode.tudu.tr
 
 object Dates {
     fun today(): LocalDate = LocalDate.now()
@@ -19,15 +22,22 @@ object Dates {
     fun weekStart(d: LocalDate): LocalDate = d.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
     fun dayName(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEEE", Locale.getDefault()))
+    /** The day as a heading: many languages write "friday" small, but not at the start of a line. */
+    fun dayTitle(d: LocalDate): String = dayName(d).replaceFirstChar { it.titlecase(Locale.getDefault()) }
     fun shortDay(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault()))
-    fun monthDay(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("MMMM d", Locale.getDefault()))
-    fun shortMonthDay(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("MMM d", Locale.getDefault()))
+    fun monthDay(d: LocalDate): String = d.format(dateFormat(N_("MMMM d##date")))
+    fun shortMonthDay(d: LocalDate): String = d.format(dateFormat(N_("MMM d##date")))
+
+    /** [relative] inside a sentence: "tomorrow", but still "Friday" and "Mar 4" in English. */
+    fun midSentence(d: LocalDate, today: LocalDate = today()): String = relative(d, today).let {
+        if (Math.abs(d.toEpochDay() - today.toEpochDay()) <= 1) it.replaceFirstChar { c -> c.lowercase() } else it
+    }
 
     /** "Today", "Tomorrow", "Yesterday", "Friday" (within a week) or "Mar 4". */
     fun relative(d: LocalDate, today: LocalDate = today()): String = when (val diff = d.toEpochDay() - today.toEpochDay()) {
-        0L -> "Today"
-        1L -> "Tomorrow"
-        -1L -> "Yesterday"
+        0L -> tr("Today")
+        1L -> tr("Tomorrow")
+        -1L -> tr("Yesterday")
         in 2L..6L -> dayName(d)
         else -> if (d.year == today.year) shortMonthDay(d) else d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
     }
@@ -41,9 +51,9 @@ object Dates {
 
     fun duration(min: Int?): String? = when {
         min == null -> null
-        min < 60 -> "$min min"
-        min % 60 == 0 -> "${min / 60} h"
-        else -> "${min / 60} h ${min % 60} min"
+        min < 60 -> tr("{duration_min} min", "duration_min" to min)
+        min % 60 == 0 -> tr("{n} h", "n" to min / 60)
+        else -> tr("{h} h {n} min", "h" to min / 60, "n" to min % 60)
     }
 
     /** A reminder moment from the server, in local time. */

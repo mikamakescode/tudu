@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from '../lib/i18n'
   import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import { linkParts } from '../lib/links'
@@ -32,23 +33,23 @@
   let { data, refresh }: { data: Invitation; refresh: () => Promise<void> } = $props()
 
   const DIETS: [string, string][] = [
-    ['vegetarian', 'Vegetarian'],
-    ['vegan', 'Vegan'],
-    ['gluten', 'No gluten'],
-    ['milk', 'No milk'],
-    ['egg', 'No egg'],
-    ['nuts', 'No nuts'],
-    ['fish', 'No fish'],
-    ['shellfish', 'No shellfish'],
-    ['soy', 'No soy'],
-    ['sesame', 'No sesame'],
-    ['pork', 'No pork'],
-    ['alcohol', 'No alcohol'],
+    ['vegetarian', tr('Vegetarian')],
+    ['vegan', tr('Vegan')],
+    ['gluten', tr('No gluten')],
+    ['milk', tr('No milk')],
+    ['egg', tr('No egg')],
+    ['nuts', tr('No nuts')],
+    ['fish', tr('No fish')],
+    ['shellfish', tr('No shellfish')],
+    ['soy', tr('No soy')],
+    ['sesame', tr('No sesame')],
+    ['pork', tr('No pork')],
+    ['alcohol', tr('No alcohol')],
   ]
   const ANSWERS: [Vote, string][] = [
-    ['yes', "I'm coming"],
-    ['maybe', 'Maybe'],
-    ['no', "I can't come"],
+    ['yes', tr("I'm coming")],
+    ['maybe', tr('Maybe')],
+    ['no', tr("I can't come")],
   ]
 
   // The form starts from what this guest said before, and is then theirs until they send it.
@@ -74,7 +75,7 @@
 
   const longDay = (d: string) => {
     const year = parse(d).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const }
-    return parse(d).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', ...year })
+    return parse(d).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', ...year })
   }
   const when = $derived(
     !data.start_date
@@ -102,7 +103,7 @@
   async function send(e: SubmitEvent) {
     e.preventDefault()
     if (!voting && !reply) {
-      error = 'Choose whether you can come first.'
+      error = tr('Choose whether you can come first.')
       return
     }
     if (
@@ -159,17 +160,17 @@
 
 <header>
   <span class="icon"><Emoji icon={data.icon} /></span>
-  <p class="hand">{data.host ? `${data.host} ${/ (and|og|&) |,/.test(data.host) ? 'invite' : 'invites'} you to` : "You're invited to"}</p>
+  <p class="hand">{data.host ? / (and|og|&) |,/.test(data.host) ? tr('{host} invite you to', { host: data.host }) : tr('{host} invites you to', { host: data.host }) : tr("You're invited to")}</p>
   <h1><EmojiText text={data.title} /></h1>
   {#if when}<p class="when">{when}</p>{/if}
   {#if data.place}<p class="place"><a href="https://www.openstreetmap.org/search?query={encodeURIComponent(data.place)}" target="_blank" rel="noreferrer">{data.place}</a></p>{/if}
-  {#if ics && open}<p><a class="cal" href={ics} download="invitation.ics">Add to my calendar</a></p>{/if}
+  {#if ics && open}<p><a class="cal" href={ics} download="invitation.ics">{tr('Add to my calendar')}</a></p>{/if}
 </header>
 
 {#if data.cancelled}
-  <p class="card big">This has been cancelled.</p>
+  <p class="card big">{tr('This has been cancelled.')}</p>
 {:else if over}
-  <p class="card big">This is over. Thank you for being there!</p>
+  <p class="card big">{tr('This is over. Thank you for being there!')}</p>
 {/if}
 
 {#if data.text}<p class="text">{#each linkParts(data.text) as p, i (i)}{#if p.href}<a href={p.href} target="_blank" rel="noreferrer">{p.text}</a>{:else}<EmojiText text={p.text} />{/if}{/each}</p>{/if}
@@ -177,16 +178,16 @@
 {#if open}
   {#if editing}
     <form class="card" onsubmit={send}>
-      <label class="field"><span>Your name</span><input bind:value={name} maxlength="200" required autocomplete="name" /></label>
+      <label class="field"><span>{tr('Your name')}</span><input bind:value={name} maxlength="200" required autocomplete="name" /></label>
 
       {#if voting}
         <fieldset>
-          <legend>Which days can you?</legend>
+          <legend>{tr('Which days can you?')}</legend>
           {#each data.dates as d (d.id)}
             <div class="date">
-              <span>{longDay(d.day)}{d.time ? `, ${timeLabel(d.time)}` : ''}{#if d.yes}<small>{d.yes} can</small>{/if}</span>
+              <span>{longDay(d.day)}{d.time ? `, ${timeLabel(d.time)}` : ''}{#if d.yes}<small>{tr('{yes} can', { yes: d.yes })}</small>{/if}</span>
               <span class="seg">
-                {#each [['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']] as const as [v, label] (v)}
+                {#each [['yes', tr('Yes')], ['maybe', tr('Maybe')], ['no', tr('No')]] as const as [v, label] (v)}
                   <button type="button" aria-pressed={votes[d.id] === v} class={v} onclick={() => (votes[d.id] = v)}>{label}</button>
                 {/each}
               </span>
@@ -194,7 +195,7 @@
           {/each}
         </fieldset>
       {:else}
-        <div class="answers" role="group" aria-label="Can you come?">
+        <div class="answers" role="group" aria-label={tr('Can you come?')}>
           {#each ANSWERS as [v, label] (v)}
             <button type="button" aria-pressed={reply === v} class={v} onclick={() => (reply = v)}>{label}</button>
           {/each}
@@ -203,45 +204,45 @@
 
       {#if voting || reply === 'yes' || reply === 'maybe'}
         {#if data.ask_people}
-          <label class="field"><span>How many are you, with yourself?</span>
+          <label class="field"><span>{tr('How many are you, with yourself?')}</span>
             <span class="step">
-              <button type="button" onclick={() => (people = Math.max(1, people - 1))} aria-label="One fewer">−</button>
+              <button type="button" onclick={() => (people = Math.max(1, people - 1))} aria-label={tr('One fewer')}>−</button>
               <input type="number" min="1" max="20" bind:value={people} />
-              <button type="button" onclick={() => (people = Math.min(20, people + 1))} aria-label="One more">+</button>
+              <button type="button" onclick={() => (people = Math.min(20, people + 1))} aria-label={tr('One more')}>+</button>
             </span>
           </label>
         {/if}
         {#if data.ask_diet}
           <fieldset>
-            <legend>Anything you don't eat?</legend>
+            <legend>{tr("Anything you don't eat?")}</legend>
             <div class="chips">
               {#each DIETS as [key, label] (key)}
                 <button type="button" aria-pressed={diet.includes(key)} onclick={() => (diet = diet.includes(key) ? diet.filter((x) => x !== key) : [...diet, key])}>{label}</button>
               {/each}
             </div>
-            <input bind:value={note} maxlength="500" placeholder="Other allergies, or who in your group" aria-label="Other allergies" />
+            <input bind:value={note} maxlength="500" placeholder={tr('Other allergies, or who in your group')} aria-label={tr('Other allergies')} />
           </fieldset>
         {/if}
         {#if data.question}<label class="field"><span>{data.question}</span><input bind:value={answer} maxlength="500" /></label>{/if}
       {/if}
-      <label class="field"><span>A message{data.host ? ` to ${data.host}` : ''}, if you like</span><textarea rows="2" bind:value={message} maxlength="1000"></textarea></label>
+      <label class="field"><span>{data.host ? tr('A message to {host}, if you like', { host: data.host }) : tr('A message, if you like')}</span><textarea rows="2" bind:value={message} maxlength="1000"></textarea></label>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="send">
-        <button class="primary" disabled={busy || !name.trim()}>{busy ? 'Sending…' : me?.answered || data.me?.answered ? 'Save my answer' : 'Send my answer'}</button>
-        {#if data.answer_by}<span class="muted">Please answer by {longDay(data.answer_by)}</span>{/if}
+        <button class="primary" disabled={busy || !name.trim()}>{busy ? tr('Sending…') : me?.answered || data.me?.answered ? tr('Save my answer') : tr('Send my answer')}</button>
+        {#if data.answer_by}<span class="muted">{tr('Please answer by {answer_by}', { answer_by: longDay(data.answer_by) })}</span>{/if}
       </div>
     </form>
   {:else if data.me}
     <div class="card thanks">
-      <p class="hand">Thank you, {data.me.name}!</p>
+      <p class="hand">{tr('Thank you, {name}!', { name: data.me.name })}</p>
       <p>
-        {#if voting && !data.me.reply}Your votes are in. You'll see the day here once it's picked.
-        {:else if data.me.reply === 'yes'}You're coming{data.me.people > 1 ? `, ${data.me.people} of you` : ''}. {data.host || 'The host'} can see it.
-        {:else if data.me.reply === 'maybe'}You might come. Change your answer here when you know.
-        {:else if data.me.reply === 'no'}You can't come. Thanks for saying so.
-        {:else}A day has been picked. Can you come?{/if}
+        {#if voting && !data.me.reply}{tr("Your votes are in. You'll see the day here once it's picked.")}
+        {:else if data.me.reply === 'yes'}{data.me.people > 1 ? tr("You're coming, {people} of you. {host} can see it.", { people: data.me.people, host: data.host || tr('The host') }) : tr("You're coming. {host} can see it.", { host: data.host || tr('The host') })}
+        {:else if data.me.reply === 'maybe'}{tr('You might come. Change your answer here when you know.')}
+        {:else if data.me.reply === 'no'}{tr("You can't come. Thanks for saying so.")}
+        {:else}{tr('A day has been picked. Can you come?')}{/if}
       </p>
-      <button class="ghost" onclick={() => (editing = true)}>{data.me.reply || voting ? 'Change my answer' : 'Answer'}</button>
+      <button class="ghost" onclick={() => (editing = true)}>{data.me.reply || voting ? tr('Change my answer') : tr('Answer')}</button>
       {#if error}<p class="error" role="alert">{error}</p>{/if}
     </div>
   {/if}
@@ -249,25 +250,25 @@
 
 {#if open && data.bring.length && data.me?.answered && data.me.reply !== 'no'}
   <section class="card">
-    <h2>Could you bring something?</h2>
+    <h2>{tr('Could you bring something?')}</h2>
     <ul>
       {#each data.bring as b (b.id)}
         <li class:taken={b.taken && !b.mine}>
           <span><EmojiText text={b.title} /></span>
-          {#if b.mine}<button class="ghost small" disabled={busy} onclick={() => bring(b.id, false)}>You bring this ✓</button>
-          {:else if b.taken}<span class="muted">Taken</span>
-          {:else}<button class="primary small" disabled={busy} onclick={() => bring(b.id, true)}>I'll bring it</button>{/if}
+          {#if b.mine}<button class="ghost small" disabled={busy} onclick={() => bring(b.id, false)}>{`${tr('You bring this')} ✓`}</button>
+          {:else if b.taken}<span class="muted">{tr('Taken')}</span>
+          {:else}<button class="primary small" disabled={busy} onclick={() => bring(b.id, true)}>{tr("I'll bring it")}</button>{/if}
         </li>
       {/each}
     </ul>
   </section>
 {:else if open && data.bring.length}
-  <p class="muted center">There are things you could bring. You can pick once you've answered.</p>
+  <p class="muted center">{tr("There are things you could bring. You can pick once you've answered.")}</p>
 {/if}
 
 {#if data.programme.length}
   <section class="card">
-    <h2>Programme</h2>
+    <h2>{tr('Programme')}</h2>
     {#each days as d (d)}
       {#if days.length > 1 && d}<h3>{longDay(d)}</h3>{/if}
       <ul>
@@ -281,7 +282,7 @@
 
 {#if data.coming?.length}
   <section class="card">
-    <h2>Coming</h2>
+    <h2>{tr('Coming')}</h2>
     <p class="names">{data.coming.map((x) => (x.people > 1 ? `${x.name} (${x.people})` : x.name)).join(', ')}</p>
   </section>
 {/if}

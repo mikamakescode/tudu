@@ -11,6 +11,7 @@ from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from . import picture_search, shop_page
+from .i18n import N_, tr
 from .wish_models import PreviewRead, ShopFound
 
 # How many pages to read, how many to answer with, and how long a shop may take.
@@ -37,19 +38,19 @@ def _country(name: str, ending: str, locale: str, buy: str) -> Country:
 
 
 COUNTRIES = {
-    "dk": _country("Denmark", ".dk", "da-DK", "køb"),
-    "de": _country("Germany", ".de", "de-DE", "kaufen"),
-    "se": _country("Sweden", ".se", "sv-SE", "köp"),
-    "no": _country("Norway", ".no", "nb-NO", "kjøp"),
-    "fi": _country("Finland", ".fi", "fi-FI", "osta"),
-    "nl": _country("Netherlands", ".nl", "nl-NL", "kopen"),
-    "fr": _country("France", ".fr", "fr-FR", "acheter"),
+    "dk": _country(N_("Denmark"), ".dk", "da-DK", "køb"),
+    "de": _country(N_("Germany"), ".de", "de-DE", "kaufen"),
+    "se": _country(N_("Sweden"), ".se", "sv-SE", "köp"),
+    "no": _country(N_("Norway"), ".no", "nb-NO", "kjøp"),
+    "fi": _country(N_("Finland"), ".fi", "fi-FI", "osta"),
+    "nl": _country(N_("Netherlands"), ".nl", "nl-NL", "kopen"),
+    "fr": _country(N_("France"), ".fr", "fr-FR", "acheter"),
     # "/en" alone is any country's English page.
-    "uk": Country("United Kingdom", ".uk", "en-GB", "buy", ("uk", "gb", "en-gb", "en-uk", "gb-en", "uk-en")),
-    "at": _country("Austria", ".at", "de-AT", "kaufen"),
-    "es": _country("Spain", ".es", "es-ES", "comprar"),
-    "it": _country("Italy", ".it", "it-IT", "acquista"),
-    "pl": _country("Poland", ".pl", "pl-PL", "kup"),
+    "uk": Country(N_("United Kingdom"), ".uk", "en-GB", "buy", ("uk", "gb", "en-gb", "en-uk", "gb-en", "uk-en")),
+    "at": _country(N_("Austria"), ".at", "de-AT", "kaufen"),
+    "es": _country(N_("Spain"), ".es", "es-ES", "comprar"),
+    "it": _country(N_("Italy"), ".it", "it-IT", "acquista"),
+    "pl": _country(N_("Poland"), ".pl", "pl-PL", "kup"),
 }
 _CODES = {code for c in COUNTRIES.values() for code in c.codes}
 
@@ -150,7 +151,7 @@ async def search(query: str, place: str = "dk", sites: list[str] | None = None) 
     """With sites, only those shops; else the shops of a country, or of any when it isn't one we know."""
     sites = sites or []
     answers = await asyncio.gather(
-        *(picture_search.ask("Shop", categories="general", **q) for q in _questions(query, place, sites)),
+        *(picture_search.ask(N_("Shop"), categories="general", **q) for q in _questions(query, place, sites)),
         return_exceptions=True,
     )
     worked = [a for a in answers if not isinstance(a, BaseException)]
@@ -170,7 +171,7 @@ async def search(query: str, place: str = "dk", sites: list[str] | None = None) 
         if fits(url):
             pages.setdefault(url, str(x.get("title") or "")[:300])
     if not pages and any(unanswered for _, unanswered in worked):
-        raise picture_search.SearchError(picture_search.NO_ENGINES)
+        raise picture_search.SearchError(tr(picture_search.NO_ENGINES))
     read = await asyncio.gather(*(_read(url, title) for url, title in list(pages.items())[:READ]))
     # A page with a price sells something; otherwise the search engines' order stands.
     found = sorted((f for f in read if f), key=lambda f: f.price is None)

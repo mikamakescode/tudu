@@ -20,6 +20,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import io.github.mikamakescode.tudu.tr
 
 /** Once a day, at the time the evening close begins, a note that opens it. Not when the day is already closed. */
 object EveningNotice {
@@ -29,8 +30,8 @@ object EveningNotice {
 
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Evening close", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When it's time to look back at the day"
+            NotificationChannel(CHANNEL, tr("Evening close"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("When it's time to look back at the day")
             },
         )
     }
@@ -58,8 +59,8 @@ object EveningNotice {
         if (Evening.closed()) return null
         val day = Evening.day()
         val left = Tudu.store.data.value.leftOver(day).size
-        return "Time to close ${Dates.dayName(day)}" to
-            (if (left > 0) "$left left over. " else "") + "Look back, then see what's next."
+        return tr("Time to close {dayName}", "dayName" to Dates.dayName(day)) to
+            (if (left > 0) tr("{left} left over.", "left" to left) + " " else "") + tr("Look back, then see what's next.")
     }
 
     fun show(context: Context) {

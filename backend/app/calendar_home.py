@@ -18,6 +18,7 @@ from .calendar import EMAIL, CalDAVClient, CalendarError, start_of
 from .calendar_routes import _settings_read, connected_login
 from .config import settings
 from .db import get_session
+from .i18n import tr
 from .models import (
     ApiKeyCreate,
     ApiKeyRead,
@@ -43,7 +44,7 @@ def _remote(user: User) -> tuple[CalDAVClient, list[str]]:
     """The connected server, and the names of the only calendars that were wanted from it."""
     login = connected_login(user)
     if login is None:
-        raise HTTPException(404, "No other calendar server is connected")
+        raise HTTPException(404, tr("No other calendar server is connected"))
     url, name, password, only, _ = login
     # Whole calendars can take a while to fetch.
     return CalDAVClient(url, name, password, timeout=120), only
@@ -91,7 +92,7 @@ async def move_here(body: Move, user: User = Depends(require_auth), session: Ses
     try:
         cals = [c for c in await client.calendars() if c.url in set(body.urls)]
         if len(cals) != len(set(body.urls)):
-            raise CalendarError("One of those calendars is gone. Reload and try again.")
+            raise CalendarError(tr("One of those calendars is gone. Reload and try again."))
         fetched = [(c, [] if c.feed_url else await client.files(c.url)) for c in cals]
     except CalendarError as e:
         raise HTTPException(502, str(e))
@@ -144,7 +145,7 @@ def _name(href: str) -> str:
 def _title(ics: str) -> str:
     line = next((x for x in ics.splitlines() if x.upper().startswith("SUMMARY")), "")
     start = start_of(ics)[:10]
-    return (line.partition(":")[2].strip() or "An appointment without a title") + (f", {start}" if start else "")
+    return (line.partition(":")[2].strip() or tr("An appointment without a title")) + (f", {start}" if start else "")
 
 
 def _follow(session: Session, user: User, urls: dict[str, str]) -> None:
@@ -169,7 +170,7 @@ class Home(BaseModel):
 def choose_home(body: Home, user: User = Depends(require_auth), session: Session = Depends(get_session)):
     """Use the calendars in TUDU, or the ones on the connected server. Both keep what they have."""
     if not body.here and connected_login(user) is None:
-        raise HTTPException(404, "No other calendar server is connected")
+        raise HTTPException(404, tr("No other calendar server is connected"))
     user.calendar_here = body.here
     session.add(user)
     session.commit()
@@ -200,7 +201,7 @@ def add_password(body: ApiKeyCreate, user: User = Depends(require_auth), session
 def remove_password(password_id: str, user: User = Depends(require_auth), session: Session = Depends(get_session), _login=Depends(require_login)):
     row = next((r for r in session.exec(_password_rows(user)).all() if r.token[:16] == password_id), None)
     if row is None:
-        raise HTTPException(404, "That password was not found")
+        raise HTTPException(404, tr("That password was not found"))
     session.exec(delete(AuthToken).where(AuthToken.token == row.token))
     session.commit()
     return Response(status_code=204)
@@ -217,7 +218,7 @@ class MailBody(BaseModel):
     def _email(cls, v: str) -> str:
         v = v.strip().lower()
         if v and not EMAIL.match(v):
-            raise ValueError("That is not an email address")
+            raise ValueError(tr("That is not an email address"))
         return v
 
 
@@ -245,7 +246,7 @@ def put_mail(body: MailBody, user: User = Depends(require_auth), session: Sessio
 def test_mail(user: User = Depends(require_auth)):
     """Send the person an email, to see that it works."""
     if not user.email:
-        raise HTTPException(422, "Save your email address first")
+        raise HTTPException(422, tr("Save your email address first"))
     try:
         invite_mail.send_test(user)
     except invite_mail.MailError as e:

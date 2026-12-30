@@ -21,6 +21,7 @@ from .auth import require_auth
 from .calendar import CalendarError
 from .db import get_session
 from .event_props import zone_ok
+from .i18n import long_date, speak, tr, weekday
 from .models import EventAlarmSent, EventNotify, EventNotifyBody, PushSubscription, Task, User, as_utc, utcnow
 from .routes import outside_project
 
@@ -49,7 +50,7 @@ def _start(e: dict, tz: ZoneInfo) -> datetime | None:
 def _hm(minutes: int) -> str:
     if minutes % 1440 == 0 and minutes:
         d = minutes // 1440
-        return f"{d} day{'s' if d > 1 else ''}"
+        return (tr("{n} day", n=d) if d == 1 else tr("{n} days", n=d))
     h, m = divmod(minutes, 60)
     return f"{h} h {m} min" if h and m else f"{h} h" if h else f"{m} min"
 
@@ -69,21 +70,21 @@ def due_alarms(events: list[dict], now: datetime, tz: ZoneInfo) -> list[tuple[st
             if not (now - LATE <= fire <= now):
                 continue
             key = f"{e.get('uid', '')}|{e['start']}|{a.get('kind', 'remind')}|{before}"[:700]
-            at = "all day" if e.get("all_day") else start.strftime("%H:%M")
+            at = tr("all day") if e.get("all_day") else start.strftime("%H:%M")
             where = f" · {e['location']}" if e.get("location") else ""
             kind = a.get("kind", "remind")
             if kind == "leave":
-                lead = f"Time to leave ({_hm(int(e.get('travel_before') or 0))} travel)" if e.get("travel_before") else "Time to leave"
+                lead = tr("Time to leave ({time} travel)", time=_hm(int(e.get("travel_before") or 0))) if e.get("travel_before") else tr("Time to leave")
             elif kind == "prep":
-                lead = "Time to get ready"
+                lead = tr("Time to get ready")
             elif before == 0:
-                lead = "Starting now"
+                lead = tr("Starting now")
             else:
-                lead = f"In {_hm(before)}"
+                lead = tr("In {time}", time=_hm(before))
             body = f"{lead} · {at}{where}"
             if a.get("note"):
                 body += f"\n{a['note']}"
-            title = f"{e.get('icon') or '📅'} {e.get('title') or 'Appointment'}"
+            title = f"{e.get('icon') or '📅'} {e.get('title') or tr('Appointment')}"
             out.append((key, {"title": title[:600], "body": body[:1000], "tag": f"event-{key}"[:200]}))
     return out
 
@@ -98,14 +99,14 @@ def agenda_text(events: list[dict], day: date, tz: ZoneInfo, tasks: int) -> str:
                     key=lambda e: (not e.get("all_day"), e["start"]))
     lines = []
     for e in todays[:6]:
-        at = "All day" if e.get("all_day") else _start(e, tz).astimezone(tz).strftime("%H:%M")
-        lines.append(f"{at} {e.get('title') or 'Appointment'}")
+        at = tr("All day") if e.get("all_day") else _start(e, tz).astimezone(tz).strftime("%H:%M")
+        lines.append(f"{at} {e.get('title') or tr('Appointment')}")
     if len(todays) > 6:
-        lines.append(f"and {len(todays) - 6} more")
+        lines.append(tr("and {n} more", n=len(todays) - 6))
     if not todays:
-        lines.append("No appointments today.")
+        lines.append(tr("No appointments today."))
     if tasks:
-        lines.append(f"{tasks} task{'s' if tasks != 1 else ''} for today")
+        lines.append(tr("{n} task for today", n=tasks) if tasks == 1 else tr("{n} tasks for today", n=tasks))
     return "\n".join(lines)
 
 
@@ -114,11 +115,14 @@ def week_text(events: list[dict], monday: date, tz: ZoneInfo) -> str:
     per = {d: [e for e in events if e.get("status") != "cancelled" and _local_day(e, tz) == d] for d in days}
     total = sum(len(v) for v in per.values())
     if not total:
-        return "A free week: no appointments."
+        return tr("A free week: no appointments.")
     busiest = max(days, key=lambda d: len(per[d]))
-    name = date.fromisoformat(busiest).strftime("%A")
+    names = {"n": total, "day": weekday(date.fromisoformat(busiest)), "count": len(per[busiest])}
     first = next(e for d in days for e in per[d])
-    return f"{total} appointment{'s' if total != 1 else ''}. Busiest: {name} ({len(per[busiest])}). First: {first.get('title') or 'Appointment'}."
+    names["first"] = first.get("title") or tr("Appointment")
+    if total == 1:
+        return tr("{n} appointment. Busiest: {day} ({count}). First: {first}.", **names)
+    return tr("{n} appointments. Busiest: {day} ({count}). First: {first}.", **names)
 
 
 def _prefs(session: Session, user_id: int) -> EventNotify:
@@ -140,7 +144,7 @@ async def check() -> None:
             row.token = secrets.token_urlsafe(24)
             session.add(row)
             session.commit()
-            push.send_to(session, row.user_id, {"title": row.title, "body": row.body, "tag": f"event-{row.id}", "snooze": row.token})
+            push.send_to(session, row.user_id, lambda: {"title": row.title, "body": row.body, "tag": f"event-{row.id}", "snooze": row.token})
         old = session.exec(select(EventAlarmSent).where(EventAlarmSent.sent_at < now - KEEP)).all()
         for row in old:
             session.delete(row)
@@ -148,6 +152,7 @@ async def check() -> None:
             session.commit()
 
     for user, prefs in people:
+        speak(user.language)
         cal = client_for(user)
         if not (prefs.alarms or prefs.agenda_time or prefs.weekly):
             continue
@@ -170,7 +175,7 @@ async def check() -> None:
                     row = EventAlarmSent(user_id=user.id, key=key, title=note["title"], body=note["body"], token=secrets.token_urlsafe(24))
                     session.add(row)
                     session.commit()
-                    push.send_to(session, user.id, {**note, "snooze": row.token})
+                    push.send_to(session, user.id, lambda: {**note, "snooze": row.token})
             at = prefs.agenda_time or "08:00"
             hm = local.strftime("%H:%M")
             stored = session.get(EventNotify, user.id)
@@ -179,13 +184,13 @@ async def check() -> None:
                 session.add(stored)
                 session.commit()
                 tasks = len(session.exec(select(Task.id).where(Task.user_id == user.id, Task.due_date == today, Task.done == False, outside_project(user.id))).all())  # noqa: E712
-                push.send_to(session, user.id, {"title": f"Today, {local.strftime('%A %d %B').replace(' 0', ' ')}",
+                push.send_to(session, user.id, lambda: {"title": tr("Today, {date}", date=long_date(today)),
                                                 "body": agenda_text(events, today, tz, tasks), "tag": "agenda"})
             if prefs.weekly and today.weekday() == 0 and hm >= at and prefs.last_weekly != today.isoformat() and stored:
                 stored.last_weekly = today.isoformat()
                 session.add(stored)
                 session.commit()
-                push.send_to(session, user.id, {"title": "Your week ahead", "body": week_text(events, today, tz), "tag": "week"})
+                push.send_to(session, user.id, lambda: {"title": tr("Your week ahead"), "body": week_text(events, today, tz), "tag": "week"})
 
 
 # ---------- Settings ----------
@@ -202,9 +207,9 @@ def get_notify(user: User = Depends(require_auth), session: Session = Depends(ge
 @notify_api.put("/notify")
 def put_notify(body: EventNotifyBody, user: User = Depends(require_auth), session: Session = Depends(get_session)):
     if body.agenda_time and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", body.agenda_time):
-        raise HTTPException(422, "The agenda time must look like 07:30")
+        raise HTTPException(422, tr("The agenda time must look like 07:30"))
     if not zone_ok(body.tz):
-        raise HTTPException(422, "Unknown time zone")
+        raise HTTPException(422, tr("Unknown time zone"))
     p = session.get(EventNotify, user.id) or EventNotify(user_id=user.id)
     p.alarms, p.agenda_time, p.weekly, p.tz = body.alarms, body.agenda_time, body.weekly, body.tz
     session.add(p)
@@ -222,7 +227,7 @@ def snooze(body: SnoozeBody, session: Session = Depends(get_session)):
     """The notification's Snooze button (the service worker has no login; the code is the proof)."""
     row = session.exec(select(EventAlarmSent).where(EventAlarmSent.token == body.token)).first()
     if row is None or utcnow() - as_utc(row.sent_at) > timedelta(days=1):
-        raise HTTPException(404, "This reminder can't be snoozed any more")
+        raise HTTPException(404, tr("This reminder can't be snoozed any more"))
     row.snooze_until = utcnow() + SNOOZE
     row.token = ""
     session.add(row)

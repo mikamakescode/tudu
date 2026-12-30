@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { untrack } from 'svelte'
   import { api } from './api'
   import { store } from './store.svelte'
@@ -9,14 +10,14 @@
 
   const DIRS: Direction[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
   const DIR_HINT: Record<Direction, string> = {
-    N: 'North: soft, even light, never direct sun',
-    NE: 'North-east: a little early morning sun',
-    E: 'East: gentle morning sun',
-    SE: 'South-east: sun until early afternoon',
-    S: 'South: the brightest, sun most of the day',
-    SW: 'South-west: strong afternoon sun',
-    W: 'West: hot afternoon and evening sun',
-    NW: 'North-west: a little evening sun',
+    N: tr('North: soft, even light, never direct sun'),
+    NE: tr('North-east: a little early morning sun'),
+    E: tr('East: gentle morning sun'),
+    SE: tr('South-east: sun until early afternoon'),
+    S: tr('South: the brightest, sun most of the day'),
+    SW: tr('South-west: strong afternoon sun'),
+    W: tr('West: hot afternoon and evening sun'),
+    NW: tr('North-west: a little evening sun'),
   }
 
   // A copy to edit, saved with the button.
@@ -42,7 +43,7 @@
       const h = await api.saveHome({ ...draft, rooms: draft.rooms.filter((r) => r.name.trim()) })
       onSaved(h)
       store.refresh()
-      store.say('Home saved')
+      store.say(tr('Home saved'))
     } catch (err) {
       error = err instanceof Error ? err.message : String(err)
     } finally {
@@ -53,60 +54,58 @@
 
 <form class="home" onsubmit={save}>
   <p class="intro">
-    Describe your home once. Tudu uses it to suggest plants that fit, to check each plant's spot, and to make care
-    advice safe for your pets.
+    {tr("Describe your home once. Tudu uses it to suggest plants that fit, to check each plant's spot, and to make care advice safe for your pets.")}
   </p>
   <div class="two">
     <label>
-      <span>Pets</span>
-      <input bind:value={draft.pets} placeholder="One cat who chews leaves" maxlength="200" />
+      <span>{tr('Pets')}</span>
+      <input bind:value={draft.pets} placeholder={tr('One cat who chews leaves')} maxlength="200" />
     </label>
     <label>
-      <span>About the home</span>
-      <input bind:value={draft.notes} placeholder="2nd floor flat, radiators under the windows" maxlength="2000" />
+      <span>{tr('About the home')}</span>
+      <input bind:value={draft.notes} placeholder={tr('2nd floor flat, radiators under the windows')} maxlength="2000" />
     </label>
   </div>
 
-  <h3>Rooms</h3>
+  <h3>{tr('Rooms')}</h3>
   {#each draft.rooms as r, i (i)}
     <div class="room">
       <div class="room-top">
-        <input class="name" bind:value={r.name} placeholder="Room name, e.g. Living room" maxlength="100" aria-label="Room name" />
-        <button type="button" class="ghost small danger" onclick={() => draft.rooms.splice(i, 1)} aria-label="Remove room">✕</button>
+        <input class="name" bind:value={r.name} placeholder={tr('Room name, e.g. Living room')} maxlength="100" aria-label={tr('Room name')} />
+        <button type="button" class="ghost small danger" onclick={() => draft.rooms.splice(i, 1)} aria-label={tr('Remove room')}>✕</button>
       </div>
       <div class="row">
-        <span class="lbl">Windows face</span>
+        <span class="lbl">{tr('Windows face')}</span>
         <div class="dirs">
           {#each DIRS as d (d)}
             <button type="button" class:sel={r.windows.includes(d)} title={DIR_HINT[d]} onclick={() => toggleDir(r, d)}>{d}</button>
           {/each}
         </div>
-        {#if !r.windows.length}<span class="hint">No windows</span>{/if}
+        {#if !r.windows.length}<span class="hint">{tr('No windows')}</span>{/if}
       </div>
       <div class="row">
-        <span class="lbl">Light</span>
+        <span class="lbl">{tr('Light')}</span>
         <div class="dirs">
           {#each LIGHTS as l (l.value)}
             <button type="button" class:sel={r.light === l.value} title={l.hint} onclick={() => (r.light = r.light === l.value ? '' : l.value)}>{l.label}</button>
           {/each}
         </div>
       </div>
-      <input bind:value={r.notes} placeholder="Notes: shelves by the window, a hook in the ceiling, cold in winter…" maxlength="500" aria-label="Room notes" />
+      <input bind:value={r.notes} placeholder={tr('Notes: shelves by the window, a hook in the ceiling, cold in winter…')} maxlength="500" aria-label={tr('Room notes')} />
     </div>
   {/each}
-  <button type="button" class="ghost small" onclick={addRoom}>+ Add a room</button>
+  <button type="button" class="ghost small" onclick={addRoom}>{tr('+ Add a room')}</button>
 
   <label class="check">
     <input type="checkbox" bind:checked={draft.rounds} />
     <span>
-      <b>Care rounds:</b> water plants in the same room together when they're due within a day, and feed or repot all
-      plants together.
+      <b>{tr('Care rounds:')}</b> {tr("water plants in the same room together when they're due within a day, and feed or repot all plants together.")}
     </span>
   </label>
 
   {#if error}<p class="error">{error}</p>{/if}
   <div class="actions">
-    <button class="primary" disabled={saving}>{saving ? 'Saving…' : 'Save home'}</button>
+    <button class="primary" disabled={saving}>{saving ? tr('Saving…') : tr('Save home')}</button>
   </div>
 </form>
 

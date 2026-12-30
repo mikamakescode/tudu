@@ -6,6 +6,7 @@ from sqlmodel import Session, SQLModel, col, select
 
 from .auth import authenticate, new_token, require_auth, require_token
 from .db import get_session
+from .i18n import tr
 from .models import (
     AuthToken,
     User,
@@ -43,7 +44,7 @@ api = APIRouter(prefix="/api", dependencies=[Depends(require_auth)])
 def login(body: LoginRequest, session: Session = Depends(get_session)):
     user = authenticate(session, body.username, body.password)
     if user is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong user name or password")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, tr("Wrong user name or password"))
     return LoginResponse(token=new_token(session, user))
 
 
@@ -114,7 +115,7 @@ def create_project(body: ProjectCreate, session: Session = Depends(get_session),
 def _get_project(session: Session, user: User, project_id: int) -> Project:
     project = session.get(Project, project_id)
     if project is None or project.user_id != user.id:
-        raise HTTPException(404, "Project not found")
+        raise HTTPException(404, tr("Project not found"))
     return project
 
 
@@ -173,7 +174,7 @@ def create_label(body: LabelCreate, session: Session = Depends(get_session), use
 def _get_label(session: Session, user: User, label_id: int) -> Label:
     label = session.get(Label, label_id)
     if label is None or label.user_id != user.id:
-        raise HTTPException(404, "Label not found")
+        raise HTTPException(404, tr("Label not found"))
     return label
 
 
@@ -288,7 +289,7 @@ def _check_goal(session: Session, user: User, goal_id: int | None) -> None:
 
     goal = session.get(Goal, goal_id)
     if goal is None or goal.user_id != user.id:
-        raise HTTPException(404, "Goal not found")
+        raise HTTPException(404, tr("Goal not found"))
 
 
 def _check_gathering(session: Session, user: User, gathering_id: int | None) -> None:
@@ -297,7 +298,7 @@ def _check_gathering(session: Session, user: User, gathering_id: int | None) -> 
     from .gather_routes import can_plan
 
     if can_plan(session, gathering_id, user) is None:
-        raise HTTPException(404, "Gathering not found")
+        raise HTTPException(404, tr("Gathering not found"))
 
 
 def _check_parent(session: Session, user: User, parent_id: int | None, task_id: int | None = None) -> None:
@@ -305,9 +306,9 @@ def _check_parent(session: Session, user: User, parent_id: int | None, task_id: 
         return
     parent = session.get(Task, parent_id)
     if parent is None or parent.user_id != user.id:
-        raise HTTPException(404, "Parent task not found")
+        raise HTTPException(404, tr("Parent task not found"))
     if parent.parent_id is not None or parent_id == task_id:
-        raise HTTPException(422, "Subtasks can't have their own subtasks")
+        raise HTTPException(422, tr("Subtasks can't have their own subtasks"))
 
 
 @api.post("/tasks", response_model=TaskRead, status_code=201)
@@ -338,7 +339,7 @@ def reorder_tasks(body: Reorder, session: Session = Depends(get_session), user: 
     """Put tasks in this order (top first). Only tasks whose place changes are touched."""
     tasks = {t.id: t for t in session.exec(select(Task).where(Task.user_id == user.id, col(Task.id).in_(body.ids)))}
     if len(tasks) != len(set(body.ids)):
-        raise HTTPException(404, "Task not found")
+        raise HTTPException(404, tr("Task not found"))
     changed = []
     for i, tid in enumerate(body.ids, start=1):
         t = tasks[tid]
@@ -356,7 +357,7 @@ def reorder_tasks(body: Reorder, session: Session = Depends(get_session), user: 
 def _get_task(session: Session, user: User, task_id: int) -> Task:
     task = session.get(Task, task_id)
     if task is None or task.user_id != user.id:
-        raise HTTPException(404, "Task not found")
+        raise HTTPException(404, tr("Task not found"))
     return task
 
 
@@ -479,7 +480,7 @@ def task_to_project(task_id: int, session: Session = Depends(get_session), user:
     """Turn a task into a project: its subtasks become the project's tasks, its notes a "Notes" task."""
     task = _get_task(session, user, task_id)
     if task.parent_id is not None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A subtask can't become a project")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("A subtask can't become a project"))
     project = Project(name=task.title[:200], user_id=user.id, deadline=task.due_date)
     session.add(project)
     session.flush()
@@ -489,7 +490,7 @@ def task_to_project(task_id: int, session: Session = Depends(get_session), user:
         sub.updated_at = utcnow()
         session.add(sub)
     if task.notes.strip():
-        session.add(Task(title="Notes", notes=task.notes, project_id=project.id, user_id=user.id))
+        session.add(Task(title=tr("Notes"), notes=task.notes, project_id=project.id, user_id=user.id))
     session.flush()
     session.delete(task)
     session.commit()
@@ -591,7 +592,7 @@ def push_test(body: PushUnsubscribe, session: Session = Depends(get_session), us
     """Send a test notification to one device."""
     sub = session.get(PushSubscription, body.endpoint)
     if sub is None or sub.user_id != user.id:
-        raise HTTPException(404, "This device isn't signed up for notifications")
-    if not push.send(session, sub, {"title": "TUDU", "body": "Notifications are working on this device."}):
-        raise HTTPException(502, "The notification couldn't be delivered")
+        raise HTTPException(404, tr("This device isn't signed up for notifications"))
+    if not push.send(session, sub, {"title": "TUDU", "body": tr("Notifications are working on this device.")}):
+        raise HTTPException(502, tr("The notification couldn't be delivered"))
     return Response(status_code=204)

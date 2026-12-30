@@ -93,6 +93,7 @@ import type {
 } from './types'
 import { today } from './dates'
 import { fromServer, toServer } from './myEmoji'
+import { lang, tr, type Lang } from './i18n'
 
 const TOKEN_KEY = 'tudu.token'
 const SERVER_KEY = 'tudu.server'
@@ -128,7 +129,7 @@ export class AuthError extends Error {}
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const base = getServer().replace(/\/+$/, '')
   // The person's own date, so repeating tasks roll over on their calendar, not the server's.
-  const headers: Record<string, string> = { 'X-Local-Date': today() }
+  const headers: Record<string, string> = { 'X-Local-Date': today(), 'X-Tudu-Language': lang() }
   const token = getToken()
   if (token) headers['Authorization'] = `Bearer ${token}`
   const raw = body instanceof Blob
@@ -145,7 +146,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   // At the login itself a 401 means a wrong name or password, and the server's own words say so.
   if (res.status === 401 && path !== '/login') {
     write(TOKEN_KEY, '')
-    throw new AuthError('Please log in again')
+    throw new AuthError(tr('Please log in again'))
   }
   if (!res.ok) {
     let detail = res.statusText
@@ -182,13 +183,13 @@ export async function logout(): Promise<void> {
 }
 
 async function authedBlob(path: string, method = 'GET', body?: unknown): Promise<Blob> {
-  const headers: Record<string, string> = {}
+  const headers: Record<string, string> = { 'X-Tudu-Language': lang() }
   const token = getToken()
   if (token) headers['Authorization'] = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const res = await fetch(`${getServer().replace(/\/+$/, '')}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
-  if (res.status === 401) throw new AuthError('Please log in again')
-  if (!res.ok) throw new Error(res.statusText || 'Could not load')
+  if (res.status === 401) throw new AuthError(tr('Please log in again'))
+  if (!res.ok) throw new Error(res.statusText || tr('Could not load'))
   return res.blob()
 }
 
@@ -222,15 +223,16 @@ export const downloadBackup = (name: string) => authedBlob(`/backups/${name}`)
 
 /** A plant's photo as an object URL (the request needs the login, so <img src> can't fetch it). */
 export async function plantPhoto(id: number): Promise<string> {
-  const headers: Record<string, string> = {}
+  const headers: Record<string, string> = { 'X-Tudu-Language': lang() }
   const token = getToken()
   if (token) headers['Authorization'] = `Bearer ${token}`
   const res = await fetch(`${getServer().replace(/\/+$/, '')}/api/plants/${id}/photo`, { headers })
-  if (!res.ok) throw new Error('No photo')
+  if (!res.ok) throw new Error(tr('No photo'))
   return URL.createObjectURL(await res.blob())
 }
 
 export const api = {
+  setLanguage: (language: Lang) => request<void>('PUT', '/me/language', { language }),
   prepare: () => request<Prepare>('GET', '/prepare'),
   saveHousehold: (h: Partial<PrepHousehold>) => request<Prepare>('PATCH', '/prepare/household', h),
   addPrepItem: (section: string, title: string) => request<Prepare>('POST', '/prepare/items', { section, title }),
@@ -523,7 +525,7 @@ export const api = {
     const res = await fetch(`${base}/api/calendar/export?url=${encodeURIComponent(url)}`, {
       headers: { Authorization: `Bearer ${getToken()}` },
     })
-    if (!res.ok) throw new Error(`Export failed (${res.status})`)
+    if (!res.ok) throw new Error(tr('Export failed ({status})', { status: res.status }))
     return res.blob()
   },
   calendarPeople: () => request<{ id: number; username: string }[]>('GET', '/calendar/people'),

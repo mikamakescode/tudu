@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { tabs } from './tabs.svelte'
   import TabPicture from './TabPicture.svelte'
 
@@ -13,7 +14,7 @@
   const close = () => (open = false)
 </script>
 
-<dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()} aria-label="More tabs">
+<dialog bind:this={dialog} onclose={close} onclick={(e) => e.target === dialog && close()} aria-label={tr('More tabs')}>
   <div class="grid">
     {#each tabs.more as t (t.key)}
       <a href={t.href} class:active={active === t.key} aria-current={active === t.key ? 'page' : undefined} onclick={close}>
@@ -22,7 +23,7 @@
       </a>
     {/each}
   </div>
-  <a class="choose" href="#/settings/tabs" onclick={close}>Choose which tabs to show</a>
+  <a class="choose" href="#/settings/tabs" onclick={close}>{tr('Choose which tabs to show')}</a>
 </dialog>
 
 <style>

@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import EmojiText from './EmojiText.svelte'
   import ProjectMark from './ProjectMark.svelte'
-  import { addDays, durationLabel, relativeLabel, today, timeLabel, weekdayName } from './dates'
+  import { addDays, durationLabel, relativeInline, relativeLabel, today, timeLabel, weekdayName } from './dates'
   import { evening, moveTasks, needsDay, nextDay } from './evening.svelte'
   import { store } from './store.svelte'
   import type { Task } from './types'
@@ -11,7 +12,7 @@
 
   const project = $derived(store.projectById(task.project_id))
   const next = $derived(ahead ? addDays(nextDay(evening.day), 1) : nextDay(evening.day))
-  const label = $derived(relativeLabel(next) === 'Tomorrow' ? 'Tomorrow' : next === today() ? 'Today' : weekdayName(next, 'long'))
+  const label = $derived(next === today() || next === addDays(today(), 1) ? relativeLabel(next) : weekdayName(next, 'long'))
   const times = $derived([...new Set([15, 30, 45, 60, 90, 120, 180, 240, ...(task.duration_min ? [task.duration_min] : [])])].sort((a, b) => a - b))
 
   function done() {
@@ -19,19 +20,19 @@
     const undo = !needsDay(task)
     store.updateTask(id, { done: true })
     // Ticking one that repeats makes its next copy, which an undo would leave behind.
-    store.say('Ticked off', undo ? () => store.updateTask(id, { done: false }) : undefined)
+    store.say(tr('Ticked off'), undo ? () => store.updateTask(id, { done: false }) : undefined)
   }
-  const where = (d: string) => (relativeLabel(d) === 'Tomorrow' ? 'tomorrow' : d === today() ? 'today' : relativeLabel(d))
-  const move = (d: string | null) => moveTasks([task], d, d ? `Moved to ${where(d)}` : 'Moved to Someday')
+  const where = (d: string) => relativeInline(d)
+  const move = (d: string | null) => moveTasks([task], d, d ? tr('Moved to {day}', { day: where(d) }) : tr('Moved to Someday'))
 </script>
 
 <li>
-  {#if !ahead}<input type="checkbox" class="check prio-{task.priority}" checked={false} aria-label="{task.title}: done" onchange={done} />{/if}
+  {#if !ahead}<input type="checkbox" class="check prio-{task.priority}" checked={false} aria-label={tr('{title}: done', { title: task.title })} onchange={done} />{/if}
   <button class="body" onclick={() => (store.editing = task.id)}>
     {#if task.due_time}<span class="time">{timeLabel(task.due_time)}</span>{/if}
     <EmojiText text={task.title} />
     <small>
-      {#if !ahead && task.due_date && task.due_date < evening.day}<span class="late">from {relativeLabel(task.due_date) === 'Yesterday' ? 'yesterday' : relativeLabel(task.due_date)}</span>{/if}
+      {#if !ahead && task.due_date && task.due_date < evening.day}<span class="late">{tr('from {n}', { n: relativeInline(task.due_date) })}</span>{/if}
       {#if !ahead && task.duration_min}<span>{durationLabel(task.duration_min)}</span>{/if}
       {#if project}<span><ProjectMark icon={project.icon} color={project.color} size={8} /> <EmojiText text={project.name} /></span>{/if}
     </small>
@@ -39,20 +40,20 @@
   <span class="to">
     {#if ahead}
       <select
-        aria-label="{task.title}: how long it takes"
+        aria-label={tr('{title}: how long it takes', { title: task.title })}
         value={task.duration_min ?? 0}
         onchange={(e) => store.updateTask(task.id, { duration_min: Number(e.currentTarget.value) || null })}
       >
-        <option value={0}>How long?</option>
+        <option value={0}>{tr('How long?')}</option>
         {#each times as m (m)}<option value={m}>{durationLabel(m)}</option>{/each}
       </select>
     {/if}
     <button class="ghost small" aria-label="{task.title}: {label}" onclick={() => move(next)}>{label}</button>
-    <label class="ghost pick" title="Pick a day">
+    <label class="ghost pick" title={tr('Pick a day')}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4" /></svg>
-      <input type="date" min={today()} aria-label="{task.title}: pick a day" onchange={(e) => e.currentTarget.value && move(e.currentTarget.value)} />
+      <input type="date" min={today()} aria-label={tr('{title}: pick a day', { title: task.title })} onchange={(e) => e.currentTarget.value && move(e.currentTarget.value)} />
     </label>
-    {#if !needsDay(task)}<button class="ghost small" aria-label="{task.title}: someday" onclick={() => move(null)}>Someday</button>{/if}
+    {#if !needsDay(task)}<button class="ghost small" aria-label={tr('{title}: someday', { title: task.title })} onclick={() => move(null)}>{tr('Someday')}</button>{/if}
   </span>
 </li>
 
