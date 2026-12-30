@@ -1,6 +1,5 @@
 package io.github.mikamakescode.tudu.ui
 
-import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
@@ -8,7 +7,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -39,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Mascot
-import io.github.mikamakescode.tudu.data.Picture
 import io.github.mikamakescode.tudu.data.Pose
 import io.github.mikamakescode.tudu.data.Border
 import io.github.mikamakescode.tudu.data.Scene
@@ -58,7 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-/** The themes in their groups, and right under the group you picked from, what there is to choose in that theme. */
+/** The themes in their groups, and right under the group you picked from, that theme in a few words. */
 @Composable
 fun ThemePicker() {
     val paper = LocalPaper.current
@@ -79,29 +73,11 @@ fun ThemePicker() {
     }
 }
 
-/** The theme in a few words, and its pictures. */
+/** The theme in a few words. */
 @Composable
 private fun Current(mode: ThemeMode) {
     val paper = LocalPaper.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("${mode.label}: ${mode.hint.replaceFirstChar { it.lowercase() }}.", style = Type.small, color = paper.muted)
-        // Nothing to choose when every picture of the look is the same one this way up.
-        val upright = LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE
-        val pictures = Picture.of(mode)
-        if (pictures.distinctBy { if (upright) it.image else it.wide }.size > 1) {
-            val chosen by Tudu.prefs.pictures.collectAsState()
-            Text("Picture", style = Type.label, color = paper.text)
-            Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pictures.forEach { p ->
-                    Card(p.label, chosen[mode] == p, Modifier.width(if (upright) 92.dp else 132.dp), { Tudu.prefs.setPicture(p) }) {
-                        Box(Modifier.fillMaxWidth().aspectRatio(if (upright) 3f / 5 else 8f / 5).clip(RoundedCornerShape(5.dp)).background(paper.bg)) {
-                            Thumb(if (upright) p.image else p.wide ?: p.image)
-                        }
-                    }
-                }
-            }
-        }
-    }
+    Text("${mode.label}: ${mode.hint.replaceFirstChar { it.lowercase() }}.", style = Type.small, color = paper.muted)
 }
 
 @Composable
@@ -130,7 +106,6 @@ private fun Card(label: String, selected: Boolean, modifier: Modifier, onClick: 
 private fun ThemeMini(mode: ThemeMode) {
     val dark = isDark(mode)
     val hl by Tudu.prefs.highlighter.collectAsState()
-    val pictures by Tudu.prefs.pictures.collectAsState()
     val look = paperOf(mode, dark, Color(hl))
     val mascot = Mascot.of(mode)
     val small = Scene.of(mode)?.small ?: Border.of(mode)?.small
@@ -142,7 +117,6 @@ private fun ThemeMini(mode: ThemeMode) {
     ) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when {
-                look.picture -> Thumb(pictures.getValue(mode).image)
                 mode == ThemeMode.Botanical && !dark -> Thumb(R.drawable.botanic_frame)
                 mode == ThemeMode.Botanical || planner && dark -> {
                     Thumb(R.drawable.botanic_foliage)

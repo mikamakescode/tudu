@@ -16,12 +16,10 @@
         var m = localStorage.getItem('tudu-theme') || 'auto'
         if (['planner', 'auto', 'light', 'dark'].indexOf(m) >= 0) m = localStorage.getItem('tudu-tone') || (m === 'planner' ? 'auto' : m)
         var mascot = ['goose', 'cat', 'christmas'].indexOf(m) >= 0
-        var pictured = ['snow'].indexOf(m) >= 0
-        var black = ['black', 'steampunk', 'moonstone', 'night', 'spring', 'summer', 'beach', 'fall'].indexOf(m) >= 0
+        var black = ['black', 'steampunk', 'moonstone', 'night', 'spring', 'summer', 'beach', 'fall', 'snow'].indexOf(m) >= 0
         var root = document.documentElement.dataset
-        if (m === 'botanical' || mascot || black || pictured) root.look = m
+        if (m === 'botanical' || mascot || black) root.look = m
         if (black) m = 'dark'
-        if (pictured) m = 'light'
         if (m === 'auto' || m === 'botanical' || mascot) m = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         root.theme = m
       } catch (e) {}

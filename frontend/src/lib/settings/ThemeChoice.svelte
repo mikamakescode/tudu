@@ -28,33 +28,9 @@
       {/each}
     </div>
     {#if current.group === g.name}
-      <!-- What there is to choose in the theme you just picked, right under it. -->
+      <!-- The theme you just picked in a few words, right under it. -->
       <div class="current">
         <p><strong>{current.name}.</strong> {current.hint}.</p>
-        {#if theme.pictures.length}
-          <div class:wide-only={theme.onePhonePicture}>
-            <h4>Picture</h4>
-            <div class="pictures" role="radiogroup" aria-label="Picture">
-              {#each theme.pictures as p (p.id)}
-                <button
-                  type="button"
-                  class="card picture"
-                  class:sel={theme.picture?.id === p.id}
-                  role="radio"
-                  aria-checked={theme.picture?.id === p.id}
-                  onclick={() => theme.setPicture(p.id)}
-                >
-                  <picture>
-                    <source media="(max-width: 720px)" srcset={p.url} />
-                    <img src={p.small ?? p.wide ?? p.url} alt="" loading="lazy" />
-                  </picture>
-                  <span class="name">{p.name}</span>
-                </button>
-              {/each}
-            </div>
-            {#if theme.onePhonePicture}<p class="sub">For computers. Phones have one picture of their own in this theme.</p>{/if}
-          </div>
-        {/if}
       </div>
     {/if}
   {/each}
@@ -84,11 +60,6 @@
   h3 {
     margin: 20px 0 8px;
     font-size: 15px;
-    font-weight: 600;
-  }
-  h4 {
-    margin: 12px 0 6px;
-    font-size: 14px;
     font-weight: 600;
   }
   .themes {
@@ -137,51 +108,9 @@
     margin: 0;
     font-size: 14px;
   }
-  .current .sub {
-    margin-top: 8px;
-  }
-  .pictures {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .picture picture {
-    display: block;
-    border-radius: 5px;
-    overflow: hidden;
-  }
-  .picture img {
-    width: 100%;
-    display: block;
-    aspect-ratio: 8 / 5;
-    object-fit: cover;
-    object-position: bottom;
-  }
-  @media (max-width: 900px) and (orientation: portrait), (max-width: 640px) {
-    .wide-only {
-      display: none;
-    }
-  }
   @media (max-width: 720px) {
     .themes {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .pictures {
-      display: flex;
-      /* Scrolls sideways, without making the page itself wider. */
-      overflow-x: auto;
-      contain: inline-size;
-      padding: 2px 2px 6px;
-    }
-    .picture {
-      flex: none;
-      width: 92px;
-    }
-    .picture .name {
-      font-size: 13px;
-    }
-    .picture img {
-      aspect-ratio: 3 / 5;
     }
   }
   .pens {

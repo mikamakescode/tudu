@@ -24,7 +24,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Summer("Summer", "Seasons", "Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog", dark = true),
     Beach("Beach", "Seasons", "A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish", dark = true),
     Fall("Fall", "Seasons", "A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre", dark = true),
-    Snow("Snow", "Seasons", "Owls, rabbits and lanterns in the snow"),
+    Snow("Snow", "Seasons", "A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow", dark = true),
     Christmas("Christmas", "Seasons", "Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone"),
     ;
 
@@ -160,7 +160,19 @@ enum class Border(
                 GlassEnds(1800, R.drawable.fall_top_1800, R.drawable.fall_bottom_1800),
                 GlassEnds(2400, R.drawable.fall_top_2400, R.drawable.fall_bottom_2400),
             ),
-            R.drawable.fall_left, R.drawable.fall_right, strip = 84, above = 495, below = 520, scale = 0.45f, beside = 12,
+            R.drawable.fall_left, R.drawable.fall_right, strip = 84, above = 495, below = 520, scale = 0.45f, beside = 12, lead = 0f,
+        ),
+    ),
+    /** A garland of glass and silver, made the same way. */
+    Snow(
+        ThemeMode.Snow, R.drawable.snow_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1560, R.drawable.snow_top_1560, R.drawable.snow_bottom_1560),
+                GlassEnds(2100, R.drawable.snow_top_2100, R.drawable.snow_bottom_2100),
+                GlassEnds(2800, R.drawable.snow_top_2800, R.drawable.snow_bottom_2800),
+            ),
+            R.drawable.snow_left, R.drawable.snow_right, strip = 112, above = 610, below = 560, scale = 0.45f, beside = 12, lead = 0f,
         ),
     ),
     ;
@@ -189,23 +201,12 @@ class Glass(
     val scale: Float = 0.6f,
     /** Extra room beside the text on a phone, in dp. */
     val beside: Int = 2,
+    /** The dark line where the strips meet the bottom: lead between panes and gaps between stones; a vine or a garland has none. */
+    val lead: Float = 3.4f,
 )
 
 /** [width]: how many of the picture's own pixels make up the width of the page, whatever size the file is. */
 class GlassEnds(val width: Int, @param:DrawableRes val top: Int, @param:DrawableRes val bottom: Int)
-
-/** Pictures that stand behind the page, by look, upright and wide (wide screens get plain paper without one); the person picks one in Settings. To add one, add its line here. */
-enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes val image: Int, @param:DrawableRes val wide: Int? = null) {
-    SnowFriends(ThemeMode.Snow, "Friends", R.drawable.snow_friends, R.drawable.snow_friends_wide),
-    SnowHolly(ThemeMode.Snow, "Holly", R.drawable.snow_holly, R.drawable.snow_holly_wide),
-    SnowOwl(ThemeMode.Snow, "Owl", R.drawable.snow_owl, R.drawable.snow_owl_wide),
-    SnowRabbit(ThemeMode.Snow, "Rabbit", R.drawable.snow_rabbit, R.drawable.snow_rabbit_wide),
-    SnowSnowman(ThemeMode.Snow, "Snowman", R.drawable.snow_snowman, R.drawable.snow_snowman_wide);
-
-    companion object {
-        fun of(look: ThemeMode) = entries.filter { it.look == look }
-    }
-}
 
 /** Highlighter pens, the same ones the web app offers. */
 val HIGHLIGHTERS = listOf(
@@ -252,18 +253,6 @@ class Prefs(context: Context) {
     fun setTheme(mode: ThemeMode) {
         sp.edit().putString("theme", mode.name).remove("tone").apply()
         _theme.value = mode
-    }
-
-    /** The chosen picture of each look that has pictures; the first one until the person picks. */
-    private val _pictures = MutableStateFlow(
-        Picture.entries.groupBy { it.look }.mapValues { (look, all) ->
-            all.find { it.name == sp.getString("picture-${look.name}", null) } ?: all.first()
-        }
-    )
-    val pictures: StateFlow<Map<ThemeMode, Picture>> = _pictures.asStateFlow()
-    fun setPicture(picture: Picture) {
-        sp.edit().putString("picture-${picture.look.name}", picture.name).apply()
-        _pictures.value += picture.look to picture
     }
 
     private val _highlighter = MutableStateFlow(sp.getLong("highlighter", HIGHLIGHTERS[0].second))

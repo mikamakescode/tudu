@@ -660,11 +660,6 @@
       border-radius: 50%;
     }
   }
-  /* Over a picture, the pigeon gets a bit of paper behind it. */
-  :global(:root[style*='--picture']) .phone-chat {
-    background: color-mix(in srgb, var(--surface) 78%, transparent);
-    border-radius: 12px;
-  }
   /* Analogue: a leather cover with gilt lettering, and a ruled diary page. */
   :global(:root[data-theme='analogue']) .side {
     background-color: var(--side);
