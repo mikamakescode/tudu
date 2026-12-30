@@ -26,6 +26,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Fall("Fall", "Seasons", "A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre", dark = true),
     Snow("Snow", "Seasons", "Owls, rabbits and lanterns in the snow"),
     Christmas("Christmas", "Seasons", "Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone"),
+    NewYear("New Year's Eve", "Seasons", "Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers", dark = true),
     ;
 
     /** Analogue, Black, Steampunk, Moonstone and Stargazer have their own marks, so the highlighter colour isn't used there. */
@@ -161,6 +162,18 @@ enum class Border(
                 GlassEnds(2400, R.drawable.fall_top_2400, R.drawable.fall_bottom_2400),
             ),
             R.drawable.fall_left, R.drawable.fall_right, strip = 84, above = 495, below = 520, scale = 0.45f, beside = 12,
+        ),
+    ),
+    /** Fireworks and glitter on black, made the same way. */
+    NewYear(
+        ThemeMode.NewYear, R.drawable.newyear_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1000, R.drawable.newyear_top_1000, R.drawable.newyear_bottom_1000),
+                GlassEnds(1800, R.drawable.newyear_top_1800, R.drawable.newyear_bottom_1800),
+                GlassEnds(2400, R.drawable.newyear_top_2400, R.drawable.newyear_bottom_2400),
+            ),
+            R.drawable.newyear_left, R.drawable.newyear_right, strip = 50, above = 345, below = 350, scale = 0.5f, beside = 5,
         ),
     ),
     ;

@@ -305,6 +305,13 @@ class ScreenshotTest {
     @Test fun weekFall() = shoot("fall-week", ThemeMode.Fall, tab = Tab.Week)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletFall() = end("tablet-fall", ThemeMode.Fall)
+    /** Fireworks and glitter, made the same way. */
+    @Test fun todayNewYear() = shoot("newyear-today", ThemeMode.NewYear)
+    @Test fun endNewYear() = end("newyear-end", ThemeMode.NewYear)
+    @Test fun calendarNewYear() = shoot("newyear-calendar", ThemeMode.NewYear, tab = Tab.Calendar)
+    @Test fun weekNewYear() = shoot("newyear-week", ThemeMode.NewYear, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletNewYear() = end("tablet-newyear", ThemeMode.NewYear)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
         shoot("tablet-goose", ThemeMode.Goose)
@@ -325,7 +332,7 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals(
             setOf(
                 ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer, ThemeMode.Beach, ThemeMode.Fall,
-                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas,
+                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas, ThemeMode.NewYear,
             ),
             dark.filterValues { it }.keys,
         )

@@ -34,7 +34,7 @@ export const MODES = [
   { id: 'fall', name: 'Fall', group: 'Seasons', dark: true, hint: 'A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre' },
   { id: 'snow', name: 'Snow', group: 'Seasons', hint: 'Owls, rabbits and lanterns in the snow' },
   { id: 'christmas', name: 'Christmas', group: 'Seasons', hint: 'Evergreen, dried orange, candles and snowmen, with small lights; firelight when your device is dark' },
-  { id: 'newyear', name: "New Year's Eve", group: 'Seasons', dark: true, hint: 'Fireworks in many colours over a floor of golden glitter, with mirror balls, streamers and champagne' },
+  { id: 'newyear', name: "New Year's Eve", group: 'Seasons', dark: true, hint: 'Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers' },
 ] as const satisfies readonly { id: string; name: string; group: string; hint: string; dark?: boolean }[]
 export type Mode = (typeof MODES)[number]['id']
 
