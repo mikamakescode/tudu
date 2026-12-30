@@ -22,8 +22,8 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Cat("Cat", "Animals", "A small adventurer with gems, beetles and a baby dragon; light or dark, like your phone"),
     Spring("Spring", "Seasons", "Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog", dark = true),
     Summer("Summer", "Seasons", "Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog", dark = true),
-    Beach("Beach", "Seasons", "Shells, seagulls, deckchairs and the sea"),
-    Fall("Fall", "Seasons", "Hedgehogs, pumpkins and red leaves"),
+    Beach("Beach", "Seasons", "A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish", dark = true),
+    Fall("Fall", "Seasons", "A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre", dark = true),
     Snow("Snow", "Seasons", "Owls, rabbits and lanterns in the snow"),
     Christmas("Christmas", "Seasons", "Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone"),
     ;
@@ -139,6 +139,30 @@ enum class Border(
             R.drawable.summer_left, R.drawable.summer_right,
         ),
     ),
+    /** Not glass but a mosaic, made the same way. */
+    Beach(
+        ThemeMode.Beach, R.drawable.beach_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1400, R.drawable.beach_top_1400, R.drawable.beach_bottom_1400),
+                GlassEnds(1800, R.drawable.beach_top_1800, R.drawable.beach_bottom_1800),
+                GlassEnds(2400, R.drawable.beach_top_2400, R.drawable.beach_bottom_2400),
+            ),
+            R.drawable.beach_left, R.drawable.beach_right, strip = 54, above = 385, below = 700, scale = 0.5f, beside = 5,
+        ),
+    ),
+    /** A vine from the margins of a manuscript, made the same way. */
+    Fall(
+        ThemeMode.Fall, R.drawable.fall_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1258, R.drawable.fall_top_1258, R.drawable.fall_bottom_1258),
+                GlassEnds(1800, R.drawable.fall_top_1800, R.drawable.fall_bottom_1800),
+                GlassEnds(2400, R.drawable.fall_top_2400, R.drawable.fall_bottom_2400),
+            ),
+            R.drawable.fall_left, R.drawable.fall_right, strip = 84, above = 495, below = 520, scale = 0.45f, beside = 12,
+        ),
+    ),
     ;
 
     companion object {
@@ -157,7 +181,15 @@ class Sewn(
 )
 
 /** A border that is joined all the way round: a top and a bottom as wide as the page (the first ones for phones), and slim strips that repeat down the sides between them. */
-class Glass(val ends: List<GlassEnds>, @param:DrawableRes val left: Int, @param:DrawableRes val right: Int)
+class Glass(
+    val ends: List<GlassEnds>, @param:DrawableRes val left: Int, @param:DrawableRes val right: Int,
+    /** In pixels of the picture: how wide the strips are, and the room kept free above and below the text. */
+    val strip: Int = 30, val above: Int = 290, val below: Int = 480,
+    /** The size it should have on a wide screen, in dp for a pixel of the picture. */
+    val scale: Float = 0.6f,
+    /** Extra room beside the text on a phone, in dp. */
+    val beside: Int = 2,
+)
 
 /** [width]: how many of the picture's own pixels make up the width of the page, whatever size the file is. */
 class GlassEnds(val width: Int, @param:DrawableRes val top: Int, @param:DrawableRes val bottom: Int)
@@ -168,17 +200,7 @@ enum class Picture(val look: ThemeMode, val label: String, @param:DrawableRes va
     SnowHolly(ThemeMode.Snow, "Holly", R.drawable.snow_holly, R.drawable.snow_holly_wide),
     SnowOwl(ThemeMode.Snow, "Owl", R.drawable.snow_owl, R.drawable.snow_owl_wide),
     SnowRabbit(ThemeMode.Snow, "Rabbit", R.drawable.snow_rabbit, R.drawable.snow_rabbit_wide),
-    SnowSnowman(ThemeMode.Snow, "Snowman", R.drawable.snow_snowman, R.drawable.snow_snowman_wide),
-    BeachBottle(ThemeMode.Beach, "Bottle", R.drawable.beach_bottle, R.drawable.beach_bottle_wide),
-    BeachDeckchair(ThemeMode.Beach, "Deckchair", R.drawable.beach_deckchair, R.drawable.beach_deckchair_wide),
-    BeachLighthouse(ThemeMode.Beach, "Lighthouse", R.drawable.beach_lighthouse, R.drawable.beach_lighthouse_wide),
-    BeachSandcastle(ThemeMode.Beach, "Sandcastle", R.drawable.beach_sandcastle, R.drawable.beach_sandcastle_wide),
-    BeachSignpost(ThemeMode.Beach, "Signpost", R.drawable.beach_signpost, R.drawable.beach_signpost_wide),
-    FallHedgehog(ThemeMode.Fall, "Hedgehog", R.drawable.fall_hedgehog, R.drawable.fall_hedgehog_wide),
-    FallPumpkins(ThemeMode.Fall, "Pumpkins", R.drawable.fall_pumpkins, R.drawable.fall_pumpkins_wide),
-    FallRaven(ThemeMode.Fall, "Raven", R.drawable.fall_raven, R.drawable.fall_raven_wide),
-    FallRobin(ThemeMode.Fall, "Robin", R.drawable.fall_robin, R.drawable.fall_robin_wide),
-    FallSquirrel(ThemeMode.Fall, "Squirrel", R.drawable.fall_squirrel, R.drawable.fall_squirrel_wide);
+    SnowSnowman(ThemeMode.Snow, "Snowman", R.drawable.snow_snowman, R.drawable.snow_snowman_wide);
 
     companion object {
         fun of(look: ThemeMode) = entries.filter { it.look == look }

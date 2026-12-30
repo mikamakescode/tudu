@@ -30,8 +30,8 @@ export const MODES = [
   { id: 'cat', name: 'Cat', group: 'Animals', hint: 'A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark' },
   { id: 'spring', name: 'Spring', group: 'Seasons', dark: true, hint: 'Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog' },
   { id: 'summer', name: 'Summer', group: 'Seasons', dark: true, hint: 'Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog' },
-  { id: 'beach', name: 'Beach', group: 'Seasons', hint: 'Shells, seagulls, deckchairs and the sea' },
-  { id: 'fall', name: 'Fall', group: 'Seasons', hint: 'Hedgehogs, pumpkins and red leaves' },
+  { id: 'beach', name: 'Beach', group: 'Seasons', dark: true, hint: 'A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish' },
+  { id: 'fall', name: 'Fall', group: 'Seasons', dark: true, hint: 'A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre' },
   { id: 'snow', name: 'Snow', group: 'Seasons', hint: 'Owls, rabbits and lanterns in the snow' },
   { id: 'christmas', name: 'Christmas', group: 'Seasons', hint: 'Evergreen, dried orange, candles and snowmen, with small lights; firelight when your device is dark' },
 ] as const satisfies readonly { id: string; name: string; group: string; hint: string; dark?: boolean }[]

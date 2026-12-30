@@ -1,0 +1,275 @@
+{
+ "height": 1984,
+ "reach": [
+  580,
+  500
+ ],
+ "smallest": 0.33,
+ "scale": 0.42,
+ "least": [
+  1400,
+  1420
+ ],
+ "widest": 3400,
+ "around": [
+  235,
+  360,
+  370
+ ],
+ "ends": [
+  505,
+  215,
+  560
+ ],
+ "pieces": [
+  {
+   "id": "top_left",
+   "h": "left",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 508,
+   "height": 798,
+   "only": "around"
+  },
+  {
+   "id": "top_right",
+   "h": "right",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 528,
+   "height": 798,
+   "only": "around"
+  },
+  {
+   "id": "week_left",
+   "h": "left",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 508,
+   "height": 668,
+   "only": "wide",
+   "not": "around"
+  },
+  {
+   "id": "week_right",
+   "h": "right",
+   "v": "top",
+   "x": 0,
+   "y": 0,
+   "w": 528,
+   "height": 668,
+   "only": "wide",
+   "not": "around"
+  },
+  {
+   "id": "bottom_left",
+   "h": "left",
+   "v": "bottom",
+   "x": 0,
+   "y": 0,
+   "w": 488,
+   "height": 568
+  },
+  {
+   "id": "bottom_right",
+   "h": "right",
+   "v": "bottom",
+   "x": 0,
+   "y": 0,
+   "w": 508,
+   "height": 568
+  },
+  {
+   "id": "hedgehog",
+   "v": "bottom",
+   "y": 146,
+   "w": 428,
+   "height": 294,
+   "only": "around",
+   "h": "left",
+   "x": 122
+  },
+  {
+   "id": "hedgehog",
+   "v": "bottom",
+   "y": 146,
+   "w": 523,
+   "height": 360,
+   "only": "wide",
+   "not": "around",
+   "h": "left",
+   "x": 122
+  },
+  {
+   "id": "snail",
+   "v": "bottom",
+   "y": 146,
+   "w": 385,
+   "height": 341,
+   "only": "around",
+   "h": "right",
+   "x": 93
+  },
+  {
+   "id": "snail",
+   "v": "bottom",
+   "y": 146,
+   "w": 441,
+   "height": 391,
+   "only": "wide",
+   "not": "around",
+   "h": "right",
+   "x": 90
+  },
+  {
+   "id": "agaric",
+   "v": "bottom",
+   "y": 146,
+   "w": 189,
+   "height": 147,
+   "only": "around",
+   "h": "center",
+   "x": -150,
+   "least": 2000
+  },
+  {
+   "id": "agaric",
+   "v": "bottom",
+   "y": 146,
+   "w": 189,
+   "height": 147,
+   "only": "wide",
+   "not": "around",
+   "h": "center",
+   "x": -150,
+   "least": 2000
+  },
+  {
+   "id": "chanterelle",
+   "v": "bottom",
+   "y": 146,
+   "w": 140,
+   "height": 147,
+   "only": "around",
+   "h": "center",
+   "x": 200,
+   "least": 2000
+  },
+  {
+   "id": "chanterelle",
+   "v": "bottom",
+   "y": 146,
+   "w": 140,
+   "height": 147,
+   "only": "wide",
+   "not": "around",
+   "h": "center",
+   "x": 200,
+   "least": 2000
+  }
+ ],
+ "strips": {
+  "margin": 8,
+  "top": {
+   "from": 500,
+   "to": 520,
+   "depth": 230,
+   "lengths": [
+    200,
+    234,
+    274,
+    321,
+    376,
+    440,
+    515,
+    603,
+    706,
+    826,
+    966,
+    1130,
+    1322,
+    1547,
+    1810,
+    2118
+   ]
+  },
+  "bottom": {
+   "from": 480,
+   "to": 500,
+   "depth": 230,
+   "lengths": [
+    200,
+    234,
+    274,
+    321,
+    376,
+    440,
+    515,
+    603,
+    706,
+    826,
+    966,
+    1130,
+    1322,
+    1547,
+    1810,
+    2118
+   ]
+  },
+  "left": {
+   "from": 790,
+   "to": 560,
+   "depth": 230,
+   "ends": 660,
+   "lengths": [
+    200,
+    234,
+    274,
+    321,
+    376,
+    440,
+    515,
+    603,
+    706,
+    826,
+    966
+   ]
+  },
+  "right": {
+   "from": 790,
+   "to": 560,
+   "depth": 230,
+   "ends": 660,
+   "lengths": [
+    200,
+    234,
+    274,
+    321,
+    376,
+    440,
+    515,
+    603,
+    706,
+    826,
+    966
+   ]
+  }
+ },
+ "phone": {
+  "width": 1258,
+  "top": 660,
+  "bottom": 640,
+  "depth": 84,
+  "lengths": [
+   560,
+   650
+  ],
+  "room": [
+   500,
+   520
+  ]
+ }
+}

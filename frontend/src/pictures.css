@@ -224,45 +224,51 @@
   --plum: #f4583a;
   accent-color: #f2b632;
 }
-/* Beach: Sea blue and coral. */
+/* Beach: sea glass, beach rose and marram grass on black, for the mosaic. Always dark. */
 :is(:root, .mini)[data-look='beach'] {
-  --bg: #fae8cd;
-  --surface: #fff8ea;
-  --surface-2: #e3ebea;
-  --border: #d3d8d2;
-  --border-strong: #9db9c4;
-  --rule: #e3dcc5;
+  --bg: #000;
+  --surface: #080c0d;
+  --surface-2: #121a1b;
+  --border: #223033;
+  --border-strong: #4a6468;
+  --rule: #1b2628;
   --dots: transparent;
-  --text: #2b3e49;
-  --muted: #566469;
-  --accent: #1f6681;
-  --accent-strong: #164e64;
-  --side: #c9e1e9;
-  --side-text: #1f4557;
-  --side-muted: #3b6072;
-  --pen: #b23e28;
-  --leaf: #276a6a;
-  --plum: #b23e28;
+  --text: #eeefe9;
+  --muted: #9fadac;
+  --accent: #7fcabf;
+  --accent-strong: #a6e3d8;
+  --on-accent: #04211d;
+  --side: #030606;
+  --side-text: #e9ede8;
+  --side-muted: #91a1a1;
+  --pen: #8fb4f0;
+  --on-pen: #061226;
+  --leaf: #a3b06a;
+  --plum: #eeb0bf;
+  accent-color: #7fcabf;
 }
-/* Fall: Pumpkin, rust and bark. */
+/* Fall: gold leaf, rust and moss on black, for the manuscript border. Always dark. */
 :is(:root, .mini)[data-look='fall'] {
-  --bg: #fbe8c6;
-  --surface: #fff6e4;
-  --surface-2: #f5e2c0;
-  --border: #e6cfa6;
-  --border-strong: #c9a36c;
-  --rule: #ecd6ae;
+  --bg: #000;
+  --surface: #0d0a07;
+  --surface-2: #1c150d;
+  --border: #3a2b19;
+  --border-strong: #7d6136;
+  --rule: #2a2015;
   --dots: transparent;
-  --text: #3d2a1c;
-  --muted: #6b5238;
-  --accent: #9a4a12;
-  --accent-strong: #7a380b;
-  --side: #3a1d0e;
-  --side-text: #fbe9cd;
-  --side-muted: #e2c39b;
-  --pen: #a2360f;
-  --leaf: #5c5a16;
-  --plum: #8a3a10;
+  --text: #f3ead8;
+  --muted: #b5a587;
+  --accent: #e0ad4a;
+  --accent-strong: #f4cd7c;
+  --on-accent: #241703;
+  --side: #060402;
+  --side-text: #efe5d2;
+  --side-muted: #a89878;
+  --pen: #e08a72;
+  --on-pen: #260a04;
+  --leaf: #a9ad5a;
+  --plum: #e9bd62;
+  accent-color: #e0ad4a;
 }
 
 /* ---------- every look with a picture ---------- */
@@ -732,16 +738,33 @@
     top: calc(var(--b-over-room) - 4px);
   }
 }
-/* A narrow window that is wider than a phone: the glass grows with it, so the text steps aside. */
+/* On a phone the vine takes a little more room than glass or stones. */
+@media (max-width: 480px) {
+  :root[data-look='fall'][data-border] .main {
+    padding-left: 26px;
+    padding-right: 26px;
+  }
+  :root[data-look='fall'][data-border] .phone-settings {
+    right: 24px;
+  }
+  :root[data-look='fall'][data-border] .phone-chat {
+    right: 62px;
+  }
+  /* Today starts with a row of buttons, so these two go beside the name of the day. */
+  :root[data-look='fall'][data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+    top: calc(var(--b-over-room) + 48px);
+  }
+}
+/* A narrow window that is wider than a phone: the glass, the mosaic or the vine grows with it, so the text steps aside. */
 @media (min-width: 481px) and (max-width: 720px) {
-  :root[data-look='summer'][data-border] .main {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'])[data-border] .main {
     padding-left: calc(100 * var(--b));
     padding-right: calc(80 * var(--b));
   }
-  :root[data-look='summer'][data-border] .phone-settings {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'])[data-border] .phone-settings {
     right: calc(80 * var(--b));
   }
-  :root[data-look='summer'][data-border] .phone-chat {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'])[data-border] .phone-chat {
     right: calc(80 * var(--b) + 36px);
   }
 }
