@@ -16,7 +16,7 @@ from sqlmodel import Session, col, select
 from . import db, push
 from .auth import require_auth
 from .db import get_session
-from .i18n import tr
+from .i18n import N_, renamed, shown, tr
 from .models import (
     ChatMember,
     ChatMessage,
@@ -42,7 +42,7 @@ log = logging.getLogger("tudu")
 
 chat_api = APIRouter(prefix="/api/chat", dependencies=[Depends(require_auth)])
 
-DEFAULT_ROOM = "Everyone"
+DEFAULT_ROOM = N_("Everyone")
 
 
 def ensure_default_room(session: Session) -> None:
@@ -138,7 +138,7 @@ def _room(session: Session, room: ChatRoom, user: User, people: dict[int, str]) 
         mine = {user.id: user.username}
         mention = any(mentioned(mine, b) for b in fresh)
     return ChatRoomRead(
-        **room.model_dump(), members=members, unread=int(unread or 0), last_read_id=read.last_read_id,
+        **room.model_dump() | {"name": shown(room.name, DEFAULT_ROOM)}, members=members, unread=int(unread or 0), last_read_id=read.last_read_id,
         last_message=_msg(last, user) if last else None, muted=read.muted, mentioned=mention,
         can_manage=_can_manage(room, user),
     )
@@ -202,7 +202,7 @@ def update_room(
     if room.is_default and changes.get("everyone") is False:
         raise HTTPException(409, tr("The Everyone room always includes everyone"))
     if "name" in changes and changes["name"] is not None:
-        room.name = changes["name"].strip() or room.name
+        room.name = renamed(changes["name"], room.name, DEFAULT_ROOM)
     if changes.get("icon") is not None:
         room.icon = changes["icon"]
     if changes.get("everyone") is not None:

@@ -27,7 +27,7 @@ from . import db, push
 from .auth import require_auth
 from .chat_routes import _people, mentioned
 from .db import get_session
-from .i18n import tr
+from .i18n import N_, renamed, shown, tr
 from .models import (
     ChatPerson,
     ForumBoard,
@@ -64,7 +64,8 @@ log = logging.getLogger("tudu")
 
 forum_api = APIRouter(prefix="/api/forum", dependencies=[Depends(require_auth)])
 
-DEFAULT_BOARD = "General"
+DEFAULT_BOARD = N_("General")
+DEFAULT_ABOUT = N_("Anything that deserves more than a quick chat message.")
 PAGE = 100
 # New topics (and, on "all" boards, replies) older than this don't show up as news,
 # so turning the feature on doesn't bring up every old topic at once.
@@ -75,7 +76,7 @@ def ensure_default_board(session: Session) -> None:
     if session.exec(select(ForumBoard).where(ForumBoard.is_default == True)).first() is None:  # noqa: E712
         session.add(ForumBoard(
             name=DEFAULT_BOARD, icon="📌", is_default=True,
-            description="Anything that deserves more than a quick chat message.",
+            description=DEFAULT_ABOUT,
         ))
         session.commit()
 
@@ -244,7 +245,7 @@ def _board_read(session: Session, board: ForumBoard, user: User) -> ForumBoardRe
         people = _people(session)
         members = sorted((ChatPerson(id=i, username=people[i]) for i in _member_ids(session, board) if i in people), key=lambda p: p.username)
     return ForumBoardRead(
-        **board.model_dump(), members=members, topics=len(topic_ids), posts=int(posts or 0), unread_topics=unread_topics,
+        **board.model_dump() | {"name": shown(board.name, DEFAULT_BOARD), "description": shown(board.description, DEFAULT_ABOUT)}, members=members, topics=len(topic_ids), posts=int(posts or 0), unread_topics=unread_topics,
         last=last, can_manage=_can_manage(board, user), notify=_levels(session, user.id, [board.id]).get(board.id, FORUM_NOTIFY_DEFAULT),
     )
 
@@ -350,11 +351,12 @@ def update_board(
         raise HTTPException(403, tr("Only the person who made this board (or an admin) can change it"))
     changes = body.model_dump(exclude_unset=True)
     if changes.get("name"):
-        board.name = changes["name"].strip() or board.name
+        board.name = renamed(changes["name"], board.name, DEFAULT_BOARD)
     if changes.get("icon") is not None:
         board.icon = changes["icon"]
     if changes.get("description") is not None:
-        board.description = changes["description"].strip()
+        text = changes["description"].strip()
+        board.description = renamed(text, board.description, DEFAULT_ABOUT) if text else ""
     if board.is_default and changes.get("everyone") is False:
         raise HTTPException(409, tr("The General board is always for everyone"))
     if changes.get("everyone") is not None:
@@ -646,7 +648,7 @@ def _notify(topic_id: int, post_id: int, called: set[int] | None = None, new_top
                 elif only_mentions or (read and read.muted) or level == "off":
                     continue
                 elif new_topic and level in ("all", "topics"):
-                    title = lambda: tr("New topic on {board}: “{title}”", board=board.name, title=topic.title)
+                    title = lambda: tr("New topic on {board}: “{title}”", board=shown(board.name, DEFAULT_BOARD), title=topic.title)
                     say = f"{p.author}: {body}"
                 elif not new_topic and (level == "all" or uid in involved):
                     title = lambda: tr("{author} in “{title}”", author=p.author, title=topic.title)

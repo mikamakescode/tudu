@@ -13,6 +13,7 @@ import io.github.mikamakescode.tudu.data.Chat
 import io.github.mikamakescode.tudu.data.ChatRoom
 import io.github.mikamakescode.tudu.data.Forum
 import io.github.mikamakescode.tudu.data.ForumTopic
+import io.github.mikamakescode.tudu.tr
 
 /** A note when someone writes in a chat room, checked with each background sync. */
 object ChatNotice {
@@ -22,8 +23,8 @@ object ChatNotice {
 
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Pigeon Post", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "New messages in your chat rooms; new topics, replies and @mentions on the boards"
+            NotificationChannel(CHANNEL, tr("Pigeon Post"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("New messages in your chat rooms; new topics, replies and @mentions on the boards")
             },
         )
     }
@@ -41,9 +42,9 @@ object ChatNotice {
                     .putExtra(MainActivity.EXTRA_CHAT_ROOM, r.id),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val title = if (r.mentioned) "${m.author} mentioned you" + (if (r.is_default) "" else " in ${r.name}")
-                else if (r.is_default) m.author else "${m.author} in ${r.name}"
-            val more = if (r.unread > 1) "${r.unread} new messages" else null
+            val title = if (r.mentioned) tr("{author} mentioned you", "author" to m.author) + (if (r.is_default) "" else " " + tr("in {r}", "r" to r.name))
+                else if (r.is_default) m.author else tr("{author} in {room}", "author" to m.author, "room" to r.name)
+            val more = if (r.unread > 1) tr("{unread} new messages", "unread" to r.unread) else null
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(0xFF6E4126.toInt())
@@ -77,12 +78,12 @@ object ChatNotice {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             val (title, text) = when (t.reason) {
-                "mention" -> "${last.author} mentioned you in “${t.title}”" to
-                    (if (t.unread > 1) "${t.unread} new posts" else "Tap to read it")
-                "new_topic" -> "New topic: “${t.title}”" to
-                    ("${t.author}: ${t.excerpt}".takeIf { t.excerpt.isNotBlank() } ?: "Started by ${t.author}")
-                else -> "${last.author} in “${t.title}”" to
-                    (if (t.unread > 1) "${t.unread} new replies" else "New reply from ${last.author}")
+                "mention" -> tr("{author} mentioned you in “{title}”", "author" to last.author, "title" to t.title) to
+                    (if (t.unread > 1) tr("{unread} new posts", "unread" to t.unread) else tr("Tap to read it"))
+                "new_topic" -> tr("New topic: “{t}”", "t" to t.title) to
+                    ("${t.author}: ${t.excerpt}".takeIf { t.excerpt.isNotBlank() } ?: tr("Started by {author}", "author" to t.author))
+                else -> tr("{author} in “{title}”", "author" to last.author, "title" to t.title) to
+                    (if (t.unread > 1) tr("{unread} new replies", "unread" to t.unread) else tr("New reply from {author}", "author" to last.author))
             }
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)

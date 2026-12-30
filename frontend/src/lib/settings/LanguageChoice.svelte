@@ -23,6 +23,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
     gap: 8px;
+    margin-top: 12px;
   }
   button {
     display: grid;

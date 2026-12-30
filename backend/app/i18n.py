@@ -65,6 +65,17 @@ def tr(text: str, **names) -> str:
     return out
 
 
+def shown(name: str, ready_made: str) -> str:
+    """A name Tudu made up itself ("Everyone", "Me"), translated until someone gives it a name of their own."""
+    return tr(name) if name == ready_made else name
+
+
+def renamed(new: str | None, old: str, ready_made: str) -> str:
+    """The name to keep after an edit: sending the translated ready-made name back isn't a rename."""
+    new = (new or "").strip()
+    return old if not new or (old == ready_made and new == tr(old)) else new
+
+
 def N_(text: str) -> str:
     """Marks a text in a ready-made list, which is translated with tr() when it's sent."""
     return text

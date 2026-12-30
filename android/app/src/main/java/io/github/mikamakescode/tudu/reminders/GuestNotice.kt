@@ -11,6 +11,7 @@ import io.github.mikamakescode.tudu.MainActivity
 import io.github.mikamakescode.tudu.R
 import io.github.mikamakescode.tudu.data.Gather
 import io.github.mikamakescode.tudu.data.GatheringGuest
+import io.github.mikamakescode.tudu.tr
 
 /** A note when a guest answers an invitation, checked with each background sync. */
 object GuestNotice {
@@ -19,18 +20,18 @@ object GuestNotice {
 
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Answers to invitations", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When a guest answers the invitation to one of your events"
+            NotificationChannel(CHANNEL, tr("Answers to invitations"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("When a guest answers the invitation to one of your events")
             },
         )
     }
 
     /** "Anna (2 people) is coming" */
-    fun line(x: GatheringGuest): String = x.name + when (x.reply) {
-        "yes" -> (if (x.people > 1) " (${x.people} people)" else "") + " is coming"
-        "maybe" -> " might come"
-        "no" -> " can't come"
-        else -> " voted for a day"
+    fun line(x: GatheringGuest): String = when (x.reply) {
+        "yes" -> if (x.people > 1) tr("{name} ({people} people) is coming", "name" to x.name, "people" to x.people) else tr("{name} is coming", "name" to x.name)
+        "maybe" -> tr("{name} might come", "name" to x.name)
+        "no" -> tr("{name} can't come", "name" to x.name)
+        else -> tr("{name} voted for a day", "name" to x.name)
     }
 
     /** One note per event, with everyone who answered since the last one. */

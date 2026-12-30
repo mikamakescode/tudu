@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import java.io.File
+import io.github.mikamakescode.tudu.tr
 
 // The same shapes the server sends (see backend/app/prepare_routes.py).
 
@@ -84,15 +85,15 @@ object PrepText {
         if (n == null) return ""
         fun num(x: Double) = if (x == Math.floor(x)) x.toLong().toString() else "%.1f".format(java.util.Locale.ROOT, x)
         return when {
-            unit == "g" && n >= 1000 -> "${num(n / 1000)} kg"
+            unit == "g" && n >= 1000 -> tr("{n} kg", "n" to num(n / 1000))
             else -> "${num(n)} $unit"
         }
     }
 
     fun every(months: Int) = when (months) {
-        0 -> "No reminder"
-        1 -> "Every month"
-        else -> "Every $months months"
+        0 -> tr("No reminder")
+        1 -> tr("Every month")
+        else -> tr("Every {n} months", "n" to months)
     }
 }
 

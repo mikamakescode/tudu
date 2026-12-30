@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { locale, tr } from '../lib/i18n'
+  import { capital, locale, tr } from '../lib/i18n'
   import { onMount } from 'svelte'
   import { journal, MOODS, promptFor, wordCount } from '../lib/journal.svelte'
   import { store } from '../lib/store.svelte'
@@ -148,7 +148,7 @@
           <input type="date" value={d} max={real} aria-label={tr('Pick a day')} onchange={(e) => e.currentTarget.value && show(e.currentTarget.value)} />
         </label>
       </nav>
-      <h1><span class="mark">{weekday}</span></h1>
+      <h1><span class="mark">{capital(weekday)}</span></h1>
       <p class="hand">{dateLabel}</p>
     </header>
 

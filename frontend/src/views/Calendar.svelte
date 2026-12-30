@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tr } from '../lib/i18n'
+  import { capital, tr } from '../lib/i18n'
   import TimeStats from '../lib/TimeStats.svelte'
   import { onDestroy } from 'svelte'
   import { calendar, calendarName, VIEWS, type CalView } from '../lib/calendar.svelte'
@@ -70,8 +70,8 @@
   let agendaLength = $state(30)
   const title = $derived.by(() => {
     if (view === 'year') return anchor.slice(0, 4)
-    if (view === 'month') return monthName(anchor, 'long')
-    if (view === 'day') return weekdayName(anchor, 'long')
+    if (view === 'month') return capital(monthName(anchor, 'long'))
+    if (view === 'day') return capital(weekdayName(anchor, 'long'))
     if (view === 'agenda') return tr('Agenda')
     // The middle of the week decides its number, whichever day it starts on.
     return planner.prefs.weekNumbers ? tr('Week {start}', { start: weekNumber(addDays(period.start, 3)) }) : tr('Week')
@@ -164,6 +164,7 @@
   const newDay = $derived(
     view === 'week' || view === 'agenda' ? (period.days.includes(t) ? t : period.start) : view === 'day' ? anchor : selected,
   )
+  const VIEW_NAMES: Record<CalView, string> = { day: tr('Day'), week: tr('Week'), month: tr('Month'), year: tr('Year'), agenda: tr('Agenda') }
 </script>
 
 {#snippet dayBlock(d: string)}
@@ -171,7 +172,7 @@
   {@const tasks = store.planned.filter((x) => x.due_date === d)}
   <section class="day" class:today={d === t} class:past={d < t}>
     <h2>
-      <span class="wd">{weekdayName(d, 'long')}</span>
+      <span class="wd">{capital(weekdayName(d, 'long'))}</span>
       <span class="date">{shortDate(d)}</span>
       {#if canAdd}
         <button class="ghost small add" aria-label={tr('Add a task, appointment or plant care on {day}', { day: weekdayName(d, 'long') })} title={tr('Add a task, appointment or plant care')} onclick={() => (calendar.editing = { day: d })}>+</button>
@@ -195,7 +196,7 @@
   {@const tasks = store.planned.filter((x) => x.due_date === d)}
   <section class="picked" class:past={d < t} aria-label={`${weekdayName(d, 'long')} ${shortDate(d)}`}>
     <div class="picked-head">
-      <h2><span class="mark">{weekdayName(d, 'long')}</span></h2>
+      <h2><span class="mark">{capital(weekdayName(d, 'long'))}</span></h2>
       <span class="hand">{d === t ? tr('Today, {day}', { day: shortDate(d) }) : shortDate(d)}</span>
       <button class="ghost small add" onclick={() => (calendar.editing = { day: d })} title={tr('Add a task, an appointment or plant care')}>{tr('+ Add')}</button>
     </div>
@@ -275,7 +276,7 @@
   <div class="bar">
     <div class="seg" role="group" aria-label={tr('View')}>
       {#each VIEWS as v (v)}
-        <button aria-pressed={view === v} onclick={() => switchTo(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
+        <button aria-pressed={view === v} onclick={() => switchTo(v)}>{VIEW_NAMES[v]}</button>
       {/each}
     </div>
     <div class="search">
@@ -377,7 +378,7 @@
       {/if}
       {#each results as r (r.d)}
         <div class="day" class:today={r.d === t} class:past={r.d < t}>
-          <h2><a class="wd" href="#/calendar/day/{r.d}">{weekdayName(r.d, 'long')}</a><span class="date">{shortDate(r.d)} {r.d.slice(0, 4)}</span></h2>
+          <h2><a class="wd" href="#/calendar/day/{r.d}">{capital(weekdayName(r.d, 'long'))}</a><span class="date">{shortDate(r.d)} {r.d.slice(0, 4)}</span></h2>
           <EventList events={r.list} day={r.d} />
         </div>
       {/each}

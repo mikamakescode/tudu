@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.data.Reaction
+import io.github.mikamakescode.tudu.tr
 
 /** One tap away; the + opens all the others. Same as QUICK in the web app's ReactPicker.svelte. */
 private val QUICK = listOf("👍", "❤️", "😂", "😮", "😢", "🎉")
@@ -53,7 +54,7 @@ fun Reactions(list: List<Reaction>, onReact: (String, Boolean) -> Unit, onAdd: (
                 Text("${r.people.size}", style = Type.label.copy(fontSize = 13.sp), color = LocalPaper.current.text)
             }
         }
-        Chip(false, "Add a reaction, or see who reacted", onAdd) { Text("+", style = Type.label.copy(fontSize = 16.sp), color = LocalPaper.current.muted) }
+        Chip(false, tr("Add a reaction, or see who reacted"), onAdd) { Text("+", style = Type.label.copy(fontSize = 16.sp), color = LocalPaper.current.muted) }
     }
 }
 
@@ -86,7 +87,7 @@ fun ReactDialog(
         if (emoji.isNotEmpty()) onReact(emoji, !isMine(emoji))
     }
     if (all) {
-        EmojiPicker("", "React with an emoji", onPick = ::pick, onDismiss = onDismiss)
+        EmojiPicker("", tr("React with an emoji"), onPick = ::pick, onDismiss = onDismiss)
         return
     }
     AlertDialog(
@@ -96,9 +97,9 @@ fun ReactDialog(
             Column {
                 Row(Modifier.fillMaxWidth()) {
                     QUICK.forEach { e ->
-                        Cell(isMine(e), "React with $e", Modifier.weight(1f), { pick(e) }) { EmojiIcon(e, 24.sp) }
+                        Cell(isMine(e), tr("React with {n}", "n" to e), Modifier.weight(1f), { pick(e) }) { EmojiIcon(e, 24.sp) }
                     }
-                    Cell(false, "More emoji", Modifier.weight(1f), { all = true }) { Text("+", fontSize = 26.sp, color = paper.muted) }
+                    Cell(false, tr("More emoji"), Modifier.weight(1f), { all = true }) { Text("+", fontSize = 26.sp, color = paper.muted) }
                 }
                 if (list.isNotEmpty()) Column(Modifier.padding(top = 10.dp).heightIn(max = 220.dp).verticalScroll(rememberScrollState())) {
                     list.forEach { r ->
@@ -111,7 +112,7 @@ fun ReactDialog(
             }
         },
         confirmButton = { Row { actions() } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 

@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">TUDU</string>
+    <string name="app_name" translatable="false">TUDU</string>
     <string name="widget_today">Today</string>
     <string name="widget_today_description">Today\'s appointments and tasks. Tick tasks off right on your home screen.</string>
     <string name="widget_calendar">Calendar</string>

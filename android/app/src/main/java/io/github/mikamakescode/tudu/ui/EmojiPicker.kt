@@ -48,6 +48,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import io.github.mikamakescode.tudu.tr
 
 /** One emoji: the character, its name and extra search words. */
 data class Emoji(val char: String, val name: String, val tags: String)
@@ -66,8 +67,8 @@ object EmojiData {
     }
 
     private fun read(context: Context): List<EmojiGroup> {
-        val mine = MyEmoji.list(context).map { Emoji("my:" + it.id, it.name, "my own") }
-        val own = if (mine.isEmpty()) emptyList() else listOf(EmojiGroup("My emoji", mine.first().char, mine))
+        val mine = MyEmoji.list(context).map { Emoji("my:" + it.id, it.name, tr("my own")) }
+        val own = if (mine.isEmpty()) emptyList() else listOf(EmojiGroup(tr("My emoji"), mine.first().char, mine))
         return own + readStandard(context)
     }
 
@@ -93,7 +94,7 @@ object EmojiData {
 
 /** A dialog to choose an emoji; "No icon" gives "". */
 @Composable
-fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (String) -> Unit, onDismiss: () -> Unit) {
+fun EmojiPicker(current: String, title: String = tr("Choose an emoji"), onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     var groups by remember { mutableStateOf<List<EmojiGroup>?>(null) }
@@ -131,17 +132,17 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = Type.heading.copy(fontSize = 20.sp), color = paper.text, modifier = Modifier.weight(1f))
-                if (current.isNotEmpty()) TextButton(onClick = { onPick("") }) { Text("No icon") }
-                TextButton(onClick = onDismiss) { Text("Close") }
+                if (current.isNotEmpty()) TextButton(onClick = { onPick("") }) { Text(tr("No icon")) }
+                TextButton(onClick = onDismiss) { Text(tr("Close")) }
             }
             EmojiOutlinedField(
                 query, { query = it }, singleLine = true, suggest = false,
-                placeholder = { Text("Search, e.g. heart, plant, car") },
+                placeholder = { Text(tr("Search, e.g. heart, plant, car")) },
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             )
             val list = groups
             if (list == null) {
-                Text("Loading…", style = Type.small, color = paper.muted, modifier = Modifier.padding(12.dp))
+                Text(tr("Loading…"), style = Type.small, color = paper.muted, modifier = Modifier.padding(12.dp))
                 return@Column
             }
             if (found == null) {
@@ -169,7 +170,7 @@ fun EmojiPicker(current: String, title: String = "Choose an emoji", onPick: (Str
                 }
                 if (found != null) {
                     if (found.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text("No emoji match “$query”.", style = Type.small, color = paper.muted, modifier = Modifier.padding(12.dp))
+                        Text(tr("No emoji match “{query}”.", "query" to query), style = Type.small, color = paper.muted, modifier = Modifier.padding(12.dp))
                     }
                     found.forEach { cell(it) }
                 } else {

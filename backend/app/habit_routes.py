@@ -41,7 +41,7 @@ from .habit_models import (
     Trophy,
     TrophyRead,
 )
-from .i18n import N_, tr
+from .i18n import N_, renamed, shown, tr
 from .models import User
 from .routes import LocalDate, _local_today
 
@@ -96,6 +96,7 @@ def _counter(session: Session, habit: Habit, today: date) -> Counter:
 # ---------- Everything at once ----------
 
 _making_me = Lock()
+ME = N_("Me")
 
 
 def _me(session: Session, user: User) -> None:
@@ -106,7 +107,7 @@ def _me(session: Session, user: User) -> None:
         with _making_me:
             session.rollback()
             if session.exec(mine).first() is None:
-                session.add(Person(user_id=user.id, name="Me", is_me=True))
+                session.add(Person(user_id=user.id, name=ME, is_me=True))
                 session.commit()
 
 
@@ -129,7 +130,7 @@ def _family(session: Session, user: User, today: date) -> Family:
     rewards = session.exec(select(Reward).where(Reward.user_id == user.id).order_by(col(Reward.price), col(Reward.id))).all()
     trophies = session.exec(select(Trophy).where(Trophy.user_id == user.id).order_by(col(Trophy.day).desc(), col(Trophy.id).desc())).all()
     return Family(
-        people=[PersonRead(**p.model_dump(), stars=int(jars.get(p.id) or 0)) for p in people],
+        people=[PersonRead(**p.model_dump() | {"name": shown(p.name, ME)}, stars=int(jars.get(p.id) or 0)) for p in people],
         habits=habits,
         rewards=[RewardRead(**r.model_dump()) for r in rewards],
         trophies=[TrophyRead(**t.model_dump()) for t in trophies],
@@ -174,7 +175,10 @@ def add_person(body: PersonFields, c: Context = Depends()):
 @habits_api.patch("/family/{person_id}", response_model=Family)
 def update_person(person_id: int, body: PersonUpdate, c: Context = Depends()):
     person = c.get(Person, person_id, N_("Person"))
-    person.sqlmodel_update(body.model_dump(exclude_none=True))
+    changes = body.model_dump(exclude_none=True)
+    if "name" in changes:
+        changes["name"] = renamed(changes["name"], person.name, ME)
+    person.sqlmodel_update(changes)
     c.session.add(person)
     return c.saved()
 

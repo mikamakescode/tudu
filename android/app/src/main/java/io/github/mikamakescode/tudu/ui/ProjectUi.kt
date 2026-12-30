@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
+import io.github.mikamakescode.tudu.tr
 
 /** Opens a project's page, or a note, from anywhere in the app. */
 val LocalOpenProject = staticCompositionLocalOf<(Long) -> Unit> { {} }
@@ -114,15 +115,15 @@ fun ProjectDate(project: Project, actions: Actions) {
     val date = Dates.parse(project.deadline)
     val time = project.deadline_time?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
     FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PaperChip(date?.let { Dates.relative(it) } ?: "Set a date", date != null) {
+        PaperChip(date?.let { Dates.relative(it) } ?: tr("Set a date"), date != null) {
             pickDate(context, date) { actions.setProjectDate(project.id, it, time) }
         }
         if (date != null) {
-            PaperChip(Dates.time(project.deadline_time) ?: "Set a time", time != null) {
+            PaperChip(Dates.time(project.deadline_time) ?: tr("Set a time"), time != null) {
                 pickTime(context, time) { actions.setProjectDate(project.id, date, it) }
             }
             // Takes the time off first, then the date.
-            PaperChip(if (time != null) "No time" else "No date", false) {
+            PaperChip(if (time != null) tr("No time") else tr("No date"), false) {
                 actions.setProjectDate(project.id, if (time != null) date else null, null)
             }
         }
@@ -169,7 +170,7 @@ fun rememberProjectExtras(project: Project, data: Snapshot, actions: Actions): P
     // Notes and pictures hang on the project's number, which the server gives it.
     fun whenSaved(block: () -> Unit) {
         if (project.id > 0) block()
-        else Toast.makeText(context, "This works once the new project has reached the server", Toast.LENGTH_LONG).show()
+        else Toast.makeText(context, tr("This works once the new project has reached the server"), Toast.LENGTH_LONG).show()
     }
 
     editing?.let { item ->
@@ -222,14 +223,14 @@ private suspend fun upload(context: Context, projectId: Long, uris: List<Uri>): 
         try {
             val jpeg = withContext(Dispatchers.IO) {
                 context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { PlantsRepo.shrink(it, 2000) }
-            } ?: return "Couldn't read the picture"
+            } ?: return tr("Couldn't read the picture")
             val saved = Tudu.api.addProjectImage(projectId, jpeg)
             withContext(Dispatchers.IO) { ProjectPictures.save(context, saved.id, jpeg) }
             Tudu.store.putImage(saved)
         } catch (e: java.io.IOException) {
-            return "Pictures need a connection to your server. Try again when you're online."
+            return tr("Pictures need a connection to your server. Try again when you're online.")
         } catch (e: Exception) {
-            return e.message ?: "Couldn't add the picture"
+            return e.message ?: tr("Couldn't add the picture")
         }
     }
     return null
@@ -237,19 +238,19 @@ private suspend fun upload(context: Context, projectId: Long, uris: List<Uri>): 
 
 fun LazyListScope.projectExtras(x: ProjectExtrasUi) {
     item("mat-head") {
-        SectionHead(if (x.materials.isEmpty()) "Materials" else "Materials · ${x.materials.count { it.done }} of ${x.materials.size} ready")
+        SectionHead(if (x.materials.isEmpty()) tr("Materials") else tr("Materials · {done} of {materials} ready", "done" to x.materials.count { it.done }, "materials" to x.materials.size))
     }
     items(x.materials, key = { tickKey("mat", it.id, it.done) }) { ItemRow(it, x) }
-    item("mat-add") { QuickAdd("Something you need, 2 m") { x.add("material", it) } }
+    item("mat-add") { QuickAdd(tr("Something you need, 2 m")) { x.add("material", it) } }
     if (x.materials.any { !it.done }) item("mat-shop") {
-        ToShopping(x.materials.filter { !it.done }.map { io.github.mikamakescode.tudu.data.ShopLine(it.text, it.amount) }, x.project, "What's missing to the shopping list", Modifier.padding(top = 10.dp))
+        ToShopping(x.materials.filter { !it.done }.map { io.github.mikamakescode.tudu.data.ShopLine(it.text, it.amount) }, x.project, tr("What's missing to the shopping list"), Modifier.padding(top = 10.dp))
     }
 
-    item("idea-head") { SectionHead("Ideas") }
+    item("idea-head") { SectionHead(tr("Ideas")) }
     items(x.ideas, key = { "idea${it.id}" }) { ItemRow(it, x) }
-    item("idea-add") { QuickAdd("Jot down an idea") { x.add("idea", it) } }
+    item("idea-add") { QuickAdd(tr("Jot down an idea")) { x.add("idea", it) } }
 
-    item("note-head") { HeadWithButton("Notes", "+ Note", x.newNote) }
+    item("note-head") { HeadWithButton(tr("Notes"), tr("+ Note"), x.newNote) }
     items(x.notes, key = { "note${it.uid}" }) { n ->
         val paper = LocalPaper.current
         val open = LocalOpenNote.current
@@ -258,12 +259,12 @@ fun LazyListScope.projectExtras(x: ProjectExtrasUi) {
                 .clip(RoundedCornerShape(10.dp)).background(paper.surface).border(1.dp, paper.border, RoundedCornerShape(10.dp))
                 .clickable { open(n.uid) }.padding(12.dp),
         ) {
-            EmojiText(n.title.ifBlank { "Untitled" }, style = Type.label, color = paper.text)
-            Text(if (n.hidden) HIDDEN_TEXT else noteSnippet(n.body, 90).ifBlank { "Empty note" }, style = Type.small, color = paper.muted)
+            EmojiText(n.title.ifBlank { tr("Untitled") }, style = Type.label, color = paper.text)
+            Text(if (n.hidden) HIDDEN_TEXT else noteSnippet(n.body, 90).ifBlank { tr("Empty note") }, style = Type.small, color = paper.muted)
         }
     }
 
-    item("pic-head") { HeadWithButton("Pictures", if (x.adding) "Adding…" else "+ Picture") { if (!x.adding) x.addPictures() } }
+    item("pic-head") { HeadWithButton(tr("Pictures"), if (x.adding) tr("Adding…") else tr("+ Picture")) { if (!x.adding) x.addPictures() } }
     items(x.images.chunked(3), key = { "pic${it.first().id}" }) { row ->
         Row(Modifier.padding(end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { img -> Thumb(img, Modifier.weight(1f)) { x.openPicture(img) } }
@@ -308,16 +309,16 @@ private fun ItemSheet(item: ProjectItem, onSave: (ProjectItem) -> Unit, onDelete
     var text by remember(item.id) { mutableStateOf(item.text) }
     var amount by remember(item.id) { mutableStateOf(item.amount) }
     ProjectSheet(onDismiss) {
-        Text(if (material) "Material" else "Idea", style = Type.heading, color = paper.text)
-        EmojiOutlinedField(text, { text = it.take(1000) }, label = { Text(if (material) "What" else "Idea") }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
-        if (material) EmojiOutlinedField(amount, { amount = it.take(60) }, singleLine = true, label = { Text("Amount") }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
+        Text(if (material) tr("Material") else tr("Idea"), style = Type.heading, color = paper.text)
+        EmojiOutlinedField(text, { text = it.take(1000) }, label = { Text(if (material) tr("What") else tr("Idea")) }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
+        if (material) EmojiOutlinedField(amount, { amount = it.take(60) }, singleLine = true, label = { Text(tr("Amount")) }, modifier = Modifier.padding(top = 8.dp).fillMaxWidth())
         Row(Modifier.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PaperButton("Save", selected = true) {
+            PaperButton(tr("Save"), selected = true) {
                 if (text.isNotBlank()) onSave(item.copy(text = text.trim(), amount = amount.trim()))
             }
-            if (!material) PaperButton("Make it a task", onClick = onTask)
+            if (!material) PaperButton(tr("Make it a task"), onClick = onTask)
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDelete) { Text("Delete", color = paper.danger) }
+            TextButton(onClick = onDelete) { Text(tr("Delete"), color = paper.danger) }
         }
     }
 }
@@ -371,12 +372,12 @@ private fun Thumb(img: ProjectImage, modifier: Modifier, onOpen: () -> Unit) {
     val paper = LocalPaper.current
     Box(
         modifier.aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(paper.surface2)
-            .border(1.dp, paper.border, RoundedCornerShape(10.dp)).clickable(onClickLabel = "Open picture", onClick = onOpen),
+            .border(1.dp, paper.border, RoundedCornerShape(10.dp)).clickable(onClickLabel = tr("Open picture"), onClick = onOpen),
         contentAlignment = Alignment.Center,
     ) {
         when (val p = rememberPicture(img.id, 360)) {
-            is Loaded.Ready -> Image(p.bitmap, img.caption.ifEmpty { "Picture" }, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-            Loaded.Failed -> Text("Not loaded", style = Type.small, color = paper.muted)
+            is Loaded.Ready -> Image(p.bitmap, img.caption.ifEmpty { tr("Picture") }, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            Loaded.Failed -> Text(tr("Not loaded"), style = Type.small, color = paper.muted)
             Loaded.Waiting -> {}
         }
         if (img.caption.isNotEmpty()) Text(
@@ -404,11 +405,11 @@ private fun PictureSheet(img: ProjectImage, onDismiss: () -> Unit) {
                 block()
                 onDismiss()
             } catch (e: java.io.IOException) {
-                Toast.makeText(context, "Couldn't reach your server", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, tr("Couldn't reach your server"), Toast.LENGTH_SHORT).show()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Toast.makeText(context, e.message ?: "That didn't work", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, e.message ?: tr("That didn't work"), Toast.LENGTH_SHORT).show()
             } finally {
                 busy = false
             }
@@ -418,15 +419,15 @@ private fun PictureSheet(img: ProjectImage, onDismiss: () -> Unit) {
     ProjectSheet(onDismiss) {
         when (val p = rememberPicture(img.id, 1200)) {
             is Loaded.Ready -> Image(
-                p.bitmap, img.caption.ifEmpty { "Picture" }, contentScale = ContentScale.Fit,
+                p.bitmap, img.caption.ifEmpty { tr("Picture") }, contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(8.dp)),
             )
-            Loaded.Failed -> Text("This picture needs a connection the first time it's shown.", style = Type.body, color = paper.muted)
-            Loaded.Waiting -> Text("Loading…", style = Type.body, color = paper.muted)
+            Loaded.Failed -> Text(tr("This picture needs a connection the first time it's shown."), style = Type.body, color = paper.muted)
+            Loaded.Waiting -> Text(tr("Loading…"), style = Type.body, color = paper.muted)
         }
-        EmojiOutlinedField(caption, { caption = it.take(300) }, label = { Text("Caption") }, modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
+        EmojiOutlinedField(caption, { caption = it.take(300) }, label = { Text(tr("Caption")) }, modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
         Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            PaperButton("Done", selected = true) {
+            PaperButton(tr("Done"), selected = true) {
                 if (caption.trim() == img.caption) onDismiss()
                 else send { Tudu.store.putImage(Tudu.api.captionProjectImage(img.id, caption.trim())) }
             }
@@ -438,7 +439,7 @@ private fun PictureSheet(img: ProjectImage, onDismiss: () -> Unit) {
                     ProjectPictures.forget(context, img.id)
                     Tudu.store.forgetImage(img.id)
                 }
-            }) { Text(if (confirm) "Tap again to delete" else "Delete", color = paper.danger) }
+            }) { Text(if (confirm) tr("Tap again to delete") else tr("Delete"), color = paper.danger) }
         }
     }
 }

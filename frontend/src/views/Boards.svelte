@@ -55,7 +55,6 @@
     const d = iso(new Date(utc))
     return d === t ? timeOf(utc) : d === yesterday ? tr('Yesterday {utc}', { utc: timeOf(utc) }) : shortDate(d)
   }
-  const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
   const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase()
 
   // ---------- Notifications ----------
@@ -249,7 +248,7 @@
               <span class="board-body">
                 <span class="board-name">{#if !b.everyone}<span class="flag" title={tr('Private, invite only')}>🔒</span>{/if}{b.name}</span>
                 <span class="board-meta">
-                  {[plural(b.topics, 'topic'), plural(b.posts, 'post'), b.last ? stamp(b.last.created_at) : ''].filter(Boolean).join(' · ')}
+                  {[b.topics === 1 ? tr('1 topic') : tr('{n} topics', { n: b.topics }), b.posts === 1 ? tr('1 post') : tr('{n} posts', { n: b.posts }), b.last ? stamp(b.last.created_at) : ''].filter(Boolean).join(' · ')}
                 </span>
               </span>
               {#if b.unread_topics}<span class="count" aria-label={tr('{unread_topics} topics with new posts', { unread_topics: b.unread_topics })}>{b.unread_topics}</span>{/if}
@@ -327,7 +326,7 @@
                       {#if tp.last && tp.replies} {tp.last.mine ? `· ${tr('last reply from you {created_at}', { created_at: stamp(tp.last.created_at) })}` : `· ${tr('last reply by {author} {created_at}', { author: tp.last.author, created_at: stamp(tp.last.created_at) })}`}{/if}
                     </span>
                   </span>
-                  <span class="replies" aria-label={plural(tp.replies, 'reply', 'replies')}>
+                  <span class="replies" aria-label={tp.replies === 1 ? tr('1 reply') : tr('{n} replies', { n: tp.replies })}>
                     <b>{tp.replies}</b>
                     <small>{tp.replies === 1 ? tr('reply') : tr('replies')}</small>
                   </span>

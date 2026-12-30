@@ -108,11 +108,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import io.github.mikamakescode.tudu.tr
 
 /** Changes go one at a time: each answer holds the whole list, so a late one could undo a newer change. */
 private val oneAtATime = Mutex()
 
-internal fun said(e: Throwable) = if (e is java.io.IOException) "Couldn't reach the server" else e.message ?: "Something went wrong"
+internal fun said(e: Throwable) = if (e is java.io.IOException) tr("Couldn't reach the server") else e.message ?: tr("Something went wrong")
 
 /** [onOpen] gets the list's id; for someone else's list it's below zero, see [WishListScreen]. */
 @Composable
@@ -134,15 +135,15 @@ fun WishesScreen(status: SyncStatus, pending: Int, onOpen: (Long) -> Unit, onSet
         item("top") { TopButtons(left = { Highlighted(Tab.Wishes.title) }, onSettings = onSettings) }
         item("head") {
             Text(
-                "Write down what you'd like, and share it with whoever asks. They can reserve a gift without you finding out.",
+                tr("Write down what you'd like, and share it with whoever asks. They can reserve a gift without you finding out."),
                 style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp, end = 8.dp),
             )
         }
-        item("new") { Row(Modifier.padding(vertical = 6.dp)) { PaperButton("New wish list", icon = Icons.Outlined.Add) { adding = true } } }
+        item("new") { Row(Modifier.padding(vertical = 6.dp)) { PaperButton(tr("New wish list"), icon = Icons.Outlined.Add) { adding = true } } }
         error?.let { e -> if (lists.isEmpty()) item("err") { Text(e, style = Type.small, color = paper.danger) } }
         if (lists.isEmpty() && error == null) item("empty") {
             Text(
-                "No wish lists yet. Make one for your birthday or Christmas, or just to remember what you'd like.",
+                tr("No wish lists yet. Make one for your birthday or Christmas, or just to remember what you'd like."),
                 style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 12.dp),
             )
         }
@@ -153,21 +154,21 @@ fun WishesScreen(status: SyncStatus, pending: Int, onOpen: (Long) -> Unit, onSet
                 Column(Modifier.weight(1f)) {
                     EmojiText(w.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
                     val n = w.open.size
-                    Text(listOfNotNull(if (n == 1) "1 wish" else "$n wishes", w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.small, color = paper.muted)
+                    Text(listOfNotNull(if (n == 1) tr("1 wish") else tr("{count} wishes", "count" to n), w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.small, color = paper.muted)
                     Text(w.sharedText, style = Type.small, color = paper.muted)
                 }
             }
         }
-        if (shared.isNotEmpty()) item("sharedhead") { SectionHead("Shared with you") }
+        if (shared.isNotEmpty()) item("sharedhead") { SectionHead(tr("Shared with you")) }
         items(shared, key = { "s" + it.id }) { w ->
             Card(onClick = { onOpen(-w.id) }) {
                 EmojiIcon(w.icon.ifEmpty { "🎁" }, 28.sp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     EmojiText(w.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
-                    Text(listOfNotNull("From ${w.owner}", w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.small, color = paper.muted)
+                    Text(listOfNotNull(tr("From {owner}", "owner" to w.owner), w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.small, color = paper.muted)
                     val giving = w.mine.count { it.gone.isEmpty() }
-                    Text((if (w.wishes.size == 1) "1 wish" else "${w.wishes.size} wishes") + if (giving > 0) " · you're giving $giving" else "", style = Type.small, color = paper.muted)
+                    Text((if (w.wishes.size == 1) tr("1 wish") else tr("{count} wishes", "count" to w.wishes.size)) + if (giving > 0) " · " + tr("you're giving {giving}", "giving" to giving) else "", style = Type.small, color = paper.muted)
                 }
             }
         }
@@ -208,10 +209,10 @@ private fun ListDialog(list: WishList?, onDismiss: () -> Unit, onSaved: (WishLis
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    if (picking) EmojiPicker(icon, "Icon", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
+    if (picking) EmojiPicker(icon, tr("Icon"), onPick = { icon = it; picking = false }, onDismiss = { picking = false })
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (list == null) "New wish list" else "Edit") },
+        title = { Text(if (list == null) tr("New wish list") else tr("Edit")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -219,13 +220,13 @@ private fun ListDialog(list: WishList?, onDismiss: () -> Unit, onSaved: (WishLis
                         Modifier.padding(end = 10.dp).size(52.dp).clip(RoundedCornerShape(12.dp)).background(paper.surface2).clickable { picking = true },
                         contentAlignment = Alignment.Center,
                     ) { EmojiIcon(icon.ifEmpty { "🎁" }, 26.sp) }
-                    Field(title, "Name, such as My birthday") { title = it.take(200) }
+                    Field(title, tr("Name, such as My birthday")) { title = it.take(200) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    PaperButton(day?.let { Dates.monthDay(it) } ?: "Pick a day") { pickDate(context, day) { day = it } }
-                    if (day != null) TextButton(onClick = { day = null }) { Text("Clear") }
+                    PaperButton(day?.let { Dates.monthDay(it) } ?: tr("Pick a day")) { pickDate(context, day) { day = it } }
+                    if (day != null) TextButton(onClick = { day = null }) { Text(tr("Clear")) }
                 }
-                Field(note, "A note to your guests: sizes, colours…", lines = 3) { note = it.take(4000) }
+                Field(note, tr("A note to your guests: sizes, colours…"), lines = 3) { note = it.take(4000) }
                 error?.let { Text(it, style = Type.small, color = paper.danger) }
             }
         },
@@ -244,9 +245,9 @@ private fun ListDialog(list: WishList?, onDismiss: () -> Unit, onSaved: (WishLis
                     }
                     busy = false
                 }
-            }) { Text(if (busy) "Saving…" else if (list == null) "Make the list" else "Save") }
+            }) { Text(if (busy) tr("Saving…") else if (list == null) tr("Make the list") else tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -268,7 +269,7 @@ private fun Picture(bitmap: ImageBitmap?, side: Int, onLarger: (() -> Unit)? = n
     val shape = RoundedCornerShape(8.dp)
     Box(
         Modifier.size(side.dp).clip(shape).background(if (bitmap != null) Color.White else paper.surface2).border(1.dp, paper.border, shape)
-            .then(if (bitmap != null && onLarger != null) Modifier.clickable(onClickLabel = "See it larger", onClick = onLarger) else Modifier),
+            .then(if (bitmap != null && onLarger != null) Modifier.clickable(onClickLabel = tr("See it larger"), onClick = onLarger) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) Image(bitmap, null, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize())
@@ -285,7 +286,7 @@ internal fun LargePicture(title: String, small: ImageBitmap, load: suspend () ->
     LaunchedEffect(Unit) { decode(runCatching { load() }.getOrNull(), 1080)?.let { bitmap = it } }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
-            Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close", onClick = onDismiss)
+            Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("Close"), onClick = onDismiss)
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, by, _ ->
                         zoom = (zoom * by).coerceIn(1f, 5f)
@@ -298,7 +299,7 @@ internal fun LargePicture(title: String, small: ImageBitmap, load: suspend () ->
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                bitmap, title.ifBlank { "Picture" }, contentScale = ContentScale.Fit,
+                bitmap, title.ifBlank { tr("Picture") }, contentScale = ContentScale.Fit,
                 modifier = Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = shift.x; translationY = shift.y }
                     // As wide as the screen, or as high for a tall one.
                     .aspectRatio(bitmap.width.toFloat() / bitmap.height)
@@ -349,8 +350,8 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
 
     if (w == null) {
         Page(status, pending) {
-            item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack) }
-            item("gone") { Text("This list no longer exists.", style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
+            item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back"), onClick = onBack) }
+            item("gone") { Text(tr("This list no longer exists."), style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
         }
         return
     }
@@ -375,30 +376,30 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
     Page(status, pending, state = listState, overlay = { DragOverlay(drag, listState) }) {
         item("top") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back"), onClick = onBack)
                 Spacer(Modifier.weight(1f))
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr("More"), tint = paper.text) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Edit") }, onClick = { menu = false; editing = true })
-                        if (w.link != null) DropdownMenuItem(text = { Text("Stop sharing") }, onClick = {
+                        DropdownMenuItem(text = { Text(tr("Edit")) }, onClick = { menu = false; editing = true })
+                        if (w.link != null) DropdownMenuItem(text = { Text(tr("Stop sharing")) }, onClick = {
                             menu = false
-                            asking = Ask("Stop sharing?", "The link stops working for everyone who has it.", "Stop sharing") { run { Wishes.put(shareWishList(id, false)) } }
+                            asking = Ask(tr("Stop sharing?"), tr("The link stops working for everyone who has it."), tr("Stop sharing")) { run { Wishes.put(shareWishList(id, false)) } }
                         })
-                        DropdownMenuItem(text = { Text("Clear all reservations") }, onClick = {
+                        DropdownMenuItem(text = { Text(tr("Clear all reservations")) }, onClick = {
                             menu = false
-                            asking = Ask("Clear all reservations?", "This frees every gift anyone may have reserved, so the list can be used again. It can't be undone.", "Clear") { run { startWishListOver(id) } }
+                            asking = Ask(tr("Clear all reservations?"), tr("This frees every gift anyone may have reserved, so the list can be used again. It can't be undone."), tr("Clear")) { run { startWishListOver(id) } }
                         })
-                        DropdownMenuItem(text = { Text("Delete the list", color = paper.danger) }, onClick = {
+                        DropdownMenuItem(text = { Text(tr("Delete the list"), color = paper.danger) }, onClick = {
                             menu = false
-                            asking = Ask("Delete the list?", "Its wishes and its link go too.", "Delete") { run { deleteWishList(id); Wishes.remove(id); onBack() } }
+                            asking = Ask(tr("Delete the list?"), tr("Its wishes and its link go too."), tr("Delete")) { run { deleteWishList(id); Wishes.remove(id); onBack() } }
                         })
                     }
                 }
             }
         }
         item("head") {
-            Column(Modifier.padding(top = 8.dp, bottom = 4.dp, end = 8.dp).clickable(onClickLabel = "Edit") { editing = true }) {
+            Column(Modifier.padding(top = 8.dp, bottom = 4.dp, end = 8.dp).clickable(onClickLabel = tr("Edit")) { editing = true }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     EmojiIcon(w.icon.ifEmpty { "🎁" }, 32.sp, Modifier.padding(end = 10.dp))
                     Highlighted(w.title, Type.title.copy(fontSize = Type.title.fontSize * 0.75f, lineHeight = Type.title.lineHeight * 0.8f))
@@ -411,46 +412,46 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
         item("sharing") {
             Row(
                 Modifier.fillMaxWidth().padding(top = 6.dp)
-                    .clickable(onClickLabel = if (showSharing) "Close" else "Open") { showSharing = !showSharing }.padding(vertical = 10.dp),
+                    .clickable(onClickLabel = if (showSharing) tr("Close") else tr("Open")) { showSharing = !showSharing }.padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     if (showSharing) Icons.Outlined.KeyboardArrowDown else Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                     contentDescription = null, tint = paper.muted,
                 )
-                Text("Sharing", style = Type.hand, color = paper.muted, modifier = Modifier.padding(start = 4.dp, end = 10.dp))
+                Text(tr("Sharing"), style = Type.hand, color = paper.muted, modifier = Modifier.padding(start = 4.dp, end = 10.dp))
                 Text(w.sharedText, style = Type.small, color = paper.muted, modifier = Modifier.weight(1f))
             }
         }
         if (showSharing) item("share") {
             Column(Modifier.padding(end = 8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperButton("Share with people here") { sharing = true }
-                    if (address == null) PaperButton("Make a link to share") { run { Wishes.put(shareWishList(id, true)) } }
+                    PaperButton(tr("Share with people here")) { sharing = true }
+                    if (address == null) PaperButton(tr("Make a link to share")) { run { Wishes.put(shareWishList(id, true)) } }
                     else {
-                        PaperButton("Send the link") {
+                        PaperButton(tr("Send the link")) {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, address)
                             context.startActivity(Intent.createChooser(send, null))
                         }
-                        PaperButton("Copy") {
-                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Wish list", address))
+                        PaperButton(tr("Copy")) {
+                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(tr("Wish list"), address))
                         }
                     }
                 }
                 Text(
-                    if (address == null) "People can open the list without an account and reserve a gift. Tudu never tells you which."
-                    else "Anyone with the link can reserve a gift. Tudu never tells you what is reserved. To keep the surprise, don't open the link yourself.",
+                    if (address == null) tr("People can open the list without an account and reserve a gift. Tudu never tells you which.")
+                    else tr("Anyone with the link can reserve a gift. Tudu never tells you what is reserved. To keep the surprise, don't open the link yourself."),
                     style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
-        item("wishhead") { SectionHead(if (w.open.size == 1) "1 wish" else "${w.open.size} wishes") }
-        item("add") { Row(Modifier.padding(bottom = 6.dp)) { PaperButton("Add a wish", icon = Icons.Outlined.Add) { adding = true } } }
+        item("wishhead") { SectionHead(if (w.open.size == 1) tr("1 wish") else tr("{count} wishes", "count" to w.open.size)) }
+        item("add") { Row(Modifier.padding(bottom = 6.dp)) { PaperButton(tr("Add a wish"), icon = Icons.Outlined.Add) { adding = true } } }
         if (w.open.isNotEmpty()) item("order") {
             SwitchLine(
-                "In order of priority", w.prioritized,
-                if (w.prioritized) "The one you want the most comes first. Hold a wish and drag it to its place. Whoever sees the list sees the numbers."
-                else "Off, so the list says “Not prioritized” to whoever sees it.",
+                tr("In order of priority"), w.prioritized,
+                if (w.prioritized) tr("The one you want the most comes first. Hold a wish and drag it to its place. Whoever sees the list sees the numbers.")
+                else tr("Off, so the list says “Not prioritized” to whoever sees it."),
             ) { on -> run { Wishes.put(updateWishList(id, body("prioritized" to on))) } }
         }
         itemsIndexed(w.open, key = { _, x -> "w" + x.id }) { i, x ->
@@ -461,7 +462,7 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
         if (w.got.isNotEmpty()) {
             item("got") {
                 Text(
-                    "${if (showGot) "Hide" else "Show"} ${w.got.size} you've got", style = Type.handSmall, color = paper.muted,
+                    if (showGot) tr("Hide {count} you've got", "count" to w.got.size) else tr("Show {count} you've got", "count" to w.got.size), style = Type.handSmall, color = paper.muted,
                     modifier = Modifier.clickable { showGot = !showGot }.padding(12.dp),
                 )
             }
@@ -475,7 +476,7 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
     wish?.let { x ->
         WishDialog(w, x, onDelete = {
             wish = null
-            asking = Ask("Delete this wish?", x.title, "Delete") { run { Wishes.put(deleteWish(x.id)) } }
+            asking = Ask(tr("Delete this wish?"), x.title, tr("Delete")) { run { Wishes.put(deleteWish(x.id)) } }
         }) { wish = null }
     }
     asking?.let { a ->
@@ -484,7 +485,7 @@ fun WishListScreen(id: Long, status: SyncStatus, pending: Int, onBack: () -> Uni
             title = { Text(a.title) },
             text = { EmojiText(a.text) },
             confirmButton = { TextButton(onClick = { asking = null; a.go() }) { Text(a.yes, color = paper.danger) } },
-            dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -508,11 +509,11 @@ private fun PeopleDialog(w: WishList, onDone: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Share with people here") },
+        title = { Text(tr("Share with people here")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("They find the list in their own Wishes tab and can reserve a gift there. Tudu never tells you what is reserved.", style = Type.small, color = paper.muted)
-                if (people?.isEmpty() == true) Text("There's nobody else on your Tudu yet. An admin can add people in Settings.", style = Type.small, color = paper.muted)
+                Text(tr("They find the list in their own Wishes tab and can reserve a gift there. Tudu never tells you what is reserved."), style = Type.small, color = paper.muted)
+                if (people?.isEmpty() == true) Text(tr("There's nobody else on your Tudu yet. An admin can add people in Settings."), style = Type.small, color = paper.muted)
                 Chips(people.orEmpty().map { it.id.toString() to it.username }, picked) { picked = it }
                 error?.let { Text(it, style = Type.small, color = paper.danger) }
             }
@@ -529,9 +530,9 @@ private fun PeopleDialog(w: WishList, onDone: () -> Unit) {
                     }
                     busy = false
                 }
-            }) { Text(if (busy) "Saving…" else "Save") }
+            }) { Text(if (busy) tr("Saving…") else tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDone) { Text(tr("Cancel")) } },
     )
 }
 
@@ -564,9 +565,9 @@ private fun SharedWishListScreen(id: Long, status: SyncStatus, pending: Int, onB
     LaunchedEffect(id) { runCatching { oneAtATime.withLock { Wishes.refresh(Tudu.api) } } }
 
     Page(status, pending) {
-        item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack) }
+        item("top") { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back"), onClick = onBack) }
         if (w == null) {
-            item("gone") { Text("This list is no longer shared with you.", style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
+            item("gone") { Text(tr("This list is no longer shared with you."), style = Type.body, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
             return@Page
         }
         item("head") {
@@ -575,10 +576,10 @@ private fun SharedWishListScreen(id: Long, status: SyncStatus, pending: Int, onB
                     EmojiIcon(w.icon.ifEmpty { "🎁" }, 32.sp, Modifier.padding(end = 10.dp))
                     Highlighted(w.title, Type.title.copy(fontSize = Type.title.fontSize * 0.75f, lineHeight = Type.title.lineHeight * 0.8f))
                 }
-                Text(listOfNotNull("From ${w.owner}", w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.hand, color = paper.pen, modifier = Modifier.padding(top = 8.dp))
+                Text(listOfNotNull(tr("From {owner}", "owner" to w.owner), w.date?.let { Dates.monthDay(it) }).joinToString(" · "), style = Type.hand, color = paper.pen, modifier = Modifier.padding(top = 8.dp))
                 if (w.note.isNotBlank()) EmojiText(w.note, style = Type.body, color = paper.text, modifier = Modifier.padding(top = 4.dp))
                 Text(
-                    "Reserve what you'd like to give, so nobody else buys it too. ${w.owner} isn't told that it's reserved, and nobody is told that it was you.",
+                    tr("Reserve what you'd like to give, so nobody else buys it too. {owner} isn't told that it's reserved, and nobody is told that it was you.", "owner" to w.owner),
                     style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp),
                 )
             }
@@ -587,24 +588,24 @@ private fun SharedWishListScreen(id: Long, status: SyncStatus, pending: Int, onB
         items(w.mine.filter { it.gone.isNotEmpty() }, key = { "gone" + it.wish_id }) { m ->
             Card(onClick = { give(m.wish_id, 0) }) {
                 EmojiText(
-                    "You reserved “${m.title}”, but " + (if (m.gone == "received") "it's been marked as received." else "it's no longer on the list."),
+                    tr("You reserved “{m}”, but", "m" to m.title) + " " + (if (m.gone == "received") tr("it's been marked as received.") else tr("it's no longer on the list.")),
                     style = Type.body, color = paper.text, modifier = Modifier.weight(1f),
                 )
                 PaperButton("OK") { give(m.wish_id, 0) }
             }
         }
-        if (w.wishes.isEmpty()) item("empty") { Text("There's nothing on this list right now.", style = Type.body, color = paper.muted) }
+        if (w.wishes.isEmpty()) item("empty") { Text(tr("There's nothing on this list right now."), style = Type.body, color = paper.muted) }
         else item("order") { Text(w.orderText, style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 4.dp)) }
         items(w.sorted, key = { "w" + it.id }) { x ->
             val mine = w.giving(x)
             val left = w.left(x)
             WishCard(x, w.id, faded = left == 0 && mine == 0, place = w.place(x), onClick = { if (x.url.isNotEmpty()) runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(x.url))) } }) {
-                if (mine > 0) Text("You're giving " + if (x.quantity == 1) "this" else if (mine == 1) "one" else "$mine", style = Type.handSmall, color = paper.pen)
-                if (left == 0 && mine == 0) Text("Someone is already giving this", style = Type.small, color = paper.muted)
-                else if (x.quantity > 1) Text("$left of ${x.quantity} still free", style = Type.small, color = paper.muted)
+                if (mine > 0) Text(tr("You're giving {n}", "n" to if (x.quantity == 1) tr("this") else if (mine == 1) tr("one") else "$mine"), style = Type.handSmall, color = paper.pen)
+                if (left == 0 && mine == 0) Text(tr("Someone is already giving this"), style = Type.small, color = paper.muted)
+                else if (x.quantity > 1) Text(tr("{w} of {quantity} still free", "w" to left, "quantity" to x.quantity), style = Type.small, color = paper.muted)
                 FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (left > 0) PaperButton(if (mine > 0) "One more" else "I'll give this") { give(x.id, mine + 1) }
-                    if (mine > 0) PaperButton("Change my mind") { give(x.id, 0) }
+                    if (left > 0) PaperButton(if (mine > 0) tr("One more") else tr("I'll give this")) { give(x.id, mine + 1) }
+                    if (mine > 0) PaperButton(tr("Change my mind")) { give(x.id, 0) }
                 }
             }
         }
@@ -631,7 +632,7 @@ private fun WishCard(x: Wish, sharedList: Long? = null, faded: Boolean = x.recei
                 )
                 EmojiText(if (x.quantity > 1) "${x.title}  × ${x.quantity}" else x.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
             }
-            if (x.favourite && place == null) Text("Wished for the most", style = Type.handSmall, color = paper.pen)
+            if (x.favourite && place == null) Text(tr("Wished for the most"), style = Type.handSmall, color = paper.pen)
             if (x.note.isNotBlank()) EmojiText(x.note, style = Type.small, color = paper.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (x.facts.isNotEmpty()) Text(x.facts, style = Type.small, color = paper.muted)
             more()
@@ -681,7 +682,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
 
     suspend fun use(jpeg: ByteArray?) {
         val shown = decode(jpeg)
-        if (jpeg == null || shown == null) error = "Couldn't read the picture"
+        if (jpeg == null || shown == null) error = tr("Couldn't read the picture")
         else { photo = jpeg; photoShown = shown; found = ""; noPicture = false; error = null }
     }
 
@@ -693,7 +694,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
 
     fun paste() {
         val uri = copiedPicture(context)
-        if (uri == null) error = "There's no picture to paste. Copy one first." else use(uri)
+        if (uri == null) error = tr("There's no picture to paste. Copy one first.") else use(uri)
     }
 
     fun look() {
@@ -706,7 +707,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                 if (title.isBlank()) title = p.title
                 if (price.isBlank() && p.price != null) { price = num(p.price); currency = p.currency.ifEmpty { currency } }
                 if (p.image_url.isNotEmpty() && photo == null && wish?.image.isNullOrEmpty()) found = p.image_url
-                if (p.title.isEmpty() && p.image_url.isEmpty()) error = "That page doesn't say what it sells, so fill in the rest yourself."
+                if (p.title.isEmpty() && p.image_url.isEmpty()) error = tr("That page doesn't say what it sells, so fill in the rest yourself.")
             } catch (e: Exception) {
                 error = said(e)
             }
@@ -751,7 +752,7 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
         if (title.isBlank()) title = s.title.take(300)
         s.price?.let { price = num(it); currency = s.currency.ifEmpty { currency } }
         if (s.image_url.isNotEmpty() && photo == null && wish?.image.isNullOrEmpty()) found = s.image_url
-        shopHint = if (s.price != null) "Link and price are from ${s.site} now." else "The link goes to ${s.site} now. Check the price there."
+        shopHint = if (s.price != null) tr("Link and price are from {site} now.", "site" to s.site) else tr("The link goes to {site} now. Check the price there.", "site" to s.site)
     }
     if (finding) PictureSearchDialog(pictures.also { it.start(title) }, onDismiss = { finding = false }) { jpeg, words ->
         finding = false
@@ -761,27 +762,27 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
 
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text(if (wish == null) "Add a wish" else "Wish") },
+        title = { Text(if (wish == null) tr("Add a wish") else tr("Wish")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(url, "Link to a shop, if you have one", type = KeyboardType.Uri) { url = it.take(2000) }
+                Field(url, tr("Link to a shop, if you have one"), type = KeyboardType.Uri) { url = it.take(2000) }
                 if (url.isNotBlank()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (url.trim() != wish?.url) PaperButton(if (looking) "Looking…" else "Fill in from the shop") { if (!looking) look() }
-                    else PaperButton("Open the shop") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(wish.url))) } }
+                    if (url.trim() != wish?.url) PaperButton(if (looking) tr("Looking…") else tr("Fill in from the shop")) { if (!looking) look() }
+                    else PaperButton(tr("Open the shop")) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(wish.url))) } }
                 }
-                if (canFindShops) PaperButton("Find a shop") { if (!looking) shopping = true }
+                if (canFindShops) PaperButton(tr("Find a shop")) { if (!looking) shopping = true }
                 if (shopHint.isNotEmpty()) Text(shopHint, style = Type.small, color = paper.muted)
-                Field(title, "What do you wish for?") { title = it.take(300) }
-                Field(note, "Size, colour, anything they should know", lines = 2) { note = it.take(2000) }
+                Field(title, tr("What do you wish for?")) { title = it.take(300) }
+                Field(note, tr("Size, colour, anything they should know"), lines = 2) { note = it.take(2000) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field(price, "Price", Modifier.weight(1.2f), KeyboardType.Decimal) { price = it.take(15) }
-                    Field(currency, "Currency", Modifier.weight(1f)) { currency = it.take(10) }
-                    Field(quantity, "How many", Modifier.weight(1f), KeyboardType.Number) { quantity = it.take(2) }
+                    Field(price, tr("Price"), Modifier.weight(1.2f), KeyboardType.Decimal) { price = it.take(15) }
+                    Field(currency, tr("Currency"), Modifier.weight(1f)) { currency = it.take(10) }
+                    Field(quantity, tr("How many"), Modifier.weight(1f), KeyboardType.Number) { quantity = it.take(2) }
                 }
                 // In a list in order of priority the first one says it already.
                 if (!list.prioritized) Row(Modifier.fillMaxWidth().clickable { favourite = !favourite }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(favourite, { favourite = it })
-                    Text("Wished for the most", style = Type.body, color = paper.text)
+                    Text(tr("Wished for the most"), style = Type.body, color = paper.text)
                 }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -793,17 +794,17 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                         Picture(shown, 64) { larger = true }
                         if (larger) LargePicture(title, shown, { photo ?: wish?.let { Wishes.picture(Tudu.api, it) } }) { larger = false }
                     }
-                    PaperButton(if (shown != null) "Change" else "Add a picture") { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                    PaperButton(if (shown != null && pictures.searched.isNotEmpty()) "Find another" else "Find a picture") { finding = true }
-                    PaperButton("Paste picture") { paste() }
-                    if (shown != null) TextButton(onClick = { photo = null; photoShown = null; noPicture = true }) { Text("Remove") }
+                    PaperButton(if (shown != null) tr("Change") else tr("Add a picture")) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    PaperButton(if (shown != null && pictures.searched.isNotEmpty()) tr("Find another") else tr("Find a picture")) { finding = true }
+                    PaperButton(tr("Paste picture")) { paste() }
+                    if (shown != null) TextButton(onClick = { photo = null; photoShown = null; noPicture = true }) { Text(tr("Remove")) }
                 }
                 if (found.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("The shop's picture comes along.", style = Type.small, color = paper.muted, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { found = "" }) { Text("Don't") }
+                    Text(tr("The shop's picture comes along."), style = Type.small, color = paper.muted, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { found = "" }) { Text(tr("Don't")) }
                 }
                 if (wish != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperButton(if (wish.received) "Wish for it again" else "I've got it") {
+                    PaperButton(if (wish.received) tr("Wish for it again") else tr("I've got it")) {
                         if (!busy) {
                             busy = true
                             scope.launch {
@@ -817,13 +818,13 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                             }
                         }
                     }
-                    if (onDelete != null) TextButton(onClick = onDelete) { Text("Delete", color = paper.danger) }
+                    if (onDelete != null) TextButton(onClick = onDelete) { Text(tr("Delete"), color = paper.danger) }
                 }
                 error?.let { Text(it, style = Type.small, color = paper.danger) }
             }
         },
-        confirmButton = { TextButton(enabled = title.isNotBlank() && !busy && !looking, onClick = ::save) { Text(if (busy) "Saving…" else "Save") } },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = title.isNotBlank() && !busy && !looking, onClick = ::save) { Text(if (busy) tr("Saving…") else tr("Save")) } },
+        dismissButton = { TextButton(onClick = onDone) { Text(tr("Cancel")) } },
     )
 }
 
@@ -835,7 +836,7 @@ private fun ShopSearchDialog(query: String, onDismiss: () -> Unit, onPick: (Shop
     var found by remember { mutableStateOf<List<ShopFound>>(emptyList()) }
     var busy by remember { mutableStateOf(false) }
     var say by remember { mutableStateOf("") }
-    var choices by remember { mutableStateOf(ShopChoices(listOf(ShopPlace("dk", "Denmark (.dk)")), "dk")) }
+    var choices by remember { mutableStateOf(ShopChoices(listOf(ShopPlace("dk", tr("Denmark (.dk)"))), "dk")) }
     var where by remember { mutableStateOf("dk") }
     var managing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -846,12 +847,12 @@ private fun ShopSearchDialog(query: String, onDismiss: () -> Unit, onPick: (Shop
         if (words.isBlank()) return
         val mine = ++asked
         busy = true
-        say = "Looking in the shops. This can take a little while."
+        say = tr("Looking in the shops. This can take a little while.")
         found = emptyList()
         scope.launch {
             val (shops, text) = try {
                 val r = Tudu.api.findShops(words.trim().take(300), where)
-                r to if (r.isEmpty()) "Nothing found. Try other words, the name in that country's language, or another place." else "Tap the right one. Check that it's the same thing."
+                r to if (r.isEmpty()) tr("Nothing found. Try other words, the name in that country's language, or another place.") else tr("Tap the right one. Check that it's the same thing.")
             } catch (e: Exception) {
                 emptyList<ShopFound>() to said(e)
             }
@@ -885,14 +886,14 @@ private fun ShopSearchDialog(query: String, onDismiss: () -> Unit, onPick: (Shop
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Find a shop") },
+        title = { Text(tr("Find a shop")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(words, "What are you looking for?") { words = it.take(300) }
+                Field(words, tr("What are you looking for?")) { words = it.take(300) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Choice(choices.nameOf(where), choices.options) { where = it; search() }
-                    PaperButton("My shops", selected = managing) { managing = !managing }
-                    PaperButton(if (busy) "Searching…" else "Search") { if (!busy) search() }
+                    PaperButton(tr("My shops"), selected = managing) { managing = !managing }
+                    PaperButton(if (busy) tr("Searching…") else tr("Search")) { if (!busy) search() }
                 }
                 if (managing) MyShops(choices, onAdd = { url, done -> change(done) { Tudu.api.saveShop(url) } }) { id -> change { Tudu.api.forgetShop(id) } }
                 if (shopSay.isNotEmpty()) Text(shopSay, style = Type.small, color = LocalPaper.current.danger)
@@ -900,7 +901,7 @@ private fun ShopSearchDialog(query: String, onDismiss: () -> Unit, onPick: (Shop
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -911,14 +912,14 @@ internal fun MyShops(choices: ShopChoices, onAdd: (String, () -> Unit) -> Unit, 
     var address by remember { mutableStateOf("") }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Field(address, "shop.dk, or a link to it", Modifier.weight(1f), KeyboardType.Uri) { address = it.take(2000) }
-            TextButton(enabled = address.isNotBlank(), onClick = { onAdd(address.trim()) { address = "" } }) { Text("Save shop") }
+            Field(address, tr("shop.dk, or a link to it"), Modifier.weight(1f), KeyboardType.Uri) { address = it.take(2000) }
+            TextButton(enabled = address.isNotBlank(), onClick = { onAdd(address.trim()) { address = "" } }) { Text(tr("Save shop")) }
         }
-        if (choices.shops.isEmpty()) Text("No shops saved yet. Add one here, or tap Save shop under one you find.", style = Type.small, color = paper.muted)
+        if (choices.shops.isEmpty()) Text(tr("No shops saved yet. Add one here, or tap Save shop under one you find."), style = Type.small, color = paper.muted)
         choices.shops.forEach { s ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(s.site, style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onRemove(s.id) }) { Text("Remove", color = paper.danger) }
+                TextButton(onClick = { onRemove(s.id) }) { Text(tr("Remove"), color = paper.danger) }
             }
         }
     }
@@ -935,7 +936,7 @@ internal fun ShopResults(
     Column {
         found.forEach { s ->
             Row(
-                Modifier.fillMaxWidth().clickable(onClickLabel = "Use this shop") { onPick(s) }.padding(vertical = 6.dp),
+                Modifier.fillMaxWidth().clickable(onClickLabel = tr("Use this shop")) { onPick(s) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.Top,
             ) {
                 var bitmap by remember(s.image_url) { mutableStateOf<ImageBitmap?>(null) }
@@ -946,8 +947,8 @@ internal fun ShopResults(
                     Text(s.title, style = Type.small, color = paper.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(s.facts, style = Type.small, color = paper.muted)
                     FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PaperButton("Look") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) } }
-                        if (s.site in saved) Text("Saved", style = Type.small, color = paper.muted, modifier = Modifier.align(Alignment.CenterVertically)) else PaperButton("Save shop") { onSave(s) }
+                        PaperButton(tr("Look")) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) } }
+                        if (s.site in saved) Text(tr("Saved"), style = Type.small, color = paper.muted, modifier = Modifier.align(Alignment.CenterVertically)) else PaperButton(tr("Save shop")) { onSave(s) }
                     }
                 }
             }
@@ -982,7 +983,7 @@ internal class PictureFinder(private val find: suspend (String, Int) -> List<Pic
         page = 1
         found = find(searched, 1).distinctBy { it.image_url }
         more = found.isNotEmpty()
-        if (found.isEmpty()) "No pictures found. Try other words." else "Tap the one that fits, or search again with other words."
+        if (found.isEmpty()) tr("No pictures found. Try other words.") else tr("Tap the one that fits, or search again with other words.")
     }
 
     suspend fun next() = ask {
@@ -990,7 +991,7 @@ internal class PictureFinder(private val find: suspend (String, Int) -> List<Pic
         found = (found + find(searched, page + 1)).distinctBy { it.image_url }
         page++
         more = found.size > before
-        if (more) "" else "That's all for these words. Try other words above."
+        if (more) "" else tr("That's all for these words. Try other words above.")
     }
 
     private suspend fun ask(what: suspend () -> String) {
@@ -1030,26 +1031,26 @@ private fun PictureSearchDialog(finder: PictureFinder, onDismiss: () -> Unit, on
             }
             copying = false
             val picture = jpeg?.let { withContext(Dispatchers.Default) { runCatching { PlantsRepo.shrink(it, 1280) }.getOrNull() } }
-            if (picture != null) onPick(picture, finder.searched) else finder.say = "That site didn't let Tudu copy the picture. Pick another one."
+            if (picture != null) onPick(picture, finder.searched) else finder.say = tr("That site didn't let Tudu copy the picture. Pick another one.")
         }
     }
 
     LaunchedEffect(Unit) { if (finder.found.isEmpty()) search() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Find a picture") },
+        title = { Text(tr("Find a picture")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(finder.words, "What should be in the picture?") { finder.words = it.take(300) }
-                PaperButton(if (finder.busy) "Searching…" else "Search") { search() }
+                Field(finder.words, tr("What should be in the picture?")) { finder.words = it.take(300) }
+                PaperButton(if (finder.busy) tr("Searching…") else tr("Search")) { search() }
                 PictureGrid(
-                    finder.found, if (copying) "Copying the picture…" else finder.say,
+                    finder.found, if (copying) tr("Copying the picture…") else finder.say,
                     onMore = if (finder.more) ({ if (!copying) scope.launch { finder.next() } }) else null, onPick = ::take,
                 )
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -1069,10 +1070,10 @@ internal fun PictureGrid(
             LaunchedEffect(p.thumb_url) { bitmap = decode(runCatching { load(p.thumb_url) }.getOrNull()) }
             Box(
                 Modifier.aspectRatio(1f).clip(shape).background(if (bitmap != null) Color.White else paper.surface2).border(1.dp, paper.border, shape)
-                    .clickable(onClickLabel = "Use this picture") { onPick(p) },
-            ) { bitmap?.let { Image(it, p.title.ifEmpty { "Picture" }, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize()) } }
+                    .clickable(onClickLabel = tr("Use this picture")) { onPick(p) },
+            ) { bitmap?.let { Image(it, p.title.ifEmpty { tr("Picture") }, contentScale = ContentScale.Fit, modifier = Modifier.matchParentSize()) } }
         }
         // After the last picture, where someone looks who hasn't found the right one.
-        if (onMore != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }) { Box(contentAlignment = Alignment.Center) { PaperButton("More pictures") { onMore() } } }
+        if (onMore != null) item(key = "more", span = { GridItemSpan(maxLineSpan) }) { Box(contentAlignment = Alignment.Center) { PaperButton(tr("More pictures")) { onMore() } } }
     }
 }

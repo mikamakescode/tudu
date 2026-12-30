@@ -57,6 +57,9 @@ android {
         buildConfig = true
     }
 
+    // The translations are shared with the web page and the server (see docs/languages.md).
+    sourceSets["main"].assets.srcDir("../../frontend/src/i18n")
+
     // Obtainium and F-Droid style reproducible APKs don't want Google's signing blob.
     dependenciesInfo {
         includeInApk = false

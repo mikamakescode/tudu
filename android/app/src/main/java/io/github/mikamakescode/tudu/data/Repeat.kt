@@ -1,5 +1,7 @@
 package io.github.mikamakescode.tudu.data
 
+import io.github.mikamakescode.tudu.I18n
+import io.github.mikamakescode.tudu.listOfNames
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -10,6 +12,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
+import io.github.mikamakescode.tudu.tr
 
 /** How an appointment repeats: the iCalendar RRULE in a shape a form can show. The web has the same in rrule.ts. */
 data class Repeat(
@@ -42,27 +45,28 @@ data class Repeat(
 
     /** In plain words: "Every 2 weeks on Monday and Wednesday, until Jan 31, 2027". */
     fun words(day: LocalDate): String {
-        if (freq == Freq.NONE) return "Doesn't repeat"
+        if (freq == Freq.NONE) return tr("Doesn't repeat")
         val weekday = name(day.dayOfWeek)
-        var s = if (interval > 1) "Every $interval ${freq.unit}s" else "Every ${freq.unit}"
+        val n = interval
+        var s = when (freq) {
+            Freq.DAILY -> if (n > 1) tr("Every {n} days", "n" to n) else tr("Every day")
+            Freq.WEEKLY -> if (n > 1) tr("Every {n} weeks", "n" to n) else tr("Every week")
+            Freq.MONTHLY -> if (n > 1) tr("Every {n} months", "n" to n) else tr("Every month")
+            else -> if (n > 1) tr("Every {n} years", "n" to n) else tr("Every year")
+        }
         when (freq) {
-            Freq.WEEKLY -> {
-                if (interval == 1 && days == WORKDAYS) s = "Every weekday"
-                else {
-                    val names = days.ifEmpty { setOf(day.dayOfWeek) }.sorted().map(::name)
-                    s += " on " + if (names.size > 1) names.dropLast(1).joinToString(", ") + " and " + names.last() else names[0]
-                }
+            Freq.WEEKLY -> s = if (n == 1 && days == WORKDAYS) tr("Every weekday")
+                else tr("{every} on {days}", "every" to s, "days" to listOfNames(days.ifEmpty { setOf(day.dayOfWeek) }.sorted().map(::name)))
+            Freq.MONTHLY -> s = when (monthly) {
+                Monthly.DATE -> tr("{every} on the {nth}", "every" to s, "nth" to ordinal(day.dayOfMonth))
+                Monthly.WEEKDAY -> tr("{every} on the {nth} {weekday}", "every" to s, "nth" to ORDER[nth(day)], "weekday" to weekday)
+                Monthly.LAST -> tr("{every} on the last {weekday}", "every" to s, "weekday" to weekday)
             }
-            Freq.MONTHLY -> s += when (monthly) {
-                Monthly.DATE -> " on the ${ordinal(day.dayOfMonth)}"
-                Monthly.WEEKDAY -> " on the ${ORDER[nth(day)]} $weekday"
-                Monthly.LAST -> " on the last $weekday"
-            }
-            Freq.YEARLY -> s += " on ${Dates.monthDay(day)}"
+            Freq.YEARLY -> s = tr("{every} on {date}", "every" to s, "date" to Dates.monthDay(day))
             else -> {}
         }
-        if (ends == Ends.AFTER) s += if (count == 1) ", once" else ", $count times"
-        if (ends == Ends.ON && until != null) s += ", until " + until.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        if (ends == Ends.AFTER) s = if (count == 1) tr("{every}, once", "every" to s) else tr("{every}, {count} times", "every" to s, "count" to count)
+        if (ends == Ends.ON && until != null) s = tr("{every}, until {date}", "every" to s, "date" to until.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
         return s
     }
 
@@ -74,7 +78,7 @@ data class Repeat(
 
     companion object {
         val WORKDAYS: Set<DayOfWeek> = DayOfWeek.entries.take(5).toSet()
-        val ORDER = listOf("", "first", "second", "third", "fourth", "fifth")
+        val ORDER get() = listOf("", tr("first##ordinal"), tr("second##ordinal"), tr("third##ordinal"), tr("fourth##ordinal"), tr("fifth##ordinal"))
         private fun code(d: DayOfWeek) = d.name.take(2)
         private fun name(d: DayOfWeek) = d.getDisplayName(TextStyle.FULL, Locale.getDefault())
 
@@ -82,7 +86,8 @@ data class Repeat(
         fun nth(day: LocalDate) = (day.dayOfMonth - 1) / 7 + 1
         fun isLast(day: LocalDate) = day.dayOfMonth + 7 > day.lengthOfMonth()
 
-        fun ordinal(n: Int) = "$n" + if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
+        /** "3rd", or just "3" where a language has no such ending. */
+        fun ordinal(n: Int) = "$n" + if (I18n.lang != "en") "" else if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
 
         /** Read a rule, for an appointment on [day]. */
         fun parse(rule: String, day: LocalDate): Repeat {

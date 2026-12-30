@@ -6,27 +6,28 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import io.github.mikamakescode.tudu.tr
 
 /** The themes, in the groups Settings shows them in. */
 enum class ThemeMode(val label: String, val group: String, val hint: String, val dark: Boolean = false) {
-    Auto("Auto", "Classic", "Light or dark, like your phone"),
-    Light("Light", "Classic", "Dotted planner paper"),
-    Dark("Dark", "Classic", "The planner at night", dark = true),
-    Botanical("Botanical", "Classic", "Ferns and wildflowers on parchment; dark leaves when your phone is dark"),
-    Analogue("Analogue", "Classic", "An old leather-bound diary"),
-    Black("Black", "Classic", "All black with grey, no pictures behind the page", dark = true),
-    Steampunk("Steampunk", "Classic", "All black with brass details and brass tab pictures", dark = true),
-    Moonstone("Moonstone", "Classic", "Midnight blue with silver details and moonstone tab pictures", dark = true),
-    Night("Stargazer", "Classic", "A full moon and stars, blossom with a wren on its nest, and a small mouse looking up", dark = true),
-    Goose("Goose", "Animals", "A hand-sewn goose with patchwork, buttons and apples; light or dark, like your phone"),
-    Cat("Cat", "Animals", "A small adventurer with gems, beetles and a baby dragon; light or dark, like your phone"),
-    Spring("Spring", "Seasons", "Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog", dark = true),
-    Summer("Summer", "Seasons", "Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog", dark = true),
-    Beach("Beach", "Seasons", "A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish", dark = true),
-    Fall("Fall", "Seasons", "A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre", dark = true),
-    Snow("Snow", "Seasons", "A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow", dark = true),
-    Christmas("Christmas", "Seasons", "Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone"),
-    NewYear("New Year's Eve", "Seasons", "Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers", dark = true),
+    Auto(tr("Auto"), tr("Classic"), tr("Light or dark, like your phone")),
+    Light(tr("Light##theme"), tr("Classic"), tr("Dotted planner paper")),
+    Dark(tr("Dark##theme"), tr("Classic"), tr("The planner at night"), dark = true),
+    Botanical(tr("Botanical"), tr("Classic"), tr("Ferns and wildflowers on parchment; dark leaves when your phone is dark")),
+    Analogue(tr("Analogue"), tr("Classic"), tr("An old leather-bound diary")),
+    Black(tr("Black"), tr("Classic"), tr("All black with grey, no pictures behind the page"), dark = true),
+    Steampunk(tr("Steampunk"), tr("Classic"), tr("All black with brass details and brass tab pictures"), dark = true),
+    Moonstone(tr("Moonstone"), tr("Classic"), tr("Midnight blue with silver details and moonstone tab pictures"), dark = true),
+    Night(tr("Stargazer"), tr("Classic"), tr("A full moon and stars, blossom with a wren on its nest, and a small mouse looking up"), dark = true),
+    Goose(tr("Goose"), tr("Animals"), tr("A hand-sewn goose with patchwork, buttons and apples; light or dark, like your phone")),
+    Cat(tr("Cat"), tr("Animals"), tr("A small adventurer with gems, beetles and a baby dragon; light or dark, like your phone")),
+    Spring(tr("Spring"), tr("Seasons"), tr("Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog"), dark = true),
+    Summer(tr("Summer"), tr("Seasons"), tr("Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog"), dark = true),
+    Beach(tr("Beach"), tr("Seasons"), tr("A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish"), dark = true),
+    Fall(tr("Fall"), tr("Seasons"), tr("A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre"), dark = true),
+    Snow(tr("Snow"), tr("Seasons"), tr("A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow"), dark = true),
+    Christmas(tr("Christmas"), tr("Seasons"), tr("Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone")),
+    NewYear(tr("New Year's Eve"), tr("Seasons"), tr("Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers"), dark = true),
     ;
 
     /** Analogue, Black, Steampunk, Moonstone and Stargazer have their own marks, so the highlighter colour isn't used there. */
@@ -223,12 +224,12 @@ class GlassEnds(val width: Int, @param:DrawableRes val top: Int, @param:Drawable
 
 /** Highlighter pens, the same ones the web app offers. */
 val HIGHLIGHTERS = listOf(
-    "Yellow" to 0xFFFFE36E,
-    "Green" to 0xFFB9EC9C,
-    "Pink" to 0xFFFFB8D2,
-    "Blue" to 0xFFA9D6FF,
-    "Orange" to 0xFFFFC58F,
-    "Lilac" to 0xFFD6C6FF,
+    tr("Yellow") to 0xFFFFE36E,
+    tr("Green") to 0xFFB9EC9C,
+    tr("Pink") to 0xFFFFB8D2,
+    tr("Blue") to 0xFFA9D6FF,
+    tr("Orange") to 0xFFFFC58F,
+    tr("Lilac") to 0xFFD6C6FF,
 )
 
 /** Small settings kept on this phone: where the server is, the login, and the look. */

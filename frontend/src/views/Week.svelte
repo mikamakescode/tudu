@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tr } from '../lib/i18n'
+  import { capital, tr } from '../lib/i18n'
   import { store } from '../lib/store.svelte'
   import { calendar } from '../lib/calendar.svelte'
   import EventList from '../lib/EventList.svelte'
@@ -89,7 +89,7 @@
       use:dayZone={d}
     >
       <h2>
-        <span class="wd">{weekdayName(d)}</span>
+        <span class="wd">{capital(weekdayName(d))}</span>
         <span class="date">{shortDate(d)}</span>
         {#if list.length}<span class="count">{list.filter((x) => !x.done).length}</span>{/if}
       </h2>

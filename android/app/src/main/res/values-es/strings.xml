@@ -1,0 +1,13 @@
+<!-- What the launcher shows, in the phone's own language. Everything else is in frontend/src/i18n. -->
+<resources>
+    <string name="widget_today">Hoy</string>
+    <string name="widget_today_description">Las citas y tareas de hoy. Marca las tareas desde la pantalla de inicio.</string>
+    <string name="widget_calendar">Calendario</string>
+    <string name="widget_calendar_description">Este mes y tus citas de las próximas dos semanas. Hazlo más alto para ver el mes.</string>
+    <string name="widget_projects">Proyectos</string>
+    <string name="widget_projects_description">Un proyecto y sus tareas, o todos. Pasa de un proyecto a otro con las flechas y marca las tareas.</string>
+    <string name="quick_add">Añadir una tarea</string>
+    <string name="quick_add_short">Añadir tarea</string>
+    <string name="open_today">Hoy</string>
+    <string name="open_calendar">Calendario</string>
+</resources>

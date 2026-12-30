@@ -12,7 +12,7 @@ from app.models import PushSubscription
 @pytest.fixture(autouse=True)
 def words(tmp_path, monkeypatch):
     """A tiny catalogue, so these tests don't depend on the real translations."""
-    (tmp_path / "da.json").write_text(json.dumps({"Task not found": "Opgaven findes ikke", "Kitchen": "Køkken", "Hi {name}": "Hej {name}", "Back##body": "Ryg"}))
+    (tmp_path / "da.json").write_text(json.dumps({"Task not found": "Opgaven findes ikke", "Kitchen": "Køkken", "Hi {name}": "Hej {name}", "Back##body": "Ryg", "Everyone": "Alle", "General": "Generelt"}))
     monkeypatch.setenv("TUDU_I18N_DIR", str(tmp_path))
     i18n._words.cache_clear()
     yield
@@ -53,3 +53,15 @@ def test_notifications_follow_the_receiver(client, monkeypatch):
         push.send_to(session, me["id"], lambda: {"title": i18n.tr("Kitchen"), "body": ""})
     assert sent == ["Køkken"]
     assert i18n.language() == "en"
+
+
+def test_ready_made_names_are_translated_until_renamed(client):
+    da = {"X-Tudu-Language": "da"}
+    room = client.get("/api/chat/rooms", headers=da).json()[0]
+    assert room["name"] == "Alle"
+    # Saving the translated name along with another change isn't a rename.
+    client.patch(f"/api/chat/rooms/{room['id']}", json={"name": "Alle", "icon": "🏠"}, headers=da)
+    assert client.get("/api/chat/rooms").json()[0]["name"] == "Everyone"
+    client.patch(f"/api/chat/rooms/{room['id']}", json={"name": "Familien"}, headers=da)
+    assert client.get("/api/chat/rooms").json()[0]["name"] == "Familien"
+    assert client.get("/api/forum/boards", headers=da).json()[0]["name"] == "Generelt"

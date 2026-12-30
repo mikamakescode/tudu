@@ -1,6 +1,8 @@
 package io.github.mikamakescode.tudu.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import io.github.mikamakescode.tudu.N_
+import io.github.mikamakescode.tudu.dateFormat
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -127,6 +129,7 @@ import io.github.mikamakescode.tudu.data.TABLE_SEP
 import io.github.mikamakescode.tudu.data.EMBED_LINE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.mikamakescode.tudu.tr
 
 private val LINE_H = 28.sp
 
@@ -147,8 +150,8 @@ fun NotesScreen(data: Snapshot, status: SyncStatus, actions: Actions, open: Stri
 private fun GraphPage(status: SyncStatus, data: Snapshot, onOpen: (String?) -> Unit, onSettings: () -> Unit) {
     val paper = LocalPaper.current
     Column(Modifier.fillMaxSize().background(paper.bg).padding(start = 18.dp, end = 10.dp)) {
-        TopButtons(left = { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes") { onOpen(null) }; Highlighted("Graph") }, onSettings = onSettings)
-        Text("Every note, and the links between them. Tap a dot to open it.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
+        TopButtons(left = { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back to notes")) { onOpen(null) }; Highlighted(tr("Graph")) }, onSettings = onSettings)
+        Text(tr("Every note, and the links between them. Tap a dot to open it."), style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
         NoteGraph(null, onOpen = { onOpen(it) }, modifier = Modifier.fillMaxWidth().weight(1f).padding(bottom = 90.dp))
     }
 }
@@ -157,10 +160,10 @@ fun ago(iso: String): String {
     val t = runCatching { Instant.parse(iso) }.getOrNull() ?: return ""
     val s = Duration.between(t, Instant.now()).seconds
     return when {
-        s < 60 -> "just now"
-        s < 3600 -> "${s / 60} min ago"
-        s < 86400 -> "${s / 3600} h ago"
-        else -> t.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+        s < 60 -> tr("just now")
+        s < 3600 -> tr("{n} min ago", "n" to s / 60)
+        s < 86400 -> tr("{n} h ago", "n" to s / 3600)
+        else -> t.atZone(ZoneId.systemDefault()).format(dateFormat(N_("d MMM##date")))
     }
 }
 
@@ -211,26 +214,26 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
     }
 
     Page(status, data.outbox.size) {
-        item("top") { TopButtons(left = { Highlighted("Notes") }, onSettings = onSettings) }
+        item("top") { TopButtons(left = { Highlighted(tr("Notes")) }, onSettings = onSettings) }
         item("ribbon") {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                PaperButton("+ New note") { newNote() }
-                Chip("🗓️ Today", false) { onOpen(Notes.daily(java.time.LocalDate.now()).uid) }
-                Chip("🔎 Jump to", false) { switcher = true }
-                Chip("🕸️ Graph", false) { onOpen("graph") }
-                Chip("▦ Canvas", false) { newNote("canvas") }
+                PaperButton(tr("+ New note")) { newNote() }
+                Chip(tr("🗓️ Today"), false) { onOpen(Notes.daily(java.time.LocalDate.now()).uid) }
+                Chip(tr("🔎 Jump to"), false) { switcher = true }
+                Chip(tr("🕸️ Graph"), false) { onOpen("graph") }
+                Chip(tr("▦ Canvas"), false) { newNote("canvas") }
             }
         }
         item("search") {
             EmojiOutlinedField(
                 value = search, onValueChange = { search = it; if (it.isNotEmpty()) pane = "recent" }, singleLine = true, suggest = false,
-                placeholder = { Text("Search notes (#tag, path:folder)", style = Type.body) },
+                placeholder = { Text(tr("Search notes (#tag, path:folder)"), style = Type.body) },
                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
             )
         }
         item("panes") {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp, end = 8.dp)) {
-                listOf("recent" to "Recent", "folders" to "Folders", "tags" to "Tags").forEach { (id, label) ->
+                listOf("recent" to tr("Recent"), "folders" to tr("Folders"), "tags" to tr("Tags")).forEach { (id, label) ->
                     Column(Modifier.weight(1f).clickable { pane = id }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(label, style = Type.label.copy(fontWeight = if (pane == id) FontWeight.SemiBold else FontWeight.Normal), color = if (pane == id) paper.text else paper.muted, modifier = Modifier.padding(vertical = 8.dp))
                         Box(Modifier.fillMaxWidth().height(2.dp).background(if (pane == id) paper.pen else paper.border))
@@ -242,7 +245,7 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
             "folders" -> {
                 item("fhead") {
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (folder.isNotEmpty()) "New notes go in $folder" else "Tap a folder to open it", style = Type.small, color = paper.muted, modifier = Modifier.weight(1f))
+                        Text(if (folder.isNotEmpty()) tr("New notes go in {folder}", "folder" to folder) else tr("Tap a folder to open it"), style = Type.small, color = paper.muted, modifier = Modifier.weight(1f))
                         Chip("+ 📁", false) { newFolder = if (folder.isNotEmpty()) "$folder/" else "" }
                     }
                 }
@@ -284,7 +287,7 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
                         for (i in 1..parts.size) parts.take(i).joinToString("/").let { counts[it] = (counts[it] ?: 0) + 1 }
                     }
                 }
-                if (counts.isEmpty()) item("notags") { Text("No tags yet. Write #word in a note, or #home/garden for a tag inside a tag.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 16.dp)) }
+                if (counts.isEmpty()) item("notags") { Text(tr("No tags yet. Write #word in a note, or #home/garden for a tag inside a tag."), style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 16.dp)) }
                 counts.forEach { (t, c) ->
                     item("t:$t") {
                         Row(
@@ -300,20 +303,20 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
             else -> {
                 item("chips") {
                     FlowRow(Modifier.padding(top = 10.dp, bottom = 4.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Chip("All", filter == "all") { filter = "all" }
-                        Chip("📌 Pinned", filter == "pinned") { filter = "pinned" }
-                        Chip("👥 Shared", filter == "shared") { filter = "shared" }
+                        Chip(tr("All"), filter == "all") { filter = "all" }
+                        Chip(tr("📌 Pinned"), filter == "pinned") { filter = "pinned" }
+                        Chip(tr("👥 Shared"), filter == "shared") { filter = "shared" }
                     }
-                    if (tag.isNotEmpty()) Text("Tagged #$tag  ·  show all", style = Type.small, color = paper.pen, modifier = Modifier.clickable { tag = "" }.padding(vertical = 8.dp))
+                    if (tag.isNotEmpty()) Text(tr("Tagged #{tag}  ·  show all", "tag" to tag), style = Type.small, color = paper.pen, modifier = Modifier.clickable { tag = "" }.padding(vertical = 8.dp))
                 }
                 if (shown.isEmpty()) {
                     item("empty") {
                         Column(Modifier.padding(vertical = 20.dp)) {
-                            if (words.isNotEmpty() || tag.isNotEmpty() || filter != "all") Text("Nothing here.", style = Type.small, color = paper.muted)
+                            if (words.isNotEmpty() || tag.isNotEmpty() || filter != "all") Text(tr("Nothing here."), style = Type.small, color = paper.muted)
                             else {
-                                Text("A fresh stack of paper.", style = Type.hand, color = paper.pen)
+                                Text(tr("A fresh stack of paper."), style = Type.hand, color = paper.pen)
                                 Spacer(Modifier.size(6.dp))
-                                Text("Notes are private to you. Share one when you want others to read along or write with you.", style = Type.small, color = paper.muted)
+                                Text(tr("Notes are private to you. Share one when you want others to read along or write with you."), style = Type.small, color = paper.muted)
                             }
                         }
                     }
@@ -330,17 +333,17 @@ private fun NoteList(data: Snapshot, status: SyncStatus, onOpen: (String?) -> Un
         var value by remember { mutableStateOf(start) }
         AlertDialog(
             onDismissRequest = { newFolder = null },
-            title = { Text("New folder") },
-            text = { EmojiOutlinedField(value, { value = it }, singleLine = true, suggest = false, label = { Text("Folder (Home/Garden for one inside another)") }) },
+            title = { Text(tr("New folder")) },
+            text = { EmojiOutlinedField(value, { value = it }, singleLine = true, suggest = false, label = { Text(tr("Folder (Home/Garden for one inside another)")) }) },
             confirmButton = {
                 TextButton(enabled = value.trim('/', ' ').isNotEmpty(), onClick = {
                     val path = value.trim('/', ' ')
                     newFolder = null
                     folder = path
                     scope.launch { runCatching { Notes.addFolder(Tudu.api, path) } }
-                }) { Text("Make") }
+                }) { Text(tr("Make")) }
             },
-            dismissButton = { TextButton(onClick = { newFolder = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { newFolder = null }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -354,7 +357,7 @@ private fun TreeNote(n: Note, depth: Int, onClick: () -> Unit) {
     ) {
         if (n.kind == "canvas" && n.icon.isEmpty()) Text("▦", color = paper.muted, fontSize = 15.sp) else NoteMark(n.icon, 15.sp)
         Spacer(Modifier.width(8.dp))
-        Text(n.title.ifBlank { "Untitled" }, style = Type.body, color = paper.text, maxLines = 1, modifier = Modifier.weight(1f))
+        Text(n.title.ifBlank { tr("Untitled") }, style = Type.body, color = paper.text, maxLines = 1, modifier = Modifier.weight(1f))
         if (!n.mine) Text(n.owner, style = Type.small, color = paper.muted)
     }
 }
@@ -368,33 +371,33 @@ private fun QuickSwitcher(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(100); runCatching { focus.requestFocus() } }
     val hits = list.filter { !it.trashed }.mapNotNull { n ->
-        val title = n.title.ifBlank { "Untitled" }
+        val title = n.title.ifBlank { tr("Untitled") }
         val s = fuzzy(q, title).takeIf { it >= 0 } ?: aliasesOf(n.body).map { fuzzy(q, it) }.filter { it >= 0 }.minOrNull()?.plus(1)
         s?.let { n to it }
     }.sortedWith(compareBy<Pair<Note, Int>> { it.second }.thenByDescending { it.first.updated_at }).take(30)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Jump to a note") },
+        title = { Text(tr("Jump to a note")) },
         text = {
             Column {
-                EmojiOutlinedField(q, { q = it }, singleLine = true, suggest = false, placeholder = { Text("Type a name…") }, modifier = Modifier.fillMaxWidth().focusRequester(focus))
+                EmojiOutlinedField(q, { q = it }, singleLine = true, suggest = false, placeholder = { Text(tr("Type a name…")) }, modifier = Modifier.fillMaxWidth().focusRequester(focus))
                 Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
                     hits.forEach { (n, _) ->
                         Row(Modifier.fillMaxWidth().clickable { onPick(n.uid) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             NoteMark(n.icon, 16.sp)
                             Spacer(Modifier.width(8.dp))
-                            Text(n.title.ifBlank { "Untitled" }, style = Type.body, color = paper.text, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(n.title.ifBlank { tr("Untitled") }, style = Type.body, color = paper.text, maxLines = 1, modifier = Modifier.weight(1f))
                             if (n.notebook.isNotEmpty()) Text(n.notebook, style = Type.small, color = paper.muted, maxLines = 1)
                         }
                     }
                     if (q.isNotBlank() && Notes.findByTitle(q) == null) Text(
-                        "+ Make a new note “${q.trim()}”", style = Type.body, color = paper.pen,
+                        tr("+ Make a new note “{trim}”", "trim" to q.trim()), style = Type.body, color = paper.pen,
                         modifier = Modifier.fillMaxWidth().clickable { onPick(Notes.create(title = q.trim()).uid) }.padding(vertical = 10.dp),
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
     )
 }
 
@@ -421,17 +424,17 @@ private fun NoteCard(n: Note, waiting: Boolean, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             NoteMark(n.icon, 18.sp)
             Spacer(Modifier.width(8.dp))
-            Text(n.title.ifBlank { "Untitled" }, style = Type.label.copy(fontSize = Type.body.fontSize), color = paper.text, maxLines = 1, modifier = Modifier.weight(1f))
+            Text(n.title.ifBlank { tr("Untitled") }, style = Type.label.copy(fontSize = Type.body.fontSize), color = paper.text, maxLines = 1, modifier = Modifier.weight(1f))
             if (n.pinned) Text("📌", fontSize = 12.sp)
         }
         val snip = if (n.hidden) HIDDEN_TEXT else noteSnippet(n.body)
-        Text(snip.ifEmpty { "Empty note" }, style = Type.small, color = paper.muted, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
+        Text(snip.ifEmpty { tr("Empty note") }, style = Type.small, color = paper.muted, maxLines = 2, modifier = Modifier.padding(top = 2.dp))
         val meta = buildList {
             add(ago(n.updated_at))
-            if (!n.mine) add("from ${n.owner}" + if (!n.can_edit) " · read only" else "")
+            if (!n.mine) add(tr("from {owner}", "owner" to n.owner) + if (!n.can_edit) " · " + tr("read only") else "")
             else if (n.shares.isNotEmpty()) add("👥 ${n.shares.size}")
             if (n.mine && n.notebook.isNotBlank()) add(n.notebook)
-            if (waiting) add("not sent yet")
+            if (waiting) add(tr("not sent yet"))
         }
         Text(meta.joinToString(" · "), style = Type.small.copy(fontSize = 12.sp), color = if (waiting) paper.pen else paper.muted, modifier = Modifier.padding(top = 2.dp))
     }
@@ -465,8 +468,8 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
     val note = list.find { it.uid == uid }
     if (note == null) {
         Page(status, data.outbox.size) {
-            item("top") { TopButtons(left = { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes", onClick = onBack) }, onSettings = onSettings) }
-            item("gone") { Text("This note is gone, or no longer shared with you.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
+            item("top") { TopButtons(left = { PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back to notes"), onClick = onBack) }, onSettings = onSettings) }
+            item("gone") { Text(tr("This note is gone, or no longer shared with you."), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 20.dp)) }
         }
         return
     }
@@ -490,11 +493,11 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                 val bytes = withContext(Dispatchers.IO) {
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { PlantsRepo.shrink(it, 2000) }
                 } ?: return@launch
-                val name = "Photo " + java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss")) + ".jpg"
+                val name = tr("Photo") + " " + java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss")) + ".jpg"
                 val f = Notes.upload(Tudu.api, bytes, name, "image/jpeg")
                 insertBlockAtCaret = "![[${f.name}]]\n"
             } catch (e: Exception) {
-                android.widget.Toast.makeText(context, e.message ?: "Couldn't attach the picture", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, e.message ?: tr("Couldn't attach the picture"), android.widget.Toast.LENGTH_SHORT).show()
             } finally {
                 uploading = false
             }
@@ -550,9 +553,9 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
         actions.add(io.github.mikamakescode.tudu.ui.fields(
             "title" to title0,
             "project_id" to note.project_id,
-            "notes" to "From the note “${note.title.ifBlank { "Untitled" }}”",
+            "notes" to tr("From the note “{title}”", "title" to note.title.ifBlank { tr("Untitled") }),
         ))
-        android.widget.Toast.makeText(context, if (note.project_id != null) "Added to the project" else "Added to Someday, under Today", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, if (note.project_id != null) tr("Added to the project") else tr("Added to Someday, under Today"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     fun openLink(t: String) {
@@ -592,33 +595,33 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
     Page(status, data.outbox.size) {
         item("top") {
             TopButtons(left = {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to notes", onClick = onBack)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back to notes"), onClick = onBack)
                 if (dailyDay != null) {
                     PaperButton("‹") { onOpen(Notes.daily(dailyDay.minusDays(1)).uid) }
                     PaperButton("›") { onOpen(Notes.daily(dailyDay.plusDays(1)).uid) }
                 }
-                if (canWrite) PaperButton(if (editing) "Done" else "Write", icon = if (editing) Icons.Outlined.Check else Icons.Outlined.Edit, selected = editing) { editing = !editing }
-                if (note.mine) PaperButton(icon = Icons.Outlined.People, contentDescription = if (note.shares.isEmpty()) "Share" else "Shared with ${note.shares.size}") { sharing = true }
+                if (canWrite) PaperButton(if (editing) tr("Done") else tr("Write"), icon = if (editing) Icons.Outlined.Check else Icons.Outlined.Edit, selected = editing) { editing = !editing }
+                if (note.mine) PaperButton(icon = Icons.Outlined.People, contentDescription = if (note.shares.isEmpty()) tr("Share") else tr("Shared with {names}", "names" to note.shares.size)) { sharing = true }
                 Box {
-                    PaperButton(icon = Icons.Outlined.MoreVert, contentDescription = "More") { menu = true }
+                    PaperButton(icon = Icons.Outlined.MoreVert, contentDescription = tr("More")) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (note.mine) {
-                            DropdownMenuItem(text = { Text(if (note.pinned) "Unpin" else "📌 Pin to the top") }, onClick = { menu = false; Notes.edit(uid, NoteChange(uid, pinned = !note.pinned)) })
-                            DropdownMenuItem(text = { Text(if (note.hidden) "👁 Stop hiding the contents" else "🙈 Hide the contents") }, onClick = {
+                            DropdownMenuItem(text = { Text(if (note.pinned) tr("Unpin") else tr("📌 Pin to the top")) }, onClick = { menu = false; Notes.edit(uid, NoteChange(uid, pinned = !note.pinned)) })
+                            DropdownMenuItem(text = { Text(if (note.hidden) tr("👁 Stop hiding the contents") else tr("🙈 Hide the contents")) }, onClick = {
                                 menu = false
                                 uncovered = false
                                 Notes.edit(uid, NoteChange(uid, hidden = !note.hidden))
                             })
-                            DropdownMenuItem(text = { Text("📂 Folder and project") }, onClick = { menu = false; filing = true })
-                            DropdownMenuItem(text = { Text("Emoji") }, onClick = { menu = false; pickingIcon = true })
+                            DropdownMenuItem(text = { Text(tr("📂 Folder and project")) }, onClick = { menu = false; filing = true })
+                            DropdownMenuItem(text = { Text(tr("Emoji")) }, onClick = { menu = false; pickingIcon = true })
                         }
                         if (canWrite) {
-                            DropdownMenuItem(text = { Text("📄 Insert a template") }, onClick = { menu = false; picking = true })
-                            DropdownMenuItem(text = { Text("📎 Attach a picture") }, onClick = { menu = false; attach.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                            DropdownMenuItem(text = { Text(tr("📄 Insert a template")) }, onClick = { menu = false; picking = true })
+                            DropdownMenuItem(text = { Text(tr("📎 Attach a picture")) }, onClick = { menu = false; attach.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
                         }
-                        DropdownMenuItem(text = { Text("🕸️ Graph of all notes") }, onClick = { menu = false; onOpen("graph") })
+                        DropdownMenuItem(text = { Text(tr("🕸️ Graph of all notes")) }, onClick = { menu = false; onOpen("graph") })
                         DropdownMenuItem(
-                            text = { Text(if (note.mine) "🗑 Move to the trash" else "Take off my list", color = paper.danger) },
+                            text = { Text(if (note.mine) tr("🗑 Move to the trash") else tr("Take off my list"), color = paper.danger) },
                             onClick = {
                                 menu = false
                                 scope.launch {
@@ -634,7 +637,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
         item("status") {
             val waiting = uid in unsent
             Text(
-                if (uploading) "Attaching the picture…" else if (waiting) "Kept on this phone, sent in the background" else "Saved",
+                if (uploading) tr("Attaching the picture…") else if (waiting) tr("Kept on this phone, sent in the background") else tr("Saved"),
                 style = Type.small, color = if (waiting) paper.pen else paper.muted, modifier = Modifier.padding(top = 6.dp),
             )
         }
@@ -652,7 +655,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled = note.mine) { pickingIcon = true }
-                            .semantics { contentDescription = "Note emoji" },
+                            .semantics { contentDescription = tr("Note emoji") },
                         contentAlignment = Alignment.Center,
                     ) { NoteMark(note.icon, 26.sp) }
                     Spacer(Modifier.width(8.dp))
@@ -667,26 +670,26 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                             if (f.isFocused) titleAtFocus = note.title
                             else if (titleAtFocus != note.title) {
                                 val n = Notes.relink(uid, titleAtFocus)
-                                if (n > 0) android.widget.Toast.makeText(context, "Updated the links in $n other note${if (n == 1) "" else "s"}", android.widget.Toast.LENGTH_SHORT).show()
+                                if (n > 0) android.widget.Toast.makeText(context, if (n == 1) tr("Updated the links in {changed} other note", "changed" to n) else tr("Updated the links in {changed} other notes", "changed" to n), android.widget.Toast.LENGTH_SHORT).show()
                                 titleAtFocus = note.title
                             }
                         },
                         decorationBox = { inner ->
                             Box {
-                                if (title.isEmpty()) Text("Untitled", style = Type.heading.copy(fontSize = 26.sp), color = paper.muted.copy(alpha = 0.6f))
+                                if (title.isEmpty()) Text(tr("Untitled"), style = Type.heading.copy(fontSize = 26.sp), color = paper.muted.copy(alpha = 0.6f))
                                 inner()
                             }
                         },
-                    ) else EmojiText(note.title.ifBlank { "Untitled" }, style = Type.heading.copy(fontSize = 26.sp, lineHeight = 30.sp), color = paper.titleInk, modifier = Modifier.weight(1f))
+                    ) else EmojiText(note.title.ifBlank { tr("Untitled") }, style = Type.heading.copy(fontSize = 26.sp, lineHeight = 30.sp), color = paper.titleInk, modifier = Modifier.weight(1f))
                 }
                 FlowRow(Modifier.padding(top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (note.hidden && !covered) MetaChip("🙈 Hide") { uncovered = false }
-                    if (!note.mine) MetaChip("Shared by ${note.owner} · ${if (note.can_edit) "you can write" else "read only"}")
+                    if (note.hidden && !covered) MetaChip(tr("🙈 Hide")) { uncovered = false }
+                    if (!note.mine) MetaChip(tr("Shared by {owner}", "owner" to note.owner) + " · " + if (note.can_edit) tr("you can write in it") else tr("read only"))
                     if (note.mine && note.notebook.isNotBlank()) MetaChip("📂 ${note.notebook}") { filing = true }
                     data.projects.find { it.id == note.project_id }?.let { p -> MetaChip((p.icon.ifEmpty { "●" }) + " " + p.name) }
-                    if (note.mine && note.shares.isNotEmpty()) MetaChip("👥 " + note.shares.joinToString(", ") { it.username + if (it.can_edit) "" else " (reads)" }) { sharing = true }
+                    if (note.mine && note.shares.isNotEmpty()) MetaChip("👥 " + note.shares.joinToString(", ") { it.username + if (it.can_edit) "" else " " + tr("(reads)") }) { sharing = true }
                     Text(
-                        "Edited ${ago(note.updated_at)}" + if (note.updated_by.isNotEmpty() && note.updated_by != note.owner) " by ${note.updated_by}" else "",
+                        tr("Edited {updated_at}", "updated_at" to ago(note.updated_at)) + if (note.updated_by.isNotEmpty() && note.updated_by != note.owner) " " + tr("by {done_by}", "done_by" to note.updated_by) else "",
                         style = Type.small.copy(fontSize = 12.sp), color = paper.muted, modifier = Modifier.padding(vertical = 3.dp),
                     )
                 }
@@ -703,9 +706,9 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
                     ) {
                         Text("🙈", fontSize = 36.sp)
-                        Text("The contents are hidden.", style = Type.hand, color = paper.pen)
-                        PaperButton("Show the contents") { uncovered = true }
-                        Text("They are covered again when you leave the note.", style = Type.small, color = paper.muted, textAlign = TextAlign.Center)
+                        Text(tr("The contents are hidden."), style = Type.hand, color = paper.pen)
+                        PaperButton(tr("Show the contents")) { uncovered = true }
+                        Text(tr("They are covered again when you leave the note."), style = Type.small, color = paper.muted, textAlign = TextAlign.Center)
                     }
                 } else if (isCanvas) {
                     CanvasBoard(note.body, canEdit, owner, onChange = { Notes.edit(uid, NoteChange(uid, body = it)) }, onOpen = ::openLink)
@@ -718,10 +721,10 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                         Tool("❝") { setBody(linePrefix(field, "> ")) }
                         Tool("[[ ]]") { setBody(wrap(field, "[[", "]]")) }
                         Tool("📎") { attach.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-                        Tool("ℹ") { insertBlock("> [!note] Title\n> ") }
-                        Tool("▦") { insertBlock("| Column | Column |\n| --- | --- |\n|  |  |\n") }
+                        Tool("ℹ") { insertBlock(tr("> [!note] Title\n>") + " ") }
+                        Tool("▦") { insertBlock(tr("| Column | Column |\n| --- | --- |\n|  |  |\n")) }
                         Tool("📄") { picking = true }
-                        Tool("+ task") { makeTask(field.text.take(field.selection.start).count { it == '\n' }) }
+                        Tool(tr("+ task")) { makeTask(field.text.take(field.selection.start).count { it == '\n' }) }
                     }
                     // Typing [[ offers the notes to link to.
                     val before = field.text.take(field.selection.start.coerceIn(0, field.text.length))
@@ -760,7 +763,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                         decorationBox = { inner ->
                             Box {
                                 if (field.text.isEmpty()) Text(
-                                    "Start writing. - [ ] makes a checklist, ## a heading, [[Name]] links another note, #word a tag.",
+                                    tr("Start writing. - [ ] makes a checklist, ## a heading, [[Name]] links another note, #word a tag."),
                                     style = Type.body.copy(fontSize = 16.sp, lineHeight = LINE_H), color = paper.muted.copy(alpha = 0.7f),
                                 )
                                 inner()
@@ -771,7 +774,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                     Column(
                         Modifier.fillMaxWidth().heightIn(min = 200.dp).clickable(enabled = canEdit) { startAt(note.body.split("\n").size - 1) },
                     ) {
-                        if (note.body.isBlank()) Text(if (canEdit) "Tap here to start writing…" else "Nothing written yet.", style = Type.body.copy(fontStyle = FontStyle.Italic), color = paper.muted)
+                        if (note.body.isBlank()) Text(if (canEdit) tr("Tap here to start writing…") else tr("Nothing written yet."), style = Type.body.copy(fontStyle = FontStyle.Italic), color = paper.muted)
                         else Reading(note.body, canEdit, owner,
                             onTick = { line -> Notes.edit(uid, NoteChange(uid, body = toggleCheck(note.body, line))) },
                             onTask = ::makeTask,
@@ -784,22 +787,22 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
                     FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         TEMPLATES.forEach { (label, body) ->
                             Chip(label, false) {
-                                Notes.edit(uid, NoteChange(uid, body = body, title = if (label.contains("Shopping") && note.title.isBlank()) "Shopping list" else null))
+                                Notes.edit(uid, NoteChange(uid, body = body, title = if (label.contains("Shopping") && note.title.isBlank()) tr("Shopping list") else null))
                                 field = TextFieldValue(body, TextRange(body.length))
-                                if (label.contains("Shopping") && note.title.isBlank()) title = "Shopping list"
+                                if (label.contains("Shopping") && note.title.isBlank()) title = tr("Shopping list")
                                 editing = true
                             }
                         }
                     }
                 }
                 val words = if (isCanvas || covered) 0 else note.body.split("\n").drop(frontMatter(note.body).lines).joinToString(" ").split(Regex("\\s+")).count { it.isNotEmpty() }
-                Text(if (words > 0) "$words word${if (words == 1) "" else "s"}" else "", style = Type.small.copy(fontSize = 12.sp), color = paper.muted,
+                Text(if (words == 0) "" else if (words == 1) tr("{words} word", "words" to words) else tr("{words} words", "words" to words), style = Type.small.copy(fontSize = 12.sp), color = paper.muted,
                     modifier = Modifier.align(Alignment.End).padding(top = 8.dp))
             }
         }
         val outline = if (isCanvas || covered) emptyList() else headingsOf(note.body)
         if (outline.size > 1) {
-            item("outline-head") { SectionHead("Outline") }
+            item("outline-head") { SectionHead(tr("Outline")) }
             item("outline") {
                 Column(Modifier.padding(end = 8.dp)) {
                     outline.forEach { h ->
@@ -812,11 +815,11 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
         val back = Notes.backlinks(note)
         val names = Notes.namesOf(note).map { it.lowercase() }
         if (back.isNotEmpty()) {
-            item("back-head") { SectionHead("Linked from") }
+            item("back-head") { SectionHead(tr("Linked from")) }
             back.forEach { b ->
                 item("b" + b.uid) {
                     val line = b.body.split("\n").firstOrNull { l -> Regex("\\[\\[([^\\]\\n]+)\\]\\]").findAll(l).any { parseLink(it.groupValues[1]).target.lowercase() in names } }
-                    LinkCard(b.title.ifBlank { "Untitled" }, line?.takeIf { !b.hidden }?.let(::plainLine)) { onOpen(b.uid) }
+                    LinkCard(b.title.ifBlank { tr("Untitled") }, line?.takeIf { !b.hidden }?.let(::plainLine)) { onOpen(b.uid) }
                 }
             }
         }
@@ -824,17 +827,17 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
             val plain = Notes.namesOf(note).filter { '/' !in it }
             val unlinked = list.filter { !it.trashed && it.uid != uid && it.kind != "canvas" && !it.hidden }.mapNotNull { n -> mentions(n.body, plain).takeIf { it.isNotEmpty() }?.let { n to it } }.take(20)
             if (unlinked.isNotEmpty()) {
-                item("ment-head") { SectionHead("Mentioned in") }
+                item("ment-head") { SectionHead(tr("Mentioned in")) }
                 unlinked.forEach { (n, hits) ->
                     item("m" + n.uid) {
-                        LinkCard(n.title.ifBlank { "Untitled" }, hits.first().second, action = if (n.can_edit) "Link" else null,
+                        LinkCard(n.title.ifBlank { tr("Untitled") }, hits.first().second, action = if (n.can_edit) tr("Link") else null,
                             onAction = { Notes.edit(n.uid, NoteChange(n.uid, body = linkMention(n.body, hits.first().first, note.title.trim()))) }) { onOpen(n.uid) }
                     }
                 }
             }
         }
         if (!isCanvas) {
-            item("graph-head") { SectionHead("Nearby") }
+            item("graph-head") { SectionHead(tr("Nearby")) }
             item("graph") {
                 NoteGraph(uid, onOpen = { onOpen(it) }, modifier = Modifier.fillMaxWidth().padding(end = 8.dp).height(240.dp).clip(RoundedCornerShape(12.dp))
                     .background(paper.surface).border(1.dp, paper.border, RoundedCornerShape(12.dp)))
@@ -842,7 +845,7 @@ private fun NoteScreen(uid: String, data: Snapshot, status: SyncStatus, actions:
         }
     }
 
-    if (pickingIcon) EmojiPicker(note.icon, "Note emoji", onPick = { Notes.edit(uid, NoteChange(uid, icon = it)); pickingIcon = false }, onDismiss = { pickingIcon = false })
+    if (pickingIcon) EmojiPicker(note.icon, tr("Note emoji"), onPick = { Notes.edit(uid, NoteChange(uid, icon = it)); pickingIcon = false }, onDismiss = { pickingIcon = false })
     if (sharing) ShareDialog(note) { sharing = false }
     if (filing) FilingDialog(note, data) { filing = false }
     if (picking) TemplatePicker(onDismiss = { picking = false }) { body ->
@@ -879,27 +882,27 @@ private fun TemplatePicker(onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val own = Notes.templates()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Insert a template") },
+        title = { Text(tr("Insert a template")) },
         text = {
             Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
                 own.forEach { t ->
-                    Text("📄 " + t.title.ifBlank { "Untitled" }, style = Type.body, color = paper.text, modifier = Modifier.fillMaxWidth().clickable { onPick(t.body) }.padding(vertical = 10.dp))
+                    Text("📄 " + t.title.ifBlank { tr("Untitled") }, style = Type.body, color = paper.text, modifier = Modifier.fillMaxWidth().clickable { onPick(t.body) }.padding(vertical = 10.dp))
                 }
                 TEMPLATES.forEach { (label, body) ->
                     Text(label, style = Type.body, color = paper.text, modifier = Modifier.fillMaxWidth().clickable { onPick(body) }.padding(vertical = 10.dp))
                 }
-                Text("Make your own: put notes in a folder called “$TEMPLATE_FOLDER”. {{date}}, {{time}} and {{title}} are filled in.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp))
+                Text(tr("Make your own: put notes in a folder called “{TEMPLATE_FOLDER}”. {{date}}, {{time}} and {{title}} are filled in.", "TEMPLATE_FOLDER" to TEMPLATE_FOLDER), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp))
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
     )
 }
 
 private val TEMPLATES = listOf(
-    "☑ Checklist" to "- [ ] ",
-    "🗓 Meeting" to "## Who\n\n## Notes\n\n## To do\n- [ ] ",
-    "💡 Idea" to "## The idea\n\n## Why\n\n## Next steps\n- [ ] ",
-    "🛒 Shopping" to "- [ ] ",
+    tr("☑ Checklist") to "- [ ] ",
+    tr("🗓 Meeting") to tr("## Who\n\n## Notes\n\n## To do\n- [ ]") + " ",
+    tr("💡 Idea") to tr("## The idea\n\n## Why\n\n## Next steps\n- [ ]") + " ",
+    tr("🛒 Shopping") to "- [ ] ",
 )
 
 @Composable
@@ -1097,7 +1100,7 @@ internal fun NotePicture(id: Long, name: String, width: Int? = null) {
         i, name, contentScale = ContentScale.FillWidth,
         modifier = (if (width != null) Modifier.widthIn(max = width.dp) else Modifier.fillMaxWidth()).padding(vertical = 6.dp).clip(RoundedCornerShape(8.dp)),
     )
-    else Text(if (failed) "📎 $name" else "Loading $name…", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
+    else Text(if (failed) "📎 $name" else tr("Loading {name}…", "name" to name), style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
 }
 
 /** A note's text laid out for reading, with nothing to tap (cards on a canvas, embeds). */
@@ -1146,7 +1149,7 @@ private fun Reading(
                                 " " -> {}
                                 "/" -> Box(Modifier.size(width = 6.dp, height = 12.dp).align(Alignment.CenterStart).padding(start = 1.dp).background(paper.pen))
                                 "-" -> Box(Modifier.size(width = 12.dp, height = 2.dp).background(paper.muted))
-                                else -> Icon(Icons.Outlined.Check, "Done", tint = paper.pen, modifier = Modifier.size(18.dp))
+                                else -> Icon(Icons.Outlined.Check, tr("Done"), tint = paper.pen, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1155,10 +1158,10 @@ private fun Reading(
                         color = if (done) paper.muted else paper.text, modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
                     if (canEdit && !done && b.text.isNotBlank()) Text(
-                        "+ task", style = Type.small.copy(fontSize = 12.sp), color = paper.muted,
+                        tr("+ task"), style = Type.small.copy(fontSize = 12.sp), color = paper.muted,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).border(1.dp, paper.border, RoundedCornerShape(6.dp))
                             .clickable { onTask(b.line) }.padding(horizontal = 8.dp, vertical = 4.dp)
-                            .semantics { contentDescription = "Add to your tasks" },
+                            .semantics { contentDescription = tr("Add to your tasks") },
                     )
                 }
                 is Block.Bullet -> Row(tap.padding(start = (8 + b.depth / 2 * 18).dp, top = 1.dp, bottom = 1.dp)) {
@@ -1222,7 +1225,7 @@ private fun Reading(
                         ) {
                             Text(listOfNotNull(target.title, l.heading).joinToString(" › "), style = Type.small, color = paper.muted, modifier = Modifier.clickable { onWiki(target.title) })
                             if (target.hidden) Text(HIDDEN_TEXT, style = Type.small, color = paper.muted)
-                            else if (target.kind == "canvas") Text("A canvas", style = Type.small, color = paper.muted)
+                            else if (target.kind == "canvas") Text(tr("A canvas"), style = Type.small, color = paper.muted)
                             else Reading(sectionOf(target.body, l), false, owner, onTick, onTask, onLine, onWiki, depth = depth + 1, small = small)
                         }
                         else -> Text(inline("[[${b.target}]]", paper, onWiki), style = body, modifier = Modifier.padding(vertical = 4.dp))
@@ -1341,27 +1344,27 @@ private fun ShareDialog(note: Note, onDone: () -> Unit) {
     val access = remember { mutableStateMapOf<Long, String>().apply { note.shares.forEach { put(it.user_id, if (it.can_edit) "write" else "read") } } }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        people = runCatching { Tudu.api.chatPeople() }.getOrElse { error = "Couldn't reach the server"; emptyList() }
+        people = runCatching { Tudu.api.chatPeople() }.getOrElse { error = tr("Couldn't reach the server"); emptyList() }
             .filter { it.id != note.owner_id && it.username != note.owner && it.username != Tudu.prefs.username }
     }
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Share “${note.title.ifBlank { "Untitled" }}”") },
+        title = { Text(tr("Share “{title}”", "title" to note.title.ifBlank { tr("Untitled") })) },
         text = {
             Column {
-                Text("Notes are private until you share them. People who can write in it see each other's words within seconds.", style = Type.small, color = LocalPaper.current.muted)
+                Text(tr("Notes are private until you share them. People who can write in it see each other's words within seconds."), style = Type.small, color = LocalPaper.current.muted)
                 Spacer(Modifier.size(10.dp))
                 error?.let { Text(it, style = Type.small, color = LocalPaper.current.danger) }
                 when {
-                    people == null -> Text("Loading…", style = Type.small)
-                    people!!.isEmpty() && error == null -> Text("No one else has an account here yet.", style = Type.small)
+                    people == null -> Text(tr("Loading…"), style = Type.small)
+                    people!!.isEmpty() && error == null -> Text(tr("No one else has an account here yet."), style = Type.small)
                     else -> people!!.forEach { p ->
                         Column(Modifier.padding(vertical = 6.dp)) {
                             Text(p.username, style = Type.label)
                             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Chip("Not shared", access[p.id] == null) { access.remove(p.id) }
-                                Chip("Can read", access[p.id] == "read") { access[p.id] = "read" }
-                                Chip("Can write", access[p.id] == "write") { access[p.id] = "write" }
+                                Chip(tr("Not shared"), access[p.id] == null) { access.remove(p.id) }
+                                Chip(tr("Can read"), access[p.id] == "read") { access[p.id] = "read" }
+                                Chip(tr("Can write"), access[p.id] == "write") { access[p.id] = "write" }
                             }
                         }
                     }
@@ -1373,11 +1376,11 @@ private fun ShareDialog(note: Note, onDone: () -> Unit) {
                 scope.launch {
                     runCatching { Notes.share(Tudu.api, note.uid, access.map { (id, a) -> NoteShare(id, can_edit = a == "write") }) }
                         .onSuccess { onDone() }
-                        .onFailure { error = it.message ?: "Couldn't save the sharing" }
+                        .onFailure { error = it.message ?: tr("Couldn't save the sharing") }
                 }
-            }) { Text("Save") }
+            }) { Text(tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDone) { Text(tr("Cancel")) } },
     )
 }
 
@@ -1389,23 +1392,23 @@ private fun FilingDialog(note: Note, data: Snapshot, onDone: () -> Unit) {
     val notebooks = Notes.notebooks()
     AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Where it belongs") },
+        title = { Text(tr("Where it belongs")) },
         text = {
             Column {
-                EmojiOutlinedField(notebook, { notebook = it }, singleLine = true, suggest = false, label = { Text("Folder") }, placeholder = { Text("None, or type one (Home/Garden)") })
+                EmojiOutlinedField(notebook, { notebook = it }, singleLine = true, suggest = false, label = { Text(tr("Folder")) }, placeholder = { Text(tr("None, or type one (Home/Garden)")) })
                 if (notebooks.isNotEmpty()) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     notebooks.forEach { nb -> Chip(nb, notebook == nb) { notebook = nb } }
                 }
-                Text("Project", style = Type.label, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+                Text(tr("Project"), style = Type.label, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Chip("No project", project == 0L) { project = 0L }
+                    Chip(tr("No project"), project == 0L) { project = 0L }
                     data.projects.filter { !it.archived && it.kind.isEmpty() }.forEach { p -> Chip(p.name, project == p.id) { project = p.id } }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { Notes.edit(note.uid, NoteChange(note.uid, notebook = notebook.trim().trim('/'), project_id = project)); onDone() }) { Text("Save") }
+            TextButton(onClick = { Notes.edit(note.uid, NoteChange(note.uid, notebook = notebook.trim().trim('/'), project_id = project)); onDone() }) { Text(tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDone) { Text(tr("Cancel")) } },
     )
 }

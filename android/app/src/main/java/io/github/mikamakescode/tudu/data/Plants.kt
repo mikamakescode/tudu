@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import java.io.ByteArrayOutputStream
+import io.github.mikamakescode.tudu.tr
 
 // The same shapes the server sends (see backend/app/models.py and plants.py).
 
@@ -140,7 +141,7 @@ data class Identified(
 
 @Serializable
 data class PetWarning(val level: String = "toxic", val why: String = "", val source: String = "", val url: String = "") {
-    val title get() = if (level == "deadly") "☠️ Deadly to cats" else "⚠️ Poisonous to cats"
+    val title get() = if (level == "deadly") tr("☠️ Deadly to cats") else tr("⚠️ Poisonous to cats")
 }
 
 @Serializable
@@ -148,39 +149,39 @@ data class PetCheck(val pet_warning: PetWarning? = null)
 
 object PlantText {
     val KINDS = linkedMapOf(
-        "water" to ("💧" to "Water"),
-        "feed" to ("🧪" to "Feed"),
-        "mist" to ("💦" to "Mist"),
-        "rotate" to ("🔄" to "Turn"),
-        "clean" to ("🧽" to "Dust leaves"),
-        "prune" to ("✂️" to "Prune"),
-        "repot" to ("🌿" to "Repot"),
-        "check" to ("🔍" to "Check"),
-        "snooze" to ("⏭️" to "Snoozed"),
-        "note" to ("📝" to "Note"),
+        "water" to ("💧" to tr("Water##care")),
+        "feed" to ("🧪" to tr("Feed##care")),
+        "mist" to ("💦" to tr("Mist##care")),
+        "rotate" to ("🔄" to tr("Turn##care")),
+        "clean" to ("🧽" to tr("Dust leaves")),
+        "prune" to ("✂️" to tr("Prune##care")),
+        "repot" to ("🌿" to tr("Repot")),
+        "check" to ("🔍" to tr("Check##care")),
+        "snooze" to ("⏭️" to tr("Snoozed")),
+        "note" to ("📝" to tr("Note##care")),
     )
-    val LIGHTS = listOf("low" to "Low", "medium" to "Medium", "bright" to "Bright", "direct" to "Direct sun")
+    val LIGHTS = listOf("low" to tr("Low##light"), "medium" to tr("Medium"), "bright" to tr("Bright"), "direct" to tr("Direct sun"))
     val ADVICE = listOf(
-        "light" to "Light", "water" to "Water", "humidity" to "Humidity", "temperature" to "Temperature",
-        "soil" to "Soil", "feeding" to "Feeding", "repotting" to "Repotting", "pruning" to "Pruning",
+        "light" to tr("Light"), "water" to tr("Water"), "humidity" to tr("Humidity"), "temperature" to tr("Temperature"),
+        "soil" to tr("Soil"), "feeding" to tr("Feeding"), "repotting" to tr("Repotting"), "pruning" to tr("Pruning"),
     )
-    private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    private val MONTHS = listOf(tr("Jan"), tr("Feb"), tr("Mar"), tr("Apr"), tr("May##short"), tr("Jun"), tr("Jul"), tr("Aug"), tr("Sep"), tr("Oct"), tr("Nov"), tr("Dec"))
 
     fun icon(kind: String) = KINDS[kind]?.first ?: "🌱"
     fun label(kind: String) = KINDS[kind]?.second ?: kind
 
     fun every(days: Int): String {
-        if (days == 1) return "Every day"
-        if (days % 365 == 0) return if (days == 365) "Every year" else "Every ${days / 365} years"
-        if (days % 7 == 0 && days <= 56) return if (days == 7) "Every week" else "Every ${days / 7} weeks"
+        if (days == 1) return tr("Every day")
+        if (days % 365 == 0) return if (days == 365) tr("Every year") else tr("Every {n} years", "n" to days / 365)
+        if (days % 7 == 0 && days <= 56) return if (days == 7) tr("Every week") else tr("Every {n} weeks", "n" to days / 7)
         val months = Math.round(days / 30.4).toInt()
-        if (days >= 28 && Math.abs(days - months * 30.4) <= 3) return if (months == 1) "Every month" else "Every $months months"
-        return "Every $days days"
+        if (days >= 28 && Math.abs(days - months * 30.4) <= 3) return if (months == 1) tr("Every month") else tr("Every {n} months", "n" to months)
+        return tr("Every {n} days", "n" to days)
     }
 
     /** "Mar–Sep", or "Nov–Mar" across the new year. */
     fun months(list: List<Int>): String {
-        if (list.isEmpty()) return "All year"
+        if (list.isEmpty()) return tr("All year")
         val sorted = list.sorted()
         val gap = sorted.indices.firstOrNull { it > 0 && sorted[it] != sorted[it - 1] + 1 } ?: -1
         val order = if (gap > 0 && sorted.first() == 1 && sorted.last() == 12) sorted.drop(gap) + sorted.take(gap) else sorted

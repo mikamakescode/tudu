@@ -1,6 +1,8 @@
 package io.github.mikamakescode.tudu.ui
 
 import androidx.compose.foundation.BorderStroke
+import io.github.mikamakescode.tudu.N_
+import io.github.mikamakescode.tudu.dateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,6 +65,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import io.github.mikamakescode.tudu.tr
 
 private val LINE = 30.sp
 
@@ -122,15 +125,15 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
     Page(status, data.outbox.size) {
         item("top") {
             TopButtons(left = {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Day before") { open(date.minusDays(1)) }
-                PaperButton("Today", selected = isToday) { open(today) }
-                if (!isToday) PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day") { open(date.plusDays(1)) }
-                PaperButton(icon = Icons.Outlined.CalendarMonth, contentDescription = "Pick a day") { pickDate(context, date) { open(it) } }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = tr("Day before")) { open(date.minusDays(1)) }
+                PaperButton(tr("Today"), selected = isToday) { open(today) }
+                if (!isToday) PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = tr("Next day")) { open(date.plusDays(1)) }
+                PaperButton(icon = Icons.Outlined.CalendarMonth, contentDescription = tr("Pick a day")) { pickDate(context, date) { open(it) } }
             }, onSettings = onSettings)
         }
         item("head") {
             Box(Modifier.padding(top = 8.dp, bottom = 10.dp)) {
-                TitleLine(Dates.dayName(date), date.format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.getDefault())))
+                TitleLine(Dates.dayTitle(date), date.format(dateFormat(N_("MMMM d, yyyy##date"))))
             }
         }
         item("page") {
@@ -145,13 +148,13 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
                     }
                     .padding(start = 32.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
             ) {
-                Text("How was the day?", style = Type.handSmall, color = paper.muted)
+                Text(tr("How was the day?"), style = Type.handSmall, color = paper.muted)
                 Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     MOODS.forEach { (icon, label) ->
                         MoodButton(icon, label, mood == icon) { change(if (mood == icon) "" else icon, text) }
                     }
                     val other = mood.takeIf { m -> m.isNotEmpty() && MOODS.none { it.first == m } }
-                    MoodButton(other ?: "+", "Another emoji", other != null) { picking = true }
+                    MoodButton(other ?: "+", tr("Another emoji"), other != null) { picking = true }
                 }
                 val prompt = journalPrompt(day, shift)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)) {
@@ -161,7 +164,7 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
                             change(mood, if (text.isBlank()) "$prompt\n" else text.trimEnd() + "\n\n$prompt\n")
                         }.padding(vertical = 4.dp),
                     )
-                    Text("↻", style = Type.body, color = paper.muted, modifier = Modifier.clickable { shift++ }.padding(10.dp).semantics { contentDescription = "Another idea" })
+                    Text("↻", style = Type.body, color = paper.muted, modifier = Modifier.clickable { shift++ }.padding(10.dp).semantics { contentDescription = tr("Another idea") })
                 }
                 val lh = LINE
                 EmojiBasicField(
@@ -181,7 +184,7 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
                     decorationBox = { inner ->
                         Box {
                             if (text.isEmpty()) Text(
-                                if (isToday) "Dear diary…" else "What happened this day?",
+                                if (isToday) tr("Dear diary…") else tr("What happened this day?"),
                                 style = Type.body.copy(fontSize = 17.sp, lineHeight = lh), color = paper.muted.copy(alpha = 0.7f),
                             )
                             inner()
@@ -190,12 +193,12 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     val n = wordCount(text)
-                    Text(if (n > 0) "$n word${if (n == 1) "" else "s"}" else "", style = Type.small, color = paper.muted, modifier = Modifier.weight(1f))
+                    Text(if (n == 0) "" else if (n == 1) tr("{words} word", "words" to n) else tr("{words} words", "words" to n), style = Type.small, color = paper.muted, modifier = Modifier.weight(1f))
                     val waiting = day in unsent
                     Text(
                         when {
-                            waiting -> "Kept on this phone, not sent yet"
-                            text.isNotBlank() || mood.isNotBlank() -> "Saved"
+                            waiting -> tr("Kept on this phone, not sent yet")
+                            text.isNotBlank() || mood.isNotBlank() -> tr("Saved")
                             else -> ""
                         },
                         style = Type.small, color = if (waiting) paper.pen else paper.muted,
@@ -206,17 +209,17 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
         error?.let { e -> if (unsent.isNotEmpty() || pages.isEmpty()) item("err") { Text(e, style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp)) } }
 
         if (onThisDay.isNotEmpty()) {
-            item("otd-head") { SectionHead("On this day") }
+            item("otd-head") { SectionHead(tr("On this day")) }
             onThisDay.forEach { p ->
                 item("otd" + p.day) {
                     val years = date.year - p.day.substring(0, 4).toInt()
-                    PastCard(p, if (years > 0) "${p.day.substring(0, 4)} · $years year${if (years == 1) "" else "s"} ago" else p.day.substring(0, 4)) { open(LocalDate.parse(p.day)) }
+                    PastCard(p, if (years > 0) p.day.substring(0, 4) + " · " + (if (years == 1) tr("{n} year ago", "n" to years) else tr("{n} years ago", "n" to years)) else p.day.substring(0, 4)) { open(LocalDate.parse(p.day)) }
                 }
             }
         }
 
         if (events.isNotEmpty() || done.isNotEmpty()) {
-            item("day-head") { SectionHead(if (isToday) "Your day" else "That day") }
+            item("day-head") { SectionHead(if (isToday) tr("Your day") else tr("That day")) }
             item("day") {
                 Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     events.forEach { e ->
@@ -239,34 +242,34 @@ fun JournalScreen(data: Snapshot, status: SyncStatus, onSettings: () -> Unit, st
 
         item("month") { MoodMonth(month, day, today, pages, onMonth = { month = it }, onOpen = { open(it) }) }
 
-        item("past-head") { SectionHead("Past pages") }
+        item("past-head") { SectionHead(tr("Past pages")) }
         item("search") {
             EmojiOutlinedField(
                 value = search, onValueChange = { search = it }, singleLine = true, suggest = false,
-                placeholder = { Text("Search your journal", style = Type.body) },
+                placeholder = { Text(tr("Search your journal"), style = Type.body) },
                 modifier = Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 6.dp),
             )
         }
         if (found.isEmpty()) {
             item("none") {
-                Text(if (words.isNotEmpty()) "Nothing found." else "Your earlier pages will be listed here.", style = Type.small, color = paper.muted)
+                Text(if (words.isNotEmpty()) tr("Nothing found.") else tr("Your earlier pages will be listed here."), style = Type.small, color = paper.muted)
             }
         }
         listed.forEach { p ->
             item("p" + p.day) {
                 val d = LocalDate.parse(p.day)
-                val pattern = if (d.year == today.year) "EEE, MMM d" else "EEE, MMM d, yyyy"
-                PastCard(p, d.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))) { open(d) }
+                val pattern = if (d.year == today.year) N_("EEE, MMM d##date") else N_("EEE, MMM d, yyyy##date")
+                PastCard(p, d.format(dateFormat(pattern))) { open(d) }
             }
         }
         if (!showAll && words.isEmpty() && found.size > listed.size) {
             item("all") {
-                Text("Show all ${found.size}", style = Type.handSmall, color = paper.muted, modifier = Modifier.clickable { showAll = true }.padding(12.dp))
+                Text(tr("Show all {count}", "count" to found.size), style = Type.handSmall, color = paper.muted, modifier = Modifier.clickable { showAll = true }.padding(12.dp))
             }
         }
     }
 
-    if (picking) EmojiPicker(mood, "How was the day?", onPick = { change(it, text); picking = false }, onDismiss = { picking = false })
+    if (picking) EmojiPicker(mood, tr("How was the day?"), onPick = { change(it, text); picking = false }, onDismiss = { picking = false })
 }
 
 @Composable
@@ -302,7 +305,7 @@ private fun PastCard(p: JournalPage, title: String, onClick: () -> Unit) {
         }
         val flat = p.text.replace(Regex("\\s+"), " ").trim()
         Text(
-            if (flat.isEmpty()) "No words, just a mood." else if (flat.length > 140) flat.take(140) + "…" else flat,
+            if (flat.isEmpty()) tr("No words, just a mood.") else if (flat.length > 140) flat.take(140) + "…" else flat,
             style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 2.dp),
         )
     }
@@ -321,14 +324,14 @@ private fun MoodMonth(month: YearMonth, open: String, today: LocalDate, pages: L
             .border(BorderStroke(1.dp, paper.border), shape).padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", style = Type.heading, color = paper.muted, modifier = Modifier.clickable { onMonth(month.minusMonths(1)) }.padding(horizontal = 12.dp).semantics { contentDescription = "Previous month" })
+            Text("‹", style = Type.heading, color = paper.muted, modifier = Modifier.clickable { onMonth(month.minusMonths(1)) }.padding(horizontal = 12.dp).semantics { contentDescription = tr("Previous month") })
             Text(
                 month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar { it.uppercase() } + " ${month.year}",
                 style = Type.hand, color = paper.muted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f),
             )
             val canNext = month < YearMonth.from(today)
             Text("›", style = Type.heading, color = paper.muted.copy(alpha = if (canNext) 1f else 0.3f),
-                modifier = Modifier.clickable(enabled = canNext) { onMonth(month.plusMonths(1)) }.padding(horizontal = 12.dp).semantics { contentDescription = "Next month" })
+                modifier = Modifier.clickable(enabled = canNext) { onMonth(month.plusMonths(1)) }.padding(horizontal = 12.dp).semantics { contentDescription = tr("Next month") })
         }
         Row(Modifier.padding(top = 6.dp)) {
             (0 until 7).forEach { i ->
@@ -369,7 +372,7 @@ private fun MoodMonth(month: YearMonth, open: String, today: LocalDate, pages: L
             }
         }
         Text(
-            if (written > 0) "$written page${if (written == 1) "" else "s"} written" else "No pages yet this month",
+            if (written == 0) tr("No pages yet this month") else if (written == 1) tr("{written} page written", "written" to written) else tr("{written} pages written", "written" to written),
             style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 6.dp),
         )
     }

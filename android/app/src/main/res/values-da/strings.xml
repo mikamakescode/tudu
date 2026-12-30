@@ -1,0 +1,13 @@
+<!-- What the launcher shows, in the phone's own language. Everything else is in frontend/src/i18n. -->
+<resources>
+    <string name="widget_today">I dag</string>
+    <string name="widget_today_description">Dagens aftaler og opgaver. Sæt flueben ved opgaver direkte på startskærmen.</string>
+    <string name="widget_calendar">Kalender</string>
+    <string name="widget_calendar_description">Denne måned og dine aftaler de næste to uger. Gør den højere for at se måneden.</string>
+    <string name="widget_projects">Projekter</string>
+    <string name="widget_projects_description">Et projekt og dets opgaver, eller dem alle. Blad mellem projekter med pilene, og sæt flueben ved opgaver.</string>
+    <string name="quick_add">Tilføj en opgave</string>
+    <string name="quick_add_short">Tilføj opgave</string>
+    <string name="open_today">I dag</string>
+    <string name="open_calendar">Kalender</string>
+</resources>

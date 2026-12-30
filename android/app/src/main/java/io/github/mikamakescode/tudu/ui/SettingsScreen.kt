@@ -1,6 +1,7 @@
 package io.github.mikamakescode.tudu.ui
 
 import android.content.Intent
+import io.github.mikamakescode.tudu.I18n
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -66,6 +67,7 @@ import io.github.mikamakescode.tudu.reminders.Reminders
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import io.github.mikamakescode.tudu.tr
 
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) {
@@ -94,15 +96,30 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
     Page(status, data.outbox.size) {
         item("top") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back"), onClick = onBack)
                 Spacer(Modifier.width(16.dp))
-                Highlighted("Settings")
+                Highlighted(tr("Settings"))
+            }
+            // The way back when the language on this page can't be read.
+            if (I18n.lang != "en") {
+                Spacer(Modifier.height(12.dp))
+                OopsButton()
+            }
+        }
+        item("language") {
+            // "Language" stays next to the translated word, so it can be found from any language.
+            Group(tr("Language") + if (I18n.lang != "en") " · Language" else "") {
+                Text(
+                    tr("TUDU's own words, dates, notifications and emails. What you wrote yourself stays as it is. Counts for this device, and for new ones you log in on."),
+                    style = Type.small, color = paper.muted,
+                )
+                LanguageChoice()
             }
         }
         item("look") {
-            Group("Theme") {
+            Group(tr("Theme")) {
                 ThemePicker()
-                if (mode.hasHighlighter) Text("Highlighter", style = Type.label, color = paper.text)
+                if (mode.hasHighlighter) Text(tr("Highlighter"), style = Type.label, color = paper.text)
                 if (mode.hasHighlighter) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HIGHLIGHTERS.forEach { (name, color) ->
                         Box(
@@ -117,14 +134,14 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
         }
         item("tabs") {
             val off by Tudu.prefs.hiddenTabs.collectAsState()
-            Group("Tabs") {
+            Group(tr("Tabs")) {
                 Text(
-                    "Switch off the ones you don't use. Nothing in them is deleted, and they come back as you left them. Counts for all your devices.",
+                    tr("Switch off the ones you don't use. Nothing in them is deleted, and they come back as you left them. Counts for all your devices."),
                     style = Type.small, color = paper.muted,
                 )
                 // Pigeon Post is the pigeon next to Settings, not a tab in the bar.
                 val rows = Tab.entries.map { Triple(it.key, it.title, navIcon(it, paper)) } +
-                    Triple("chat", "Pigeon Post", pigeonIcon(paper))
+                    Triple("chat", tr("Pigeon Post"), pigeonIcon(paper))
                 rows.forEach { (key, title, picture) ->
                     val on = key !in off
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -133,7 +150,7 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         }
                         Spacer(Modifier.width(12.dp))
                         Text(title, style = Type.body, color = if (on) paper.text else paper.muted, modifier = Modifier.weight(1f))
-                        if (key == Tab.Today.key) Text("always on", style = Type.small, color = paper.muted)
+                        if (key == Tab.Today.key) Text(tr("always on"), style = Type.small, color = paper.muted)
                         else Switch(
                             checked = on,
                             onCheckedChange = {
@@ -148,32 +165,32 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
             }
         }
         item("remind") {
-            Group("Reminders") {
+            Group(tr("Reminders")) {
                 if (notifOk) {
-                    Text("On. Tasks with a reminder ring on this phone, even when TUDU is closed or offline.", style = Type.body, color = paper.text)
+                    Text(tr("On. Tasks with a reminder ring on this phone, even when TUDU is closed or offline."), style = Type.body, color = paper.text)
                     OutlinedButton(onClick = {
                         context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                    }) { Text("Sound and vibration…", color = paper.text) }
+                    }) { Text(tr("Sound and vibration…"), color = paper.text) }
                 } else {
-                    Text("TUDU needs your OK to show reminders.", style = Type.body, color = paper.text)
+                    Text(tr("TUDU needs your OK to show reminders."), style = Type.body, color = paper.text)
                     OutlinedButton(onClick = {
                         if (android.os.Build.VERSION.SDK_INT >= 33) askNotif.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
-                    }) { Text("Turn on reminders", color = paper.text) }
+                    }) { Text(tr("Turn on reminders"), color = paper.text) }
                 }
             }
         }
         item("morning") {
             val morning by Tudu.prefs.morning.collectAsState()
-            Group("Morning summary") {
-                Text("A note each morning with the day's appointments and tasks.", style = Type.body, color = paper.text)
+            Group(tr("Morning summary")) {
+                Text(tr("A note each morning with the day's appointments and tasks."), style = Type.body, color = paper.text)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PaperButton("Off", selected = morning.isEmpty()) { Tudu.prefs.setMorning("") }
+                    PaperButton(tr("Off"), selected = morning.isEmpty()) { Tudu.prefs.setMorning("") }
                     listOf("06:30", "07:00", "07:30", "08:00").forEach { t ->
                         PaperButton(Dates.time(t)!!, selected = morning == t) { Tudu.prefs.setMorning(t) }
                     }
                     val other = morning.isNotEmpty() && morning !in listOf("06:30", "07:00", "07:30", "08:00")
-                    PaperButton(if (other) Dates.time(morning)!! else "Other…", selected = other) {
+                    PaperButton(if (other) Dates.time(morning)!! else tr("Other…"), selected = other) {
                         pickTime(context, runCatching { java.time.LocalTime.parse(morning) }.getOrNull() ?: java.time.LocalTime.of(7, 30)) {
                             Tudu.prefs.setMorning(it.toString().take(5))
                         }
@@ -185,46 +202,46 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
             val evening by Evening.state.collectAsState()
             val note by Tudu.prefs.eveningNote.collectAsState()
             fun change(c: EveningChange) = Tudu.changeEvening(context, c)
-            Group("Evening close") {
-                Text("A short look back at the day: tick what you did, move what's left, and see what tomorrow holds. Today offers it from:", style = Type.body, color = paper.text)
+            Group(tr("Evening close")) {
+                Text(tr("A short look back at the day: tick what you did, move what's left, and see what tomorrow holds. Today offers it from:"), style = Type.body, color = paper.text)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val from = evening.evening_from
                     val usual = listOf("18:00", "19:00", "20:00", "21:00")
-                    PaperButton("Off", selected = from.isEmpty()) { change(EveningChange(evening_from = "")) }
+                    PaperButton(tr("Off"), selected = from.isEmpty()) { change(EveningChange(evening_from = "")) }
                     usual.forEach { t -> PaperButton(Dates.time(t)!!, selected = from == t) { change(EveningChange(evening_from = t)) } }
                     val other = from.isNotEmpty() && from !in usual
-                    PaperButton(if (other) Dates.time(from) ?: from else "Other…", selected = other) {
+                    PaperButton(if (other) Dates.time(from) ?: from else tr("Other…"), selected = other) {
                         pickTime(context, runCatching { java.time.LocalTime.parse(from) }.getOrNull() ?: java.time.LocalTime.of(19, 0)) {
                             change(EveningChange(evening_from = it.toString().take(5)))
                         }
                     }
                 }
                 if (evening.evening_from.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("A note on this phone at that time", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                    Text(tr("A note on this phone at that time"), style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
                     Switch(checked = note, onCheckedChange = { Tudu.prefs.setEveningNote(it) },
                         colors = SwitchDefaults.colors(checkedTrackColor = paper.accent, checkedThumbColor = paper.onAccent))
                 }
-                Text("A full day of tasks is", style = Type.label, color = paper.text)
+                Text(tr("A full day of tasks is"), style = Type.label, color = paper.text)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (listOf(120, 240, 360, 480) + evening.full_day_min).distinct().sorted().forEach { m ->
                         PaperButton(Dates.duration(m)!!, selected = evening.full_day_min == m) { change(EveningChange(full_day_min = m)) }
                     }
                 }
-                Text("When a day's tasks take longer than that, TUDU says so. The time and the full day count for all your devices.", style = Type.small, color = paper.muted)
+                Text(tr("When a day's tasks take longer than that, TUDU says so. The time and the full day count for all your devices."), style = Type.small, color = paper.muted)
                 val open = LocalOpenEvening.current
-                OutlinedButton(onClick = open) { Text("Do the evening close now", color = paper.text) }
+                OutlinedButton(onClick = open) { Text(tr("Do the evening close now"), color = paper.text) }
             }
         }
         item("emoji") {
             val suggest by Tudu.prefs.suggestEmoji.collectAsState()
-            Group("Emoji while you type") {
+            Group(tr("Emoji while you type")) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Show matching emoji", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                    Text(tr("Show matching emoji"), style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
                     Switch(checked = suggest, onCheckedChange = { Tudu.prefs.setSuggestEmoji(it) },
                         colors = SwitchDefaults.colors(checkedTrackColor = paper.accent, checkedThumbColor = paper.onAccent))
                 }
                 Text(
-                    "Write a word such as “cat” or “kat” and the matching emoji pop up. Tap one to put it in place of the word, or just keep writing. To see more, start with a colon, like :cat. Works in English and Danish.",
+                    tr("Write a word such as “cat” or “kat” and the matching emoji pop up. Tap one to put it in place of the word, or just keep writing. To see more, start with a colon, like :cat. Works in English and Danish."),
                     style = Type.small, color = paper.muted,
                 )
             }
@@ -234,16 +251,16 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
             val show by Tudu.prefs.showAppointments.collectAsState()
             val hidden by Tudu.prefs.hiddenCalendars.collectAsState()
             val remind by Tudu.prefs.eventRemind.collectAsState()
-            Group("Calendar") {
+            Group(tr("Calendar")) {
                 if (!cal.status.configured) {
-                    Text("Your calendar can't be opened right now. Check your connection, and that your TUDU server is up to date.", style = Type.body, color = paper.text)
+                    Text(tr("Your calendar can't be opened right now. Check your connection, and that your TUDU server is up to date."), style = Type.body, color = paper.text)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Show appointments in Today and Week", style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
+                        Text(tr("Show appointments in Today and Week"), style = Type.body, color = paper.text, modifier = Modifier.weight(1f))
                         Switch(checked = show, onCheckedChange = { Tudu.prefs.setShowAppointments(it) },
                             colors = SwitchDefaults.colors(checkedTrackColor = paper.accent, checkedThumbColor = paper.onAccent))
                     }
-                    Text("Calendars to show", style = Type.label, color = paper.text)
+                    Text(tr("Calendars to show"), style = Type.label, color = paper.text)
                     cal.status.calendars.forEach { c ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(c.color)))
@@ -254,13 +271,13 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         }
                     }
                     Text(
-                        "Share your calendars with the Share button in the Calendar. Subscribing to calendar addresses is under Settings in TUDU on the web.",
+                        tr("Share your calendars with the Share button in the Calendar. Subscribing to calendar addresses is under Settings in TUDU on the web."),
                         style = Type.small, color = paper.muted,
                     )
-                    Text("Remind me before appointments", style = Type.label, color = paper.text)
-                    Text("For appointments without reminders of their own.", style = Type.small, color = paper.muted)
+                    Text(tr("Remind me before appointments"), style = Type.label, color = paper.text)
+                    Text(tr("For appointments without reminders of their own."), style = Type.small, color = paper.muted)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(-1 to "Never", 0 to "At the start", 5 to "5 min", 10 to "10 min", 15 to "15 min", 30 to "30 min", 60 to "1 hour").forEach { (m, label) ->
+                        listOf(-1 to tr("Never"), 0 to tr("At the start"), 5 to tr("5 min"), 10 to tr("10 min"), 15 to tr("15 min"), 30 to tr("30 min"), 60 to tr("1 hour")).forEach { (m, label) ->
                             PaperButton(label, selected = remind == m) { Tudu.prefs.setEventRemind(m) }
                         }
                     }
@@ -268,22 +285,22 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
             }
         }
         item("sync") {
-            Group("Sync") {
-                val last = if (data.lastSync == 0L) "Not yet" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(data.lastSync))
-                Text("Last synced: $last", style = Type.body, color = paper.text)
-                if (data.outbox.isNotEmpty()) Text("${data.outbox.size} changes waiting to be sent", style = Type.small, color = paper.pen)
+            Group(tr("Sync")) {
+                val last = if (data.lastSync == 0L) tr("Not yet") else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(data.lastSync))
+                Text(tr("Last synced: {last}", "last" to last), style = Type.body, color = paper.text)
+                if (data.outbox.isNotEmpty()) Text(tr("{outbox} changes waiting to be sent", "outbox" to data.outbox.size), style = Type.small, color = paper.pen)
                 if (status.error != null) Text(status.error, style = Type.small, color = paper.danger)
                 OutlinedButton(onClick = { scope.launch { Tudu.syncNow(context) } }, enabled = !status.syncing) {
-                    Text(if (status.syncing) "Syncing…" else "Sync now", color = paper.text)
+                    Text(if (status.syncing) tr("Syncing…") else tr("Sync now"), color = paper.text)
                 }
             }
         }
         item("account") {
-            Group("Account") {
+            Group(tr("Account")) {
                 val who = Tudu.prefs.username
-                Text(if (who.isNotEmpty()) "Logged in as $who" else "Logged in", style = Type.body, color = paper.text)
+                Text(if (who.isNotEmpty()) tr("Logged in as {who}", "who" to who) else tr("Logged in"), style = Type.body, color = paper.text)
                 Text(Tudu.prefs.server, style = Type.small, color = paper.muted)
-                if (data.outbox.isNotEmpty()) Text("Logging out now loses the changes that haven't been sent yet.", style = Type.small, color = paper.danger)
+                if (data.outbox.isNotEmpty()) Text(tr("Logging out now loses the changes that haven't been sent yet."), style = Type.small, color = paper.danger)
                 OutlinedButton(onClick = {
                     scope.launch {
                         // Journal pages written offline go first, while the login still works.
@@ -316,15 +333,15 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         Reminders.reschedule(context, emptyList())
                         onLoggedOut()
                     }
-                }) { Text("Log out", color = paper.danger) }
+                }) { Text(tr("Log out"), color = paper.danger) }
             }
         }
         item("about") {
-            Group("About") {
+            Group(tr("About")) {
                 Text("TUDU ${BuildConfig.VERSION_NAME}", style = Type.body, color = paper.text)
-                Text("Free software under the GPL 3.0.", style = Type.small, color = paper.muted)
+                Text(tr("Free software under the GPL 3.0."), style = Type.small, color = paper.muted)
                 Text(
-                    "Source code on GitHub",
+                    tr("Source code on GitHub"),
                     style = Type.label, color = paper.pen,
                     modifier = Modifier.clickable {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mikamakescode/tudu")))

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
+import io.github.mikamakescode.tudu.tr
 
 /** A goal: steps to tick off (tasks with goal_id) or a number to reach. See backend/app/goal_routes.py. */
 @Serializable
@@ -46,13 +47,13 @@ fun Goal.steps(tasks: List<Task>): List<Task> =
 fun Goal.progressOf(tasks: List<Task>): Pair<Float, String> {
     if (kind == "number") {
         val v = if (status == "achieved") 1f else if (target != null && target > 0) (amount / target).toFloat().coerceIn(0f, 1f) else 0f
-        val of = target?.let { " of ${num(it)}" } ?: ""
+        val of = target?.let { " " + tr("of {duration_min}", "duration_min" to num(it)) } ?: ""
         return v to "${num(amount)}$of${if (unit.isNotEmpty()) " $unit" else ""}"
     }
     val s = steps(tasks)
     val done = s.count { it.done }
     val v = if (status == "achieved") 1f else if (s.isEmpty()) 0f else done.toFloat() / s.size
-    return v to if (s.isEmpty()) "No steps yet" else "$done of ${s.size} steps"
+    return v to if (s.isEmpty()) tr("No steps yet") else tr("{done} of {count} steps", "done" to done, "count" to s.size)
 }
 
 fun num(d: Double): String = if (d == Math.floor(d) && Math.abs(d) < 1e15) d.toLong().toString() else "%.2f".format(d).trimEnd('0').trimEnd('.')

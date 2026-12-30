@@ -65,6 +65,8 @@ import io.github.mikamakescode.tudu.ui.Type
  * widget's +, a long press on the app icon, or the quick settings tile.
  */
 class QuickAddActivity : ComponentActivity() {
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(I18n.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Tudu.init(this)
@@ -85,7 +87,7 @@ class QuickAddActivity : ComponentActivity() {
                         val actions = Actions(this)
                         val lines = splitLines(text)
                         lines.forEach { actions.quickAdd(it, day, project?.id, picked = picked) }
-                        Toast.makeText(this, if (lines.size == 1) "Added" else "Added ${lines.size} tasks", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, if (lines.size == 1) tr("Added") else tr("Added {count} tasks", "count" to lines.size), Toast.LENGTH_SHORT).show()
                         finish()
                     },
                     onClose = ::finish,
@@ -101,7 +103,7 @@ class QuickAddActivity : ComponentActivity() {
     }
 }
 
-enum class AddTo(val label: String) { Today("Today"), Tomorrow("Tomorrow"), Someday("Someday") }
+enum class AddTo(val label: String) { Today(tr("Today")), Tomorrow(tr("Tomorrow")), Someday(tr("Someday")) }
 
 @Composable
 fun QuickAddSheet(
@@ -145,7 +147,7 @@ fun QuickAddSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            Text(if (project != null) "Add to $project" else "Add a task", style = Type.heading, color = paper.text)
+            Text(if (project != null) tr("Add to {title}", "title" to project) else tr("Add a task"), style = Type.heading, color = paper.text)
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -155,7 +157,7 @@ fun QuickAddSheet(
                     .background(paper.bg, RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
-                if (text.isEmpty()) Text("Dentist 14:30 45m", style = Type.body, color = paper.muted)
+                if (text.isEmpty()) Text(tr("Dentist 14:30 45m"), style = Type.body, color = paper.muted)
                 EmojiBasicField(
                     value = text,
                     onValueChange = { text = it },
@@ -167,12 +169,12 @@ fun QuickAddSheet(
                 )
             }
                 Spacer(Modifier.width(8.dp))
-                PaperButton(icon = Icons.Outlined.Add, contentDescription = "Add", selected = text.isNotBlank()) { submit() }
+                PaperButton(icon = Icons.Outlined.Add, contentDescription = tr("Add"), selected = text.isNotBlank()) { submit() }
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AddTo.entries.forEach {
-                    val label = if (it == AddTo.Someday && project != null) "No date" else it.label
+                    val label = if (it == AddTo.Someday && project != null) tr("No date") else it.label
                     PaperButton(label, selected = to == it) { to = it }
                 }
             }

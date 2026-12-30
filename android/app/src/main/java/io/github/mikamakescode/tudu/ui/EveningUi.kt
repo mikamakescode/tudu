@@ -68,6 +68,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import io.github.mikamakescode.tudu.tr
 
 /** Opens the evening close. */
 val LocalOpenEvening = compositionLocalOf<() -> Unit> { {} }
@@ -86,7 +87,9 @@ fun rememberEveningTime(): State<LocalDateTime> = produceState(Evening.now()) {
 fun TooMuch(minutes: Int, full: Int, cleaning: Boolean = false) {
     val paper = LocalPaper.current
     Text(
-        "That's a lot for one day. These tasks${if (cleaning) " and the cleaning" else ""} take ${Dates.duration(minutes)}, and a full day for you is ${Dates.duration(full)}. What can wait?",
+        tr("That's a lot for one day.") + " " +
+                        (if (cleaning) tr("These tasks and the cleaning take {minutes}, and a full day for you is", "minutes" to Dates.duration(minutes)) else tr("These tasks take {minutes}, and a full day for you is", "minutes" to Dates.duration(minutes))) +
+                        " ${Dates.duration(full)}. " + tr("What can wait?"),
         style = Type.small, color = paper.text,
         modifier = Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.hlSoft).padding(12.dp),
     )
@@ -108,20 +111,18 @@ fun EveningCard(data: Snapshot, evening: EveningState, now: LocalDateTime) {
         EmojiIcon("🌙", 24.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            if (closed) Text("The day is closed. Sleep well.", style = Type.body, color = paper.text)
+            if (closed) Text(tr("The day is closed. Sleep well."), style = Type.body, color = paper.text)
             else {
                 val left = data.leftOver(day).size
                 // After midnight it is still the evening of the day before.
-                Text(if (day == now.toLocalDate()) "Close the day" else "Close ${Dates.dayName(day)}", style = Type.label, color = paper.text)
-                Text((if (left > 0) "$left left over. " else "") + "Look back, then see what's next.", style = Type.small, color = paper.muted)
+                Text(if (day == now.toLocalDate()) tr("Close the day") else tr("Close {name}", "name" to Dates.dayName(day)), style = Type.label, color = paper.text)
+                Text((if (left > 0) tr("{left} left over.", "left" to left) + " " else "") + tr("Look back, then see what's next."), style = Type.small, color = paper.muted)
             }
         }
         Spacer(Modifier.width(8.dp))
-        PaperButton(if (closed) "Look again" else "Start", selected = !closed, onClick = open)
+        PaperButton(if (closed) tr("Look again") else tr("Start"), selected = !closed, onClick = open)
     }
 }
-
-private fun count(n: Int, one: String) = "$n $one${if (n == 1) "" else "s"}"
 
 /** The evening close in three steps: look back, give what's left another day, and see what comes next. */
 @Composable
@@ -174,20 +175,20 @@ fun EveningScreen(
         say(said) { tasks.forEach { actions.update(it.id, fields("due_date" to it.due_date, "remind_at" to it.remind_at)) } }
     }
     fun moveOne(t: Task, to: LocalDate?) =
-        move(listOf(t), to, if (to == null) "Moved to Someday" else "Moved to " + Dates.relative(to, now.toLocalDate()).replace("Tomorrow", "tomorrow").replace("Today", "today"))
+        move(listOf(t), to, if (to == null) tr("Moved to Someday") else tr("Moved to {day}", "day" to Dates.midSentence(to, now.toLocalDate())))
     fun close() = Tudu.changeEvening(context, EveningChange(closed_day = day.toString()))
 
     Page(status, data.outbox.size, state = list) {
         item("top") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Today", onClick = onClose)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back to Today"), onClick = onClose)
                 Spacer(Modifier.width(16.dp))
-                TitleLine(Dates.dayName(day), "Evening close")
+                TitleLine(Dates.dayTitle(day), tr("Evening close"))
             }
         }
         item("steps") {
             FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Look back", "Left over" + if (left.isEmpty()) "" else " · ${left.size}", nextName).forEachIndexed { i, name ->
+                listOf(tr("Look back"), tr("Left over") + if (left.isEmpty()) "" else " · ${left.size}", nextName).forEachIndexed { i, name ->
                     Chip(name, selected = step == i) { step = i }
                 }
             }
@@ -196,7 +197,7 @@ fun EveningScreen(
             0 -> {
                 val done = data.planned.filter { it.done && it.done_at?.let { d -> Dates.localDateTime(d)?.toLocalDate() == day } == true }
                 val been = events(day)
-                item("did-head") { SectionHead(if (done.isEmpty()) "What you did" else "You did ${count(done.size, "task")}") }
+                item("did-head") { SectionHead(if (done.isEmpty()) tr("What you did") else if (done.size == 1) tr("You did 1 task") else tr("You did {n} tasks", "n" to done.size)) }
                 item("did") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         been.forEach { e -> EmojiText("📅  ${e.title}", style = Type.body, color = paper.text) }
@@ -206,7 +207,7 @@ fun EveningScreen(
                                 EmojiText(t.title, style = Type.body, color = paper.text)
                             }
                         }
-                        if (been.isEmpty() && done.isEmpty()) Text("Nothing is ticked off today. Resting counts too.", style = Type.body, color = paper.muted)
+                        if (been.isEmpty() && done.isEmpty()) Text(tr("Nothing is ticked off today. Resting counts too."), style = Type.body, color = paper.muted)
                     }
                 }
                 if ("cleaning" !in hiddenTabs) choreItems(cleaning, day)
@@ -216,10 +217,10 @@ fun EveningScreen(
                     val page = pages.find { it.day == day.toString() }
                     val mood = page?.mood ?: ""
                     Column(Modifier.padding(top = 18.dp)) {
-                        Text("How was the day?", style = Type.hand, color = paper.muted)
+                        Text(tr("How was the day?"), style = Type.hand, color = paper.muted)
                         Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             val own = mood.takeIf { m -> m.isNotEmpty() && MOODS.none { it.first == m } }
-                            (MOODS + listOfNotNull(own?.let { it to "Your own" })).forEach { (icon, label) ->
+                            (MOODS + listOfNotNull(own?.let { it to tr("Your own") })).forEach { (icon, label) ->
                                 MoodButton(icon, label, mood == icon) {
                                     Journal.edit(day.toString(), if (mood == icon) "" else icon, page?.text ?: "")
                                     Tudu.scope.launch { runCatching { Journal.flush(Tudu.api) } }
@@ -228,36 +229,36 @@ fun EveningScreen(
                         }
                     }
                 }
-                item("go") { Foot { PaperButton("Next", selected = true) { step = 1 } } }
+                item("go") { Foot { PaperButton(tr("Next"), selected = true) { step = 1 } } }
             }
             1 -> {
-                item("left-head") { SectionHead(if (left.isEmpty()) "Nothing left over" else "${left.size} left over") }
+                item("left-head") { SectionHead(if (left.isEmpty()) tr("Nothing left over") else tr("{count} left over", "count" to left.size)) }
                 item("left-text") {
                     Text(
-                        if (left.isEmpty()) "Every task of the day has its place." else "Tick it if you did it after all, or give it another day.",
+                        if (left.isEmpty()) tr("Every task of the day has its place.") else tr("Tick it if you did it after all, or give it another day."),
                         style = Type.body, color = paper.muted,
                     )
                 }
                 if (left.size > 1) item("all") {
                     Box(Modifier.padding(top = 10.dp)) {
-                        PaperButton("Move all to ${nextName.lowercase()}") { move(left, next, "Moved ${left.size} tasks to ${nextName.lowercase()}") }
+                        PaperButton(tr("Move all to {nextName}", "nextName" to nextName.lowercase())) { move(left, next, tr("Moved {count} tasks to {nextName}", "count" to left.size, "nextName" to nextName.lowercase())) }
                     }
                 }
                 items(left, key = { "l${it.id}" }) { t ->
                     EveningRow(t, data, day, h, {
                         actions.toggle(t)
                         // Ticking one that repeats makes its next copy, which an undo would leave behind.
-                        if (!t.needsDay) say("Ticked off") { Tudu.store.data.value.tasks.find { it.id == t.id && it.done }?.let(actions::toggle) }
+                        if (!t.needsDay) say(tr("Ticked off")) { Tudu.store.data.value.tasks.find { it.id == t.id && it.done }?.let(actions::toggle) }
                     }) {
                         Chip(nextName, says = "${t.title}: $nextName") { moveOne(t, next) }
                         PickDay(t) { moveOne(t, it) }
-                        if (!t.needsDay) Chip("Someday", says = "${t.title}: someday") { moveOne(t, null) }
+                        if (!t.needsDay) Chip(tr("Someday"), says = tr("{title}: someday", "title" to t.title)) { moveOne(t, null) }
                     }
                 }
                 item("go") {
                     Foot {
-                        PaperButton("Back") { step = 0 }
-                        PaperButton("Next", selected = true) { step = 2 }
+                        PaperButton(tr("Back")) { step = 0 }
+                        PaperButton(tr("Next"), selected = true) { step = 2 }
                     }
                 }
             }
@@ -269,27 +270,27 @@ fun EveningScreen(
                 projectFlags(data, next, "pf")
                 val coming = events(next)
                 if (coming.isNotEmpty()) {
-                    item("ev-head") { SectionHead("Appointments") }
+                    item("ev-head") { SectionHead(tr("Appointments")) }
                     eventItems(coming, next, "e") { onEvent(EventEdit.Existing(it)) }
                 }
                 item("next-head") {
-                    SectionHead(listOfNotNull(Dates.dayName(next), if (ahead.isEmpty()) null else count(ahead.size, "task"), Dates.duration(minutes.takeIf { it > 0 })).joinToString(" · "))
+                    SectionHead(listOfNotNull(Dates.dayTitle(next), if (ahead.isEmpty()) null else if (ahead.size == 1) tr("1 task") else tr("{n} tasks", "n" to ahead.size), Dates.duration(minutes.takeIf { it > 0 })).joinToString(" · "))
                 }
-                item("add") { TaskQuickAdd("Something else for ${nextName.lowercase()}") { t, picked -> actions.quickAdd(t, date = next, picked = picked) } }
+                item("add") { TaskQuickAdd(tr("Something else for {next}", "next" to nextName.lowercase())) { t, picked -> actions.quickAdd(t, date = next, picked = picked) } }
                 items(ahead, key = { "n${it.id}" }) { t ->
                     val later = next.plusDays(1)
                     EveningRow(t, data, day, h, null) {
                         HowLong(t) { actions.update(t.id, fields("duration_min" to it)) }
-                        val name = Dates.relative(later, now.toLocalDate()).let { if (it == "Tomorrow") it else Dates.dayName(later) }
+                        val name = Dates.relative(later, now.toLocalDate()).let { if (it == tr("Tomorrow")) it else Dates.dayName(later) }
                         Chip(name, says = "${t.title}: $name") { moveOne(t, later) }
                         PickDay(t) { moveOne(t, it) }
-                        if (!t.needsDay) Chip("Someday", says = "${t.title}: someday") { moveOne(t, null) }
+                        if (!t.needsDay) Chip(tr("Someday"), says = tr("{title}: someday", "title" to t.title)) { moveOne(t, null) }
                     }
                 }
                 if (untimed > 0) item("untimed") {
                     Text(
-                        if (untimed == ahead.size) "Give them a rough time, and you see if it all fits."
-                        else "$untimed without a time. Give ${if (untimed == 1) "it" else "them"} a rough time, and you see if it all fits.",
+                        if (untimed == ahead.size) tr("Give them a rough time, and you see if it all fits.")
+                        else if (untimed == 1) tr("{untimed} without a time. Give it a rough time, and you see if it all fits.", "untimed" to untimed) else tr("{untimed} without a time. Give them a rough time, and you see if it all fits.", "untimed" to untimed),
                         style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -298,15 +299,15 @@ fun EveningScreen(
                 if ("workouts" !in hiddenTabs) workoutItems(workouts, next)
                 if (left.isNotEmpty()) item("still") {
                     Text(
-                        "${count(left.size, "task")} still left over. Look at ${if (left.size == 1) "it" else "them"}",
+                        if (left.size == 1) tr("1 task still left over. Look at it") else tr("{n} tasks still left over. Look at them", "n" to left.size),
                         style = Type.body, color = paper.pen, modifier = Modifier.padding(top = 14.dp).clickable { step = 1 }.padding(vertical = 8.dp),
                     )
                 }
                 item("go") {
                     Foot {
-                        PaperButton("Back") { step = 1 }
-                        PaperButton("Close the day", selected = !journalOn) { close(); onClose() }
-                        if (journalOn) PaperButton("Close and write in the Journal", selected = true) { close(); onJournal(day) }
+                        PaperButton(tr("Back")) { step = 1 }
+                        PaperButton(tr("Close the day"), selected = !journalOn) { close(); onClose() }
+                        if (journalOn) PaperButton(tr("Close and write in the Journal"), selected = true) { close(); onJournal(day) }
                     }
                 }
             }
@@ -345,7 +346,7 @@ private fun EveningRow(t: Task, data: Snapshot, day: LocalDate, h: RowHandlers, 
     val paper = LocalPaper.current
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (onDone != null) Box(Modifier.semantics { contentDescription = "${t.title}: done" }) { TickBox(false, t.priority, onToggle = onDone) }
+            if (onDone != null) Box(Modifier.semantics { contentDescription = tr("{title}: done", "title" to t.title) }) { TickBox(false, t.priority, onToggle = onDone) }
             Column(Modifier.weight(1f).clickable { h.open(t) }.padding(vertical = 6.dp, horizontal = 2.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Dates.time(t.due_time)?.let {
@@ -356,7 +357,7 @@ private fun EveningRow(t: Task, data: Snapshot, day: LocalDate, h: RowHandlers, 
                 }
                 val due = Dates.parse(t.due_date)
                 val project = data.projects.find { it.id == t.project_id }
-                val late = if (due != null && due < day) "from ${Dates.relative(due, Evening.now().toLocalDate()).replace("Yesterday", "yesterday")}" else null
+                val late = if (due != null && due < day) tr("from {day}", "day" to Dates.relative(due, Evening.now().toLocalDate()).replace(tr("Yesterday"), tr("yesterday"))) else null
                 val about = listOfNotNull(if (onDone != null) Dates.duration(t.duration_min) else null, project?.let { listOf(it.icon, it.name).filter(String::isNotEmpty).joinToString(" ") }).joinToString(" · ")
                 if (late != null || about.isNotEmpty()) Row {
                     if (late != null) Text(late + if (about.isEmpty()) "" else " · ", style = Type.small, color = paper.danger)
@@ -375,7 +376,7 @@ private fun EveningRow(t: Task, data: Snapshot, day: LocalDate, h: RowHandlers, 
 @Composable
 private fun PickDay(t: Task, onPick: (LocalDate) -> Unit) {
     val context = LocalContext.current
-    Chip(icon = Icons.Outlined.CalendarMonth, says = "${t.title}: pick a day") { pickDate(context, Dates.today(), onPick) }
+    Chip(icon = Icons.Outlined.CalendarMonth, says = tr("{title}: pick a day", "title" to t.title)) { pickDate(context, Dates.today(), onPick) }
 }
 
 /** A rough time for a task. */
@@ -383,12 +384,12 @@ private fun PickDay(t: Task, onPick: (LocalDate) -> Unit) {
 private fun HowLong(t: Task, onPick: (Int?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Chip(Dates.duration(t.duration_min) ?: "How long?", says = "${t.title}: how long it takes") { open = true }
+        Chip(Dates.duration(t.duration_min) ?: tr("How long?"), says = tr("{title}: how long it takes", "title" to t.title)) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             listOf(15, 30, 45, 60, 90, 120, 180, 240).forEach { m ->
                 DropdownMenuItem(text = { Text(Dates.duration(m)!!) }, onClick = { open = false; onPick(m) })
             }
-            if (t.duration_min != null) DropdownMenuItem(text = { Text("No time") }, onClick = { open = false; onPick(null) })
+            if (t.duration_min != null) DropdownMenuItem(text = { Text(tr("No time")) }, onClick = { open = false; onPick(null) })
         }
     }
 }

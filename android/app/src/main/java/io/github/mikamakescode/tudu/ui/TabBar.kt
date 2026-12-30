@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.Tab
 import io.github.mikamakescode.tudu.navIcon
+import io.github.mikamakescode.tudu.tr
 
 /** Places in the bottom bar. With more tabs than this, the last place becomes "More". */
 private const val PLACES = 5
@@ -107,7 +108,7 @@ fun TabBar(current: Tab?, hidden: Set<String>, badge: Int, onPick: (Tab) -> Unit
                 selected = current in more,
                 onClick = { open = true },
                 icon = { Tile(current in more) { Minis(more.take(4)) } },
-                label = { name("More") },
+                label = { name(tr("More")) },
                 colors = colors,
             )
         }
@@ -161,7 +162,7 @@ fun MoreTabs(tabs: List<Tab>, current: Tab?, onPick: (Tab) -> Unit, onChoose: ()
             }
         }
         Text(
-            "Choose which tabs to show",
+            tr("Choose which tabs to show"),
             style = Type.label, color = paper.muted,
             modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(8.dp)).clickable(onClick = onChoose).padding(14.dp),
         )

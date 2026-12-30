@@ -59,6 +59,7 @@ import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Snapshot
 import io.github.mikamakescode.tudu.data.Task
+import io.github.mikamakescode.tudu.tr
 
 /** One project and its tasks, as the widget shows them. */
 data class ProjectGroup(val project: Project, val todo: List<Task>, val done: List<Task>)
@@ -158,7 +159,7 @@ private fun colorOf(p: Project) = run {
 fun ProjectsContent(list: ProjectsList, loggedIn: Boolean, scrolling: Boolean = true) {
     val context = LocalContext.current
     val open = actionStartActivity(
-        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "Projects").setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, tr("Projects")).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 
     Column(cardBackground().fillMaxSize().padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 6.dp)) {
@@ -170,35 +171,35 @@ fun ProjectsContent(list: ProjectsList, loggedIn: Boolean, scrolling: Boolean = 
             }
             Column(GlanceModifier.defaultWeight().clickable(open)) {
                 Text(
-                    list.chosen?.name?.let(MyEmoji::plain) ?: "Projects",
+                    list.chosen?.name?.let(MyEmoji::plain) ?: tr("Projects"),
                     style = TextStyle(color = W.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif),
                     maxLines = 1,
                 )
                 val sub = when (list.left) {
-                    0 -> if (list.done.isEmpty()) "Nothing to do" else "All done"
-                    1 -> "1 to do"
-                    else -> "${list.left} to do"
+                    0 -> if (list.done.isEmpty()) tr("Nothing to do") else tr("All done")
+                    1 -> tr("1 to do")
+                    else -> tr("{left} to do", "left" to list.left)
                 }
                 Text(sub, style = TextStyle(color = W.muted, fontSize = 13.sp), maxLines = 1)
             }
             if (loggedIn && list.projects.isNotEmpty()) {
                 val (prev, next) = list.neighbours()
-                HeaderButton(R.drawable.widget_prev, "Previous project", show(prev))
-                HeaderButton(R.drawable.widget_next, "Next project", show(next))
+                HeaderButton(R.drawable.widget_prev, tr("Previous project"), show(prev))
+                HeaderButton(R.drawable.widget_next, tr("Next project"), show(next))
             }
             if (loggedIn) {
                 val add = Intent(context, QuickAddActivity::class.java).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 list.chosen?.let { add.putExtra(QuickAddActivity.EXTRA_PROJECT, it.id) }
-                HeaderButton(R.drawable.widget_add, "Add a task", actionStartActivity(add))
+                HeaderButton(R.drawable.widget_add, tr("Add a task"), actionStartActivity(add))
             }
         }
         Spacer(GlanceModifier.height(6.dp))
         Box(GlanceModifier.fillMaxWidth().height(1.dp).padding(end = 8.dp).background(W.rule)) {}
 
         val note = when {
-            !loggedIn -> "Open TUDU and log in to see your projects here."
-            list.projects.isEmpty() -> "No projects yet. Make one in TUDU."
-            list.left == 0 && list.done.isEmpty() -> if (list.chosen != null) "Nothing to do here." else "Nothing to do in any project."
+            !loggedIn -> tr("Open TUDU and log in to see your projects here.")
+            list.projects.isEmpty() -> tr("No projects yet. Make one in TUDU.")
+            list.left == 0 && list.done.isEmpty() -> if (list.chosen != null) tr("Nothing to do here.") else tr("Nothing to do in any project.")
             else -> null
         }
         if (note != null) {

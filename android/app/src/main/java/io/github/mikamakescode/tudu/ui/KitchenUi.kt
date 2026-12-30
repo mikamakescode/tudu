@@ -47,6 +47,7 @@ import io.github.mikamakescode.tudu.data.SyncWork
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import io.github.mikamakescode.tudu.tr
 
 /** Opens the Kitchen tab. */
 val LocalOpenKitchen = compositionLocalOf<() -> Unit> { {} }
@@ -61,7 +62,7 @@ fun toShopping(context: Context, items: List<ShopLine>, source: String = "") {
         if (Kitchen.flush(Tudu.api) == null) say(context, Kitchen.state.value.told())
         else {
             SyncWork.whenOnline(context)
-            say(context, "Saved here. It goes on the list when there's a connection.")
+            say(context, tr("Saved here. It goes on the list when there's a connection."))
         }
     }
 }
@@ -91,15 +92,15 @@ private fun MealLine(m: Meal, kitchen: KitchenState, slot: Boolean = false) {
     val uri = LocalUriHandler.current
     val buy = kitchen.toBuy(m)
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        val open = if (m.url.isEmpty()) Modifier else Modifier.clickable(onClickLabel = "Open the recipe in PantryNanny") { runCatching { uri.openUri(m.url) } }
+        val open = if (m.url.isEmpty()) Modifier else Modifier.clickable(onClickLabel = tr("Open the recipe in PantryNanny")) { runCatching { uri.openUri(m.url) } }
         Column(Modifier.weight(1f).then(open).padding(horizontal = 4.dp)) {
             EmojiText(m.title, style = Type.body, color = if (m.cooked) paper.muted else paper.text)
             val facts = listOfNotNull(m.slot.replaceFirstChar { it.uppercase() }.takeIf { slot }, Dates.duration(m.minutes), "cooked".takeIf { m.cooked }, m.note.takeIf { it.isNotBlank() })
             if (facts.isNotEmpty()) EmojiText(facts.joinToString(" · "), style = Type.small, color = paper.muted)
-            if (buy.isNotEmpty()) Text("Not in the house: ${buy.joinToString(", ")}", style = Type.small, color = paper.muted)
-            else if (m.missing.isNotEmpty() && !m.cooked) Text("What's missing is on the shopping list", style = Type.small, color = paper.muted)
+            if (buy.isNotEmpty()) Text(tr("Not in the house: {buy}", "buy" to buy.joinToString(tr(", "))), style = Type.small, color = paper.muted)
+            else if (m.missing.isNotEmpty() && !m.cooked) Text(tr("What's missing is on the shopping list"), style = Type.small, color = paper.muted)
         }
-        if (buy.isNotEmpty()) PaperButton("🛒 Add", modifier = Modifier.semantics { contentDescription = "Put what ${m.title} needs on the shopping list" }) { addMissing(context, m.day, 1, m) }
+        if (buy.isNotEmpty()) PaperButton(tr("🛒 Add"), modifier = Modifier.semantics { contentDescription = tr("Put what {title} needs on the shopping list", "title" to m.title) }) { addMissing(context, m.day, 1, m) }
         Spacer(Modifier.width(8.dp))
     }
 }
@@ -114,9 +115,9 @@ fun LazyListScope.dinnerItems(kitchen: KitchenState, day: LocalDate) {
     item("dinner-head") {
         val open = LocalOpenKitchen.current
         Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SectionHead("Dinner", Modifier.weight(1f).clickable { open() })
+            SectionHead(tr("Dinner"), Modifier.weight(1f).clickable { open() })
             val n = kitchen.open.size
-            if (isToday) PaperButton(if (n > 0) "🛒 $n to buy" else "🛒 Shopping list", modifier = Modifier.padding(top = 10.dp), onClick = open)
+            if (isToday) PaperButton(if (n > 0) tr("🛒 {n} to buy", "n" to n) else tr("🛒 Shopping list"), modifier = Modifier.padding(top = 10.dp), onClick = open)
         }
     }
     items(dinners, key = { "dinner${it.id}" }) { m ->
@@ -129,7 +130,7 @@ fun LazyListScope.dinnerItems(kitchen: KitchenState, day: LocalDate) {
         val uri = LocalUriHandler.current
         val paper = LocalPaper.current
         Text(
-            kitchen.problem.ifEmpty { "Nothing planned. Tap to plan it in PantryNanny." }, style = Type.small, color = paper.muted,
+            kitchen.problem.ifEmpty { tr("Nothing planned. Tap to plan it in PantryNanny.") }, style = Type.small, color = paper.muted,
             modifier = Modifier.fillMaxWidth().clickable { runCatching { uri.openUri(kitchen.url + "/plan") } }.padding(horizontal = 4.dp, vertical = 12.dp),
         )
     }
@@ -155,42 +156,42 @@ fun KitchenScreen(status: SyncStatus, pending: Int, onSettings: () -> Unit) {
     }
 
     Page(status, pending) {
-        item("top") { TopButtons(left = { Highlighted("Kitchen") }, onSettings = onSettings) }
+        item("top") { TopButtons(left = { Highlighted(tr("Kitchen")) }, onSettings = onSettings) }
         if (!kitchen.connected) {
             item("none") {
                 Text(
-                    if (!asked) "Loading…" else error ?: "PantryNanny isn't connected yet. Connect it under Settings in TUDU on the web. Then tonight's dinner shows up in Today, and you get one shopping list here that meals, parties, projects and SHTF can all put things on.",
+                    if (!asked) tr("Loading…") else error ?: tr("PantryNanny isn't connected yet. Connect it under Settings in TUDU on the web. Then tonight's dinner shows up in Today, and you get one shopping list here that meals, parties, projects and SHTF can all put things on."),
                     style = Type.body, color = paper.text, modifier = Modifier.padding(top = 12.dp, end = 8.dp),
                 )
             }
             return@Page
         }
-        val problem = kitchen.problem.ifEmpty { error?.let { "TUDU's server can't be reached just now." } }
-        if (problem != null) item("problem") { Text("$problem This is how it was last time.", style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 6.dp, end = 8.dp)) }
+        val problem = kitchen.problem.ifEmpty { error?.let { tr("TUDU's server can't be reached just now.") } }
+        if (problem != null) item("problem") { Text(tr("{problem} This is how it was last time.", "problem" to problem), style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 6.dp, end = 8.dp)) }
 
-        item("shop-head") { SectionHead(if (kitchen.open.isEmpty()) "Shopping list" else "Shopping list · ${kitchen.open.size} to buy") }
+        item("shop-head") { SectionHead(if (kitchen.open.isEmpty()) tr("Shopping list") else tr("Shopping list · {open} to buy", "open" to kitchen.open.size)) }
         item("shop-add") {
-            QuickAdd("2 l milk") { text -> toShopping(context, text.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { ShopLine(it.take(1000)) }) }
+            QuickAdd(tr("2 l milk")) { text -> toShopping(context, text.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { ShopLine(it.take(1000)) }) }
         }
         items(unsent.adds.flatMapIndexed { a, add -> add.items.mapIndexed { i, line -> "wait$a-$i" to line } }, key = { it.first }) { (_, line) ->
             Column(Modifier.fillMaxWidth().padding(start = 48.dp, top = 8.dp, bottom = 8.dp)) {
                 EmojiText(listOf(line.amount, line.text).filter { it.isNotBlank() }.joinToString(" "), style = Type.body, color = paper.muted)
-                Text("Waiting for a connection", style = Type.small, color = paper.muted)
+                Text(tr("Waiting for a connection"), style = Type.small, color = paper.muted)
             }
         }
         items(kitchen.items.sortedBy { it.checked }, key = { tickKey("shop", it.id, it.checked) }) { i -> ShopRow(i) { editing = i } }
         val ticked = kitchen.items.count { it.checked }
-        if (kitchen.items.isEmpty()) item("shop-none") { Text("Nothing to buy.", style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 10.dp)) }
+        if (kitchen.items.isEmpty()) item("shop-none") { Text(tr("Nothing to buy."), style = Type.small, color = paper.muted, modifier = Modifier.padding(vertical = 10.dp)) }
         if (ticked > 0) item("shop-clear") {
-            PaperButton("Clear the $ticked ticked", modifier = Modifier.padding(top = 10.dp)) {
+            PaperButton(tr("Clear the {count} ticked", "count" to ticked), modifier = Modifier.padding(top = 10.dp)) {
                 Tudu.scope.launch(Dispatchers.Main) { Kitchen.change(Tudu.api) { Tudu.api.clearShopItems() }?.let { say(context, it) } }
             }
         }
 
         item("week-head") {
             Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SectionHead("This week", Modifier.weight(1f))
-                TextButton(onClick = { runCatching { uri.openUri(kitchen.url + "/plan") } }, modifier = Modifier.padding(top = 10.dp)) { Text("Plan meals", style = Type.small, color = paper.pen) }
+                SectionHead(tr("This week"), Modifier.weight(1f))
+                TextButton(onClick = { runCatching { uri.openUri(kitchen.url + "/plan") } }, modifier = Modifier.padding(top = 10.dp)) { Text(tr("Plan meals"), style = Type.small, color = paper.pen) }
             }
         }
         val days = (0L..6L).map { today.plusDays(it) }
@@ -204,14 +205,14 @@ fun KitchenScreen(status: SyncStatus, pending: Int, onSettings: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         val meals = kitchen.meals.filter { it.day == d.toString() }
                         meals.forEach { MealLine(it, kitchen, slot = it.slot != "dinner") }
-                        if (meals.isEmpty()) Text("Nothing planned", style = Type.small, color = paper.muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp))
+                        if (meals.isEmpty()) Text(tr("Nothing planned"), style = Type.small, color = paper.muted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 9.dp))
                     }
                 }
                 HorizontalDivider(color = paper.rule)
             }
         }
         if (kitchen.meals.any { it.day in today.toString()..today.plusDays(6).toString() && kitchen.toBuy(it).isNotEmpty() }) item("week-missing") {
-            PaperButton("🛒 Add what's missing this week", modifier = Modifier.padding(top = 10.dp)) { addMissing(context, today.toString(), 7) }
+            PaperButton(tr("🛒 Add what's missing this week"), modifier = Modifier.padding(top = 10.dp)) { addMissing(context, today.toString(), 7) }
         }
     }
     editing?.let { ShopDialog(it) { editing = null } }
@@ -223,10 +224,10 @@ private fun ShopRow(i: ShopItem, onOpen: () -> Unit) {
     val context = LocalContext.current
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.semantics { contentDescription = "Got ${i.name}" }) {
+            Box(Modifier.semantics { contentDescription = tr("Got {title}", "title" to i.name) }) {
                 TickBox(i.checked, 0) { Tudu.tickShopItem(context, i.id, !i.checked) }
             }
-            Column(Modifier.weight(1f).clickable(onClickLabel = "Change", onClick = onOpen).padding(horizontal = 4.dp, vertical = 8.dp)) {
+            Column(Modifier.weight(1f).clickable(onClickLabel = tr("Change"), onClick = onOpen).padding(horizontal = 4.dp, vertical = 8.dp)) {
                 Row {
                     if (i.amount.isNotEmpty()) Text("${i.amount} ", style = Type.body.copy(fontWeight = FontWeight.Bold), color = if (i.checked) paper.muted else paper.text)
                     EmojiText(i.name, style = Type.body, color = if (i.checked) paper.muted else paper.text)
@@ -257,23 +258,23 @@ private fun ShopDialog(i: ShopItem, onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("On the shopping list") },
+        title = { Text(tr("On the shopping list")) },
         text = {
             Column {
                 EmojiOutlinedField(
-                    text, { text = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("What, such as 2 l milk") },
+                    text, { text = it.take(200) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("What, such as 2 l milk")) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
             }
         },
         confirmButton = {
-            TextButton(enabled = text.isNotBlank() && !busy, onClick = { if (text.trim() == i.text) onDismiss() else go { Tudu.api.changeShopItem(i.id, text.trim()) } }) { Text(if (busy) "Saving…" else "Save") }
+            TextButton(enabled = text.isNotBlank() && !busy, onClick = { if (text.trim() == i.text) onDismiss() else go { Tudu.api.changeShopItem(i.id, text.trim()) } }) { Text(if (busy) tr("Saving…") else tr("Save")) }
         },
         dismissButton = {
             Row {
-                TextButton(enabled = !busy, onClick = { go { Tudu.api.deleteShopItem(i.id) } }) { Text("Take it off", color = paper.danger) }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(enabled = !busy, onClick = { go { Tudu.api.deleteShopItem(i.id) } }) { Text(tr("Take it off"), color = paper.danger) }
+                TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
             }
         },
     )

@@ -61,6 +61,7 @@ import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.Task
 import kotlin.math.roundToInt
+import io.github.mikamakescode.tudu.tr
 
 fun parseColor(hex: String, fallback: Color = Color(0xFF6366F1)): Color = try {
     Color(android.graphics.Color.parseColor(hex))
@@ -124,7 +125,7 @@ fun TickBox(done: Boolean, priority: Int, modifier: Modifier = Modifier, enabled
             .size(44.dp)
             .alpha(if (enabled) 1f else 0.5f)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, role = Role.Checkbox, onClickLabel = if (done) "Not done" else "Done", onClick = onToggle),
+            .clickable(enabled = enabled, role = Role.Checkbox, onClickLabel = if (done) tr("Not done") else tr("Done"), onClick = onToggle),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -203,8 +204,8 @@ fun TaskRow(
                 if (showDate && due != null) add { Meta(Icons.Outlined.CalendarToday, Dates.relative(due), if (overdue) paper.danger else paper.muted) }
                 Dates.duration(task.duration_min)?.let { add { Meta(Icons.Outlined.Schedule, it) } }
                 if (task.remind_at != null && !task.done) add { Meta(Icons.Outlined.NotificationsNone, Dates.localDateTime(task.remind_at)?.let { Dates.time("%02d:%02d".format(it.hour, it.minute)) } ?: "") }
-                if (task.recurrence != null) add { Meta(Icons.Outlined.Repeat, if (task.recurrence == "perweek") "${task.recur_every}× a week" else task.recurrence.replaceFirstChar { it.uppercase() }) }
-                if (task.notes.isNotBlank()) add { Meta(Icons.Outlined.Notes, "Notes") }
+                if (task.recurrence != null) add { Meta(Icons.Outlined.Repeat, if (task.recurrence == "perweek") tr("{every}× a week", "every" to task.recur_every) else task.recurrence.replaceFirstChar { it.uppercase() }) }
+                if (task.notes.isNotBlank()) add { Meta(Icons.Outlined.Notes, tr("Notes")) }
                 subtasks?.let { (done, all) -> if (all > 0) add { Meta(Icons.Outlined.Check, "$done/$all") } }
                 if (showProject && project != null) add {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -241,9 +242,9 @@ fun TaskRow(
             }
         }
         if (!task.done) {
-            IconButton(onClick = onDate) { Icon(Icons.Outlined.CalendarToday, "Change date", tint = paper.muted.copy(alpha = 0.7f), modifier = Modifier.size(20.dp)) }
+            IconButton(onClick = onDate) { Icon(Icons.Outlined.CalendarToday, tr("Change date"), tint = paper.muted.copy(alpha = 0.7f), modifier = Modifier.size(20.dp)) }
         }
-        IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, "Delete", tint = paper.muted.copy(alpha = 0.7f), modifier = Modifier.size(21.dp)) }
+        IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, tr("Delete"), tint = paper.muted.copy(alpha = 0.7f), modifier = Modifier.size(21.dp)) }
     }
 }
 
@@ -279,7 +280,7 @@ fun QuickAdd(
             .padding(vertical = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = ::submit) { Icon(Icons.Outlined.Add, "Add", tint = paper.pen) }
+            IconButton(onClick = ::submit) { Icon(Icons.Outlined.Add, tr("Add"), tint = paper.pen) }
             EmojiBasicField(
                 value = text,
                 onValueChange = { v ->

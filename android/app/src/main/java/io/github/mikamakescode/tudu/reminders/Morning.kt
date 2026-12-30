@@ -1,6 +1,7 @@
 package io.github.mikamakescode.tudu.reminders
 
 import io.github.mikamakescode.tudu.ui.MyEmoji
+import io.github.mikamakescode.tudu.listOfNames
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -20,6 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import io.github.mikamakescode.tudu.tr
 
 /** Once a day, at the time set in Settings, a note with the day's appointments and tasks. */
 object Morning {
@@ -29,8 +31,8 @@ object Morning {
 
     fun createChannel(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Morning summary", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Your day, each morning"
+            NotificationChannel(CHANNEL, tr("Morning summary"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = tr("Your day, each morning")
             },
         )
     }
@@ -58,14 +60,14 @@ object Morning {
     /** The text of the summary: a title and one line per thing. */
     fun content(list: TodayList): Pair<String, List<String>> {
         val parts = buildList {
-            if (list.events.isNotEmpty()) add(if (list.events.size == 1) "1 appointment" else "${list.events.size} appointments")
-            if (list.left > 0) add(if (list.left == 1) "1 task" else "${list.left} tasks")
+            if (list.events.isNotEmpty()) add(if (list.events.size == 1) tr("1 appointment") else tr("{events} appointments", "events" to list.events.size))
+            if (list.left > 0) add(if (list.left == 1) tr("1 task") else tr("{n} tasks", "n" to list.left))
         }
-        val title = Dates.dayName(list.day) + ": " + (parts.joinToString(" and ").ifEmpty { "nothing planned" })
+        val title = Dates.dayTitle(list.day) + ": " + (listOfNames(parts).ifEmpty { tr("nothing planned") })
         val lines = list.events.map { e ->
-            val t = if (e.all_day) "All day" else Dates.time(e.startLocal.toLocalTime().toString().take(5))
+            val t = if (e.all_day) tr("All day") else Dates.time(e.startLocal.toLocalTime().toString().take(5))
             "$t  ${MyEmoji.plain(e.title)}"
-        } + list.overdue.map { "☐ ${MyEmoji.plain(it.title)} (from ${Dates.relative(Dates.parse(it.due_date)!!, list.day)})" } +
+        } + list.overdue.map { tr("☐ {plain} (from {day})", "plain" to MyEmoji.plain(it.title), "day" to Dates.relative(Dates.parse(it.due_date)!!, list.day)) } +
             list.todo.map { t -> "☐ " + listOfNotNull(Dates.time(t.due_time), MyEmoji.plain(t.title)).joinToString("  ") }
         return title to lines
     }
@@ -84,12 +86,12 @@ object Morning {
         )
         val style = NotificationCompat.InboxStyle()
         lines.take(7).forEach { style.addLine(it) }
-        if (lines.size > 7) style.setSummaryText("and ${lines.size - 7} more")
+        if (lines.size > 7) style.setSummaryText(tr("and {n} more", "n" to lines.size - 7))
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6E4126.toInt())
             .setContentTitle(title)
-            .setContentText(lines.firstOrNull() ?: "Enjoy the day.")
+            .setContentText(lines.firstOrNull() ?: tr("Enjoy the day."))
             .setStyle(style)
             .setContentIntent(open)
             .setAutoCancel(true)

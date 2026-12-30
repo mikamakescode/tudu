@@ -76,6 +76,7 @@ import io.github.mikamakescode.tudu.data.ForumTopic
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
+import io.github.mikamakescode.tudu.tr
 
 /** "Chat rooms | Boards": the two sides of Chat, each with its own unread count. */
 @Composable
@@ -88,7 +89,7 @@ fun ChatSides(boards: Boolean, onPick: (Boolean) -> Unit) {
         Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp, end = 8.dp).clip(RoundedCornerShape(8.dp))
             .border(BorderStroke(1.dp, paper.borderStrong), RoundedCornerShape(8.dp)),
     ) {
-        listOf(false to ("Chat rooms" to roomsUnread), true to ("Boards" to news.size)).forEach { (side, label) ->
+        listOf(false to (tr("Chat rooms") to roomsUnread), true to (tr("Boards") to news.size)).forEach { (side, label) ->
             val on = side == boards
             Row(
                 Modifier.weight(1f).background(if (on) paper.accent else Color.Transparent).clickable { onPick(side) }.padding(vertical = 9.dp),
@@ -139,20 +140,20 @@ fun BoardList(onRooms: () -> Unit, onOpen: (Long) -> Unit, onClose: () -> Unit) 
     ) {
         item("top") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onClose)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back"), onClick = onClose)
                 Spacer(Modifier.width(16.dp))
-                Highlighted("Pigeon Post")
+                Highlighted(tr("Pigeon Post"))
             }
         }
         item("head") {
-            Text("Message boards: topics with replies, for longer talks.", style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            Text(tr("Message boards: topics with replies, for longer talks."), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }
         item("sides") { ChatSides(boards = true) { if (!it) onRooms() } }
         item("new") {
-            Row(Modifier.padding(vertical = 6.dp)) { PaperButton("New board", icon = Icons.Outlined.Add) { adding = true } }
+            Row(Modifier.padding(vertical = 6.dp)) { PaperButton(tr("New board"), icon = Icons.Outlined.Add) { adding = true } }
         }
         error?.let { e -> if (boards.isEmpty()) item("err") { Text(e, style = Type.small, color = paper.danger) } }
-        if (!loaded) item("loading") { Text("Loading…", style = Type.small, color = paper.muted) }
+        if (!loaded) item("loading") { Text(tr("Loading…"), style = Type.small, color = paper.muted) }
         items(boards, key = { "b" + it.id }) { b -> BoardRow(b) { onOpen(b.id) } }
     }
     if (adding) BoardDialog(null, onDismiss = { adding = false }, onSaved = { adding = false; onOpen(it.id) })
@@ -214,7 +215,7 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                 Forum.topicCache[boardId] = topics
                 error = null
             } catch (e: Exception) {
-                error = e.message ?: "Couldn't reach the server"
+                error = e.message ?: tr("Couldn't reach the server")
             }
             loaded = true
             delay(15_000)
@@ -226,23 +227,23 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
             Modifier.fillMaxWidth().background(paper.surface).padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "All boards", tint = paper.text) }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr("All boards"), tint = paper.text) }
             EmojiIcon(board?.shownIcon ?: "📋", 26.sp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 val bell = when (board?.notify) { "off" -> " 🔕"; "all" -> " 🔔"; else -> "" }
-                Text((board?.name ?: "Board") + bell, style = Type.heading.copy(fontSize = 20.sp, lineHeight = 24.sp), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text((board?.name ?: tr("Board")) + bell, style = Type.heading.copy(fontSize = 20.sp, lineHeight = 24.sp), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 board?.description?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = Type.small.copy(fontSize = 13.sp), color = paper.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 board?.takeIf { !it.everyone }?.let { b ->
-                    Text("🔒 Private · " + b.members.joinToString(", ") { it.username }, style = Type.small.copy(fontSize = 13.sp), color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tr("🔒 Private") + " · " + b.members.joinToString(", ") { it.username }, style = Type.small.copy(fontSize = 13.sp), color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (board != null) Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Board options", tint = paper.text) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr("Board options"), tint = paper.text) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("✔️ Mark all as read") }, onClick = {
+                    DropdownMenuItem(text = { Text(tr("✔️ Mark all as read")) }, onClick = {
                         menu = false
                         scope.launch {
                             runCatching {
@@ -253,7 +254,7 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                         }
                     })
                     HorizontalDivider()
-                    Text("NOTIFY ME ABOUT", style = Type.small.copy(fontSize = 11.sp), color = paper.muted, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
+                    Text(tr("NOTIFY ME ABOUT"), style = Type.small.copy(fontSize = 11.sp), color = paper.muted, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 2.dp))
                     for ((level, label, hint) in Forum.notifyLevels) {
                         val on = board.notify == level
                         DropdownMenuItem(
@@ -277,8 +278,8 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                     }
                     if (board.can_manage) {
                         HorizontalDivider()
-                        DropdownMenuItem(text = { Text("✏️ Name, description and who's invited") }, onClick = { menu = false; editing = true })
-                        if (!board.is_default) DropdownMenuItem(text = { Text("🗑️ Delete board", color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
+                        DropdownMenuItem(text = { Text(tr("✏️ Name, description and who's invited")) }, onClick = { menu = false; editing = true })
+                        if (!board.is_default) DropdownMenuItem(text = { Text(tr("🗑️ Delete board"), color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
                     }
                 }
             }
@@ -288,14 +289,14 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
             Modifier.weight(1f).fillMaxWidth().dottedPaper(paper),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 40.dp),
         ) {
-            item("new") { Row(Modifier.padding(bottom = 8.dp)) { PaperButton("New topic", icon = Icons.Outlined.Add) { writing = true } } }
+            item("new") { Row(Modifier.padding(bottom = 8.dp)) { PaperButton(tr("New topic"), icon = Icons.Outlined.Add) { writing = true } } }
             if (loaded && topics.isEmpty()) {
                 item("empty") {
-                    Text(error ?: "No topics yet. Start the first one! ✍️", style = Type.body, color = if (error != null) paper.danger else paper.muted,
+                    Text(error ?: tr("No topics yet. Start the first one! ✍️"), style = Type.body, color = if (error != null) paper.danger else paper.muted,
                         modifier = Modifier.fillMaxWidth().padding(top = 40.dp), textAlign = TextAlign.Center)
                 }
             }
-            if (!loaded) item("loading") { Text("Loading…", style = Type.small, color = paper.muted) }
+            if (!loaded) item("loading") { Text(tr("Loading…"), style = Type.small, color = paper.muted) }
             items(topics, key = { "t" + it.id }) { t -> TopicRow(t) { onOpen(t.id) } }
         }
     }
@@ -310,8 +311,8 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
     if (confirmDelete && board != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete “${board.name}”?") },
-            text = { Text("All its topics and posts go too, for everyone.") },
+            title = { Text(tr("Delete “{board}”?", "board" to board.name)) },
+            text = { Text(tr("All its topics and posts go too, for everyone.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -322,9 +323,9 @@ fun BoardView(boardId: Long, onBack: () -> Unit, onOpen: (Long) -> Unit) {
                             error = e.message
                         }
                     }
-                }) { Text("Delete", color = paper.danger) }
+                }) { Text(tr("Delete"), color = paper.danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -345,17 +346,17 @@ private fun TopicRow(t: ForumTopic, onClick: () -> Unit) {
                 if (t.excerpt.isNotBlank()) {
                     EmojiText(t.excerpt, style = Type.small, color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                val last = t.last?.takeIf { t.replies > 0 }?.let { " · last ${if (it.mine) "from you" else "by ${it.author}"} ${stamp(it.created_at)}" } ?: ""
+                val last = t.last?.takeIf { t.replies > 0 }?.let { " · " + if (it.mine) tr("last reply from you {created_at}", "created_at" to stamp(it.created_at)) else tr("last reply by {author} {created_at}", "author" to it.author, "created_at" to stamp(it.created_at)) } ?: ""
                 Text(
-                    "${if (t.mine) "You" else t.author} · ${stamp(t.created_at)}$last",
+                    "${if (t.mine) tr("You") else t.author} · ${stamp(t.created_at)}$last",
                     style = Type.small.copy(fontSize = 12.sp), color = paper.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             Column(Modifier.padding(start = 10.dp).widthIn(min = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${t.replies}", style = Type.body.copy(fontWeight = FontWeight.Bold), color = paper.text)
-                Text(if (t.replies == 1) "reply" else "replies", style = Type.small.copy(fontSize = 11.sp, lineHeight = 13.sp), color = paper.muted)
+                Text(if (t.replies == 1) tr("reply") else tr("replies"), style = Type.small.copy(fontSize = 11.sp, lineHeight = 13.sp), color = paper.muted)
             }
-            if (t.unread > 0) Count("${t.unread} new")
+            if (t.unread > 0) Count(tr("{unread} new", "unread" to t.unread))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(paper.border))
     }
@@ -431,7 +432,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
             }
             markRead()
         } catch (e: Exception) {
-            error = e.message ?: "Couldn't reach the server"
+            error = e.message ?: tr("Couldn't reach the server")
             loaded = true
         }
         while (true) {
@@ -455,7 +456,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
             try {
                 merge(listOf(Tudu.api.reactPost(topicId, p.id, emoji, on)))
             } catch (e: Exception) {
-                android.widget.Toast.makeText(context, e.message ?: "Couldn't reach the server", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, e.message ?: tr("Couldn't reach the server"), android.widget.Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -475,7 +476,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                 topic?.let { put(it.copy(replies = it.replies + 1, last_read_id = p.id, unread = 0)) }
                 list.animateScrollToItem(posts.size - 1)
             } catch (e: Exception) {
-                error = e.message ?: "Couldn't send"
+                error = e.message ?: tr("Couldn't send")
             } finally {
                 sending = false
             }
@@ -487,7 +488,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
             Modifier.fillMaxWidth().background(paper.surface).padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to the board", tint = paper.text) }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, tr("Back to the board"), tint = paper.text) }
             Column(Modifier.weight(1f)) {
                 board?.let { Text(it.name, style = Type.small.copy(fontSize = 12.sp, lineHeight = 14.sp), color = paper.muted, maxLines = 1) }
                 val flags = (if (topic?.pinned == true) "📌 " else "") + (if (topic?.locked == true) "🔒 " else "")
@@ -498,27 +499,27 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
             }
             topic?.let { t ->
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "Topic options", tint = paper.text) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr("Topic options"), tint = paper.text) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (!t.muted && !t.mine) DropdownMenuItem(
-                            text = { Text(if (t.following) "🔕 Stop following" else "🔔 Follow (tell me about every reply)") },
+                            text = { Text(if (t.following) tr("🔕 Stop following") else tr("🔔 Follow (tell me about every reply)")) },
                             onClick = { menu = false; scope.launch { runCatching { put(Tudu.api.topicRead(topicId, following = !t.following)) } } },
                         )
                         DropdownMenuItem(
-                            text = { Text(if (t.muted) "🔔 Unmute replies" else "🔇 Mute replies (only @mentions come through)") },
+                            text = { Text(if (t.muted) tr("🔔 Unmute replies") else tr("🔇 Mute replies (only @mentions come through)")) },
                             onClick = { menu = false; scope.launch { runCatching { put(Tudu.api.topicRead(topicId, muted = !t.muted)) } } },
                         )
-                        if (t.can_edit) DropdownMenuItem(text = { Text("✏️ Rename topic") }, onClick = { menu = false; renaming = true })
+                        if (t.can_edit) DropdownMenuItem(text = { Text(tr("✏️ Rename topic")) }, onClick = { menu = false; renaming = true })
                         if (t.can_moderate) {
-                            DropdownMenuItem(text = { Text(if (t.pinned) "📌 Unpin" else "📌 Pin to the top") }, onClick = {
+                            DropdownMenuItem(text = { Text(if (t.pinned) tr("📌 Unpin") else tr("📌 Pin to the top")) }, onClick = {
                                 menu = false; scope.launch { runCatching { put(Tudu.api.updateTopic(topicId, pinned = !t.pinned)) } }
                             })
-                            DropdownMenuItem(text = { Text(if (t.locked) "🔓 Open for replies" else "🔒 Lock (no new replies)") }, onClick = {
+                            DropdownMenuItem(text = { Text(if (t.locked) tr("🔓 Open for replies") else tr("🔒 Lock (no new replies)")) }, onClick = {
                                 menu = false; scope.launch { runCatching { put(Tudu.api.updateTopic(topicId, locked = !t.locked)) } }
                             })
                         }
                         if (t.can_moderate || (t.mine && t.replies == 0)) {
-                            DropdownMenuItem(text = { Text("🗑️ Delete topic", color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
+                            DropdownMenuItem(text = { Text(tr("🗑️ Delete topic"), color = paper.danger) }, onClick = { menu = false; confirmDelete = true })
                         }
                     }
                 }
@@ -534,7 +535,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
         ) {
             if (loaded && posts.isEmpty()) {
                 item("empty") {
-                    Text(error ?: "This topic is gone.", style = Type.body, color = paper.muted,
+                    Text(error ?: tr("This topic is gone."), style = Type.body, color = paper.muted,
                         modifier = Modifier.fillMaxWidth().padding(top = 40.dp), textAlign = TextAlign.Center)
                 }
             }
@@ -542,7 +543,7 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                 val p = posts[i]
                 Column {
                     if (p.id == firstUnread) {
-                        Text("New since you were here", style = Type.handSmall.copy(fontSize = 17.sp), color = paper.pen,
+                        Text(tr("New since you were here"), style = Type.handSmall.copy(fontSize = 17.sp), color = paper.pen,
                             modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp), textAlign = TextAlign.Center)
                     }
                     PostCard(
@@ -564,9 +565,9 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
             Column(Modifier.fillMaxWidth().background(paper.surface).padding(horizontal = 6.dp, vertical = 6.dp)) {
                 replyTo?.let { r ->
                     Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Replying to ${r.author}: ${r.body.replace(Regex("\\s+"), " ")}", style = Type.small, color = paper.muted,
+                        Text(tr("Replying to {author}: {text}", "author" to r.author, "text" to r.body.replace(Regex("\\s+"), " ")), style = Type.small, color = paper.muted,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { replyTo = null }) { Icon(Icons.Outlined.Close, "Don't quote", tint = paper.muted) }
+                        IconButton(onClick = { replyTo = null }) { Icon(Icons.Outlined.Close, tr("Don't quote"), tint = paper.muted) }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -574,24 +575,24 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                     EmojiOutlinedField(
                         text, { text = it.take(10000) },
                         textStyle = Type.message,
-                        placeholder = { Text("Write a reply (@name tells someone)", style = Type.message) },
+                        placeholder = { Text(tr("Write a reply (@name tells someone)"), style = Type.message) },
                         minLines = 2, maxLines = 7,
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(onClick = ::send, enabled = text.isNotBlank() && !sending) {
-                        Icon(Icons.AutoMirrored.Outlined.Send, "Reply", tint = if (text.isNotBlank()) paper.text else paper.muted)
+                        Icon(Icons.AutoMirrored.Outlined.Send, tr("Reply"), tint = if (text.isNotBlank()) paper.text else paper.muted)
                     }
                 }
             }
         } else if (topic?.locked == true) {
-            Text("🔒 This topic is locked, so there are no new replies.", style = Type.small, color = paper.muted,
+            Text(tr("🔒 This topic is locked, so there are no new replies."), style = Type.small, color = paper.muted,
                 modifier = Modifier.fillMaxWidth().background(paper.surface).padding(16.dp))
         }
     }
 
-    if (picking) EmojiPicker("", "Emoji", onPick = { e ->
+    if (picking) EmojiPicker("", tr("Emoji"), onPick = { e ->
         picking = false
         if (e.isNotEmpty()) text += MyEmoji.textFor(context, e)
     }, onDismiss = { picking = false })
@@ -603,37 +604,37 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
         var t by remember(p.id) { mutableStateOf(p.body) }
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("Edit post") },
+            title = { Text(tr("Edit post")) },
             text = { EmojiOutlinedField(t, { t = it.take(10000) }, textStyle = Type.message, minLines = 4, maxLines = 12, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(enabled = t.isNotBlank(), onClick = {
                     editing = null
                     scope.launch { runCatching { merge(listOf(Tudu.api.editPost(topicId, p.id, t.trim()))) } }
-                }) { Text("Save") }
+                }) { Text(tr("Save")) }
             },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Cancel")) } },
         )
     }
     if (renaming) topic?.let { tp ->
         var t by remember { mutableStateOf(tp.title) }
         AlertDialog(
             onDismissRequest = { renaming = false },
-            title = { Text("Rename topic") },
+            title = { Text(tr("Rename topic")) },
             text = { EmojiOutlinedField(t, { t = it.take(160) }, singleLine = true, modifier = Modifier.fillMaxWidth()) },
             confirmButton = {
                 TextButton(enabled = t.isNotBlank(), onClick = {
                     renaming = false
                     scope.launch { runCatching { put(Tudu.api.updateTopic(topicId, title = t.trim())) } }
-                }) { Text("Save") }
+                }) { Text(tr("Save")) }
             },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(tr("Cancel")) } },
         )
     }
     if (confirmDelete) topic?.let { tp ->
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete “${tp.title}”?") },
-            text = { Text("The whole topic goes, with all its replies.") },
+            title = { Text(tr("Delete “{tp}”?", "tp" to tp.title)) },
+            text = { Text(tr("The whole topic goes, with all its replies.")) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -647,9 +648,9 @@ fun TopicView(topicId: Long, onBack: () -> Unit) {
                             error = e.message
                         }
                     }
-                }) { Text("Delete", color = paper.danger) }
+                }) { Text(tr("Delete"), color = paper.danger) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -685,10 +686,10 @@ private fun PostCard(
                     }
                     Spacer(Modifier.width(8.dp))
                     Text(p.author, style = Type.label, color = paper.text)
-                    if (first) Text("  started the topic", style = Type.small.copy(fontSize = 12.sp), color = paper.muted)
+                    if (first) Text(" " + tr(" started the topic"), style = Type.small.copy(fontSize = 12.sp), color = paper.muted)
                     Spacer(Modifier.weight(1f))
                     Text(
-                        stamp(p.created_at) + if (p.edited_at != null && !p.deleted) " · edited" else "",
+                        stamp(p.created_at) + if (p.edited_at != null && !p.deleted) " · " + tr("edited") else "",
                         style = Type.small.copy(fontSize = 12.sp), color = paper.muted,
                     )
                 }
@@ -699,21 +700,21 @@ private fun PostCard(
                     ) {
                         Box(Modifier.width(3.dp).height(34.dp).background(paper.borderStrong))
                         Text(
-                            if (q.deleted) "${q.author}: post deleted" else "${q.author}: ${q.body.replace(Regex("\\s+"), " ")}",
+                            if (q.deleted) tr("{author}: post deleted", "author" to q.author) else "${q.author}: ${q.body.replace(Regex("\\s+"), " ")}",
                             style = Type.small.copy(fontSize = 13.sp), color = paper.muted, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                         )
                     }
                 }
-                if (p.deleted) Text("Post deleted", style = Type.message.copy(fontStyle = FontStyle.Italic), color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
+                if (p.deleted) Text(tr("Post deleted"), style = Type.message.copy(fontStyle = FontStyle.Italic), color = paper.muted, modifier = Modifier.padding(vertical = 6.dp))
                 else MessageText(p.body, color = paper.text, modifier = Modifier.padding(vertical = 6.dp))
                 if (!p.deleted) {
                     Reactions(p.reactions, onReact, onAdd = onAddReaction)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onAddReaction) { Text("☺\uFE0E React", style = Type.small, color = paper.muted) }
-                        onReply?.let { TextButton(onClick = it) { Text("↩ Reply", style = Type.small, color = paper.muted) } }
-                        onEdit?.let { TextButton(onClick = it) { Text("Edit", style = Type.small, color = paper.muted) } }
-                        onDelete?.let { TextButton(onClick = it) { Text("Delete", style = Type.small, color = paper.muted) } }
+                        TextButton(onClick = onAddReaction) { Text(tr("☺\uFE0E React"), style = Type.small, color = paper.muted) }
+                        onReply?.let { TextButton(onClick = it) { Text(tr("↩ Reply"), style = Type.small, color = paper.muted) } }
+                        onEdit?.let { TextButton(onClick = it) { Text(tr("Edit"), style = Type.small, color = paper.muted) } }
+                        onDelete?.let { TextButton(onClick = it) { Text(tr("Delete"), style = Type.small, color = paper.muted) } }
                     }
                 }
             }
@@ -739,10 +740,10 @@ private fun BoardDialog(board: ForumBoard?, onDismiss: () -> Unit, onSaved: (For
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { runCatching { people = Tudu.api.chatPeople() } }
 
-    if (picking) EmojiPicker(icon, "Board icon", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
+    if (picking) EmojiPicker(icon, tr("Board icon"), onPick = { icon = it; picking = false }, onDismiss = { picking = false })
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (board == null) "New board" else "Change board") },
+        title = { Text(if (board == null) tr("New board") else tr("Change board")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -751,24 +752,24 @@ private fun BoardDialog(board: ForumBoard?, onDismiss: () -> Unit, onSaved: (For
                         contentAlignment = Alignment.Center,
                     ) { EmojiIcon(icon.ifEmpty { "📋" }, 26.sp) }
                     EmojiOutlinedField(
-                        name, { name = it.take(80) }, singleLine = true, label = { Text("Board name") },
+                        name, { name = it.take(80) }, singleLine = true, label = { Text(tr("Board name")) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
                 }
                 EmojiOutlinedField(
-                    description, { description = it.take(300) }, label = { Text("What is it for? (optional)") }, maxLines = 3,
+                    description, { description = it.take(300) }, label = { Text(tr("What is it for? (optional)")) }, maxLines = 3,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
                 if (board?.is_default != true) {
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PaperButton("Everyone", selected = everyone) { everyone = true }
-                        PaperButton("🔒 Private", selected = !everyone) { everyone = false }
+                        PaperButton(tr("Everyone"), selected = everyone) { everyone = true }
+                        PaperButton(tr("🔒 Private"), selected = !everyone) { everyone = false }
                     }
                 }
                 if (everyone) {
                     Text(
-                        "Everyone on this TUDU can read and write here. You (and admins) can pin, lock and remove topics.",
+                        tr("Everyone on this TUDU can read and write here. You (and admins) can pin, lock and remove topics."),
                         style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 10.dp),
                     )
                 } else {
@@ -782,7 +783,7 @@ private fun BoardDialog(board: ForumBoard?, onDismiss: () -> Unit, onSaved: (For
                                 Text(p.username, style = Type.body, color = paper.text)
                             }
                         }
-                        Text("Invite only: just these people can see this board. You're always in your own boards.", style = Type.small, color = paper.muted)
+                        Text(tr("Invite only: just these people can see this board. You're always in your own boards."), style = Type.small, color = paper.muted)
                     }
                 }
                 error?.let { Text(it, style = Type.small, color = paper.danger, modifier = Modifier.padding(top = 8.dp)) }
@@ -798,14 +799,14 @@ private fun BoardDialog(board: ForumBoard?, onDismiss: () -> Unit, onSaved: (For
                         Forum.putBoard(saved)
                         onSaved(saved)
                     } catch (e: Exception) {
-                        error = e.message ?: "Couldn't reach the server"
+                        error = e.message ?: tr("Couldn't reach the server")
                     } finally {
                         busy = false
                     }
                 }
-            }) { Text(if (board == null) "Create board" else "Save") }
+            }) { Text(if (board == null) tr("Create board") else tr("Save")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -820,15 +821,15 @@ private fun TopicDialog(board: ForumBoard, onDismiss: () -> Unit, onSaved: (Foru
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New topic in ${board.name}") },
+        title = { Text(tr("New topic in {name}", "name" to board.name)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 EmojiOutlinedField(
-                    title, { title = it.take(160) }, singleLine = true, label = { Text("Title") },
+                    title, { title = it.take(160) }, singleLine = true, label = { Text(tr("Title")) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), modifier = Modifier.fillMaxWidth(),
                 )
                 EmojiOutlinedField(
-                    body, { body = it.take(10000) }, textStyle = Type.message, label = { Text("First post") }, minLines = 5, maxLines = 12,
+                    body, { body = it.take(10000) }, textStyle = Type.message, label = { Text(tr("First post")) }, minLines = 5, maxLines = 12,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
@@ -842,13 +843,13 @@ private fun TopicDialog(board: ForumBoard, onDismiss: () -> Unit, onSaved: (Foru
                     try {
                         onSaved(Tudu.api.createTopic(board.id, title.trim(), body.trim()))
                     } catch (e: Exception) {
-                        error = e.message ?: "Couldn't reach the server"
+                        error = e.message ?: tr("Couldn't reach the server")
                     } finally {
                         busy = false
                     }
                 }
-            }) { Text("Post topic") }
+            }) { Text(tr("Post topic")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

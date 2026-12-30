@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { locale, tr } from '../lib/i18n'
+  import { capital, locale, tr } from '../lib/i18n'
   import { store } from '../lib/store.svelte'
   import { calendar } from '../lib/calendar.svelte'
   import EventList from '../lib/EventList.svelte'
@@ -64,7 +64,7 @@
 <article class="page">
   <header class="view-head head">
     <div>
-      <h1><span class="mark">{weekday}</span></h1>
+      <h1><span class="mark">{capital(weekday)}</span></h1>
       <p class="hand">{date}{#if planned}<span class="planned">{` · ${tr('{planned} planned', { planned: durationLabel(planned) })}`}</span>{/if}</p>
     </div>
     <nav class="days" aria-label={tr('Choose a day')}>

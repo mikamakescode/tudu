@@ -18,6 +18,7 @@ import io.github.mikamakescode.tudu.data.SyncWork
 import io.github.mikamakescode.tudu.data.Task
 import io.github.mikamakescode.tudu.data.spentSec
 import java.time.Instant
+import io.github.mikamakescode.tudu.tr
 
 /**
  * While a task's timer runs, a notification that can't be swiped away shows the clock
@@ -35,8 +36,8 @@ object TimerNotice {
     fun createChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Timer", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "The running timer, while it runs"
+            NotificationChannel(CHANNEL, tr("Timer"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = tr("The running timer, while it runs")
                 setShowBadge(false)
             },
         )
@@ -77,9 +78,9 @@ object TimerNotice {
             .setContentTitle(MyEmoji.plain(t.title))
             .setContentText(
                 when {
-                    countDown -> "Left of ${Dates.duration(t.duration_min)}"
-                    planned > 0 -> "Over the planned ${Dates.duration(t.duration_min)}"
-                    else -> "Timing"
+                    countDown -> tr("Left of {duration}", "duration" to Dates.duration(t.duration_min))
+                    planned > 0 -> tr("Over the planned {duration}", "duration" to Dates.duration(t.duration_min))
+                    else -> tr("Timing")
                 },
             )
             .setOngoing(true)
@@ -90,8 +91,8 @@ object TimerNotice {
             .setShowWhen(true)
             .setWhen(if (countDown) nowMs + (planned - spent) * 1000 else nowMs - spent * 1000)
             .setContentIntent(open)
-            .addAction(0, "Stop", intent(context, ACTION_STOP, t.id))
-            .addAction(0, "Done", intent(context, ACTION_DONE, t.id))
+            .addAction(0, tr("Stop"), intent(context, ACTION_STOP, t.id))
+            .addAction(0, tr("Done"), intent(context, ACTION_DONE, t.id))
             .build()
         try {
             nm.notify(ID, n)
@@ -114,13 +115,13 @@ object TimerNotice {
         val n = NotificationCompat.Builder(context, Reminders.CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6E4126.toInt())
-            .setContentTitle("Time's up: ${MyEmoji.plain(t.title)}")
-            .setContentText("You planned ${Dates.duration(t.duration_min)}. The timer keeps counting.")
+            .setContentTitle(tr("Time's up: {title}", "title" to MyEmoji.plain(t.title)))
+            .setContentText(tr("You planned {time}. The timer keeps counting.", "time" to Dates.duration(t.duration_min)))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
-            .addAction(0, "Stop", intent(context, ACTION_STOP, t.id))
-            .addAction(0, "Done", intent(context, ACTION_DONE, t.id))
+            .addAction(0, tr("Stop"), intent(context, ACTION_STOP, t.id))
+            .addAction(0, tr("Done"), intent(context, ACTION_DONE, t.id))
             .build()
         try {
             NotificationManagerCompat.from(context).notify(UP_ID, n)

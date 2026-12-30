@@ -607,6 +607,10 @@
       flex: none;
       max-width: 100%;
     }
+    :global(:lang(ja)) .side .tab .label {
+      font-size: 9px;
+      letter-spacing: -0.4px;
+    }
     .side a .badge {
       position: absolute;
       top: 1px;

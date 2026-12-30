@@ -38,6 +38,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
+import io.github.mikamakescode.tudu.tr
 
 /** The helper in Today: quick moves for a day that slid, and your own AI for anything you say. */
 object DayHelper : Conversation {
@@ -124,7 +125,7 @@ object DayHelper : Conversation {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (now == round) error = if (e is ServerException && e.code in listOf(404, 405)) "Update Tudu on your server to use the helper." else said(e)
+                if (now == round) error = if (e is ServerException && e.code in listOf(404, 405)) tr("Update Tudu on your server to use the helper.") else said(e)
             }
             if (now == round) busy = HelperTalk.Busy.No
         }
@@ -192,7 +193,7 @@ object DayHelper : Conversation {
         scope.launch {
             for ((id, f) in chores) Cleaning.change(Tudu.api) { Tudu.api.saveInCleaning("chores", id, f) }?.let { error = it }
         }
-        if (undo.isNotEmpty()) say(if (undo.size == 1) "Your day is changed" else "${undo.size} changes made") {
+        if (undo.isNotEmpty()) say(if (undo.size == 1) tr("Your day is changed") else tr("{count} changes made", "count" to undo.size)) {
             scope.launch {
                 if (list.any { it.op == "add" }) Tudu.store.sync()
                 undo.reversed().forEach { it() }
@@ -201,11 +202,11 @@ object DayHelper : Conversation {
     }
 }
 
-private val REPEATS = mapOf("daily" to "every day", "weekdays" to "every weekday", "weekly" to "every week", "monthly" to "every month", "yearly" to "every year")
+private val REPEATS = mapOf("daily" to tr("every day"), "weekdays" to tr("every weekday"), "weekly" to tr("every week"), "monthly" to tr("every month"), "yearly" to tr("every year"))
 
 /** "Tomorrow 10:00", without the day when that isn't what changes. */
 private fun DaySpot.words(withDay: Boolean) = listOfNotNull(
-    if (withDay || time == null) Dates.parse(day)?.let { Dates.relative(it) } ?: "Someday" else null,
+    if (withDay || time == null) Dates.parse(day)?.let { Dates.relative(it) } ?: tr("Someday") else null,
     Dates.time(time),
 ).joinToString(" ")
 
@@ -221,7 +222,7 @@ private fun DayProposal.after(): String = if (op == "done") "" else listOfNotNul
     if (onlyLength) null else to.words(op == "add" || was.day != to.day),
     Dates.duration(to.minutes),
     REPEATS[repeat],
-    remind_before?.let { if (it > 0) "reminder ${Dates.duration(it)} before" else "with a reminder" },
+    remind_before?.let { if (it > 0) tr("reminder {remind_before} before", "remind_before" to Dates.duration(it)) else tr("with a reminder") },
 ).joinToString(" · ")
 
 /** On Today: move things along when the day slides, or say what should change. */
@@ -230,26 +231,26 @@ fun DayHelperPart(actions: Actions, say: (String, () -> Unit) -> Unit) {
     val paper = LocalPaper.current
     val helper = DayHelper
     Column(Modifier.padding(top = 8.dp)) {
-        PaperButton(if (helper.open) "Put the helper away" else "✨ Help me with today") { helper.toggle() }
+        PaperButton(if (helper.open) tr("Put the helper away") else tr("✨ Help me with today")) { helper.toggle() }
         if (!helper.open) return@Column
         var late by rememberSaveable { mutableStateOf(false) }
         HelperCard {
-            Bubbles(listOf("Running late", "Fit in what’s left", "Rest to tomorrow")) {
+            Bubbles(listOf(tr("Running late"), tr("Fit in what’s left"), tr("Rest to tomorrow"))) {
                 when (it) {
-                    "Running late" -> late = !late
-                    "Rest to tomorrow" -> { late = false; helper.quick("tomorrow") }
+                    tr("Running late") -> late = !late
+                    tr("Rest to tomorrow") -> { late = false; helper.quick("tomorrow") }
                     else -> { late = false; helper.quick("fit") }
                 }
             }
             if (late) {
-                Text("How late?", style = Type.small, color = paper.muted)
+                Text(tr("How late?"), style = Type.small, color = paper.muted)
                 val by = listOf(15, 30, 60, 120).associateBy { Dates.duration(it)!! }
                 Bubbles(by.keys.toList()) { late = false; helper.quick("later", by.getValue(it)) }
             }
-            if (helper.ready == true) TalkBox(helper, "Milk, bank tomorrow at 10…")
+            if (helper.ready == true) TalkBox(helper, tr("Milk, bank tomorrow at 10…"))
             else {
                 helper.messages.forEach { Text(it.text, style = Type.hand, color = paper.pen) }
-                if (helper.busy != HelperTalk.Busy.No) Text("Looking at your day…", style = Type.body, color = paper.muted)
+                if (helper.busy != HelperTalk.Busy.No) Text(tr("Looking at your day…"), style = Type.body, color = paper.muted)
                 helper.error?.let { Text(it, style = Type.small, color = paper.danger) }
             }
             if (helper.proposals.isNotEmpty()) Suggestions(helper, actions, say)
@@ -268,7 +269,7 @@ private fun Suggestions(helper: DayHelper, actions: Actions, say: (String, () ->
             Line(onClick = ::flip) {
                 TickBox(!off, 0, onToggle = ::flip)
                 Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    EmojiText((when (p.op) { "add" -> "New: "; "done" -> "Done: "; else -> "" }) + p.title, style = Type.body, color = if (off) paper.muted else paper.text)
+                    EmojiText((when (p.op) { "add" -> tr("New") + ": "; "done" -> tr("Done") + ": "; else -> "" }) + p.title, style = Type.body, color = if (off) paper.muted else paper.text)
                     val was = p.before()
                     val now = p.after()
                     if (was.isNotEmpty() || now.isNotEmpty()) Text(
@@ -288,8 +289,8 @@ private fun Suggestions(helper: DayHelper, actions: Actions, say: (String, () ->
         val n = helper.chosen.size
         val ok = n > 0 && helper.busy == HelperTalk.Busy.No
         FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            PaperButton("No thanks") { helper.clear() }
-            PaperButton(if (n == 1) "Do this" else "Do these $n", selected = ok) { if (ok) helper.use(context, actions, say) }
+            PaperButton(tr("No thanks")) { helper.clear() }
+            PaperButton(if (n == 1) tr("Do this") else tr("Do these {count}", "count" to n), selected = ok) { if (ok) helper.use(context, actions, say) }
         }
     }
 }

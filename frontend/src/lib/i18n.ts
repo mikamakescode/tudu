@@ -88,6 +88,7 @@ export async function matchAccount(account: string | undefined, tell: (code: Lan
     store(UNSENT, '')
   } else if (!saved(KEY) && isLang(account) && account !== current) {
     store(KEY, account)
+    store(FRESH, account === 'en' ? '' : '1')
     location.reload()
   }
 }
@@ -97,6 +98,9 @@ export function tr(text: string, vars?: Record<string, unknown>): string {
   const out = words[text] ?? (text.includes('##') ? text.slice(0, text.indexOf('##')) : text)
   return vars ? out.replace(/\{(\w+)\}/g, (all, k) => (k in vars ? String(vars[k] ?? '') : all)) : out
 }
+
+/** For headings: weekdays and months are written with a small letter in most languages. */
+export const capital = (s: string) => (s ? s[0].toLocaleUpperCase(locale()) + s.slice(1) : s)
 
 /** "Anna, Bob and Eva" */
 export function listOf(names: string[]): string {

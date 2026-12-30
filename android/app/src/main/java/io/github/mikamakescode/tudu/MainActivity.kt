@@ -92,6 +92,8 @@ class MainActivity : ComponentActivity() {
     /** A task to open, from a tapped reminder. */
     private var openTask = mutableLongStateOf(0L)
 
+    override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(I18n.wrap(base))
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
@@ -139,7 +141,7 @@ enum class Tab(val key: String) {
     Today("today"), Week("week"), Calendar("calendar"), Projects("projects"), Kitchen("kitchen"), Plants("plants"), Cleaning("cleaning"),
     Goals("goals"), Workouts("workouts"), Journal("journal"), Notes("notes"), Gather("gather"), Wishes("wishes"), Prepared("prepare");
 
-    val title: String get() = if (this == Prepared) "SHTF" else name
+    val title: String get() = if (this == Prepared) "SHTF" else tr(name)
 }
 
 /** Pigeon Post's picture. It is a button next to Settings, not a tab in the bar. */
@@ -269,7 +271,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         val gone = actions.delete(t.id)
         scope.launch {
             snack.currentSnackbarData?.dismiss()
-            val r = snack.showSnackbar("Deleted “${t.title.take(40)}”", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            val r = snack.showSnackbar(tr("Deleted “{title}”", "title" to t.title.take(40)), actionLabel = tr("Undo"), duration = SnackbarDuration.Short)
             if (r == SnackbarResult.ActionPerformed) actions.undoDelete(gone)
         }
     }
@@ -278,7 +280,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     fun sayUndo(said: String, undo: () -> Unit) {
         scope.launch {
             snack.currentSnackbarData?.dismiss()
-            if (snack.showSnackbar(said, actionLabel = "Undo", duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undo()
+            if (snack.showSnackbar(said, actionLabel = tr("Undo"), duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undo()
         }
     }
 
@@ -350,6 +352,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         Box(Modifier.fillMaxSize().padding(pad).background(paper.bg)) {
             // [pad] already keeps clear of the status bar; adding it here again leaves an empty strip.
             Column(Modifier.fillMaxSize()) {
+                io.github.mikamakescode.tudu.ui.OopsBar()
                 val project = data.projects.find { it.id == projectId }
                 when {
                     settings -> SettingsScreen(data, status, onBack = { settings = false }, onLoggedOut = { settings = false })
@@ -369,7 +372,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Calendar -> CalendarScreen(data, status, cal, h, onEvent, onSettings = { settings = true }, onQuickAdd = { text, d, picked -> actions.quickAdd(text, date = d, picked = picked) }, say = { said, undo ->
                         scope.launch {
                             snack.currentSnackbarData?.dismiss()
-                            val r = snack.showSnackbar(said, actionLabel = if (undo != null) "Undo" else null, duration = SnackbarDuration.Short)
+                            val r = snack.showSnackbar(said, actionLabel = if (undo != null) tr("Undo") else null, duration = SnackbarDuration.Short)
                             if (r == SnackbarResult.ActionPerformed) undo?.invoke()
                         }
                     })
@@ -439,7 +442,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
             onSnoozeOne = { k ->
                 scope.launch {
                     runCatching { Tudu.api.snooze(k.id, 2); Tudu.syncNow(context) }
-                        .onFailure { snack.showSnackbar("Couldn't reach the server") }
+                        .onFailure { snack.showSnackbar(tr("Couldn't reach the server")) }
                 }
             },
         )
@@ -452,10 +455,10 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
             var color by remember(id) { mutableStateOf(p.color) }
             var icon by remember(id) { mutableStateOf(p.icon) }
             var picking by remember(id) { mutableStateOf(false) }
-            if (picking) EmojiPicker(icon, "Project emoji", onPick = { icon = it; picking = false }, onDismiss = { picking = false })
+            if (picking) EmojiPicker(icon, tr("Project emoji"), onPick = { icon = it; picking = false }, onDismiss = { picking = false })
             AlertDialog(
                 onDismissRequest = { editProject = null },
-                title = { Text("Project") },
+                title = { Text(tr("Project")) },
                 text = {
                     Column {
                         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -464,7 +467,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                                     .background(paper.surface2).clickable { picking = true },
                                 contentAlignment = androidx.compose.ui.Alignment.Center,
                             ) { Text(icon.ifEmpty { "☺" }, fontSize = 26.sp, color = if (icon.isEmpty()) paper.muted else paper.text) }
-                            EmojiOutlinedField(name, { name = it }, singleLine = true, label = { Text("Name") })
+                            EmojiOutlinedField(name, { name = it }, singleLine = true, label = { Text(tr("Name")) })
                         }
                         androidx.compose.foundation.layout.Row(Modifier.padding(top = 16.dp)) {
                             PROJECT_COLORS.forEach { c ->
@@ -481,9 +484,9 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     TextButton(onClick = {
                         if (name.isNotBlank()) actions.renameProject(id, name.trim(), color, icon.takeIf { it != p.icon })
                         editProject = null
-                    }) { Text("Save") }
+                    }) { Text(tr("Save")) }
                 },
-                dismissButton = { TextButton(onClick = { editProject = null }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { editProject = null }) { Text(tr("Cancel")) } },
             )
         }
     }

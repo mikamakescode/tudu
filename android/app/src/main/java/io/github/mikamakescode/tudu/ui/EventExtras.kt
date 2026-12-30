@@ -69,6 +69,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import io.github.mikamakescode.tudu.tr
 
 /** The colours an appointment can have, by their iCalendar names. The same ones as on the web. */
 val EVENT_COLORS = listOf(
@@ -81,8 +82,8 @@ val EVENT_COLORS = listOf(
 fun eventColor(e: CalEvent, fallback: Color = Color(0xFF6366F1)): Color =
     if (e.event_color.isBlank()) parseColor(e.color, fallback) else parseColor(e.event_color, parseColor(e.color, fallback))
 
-private val STATUSES = listOf("confirmed" to "Confirmed", "tentative" to "Maybe", "done" to "Done", "cancelled" to "Cancelled")
-private val PRIORITIES = listOf("None", "Low", "Medium", "High")
+private val STATUSES = listOf("confirmed" to tr("Confirmed"), "tentative" to tr("Maybe"), "done" to tr("Done"), "cancelled" to tr("Cancelled"))
+private val PRIORITIES = listOf(tr("None"), tr("Low"), tr("Medium"), tr("High"))
 
 /** The parts of the appointment form that are folded away until they're wanted. */
 class EventForm(e: CalEvent?, day: LocalDate) {
@@ -130,7 +131,7 @@ private fun Fold(label: String, summary: String, startOpen: Boolean = false, con
     var open by rememberSaveable(label) { mutableStateOf(startOpen) }
     Column(Modifier.padding(top = 6.dp)) {
         Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) "Fold" else "Unfold") { open = !open }.padding(vertical = 10.dp),
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) tr("Fold") else tr("Unfold")) { open = !open }.padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -157,7 +158,7 @@ private fun Number(value: Int, what: String, range: IntRange, step: Int = 1, onC
     val paper = LocalPaper.current
     var text by remember(value) { mutableStateOf(value.toString()) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onChange((value - step).coerceIn(range)) }) { Icon(Icons.Outlined.Remove, "Less: $what", tint = paper.text) }
+        IconButton(onClick = { onChange((value - step).coerceIn(range)) }) { Icon(Icons.Outlined.Remove, tr("Less: {what}", "what" to what), tint = paper.text) }
         BasicTextField(
             value = text,
             onValueChange = { v ->
@@ -169,7 +170,7 @@ private fun Number(value: Int, what: String, range: IntRange, step: Int = 1, onC
             modifier = Modifier.width(56.dp).clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(vertical = 10.dp)
                 .semantics { contentDescription = what },
         )
-        IconButton(onClick = { onChange((value + step).coerceIn(range)) }) { Icon(Icons.Outlined.Add, "More: $what", tint = paper.text) }
+        IconButton(onClick = { onChange((value + step).coerceIn(range)) }) { Icon(Icons.Outlined.Add, tr("More: {what}", "what" to what), tint = paper.text) }
     }
 }
 
@@ -183,16 +184,16 @@ fun RepeatFold(form: EventForm, day: LocalDate, onlyThis: Boolean, readOnly: Boo
         return
     }
     fun set(next: Repeat) { form.repeat = next }
-    Fold("Repeat", r.words(day)) {
+    Fold(tr("Repeat"), r.words(day)) {
         Choices {
-            listOf(Repeat.Freq.NONE to "Never", Repeat.Freq.DAILY to "Daily", Repeat.Freq.WEEKLY to "Weekly", Repeat.Freq.MONTHLY to "Monthly", Repeat.Freq.YEARLY to "Yearly").forEach { (f, label) ->
+            listOf(Repeat.Freq.NONE to tr("Never"), Repeat.Freq.DAILY to tr("Daily"), Repeat.Freq.WEEKLY to tr("Weekly"), Repeat.Freq.MONTHLY to tr("Monthly"), Repeat.Freq.YEARLY to tr("Yearly")).forEach { (f, label) ->
                 PaperButton(label, selected = r.freq == f) { set(r.copy(freq = f)) }
             }
         }
         if (r.freq == Repeat.Freq.NONE) return@Fold
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Every", style = Type.body, color = paper.text)
-            Number(r.interval, "Repeat every", 1..999) { set(r.copy(interval = it)) }
+            Text(tr("Every"), style = Type.body, color = paper.text)
+            Number(r.interval, tr("Repeat every"), 1..999) { set(r.copy(interval = it)) }
             Text(r.freq.unit + if (r.interval == 1) "" else "s", style = Type.body, color = paper.text)
         }
         if (r.freq == Repeat.Freq.WEEKLY) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -212,30 +213,30 @@ fun RepeatFold(form: EventForm, day: LocalDate, onlyThis: Boolean, readOnly: Boo
         }
         if (r.freq == Repeat.Freq.MONTHLY) Choices {
             val weekday = Dates.dayName(day)
-            PaperButton("On the ${Repeat.ordinal(day.dayOfMonth)}", selected = r.monthly == Repeat.Monthly.DATE) { set(r.copy(monthly = Repeat.Monthly.DATE)) }
-            PaperButton("On the ${Repeat.ORDER[Repeat.nth(day)]} $weekday", selected = r.monthly == Repeat.Monthly.WEEKDAY) { set(r.copy(monthly = Repeat.Monthly.WEEKDAY)) }
+            PaperButton(tr("On the {ordinal}", "ordinal" to Repeat.ordinal(day.dayOfMonth)), selected = r.monthly == Repeat.Monthly.DATE) { set(r.copy(monthly = Repeat.Monthly.DATE)) }
+            PaperButton(tr("On the {nth} {weekday}", "nth" to Repeat.ORDER[Repeat.nth(day)], "weekday" to weekday), selected = r.monthly == Repeat.Monthly.WEEKDAY) { set(r.copy(monthly = Repeat.Monthly.WEEKDAY)) }
             if (Repeat.isLast(day) || r.monthly == Repeat.Monthly.LAST)
-                PaperButton("On the last $weekday", selected = r.monthly == Repeat.Monthly.LAST) { set(r.copy(monthly = Repeat.Monthly.LAST)) }
+                PaperButton(tr("On the last {weekday}", "weekday" to weekday), selected = r.monthly == Repeat.Monthly.LAST) { set(r.copy(monthly = Repeat.Monthly.LAST)) }
         }
-        Label("Ends")
+        Label(tr("Ends"))
         Choices {
-            PaperButton("Never", selected = r.ends == Repeat.Ends.NEVER) { set(r.copy(ends = Repeat.Ends.NEVER)) }
-            PaperButton(if (r.ends == Repeat.Ends.ON && r.until != null) "On ${Dates.relative(r.until)}" else "On a date", selected = r.ends == Repeat.Ends.ON) {
+            PaperButton(tr("Never"), selected = r.ends == Repeat.Ends.NEVER) { set(r.copy(ends = Repeat.Ends.NEVER)) }
+            PaperButton(if (r.ends == Repeat.Ends.ON && r.until != null) tr("On {relative}", "relative" to Dates.relative(r.until)) else tr("On a date"), selected = r.ends == Repeat.Ends.ON) {
                 pickDate(context, r.until ?: day.plusMonths(3)) { set(r.copy(ends = Repeat.Ends.ON, until = maxOf(it, day))) }
             }
-            PaperButton("After a number of times", selected = r.ends == Repeat.Ends.AFTER) { set(r.copy(ends = Repeat.Ends.AFTER)) }
+            PaperButton(tr("After a number of times"), selected = r.ends == Repeat.Ends.AFTER) { set(r.copy(ends = Repeat.Ends.AFTER)) }
         }
         if (r.ends == Repeat.Ends.AFTER) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("After", style = Type.body, color = paper.text)
-            Number(r.count, "How many times", 1..5000) { set(r.copy(count = it)) }
-            Text(if (r.count == 1) "time" else "times", style = Type.body, color = paper.text)
+            Text(tr("After"), style = Type.body, color = paper.text)
+            Number(r.count, tr("How many times"), 1..5000) { set(r.copy(count = it)) }
+            Text(if (r.count == 1) tr("time") else tr("times"), style = Type.body, color = paper.text)
         }
     }
 }
 
 private fun alarmWords(a: EventAlarm, allDay: Boolean) = when (a.kind) {
-    "prep" -> "Get ready: " + beforeWords(a.minutes, allDay).replaceFirstChar { it.lowercase() }
-    "leave" -> if (a.minutes == 0) "When it's time to leave" else "${beforeWords(a.minutes)} it's time to leave"
+    "prep" -> tr("Get ready") + ": " + beforeWords(a.minutes, allDay).replaceFirstChar { it.lowercase() }
+    "leave" -> if (a.minutes == 0) tr("When it's time to leave") else tr("{beforeWords} it's time to leave", "beforeWords" to beforeWords(a.minutes))
     else -> beforeWords(a.minutes, allDay)
 }
 
@@ -251,10 +252,10 @@ fun ReminderFold(form: EventForm, allDay: Boolean, default: Int, readOnly: Boole
     }
     val summary = when {
         form.alarms.isNotEmpty() -> form.alarms.joinToString(", ") { alarmWords(it, allDay) }
-        default < 0 || allDay -> "None"
-        else -> "${beforeWords(default)}, as in Settings"
+        default < 0 || allDay -> tr("None")
+        else -> tr("{beforeWords}, as in Settings", "beforeWords" to beforeWords(default))
     }
-    Fold("Reminders", summary) {
+    Fold(tr("Reminders"), summary) {
         form.alarms.forEach { a ->
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(paper.surface2).padding(start = 12.dp),
@@ -265,15 +266,15 @@ fun ReminderFold(form: EventForm, allDay: Boolean, default: Int, readOnly: Boole
                     if (a.note.isNotBlank()) EmojiText(a.note, style = Type.small, color = paper.muted)
                 }
                 if (!readOnly) IconButton(onClick = { form.alarms = form.alarms - a }) {
-                    Icon(Icons.Outlined.Close, "Remove: ${alarmWords(a, allDay)}", tint = paper.muted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Close, tr("Remove: {alarmWords}", "alarmWords" to alarmWords(a, allDay)), tint = paper.muted, modifier = Modifier.size(18.dp))
                 }
             }
         }
         if (readOnly) return@Fold
         Choices {
-            listOf("remind" to "Remind me", "prep" to "Get ready", "leave" to "Time to leave").forEach { (k, label) -> PaperButton(label, selected = kind == k) { kind = k } }
+            listOf("remind" to tr("Remind me"), "prep" to tr("Get ready"), "leave" to tr("Time to leave")).forEach { (k, label) -> PaperButton(label, selected = kind == k) { kind = k } }
         }
-        Label(if (kind == "leave") "Counted from when you need to set off (see Travel time)" else "Tap to add")
+        Label(if (kind == "leave") tr("Counted from when you need to set off (see Travel time)") else tr("Tap to add"))
         val times = when {
             kind == "leave" -> listOf(0, 5, 10, 15, 30)
             // The evening before, the morning before, two days and a week before: an all-day appointment starts at midnight.
@@ -282,9 +283,9 @@ fun ReminderFold(form: EventForm, allDay: Boolean, default: Int, readOnly: Boole
         }.filter { m -> form.alarms.none { it.kind == kind && it.minutes == m } }
         Choices {
             times.forEach { m ->
-                PaperButton(if (kind == "leave" && m == 0) "When it's time" else beforeWords(m, allDay && kind != "leave")) { add(EventAlarm(kind, m)) }
+                PaperButton(if (kind == "leave" && m == 0) tr("When it's time") else beforeWords(m, allDay && kind != "leave")) { add(EventAlarm(kind, m)) }
             }
-            PaperButton("Other…") { other = true }
+            PaperButton(tr("Other…")) { other = true }
         }
     }
     if (other) OtherReminder(onAdd = { minutes, note -> add(EventAlarm(kind, minutes, note)); other = false }) { other = false }
@@ -299,20 +300,20 @@ private fun OtherReminder(onAdd: (Int, String) -> Unit, onDismiss: () -> Unit) {
     val most = 28 * 1440 / unit
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Remind me") },
+        title = { Text(tr("Remind me")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Number(n, "How long before", 1..most) { n = it }
+                Number(n, tr("How long before"), 1..most) { n = it }
                 Choices {
-                    listOf(1 to "minutes", 60 to "hours", 1440 to "days", 10080 to "weeks").forEach { (u, label) ->
+                    listOf(1 to tr("minutes"), 60 to tr("hours"), 1440 to tr("days"), 10080 to tr("weeks")).forEach { (u, label) ->
                         PaperButton(label, selected = unit == u) { unit = u; n = n.coerceAtMost(28 * 1440 / u) }
                     }
                 }
-                FormLine(note, "Note (optional)") { note = it }
+                FormLine(note, tr("Note (optional)")) { note = it }
             }
         },
-        confirmButton = { TextButton(onClick = { onAdd(n * unit, note.trim().take(200)) }) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onAdd(n * unit, note.trim().take(200)) }) { Text(tr("Add")) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -350,38 +351,38 @@ private fun Swatch(color: Color, name: String, on: Boolean, enabled: Boolean, on
 fun LookFold(form: EventForm, calendarColor: String, knownTags: List<String>, readOnly: Boolean, mine: Boolean = true) {
     val paper = LocalPaper.current
     val summary = listOfNotNull(
-        form.color.ifBlank { null }?.let { c -> if (EVENT_COLORS.any { it.first == c }) "Own colour" else c },
+        form.color.ifBlank { null }?.let { c -> if (EVENT_COLORS.any { it.first == c }) tr("Own colour") else c },
         STATUSES.find { it.first == form.status }?.second?.takeIf { form.status != "confirmed" },
-        form.priority.takeIf { it > 0 }?.let { PRIORITIES[it] + " priority" },
-        "Private".takeIf { form.isPrivate },
+        form.priority.takeIf { it > 0 }?.let { listOf("", tr("high priority"), tr("medium priority"), tr("low priority"))[it] },
+        tr("Private").takeIf { form.isPrivate },
     ) + form.tags.map { "#$it" }
     if (readOnly && summary.isEmpty()) return
-    Fold("Colour, tags and status", summary.joinToString(", ").ifEmpty { "The calendar's colour, no tags" }) {
+    Fold(tr("Colour, tags and status"), summary.joinToString(", ").ifEmpty { tr("The calendar's colour, no tags") }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Swatch(parseColor(calendarColor), "The calendar's colour", form.color.isBlank(), !readOnly) { form.color = "" }
+            Swatch(parseColor(calendarColor), tr("The calendar's colour"), form.color.isBlank(), !readOnly) { form.color = "" }
             EVENT_COLORS.forEach { (name, hex) -> Swatch(parseColor(hex), name, form.color == name, !readOnly) { form.color = name } }
         }
-        Label("Tags")
+        Label(tr("Tags"))
         if (form.tags.isNotEmpty()) Choices {
             form.tags.forEach { t ->
-                PaperButton(t, icon = if (readOnly) null else Icons.Outlined.Close, contentDescription = "Remove", selected = true) { if (!readOnly) form.tags = form.tags - t }
+                PaperButton(t, icon = if (readOnly) null else Icons.Outlined.Close, contentDescription = tr("Remove"), selected = true) { if (!readOnly) form.tags = form.tags - t }
             }
         }
         if (!readOnly) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FormLine(form.tagText, "Add a tag, e.g. Work or Family", Modifier.weight(1f), onDone = form::addTags) { form.tagText = it }
+                FormLine(form.tagText, tr("Add a tag, e.g. Work or Family"), Modifier.weight(1f), onDone = form::addTags) { form.tagText = it }
                 Spacer(Modifier.width(8.dp))
-                PaperButton("Add", onClick = form::addTags)
+                PaperButton(tr("Add"), onClick = form::addTags)
             }
             val typed = form.tagText.trim()
             val ideas = knownTags.filter { k -> k.contains(typed, ignoreCase = true) && form.tags.none { it.equals(k, ignoreCase = true) } }.take(6)
             if (ideas.isNotEmpty()) Choices { ideas.forEach { t -> PaperButton(t) { form.tagText = t; form.addTags() } } }
         }
-        Label("Status")
+        Label(tr("Status"))
         Choices { STATUSES.forEach { (key, label) -> PaperButton(label, selected = form.status == key) { if (!readOnly) form.status = key } } }
-        Label("Priority")
+        Label(tr("Priority"))
         Choices { PRIORITIES.forEachIndexed { i, label -> PaperButton(label, selected = form.priority == i) { if (!readOnly) form.priority = i } } }
-        if (mine) SwitchLine("Private", form.isPrivate, "People you share this calendar with only see “Busy”, unless you invite them.") { if (!readOnly) form.isPrivate = it }
+        if (mine) SwitchLine(tr("Private"), form.isPrivate, tr("People you share this calendar with only see “Busy”, unless you invite them.")) { if (!readOnly) form.isPrivate = it }
     }
 }
 
@@ -390,24 +391,24 @@ fun TravelFold(form: EventForm, readOnly: Boolean) {
     val none = form.travelBefore == 0 && form.travelAfter == 0
     if (readOnly && none) return
     val words = listOfNotNull(
-        Dates.duration(form.travelBefore.takeIf { it > 0 })?.let { "$it there" },
-        Dates.duration(form.travelAfter.takeIf { it > 0 })?.let { "$it back" },
-    ).joinToString(", ").ifEmpty { "None" }
+        Dates.duration(form.travelBefore.takeIf { it > 0 })?.let { tr("{n} there", "n" to it) },
+        Dates.duration(form.travelAfter.takeIf { it > 0 })?.let { tr("{n} back", "n" to it) },
+    ).joinToString(", ").ifEmpty { tr("None") }
     if (readOnly) {
-        Text("Travel time: $words", style = Type.small, color = LocalPaper.current.muted, modifier = Modifier.padding(top = 14.dp))
+        Text(tr("Travel time: {words}", "words" to words), style = Type.small, color = LocalPaper.current.muted, modifier = Modifier.padding(top = 14.dp))
         return
     }
-    Fold("Travel time", words) {
+    Fold(tr("Travel time"), words) {
         listOf(true, false).forEach { there ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (there) "To get there" else "To get back", style = Type.body, color = LocalPaper.current.text, modifier = Modifier.weight(1f))
-                Number(if (there) form.travelBefore else form.travelAfter, if (there) "Minutes to get there" else "Minutes to get back", 0..1440, 5) {
+                Text(if (there) tr("To get there") else tr("To get back"), style = Type.body, color = LocalPaper.current.text, modifier = Modifier.weight(1f))
+                Number(if (there) form.travelBefore else form.travelAfter, if (there) tr("Minutes to get there") else tr("Minutes to get back"), 0..1440, 5) {
                     if (there) form.travelBefore = it else form.travelAfter = it
                 }
-                Text("min", style = Type.body, color = LocalPaper.current.text)
+                Text(tr("min"), style = Type.body, color = LocalPaper.current.text)
             }
         }
-        Label("Shown before and after the appointment in Day. A “Time to leave” reminder counts from when you need to set off.")
+        Label(tr("Shown before and after the appointment in Day. A “Time to leave” reminder counts from when you need to set off."))
     }
 }
 
@@ -423,17 +424,17 @@ private fun openLink(context: Context, raw: String) {
 @Composable
 fun LinksFold(form: EventForm, readOnly: Boolean) {
     val context = LocalContext.current
-    val words = listOfNotNull("Video call".takeIf { form.meeting.isNotBlank() }, "Web page".takeIf { form.url.isNotBlank() })
+    val words = listOfNotNull(tr("Video call").takeIf { form.meeting.isNotBlank() }, tr("Web page").takeIf { form.url.isNotBlank() })
     if (readOnly && words.isEmpty()) return
     // A link that is there is there to be tapped.
-    Fold("Links", words.joinToString(", ").ifEmpty { "None" }, startOpen = words.isNotEmpty()) {
+    Fold(tr("Links"), words.joinToString(", ").ifEmpty { tr("None") }, startOpen = words.isNotEmpty()) {
         if (!readOnly || form.meeting.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FormLine(form.meeting, "Video meeting link", Modifier.weight(1f), readOnly, link = true) { form.meeting = it }
-            if (form.meeting.isNotBlank()) PaperButton("Join") { openLink(context, form.meeting) }
+            FormLine(form.meeting, tr("Video meeting link"), Modifier.weight(1f), readOnly, link = true) { form.meeting = it }
+            if (form.meeting.isNotBlank()) PaperButton(tr("Join")) { openLink(context, form.meeting) }
         }
         if (!readOnly || form.url.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FormLine(form.url, "Web page", Modifier.weight(1f), readOnly, link = true) { form.url = it }
-            if (form.url.isNotBlank()) PaperButton("Open") { openLink(context, form.url) }
+            FormLine(form.url, tr("Web page"), Modifier.weight(1f), readOnly, link = true) { form.url = it }
+            if (form.url.isNotBlank()) PaperButton(tr("Open")) { openLink(context, form.url) }
         }
     }
 }

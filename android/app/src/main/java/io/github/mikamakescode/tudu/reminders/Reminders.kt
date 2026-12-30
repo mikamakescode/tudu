@@ -26,6 +26,7 @@ import io.github.mikamakescode.tudu.data.Task
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.ZoneId
+import io.github.mikamakescode.tudu.tr
 
 /**
  * Reminders as ordinary Android notifications. Each task's reminder time is handed to
@@ -40,8 +41,8 @@ object Reminders {
     const val EXTRA_TASK = "task"
 
     fun createChannel(context: Context) {
-        val channel = NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "A task's reminder time has come"
+        val channel = NotificationChannel(CHANNEL, tr("Reminders"), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = tr("A task's reminder time has come")
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
@@ -120,10 +121,10 @@ object Reminders {
     fun ringText(ring: Ring, today: java.time.LocalDate = Dates.today()): String {
         val e = ring.event
         val day = e.startLocal.toLocalDate()
-        val time = if (e.all_day) null else "at " + Dates.time(e.startLocal.toLocalTime().toString().take(5))
+        val time = if (e.all_day) null else tr("at {time}", "time" to Dates.time(e.startLocal.toLocalTime().toString().take(5)))
         val lead = when (ring.alarm.kind) {
-            "leave" -> "Time to leave" + if (e.travel_before > 0) " (${Dates.duration(e.travel_before)} travel)" else ""
-            "prep" -> "Time to get ready"
+            "leave" -> tr("Time to leave") + if (e.travel_before > 0) " " + tr("({duration} travel)", "duration" to Dates.duration(e.travel_before)) else ""
+            "prep" -> tr("Time to get ready")
             else -> ""
         }
         val at = listOfNotNull(Dates.relative(day, today).takeIf { e.all_day || day != today }, time).joinToString(" ").replaceFirstChar { it.uppercase() }
@@ -154,13 +155,13 @@ object Reminders {
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6E4126.toInt())
-            .setContentTitle(icon + MyEmoji.plain(e.title).ifBlank { "Appointment" })
+            .setContentTitle(icon + MyEmoji.plain(e.title).ifBlank { tr("Appointment") })
             .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(open)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .addAction(0, "In 10 min", eventIntent(context, ring.key, ACTION_EVENT_SNOOZE))
+            .addAction(0, tr("In 10 min"), eventIntent(context, ring.key, ACTION_EVENT_SNOOZE))
             .setAutoCancel(true)
             .build()
         try {
@@ -184,9 +185,9 @@ object Reminders {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val body = listOfNotNull(
-            task.due_time?.let { "At ${Dates.time(it)}" },
+            task.due_time?.let { tr("At {time}", "time" to Dates.time(it)) },
             Dates.duration(task.duration_min),
-        ).joinToString(" · ").ifEmpty { "Reminder" }
+        ).joinToString(" · ").ifEmpty { tr("Reminder") }
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(0xFF6E4126.toInt())
@@ -196,8 +197,8 @@ object Reminders {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .addAction(0, "Done", action(ACTION_DONE))
-            .addAction(0, "In 10 min", action(ACTION_SNOOZE))
+            .addAction(0, tr("Done"), action(ACTION_DONE))
+            .addAction(0, tr("In 10 min"), action(ACTION_SNOOZE))
             .build()
         try {
             NotificationManagerCompat.from(context).notify(id, n)

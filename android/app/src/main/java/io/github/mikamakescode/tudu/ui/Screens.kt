@@ -71,6 +71,7 @@ import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.Task
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import io.github.mikamakescode.tudu.tr
 
 /** What a list row needs to call back into the app. */
 class RowHandlers(
@@ -170,9 +171,9 @@ fun Page(
                     Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.CloudOff, null, tint = paper.muted, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        val waiting = if (pending > 0) " · $pending ${if (pending == 1) "change" else "changes"} waiting" else ""
+                        val waiting = if (pending > 0) " · " + if (pending == 1) tr("1 change waiting") else tr("{n} changes waiting", "n" to pending) else ""
                         Text(
-                            if (status.offline) "Offline$waiting" else status.error ?: "",
+                            if (status.offline) tr("Offline{waiting}", "waiting" to waiting) else status.error ?: "",
                             style = Type.small, color = paper.muted,
                         )
                     }
@@ -189,7 +190,7 @@ fun TopButtons(left: @Composable () -> Unit = {}, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) { left() }
         ChatButton()
-        IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings", tint = LocalPaper.current.text) }
+        IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, tr("Settings"), tint = LocalPaper.current.text) }
     }
 }
 
@@ -261,20 +262,20 @@ private fun DayPage(
     Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState); DragOverlay(somedayDrag, listState) }) {
         item("top") {
             TopButtons(left = {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Day before") { go(day.minusDays(1)) }
-                PaperButton("Today", selected = isToday) { go(today) }
-                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day") { go(day.plusDays(1)) }
-                PaperButton(icon = Icons.Outlined.CalendarMonth, contentDescription = "Pick a day") { pickDate(context, day) { go(it) } }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = tr("Day before")) { go(day.minusDays(1)) }
+                PaperButton(tr("Today"), selected = isToday) { go(today) }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = tr("Next day")) { go(day.plusDays(1)) }
+                PaperButton(icon = Icons.Outlined.CalendarMonth, contentDescription = tr("Pick a day")) { pickDate(context, day) { go(it) } }
             }, onSettings = onSettings)
         }
         item("head") {
             Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
-                TitleLine(Dates.dayName(day), Dates.monthDay(day))
+                TitleLine(Dates.dayTitle(day), Dates.monthDay(day))
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (left == 0 && done.isNotEmpty()) "All done!" else "$left to go", style = Type.handSmall, color = paper.pen)
+                    Text(if (left == 0 && done.isNotEmpty()) tr("All done!") else tr("{left} to go", "left" to left), style = Type.handSmall, color = paper.pen)
                     Dates.duration(planned.takeIf { it > 0 })?.let {
-                        Text(" · $it planned", style = Type.handSmall, color = paper.muted)
+                        Text(" · " + tr("{planned} planned", "planned" to it), style = Type.handSmall, color = paper.muted)
                     }
                     Spacer(Modifier.width(12.dp))
                     val total = left + done.size
@@ -295,29 +296,29 @@ private fun DayPage(
         val timing = if (isToday) data.tasks.firstOrNull { it.timer_started_at != null && !it.done } else null
         if (timing != null) item("timer") { TimerBar(timing, actions) { h.open(timing) } }
         if (events.isNotEmpty()) {
-            item("ev-head") { SectionHead("Appointments") }
+            item("ev-head") { SectionHead(tr("Appointments")) }
             eventItems(events, day, "e") { onEvent(EventEdit.Existing(it)) }
         }
-        item("add") { TaskQuickAdd(if (isToday) "Write a task for today" else "Write a task for ${Dates.dayName(day)}") { t, picked -> actions.quickAdd(t, date = day, picked = picked) } }
+        item("add") { TaskQuickAdd(if (isToday) tr("Write a task for today") else tr("Write a task for {n}", "n" to Dates.dayName(day))) { t, picked -> actions.quickAdd(t, date = day, picked = picked) } }
         if (overdue.isNotEmpty()) {
-            item("overdue-head") { SectionHead("Overdue") }
+            item("overdue-head") { SectionHead(tr("Overdue")) }
             taskItems(overdue, data, h, showDate = true, keyPrefix = "o")
         }
-        if (overdue.isNotEmpty() && todo.isNotEmpty()) item("today-head") { SectionHead(if (isToday) "Today" else Dates.dayName(day)) }
+        if (overdue.isNotEmpty() && todo.isNotEmpty()) item("today-head") { SectionHead(if (isToday) tr("Today") else Dates.dayTitle(day)) }
         taskItems(todo, data, h, keyPrefix = "t", rowModifier = { Modifier.draggableTask(drag, it, "t${it.id}") })
         if ("kitchen" !in hiddenTabs) dinnerItems(kitchen, day)
         if ("cleaning" !in hiddenTabs) choreItems(cleaning, day)
         if ("goals" !in hiddenTabs) habitItems(family, day)
         if ("workouts" !in hiddenTabs) workoutItems(workouts, day)
         if (done.isNotEmpty()) {
-            item("done-head") { SectionHead("Done") }
+            item("done-head") { SectionHead(tr("Done")) }
             taskItems(done, data, h, keyPrefix = "d")
         }
         if (isToday) {
             item("someday-head") {
                 Row(
                     Modifier.padding(top = 18.dp).fillMaxWidth()
-                        .clickable(onClickLabel = if (somedayOpen) "Fold" else "Unfold") { Tudu.prefs.setSomedayOpen(!somedayOpen) }
+                        .clickable(onClickLabel = if (somedayOpen) tr("Fold") else tr("Unfold")) { Tudu.prefs.setSomedayOpen(!somedayOpen) }
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -326,11 +327,11 @@ private fun DayPage(
                         null, tint = paper.muted, modifier = Modifier.size(22.dp),
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(if (someday.isEmpty()) "Someday" else "Someday · ${someday.size}", style = Type.hand, color = paper.muted)
+                    Text(if (someday.isEmpty()) tr("Someday") else tr("Someday · {someday}", "someday" to someday.size), style = Type.hand, color = paper.muted)
                 }
             }
             if (somedayOpen) {
-                item("someday-add") { TaskQuickAdd("Write something down for later", askDate = true) { t, picked -> actions.quickAdd(t, picked = picked) } }
+                item("someday-add") { TaskQuickAdd(tr("Write something down for later"), askDate = true) { t, picked -> actions.quickAdd(t, picked = picked) } }
                 taskItems(someday, data, h, keyPrefix = "s", rowModifier = { Modifier.draggableTask(somedayDrag, it, "s${it.id}") })
             }
         }
@@ -370,13 +371,13 @@ fun TimerBar(t: Task, actions: Actions, onOpen: () -> Unit) {
             Text(
                 when {
                     planned == 0L -> clock(spent)
-                    over -> "+" + clock(spent - planned) + " over"
-                    else -> clock(planned - spent) + " left"
+                    over -> tr("+{time} over", "time" to clock(spent - planned))
+                    else -> tr("{left} left", "left" to clock(planned - spent))
                 },
                 style = Type.handSmall, color = paper.pen,
             )
         }
-        PaperButton("Stop", icon = Icons.Outlined.Stop) { actions.timer(t.id, false) }
+        PaperButton(tr("Stop"), icon = Icons.Outlined.Stop) { actions.timer(t.id, false) }
     }
 }
 
@@ -408,14 +409,14 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
     Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
         item("top") {
             TopButtons(left = {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Week before") { startText = start.minusWeeks(1).toString() }
-                PaperButton("This week", selected = start == Dates.weekStart(today)) { startText = Dates.weekStart(today).toString() }
-                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next week") { startText = start.plusWeeks(1).toString() }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = tr("Week before")) { startText = start.minusWeeks(1).toString() }
+                PaperButton(tr("This week"), selected = start == Dates.weekStart(today)) { startText = Dates.weekStart(today).toString() }
+                PaperButton(icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = tr("Next week")) { startText = start.plusWeeks(1).toString() }
             }, onSettings = onSettings)
         }
         item("head") {
             Box(Modifier.padding(top = 8.dp)) {
-                TitleLine("Week", "${Dates.shortMonthDay(start)} – ${Dates.shortMonthDay(end)}")
+                TitleLine(tr("Week"), "${Dates.shortMonthDay(start)} – ${Dates.shortMonthDay(end)}")
             }
         }
         for (i in 0..6) {
@@ -444,11 +445,11 @@ fun WeekScreen(data: Snapshot, status: SyncStatus, actions: Actions, h: RowHandl
                 eventItems(evs, d, "we$d") { onEvent(EventEdit.Existing(it)) }
             }
             taskItems(list, data, h, keyPrefix = "w$d", rowModifier = { Modifier.draggableTask(drag, it, "w$d${it.id}") })
-            item("add$d") { TaskQuickAdd("Add to ${Dates.dayName(d)}") { t, picked -> actions.quickAdd(t, date = d, picked = picked) } }
+            item("add$d") { TaskQuickAdd(tr("Add to {title}", "title" to Dates.dayName(d))) { t, picked -> actions.quickAdd(t, date = d, picked = picked) } }
         }
         val undated = sortTasks(top.filter { !it.done && it.due_date == null })
         if (undated.isNotEmpty() || drag.active) {
-            item("nodate") { SectionHead("No date — hold and drag a task onto a day") }
+            item("nodate") { SectionHead(tr("No date — hold and drag a task onto a day")) }
             taskItems(undated, data, h, keyPrefix = "n", rowModifier = { Modifier.draggableTask(drag, it, "n${it.id}") })
         }
     }
@@ -465,8 +466,8 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
     // Plant care has its own tab.
     val list = data.projects.filter { (showArchived || !it.archived) && it.kind.isEmpty() }.sortedBy { it.name.lowercase() }
     Page(status, data.outbox.size) {
-        item("top") { TopButtons(left = { Highlighted("Projects") }, onSettings = onSettings) }
-        item("add") { QuickAdd("New project") { actions.addProject(it.trim(), PROJECT_COLORS[data.projects.size % PROJECT_COLORS.size]) } }
+        item("top") { TopButtons(left = { Highlighted(tr("Projects")) }, onSettings = onSettings) }
+        item("add") { QuickAdd(tr("New project")) { actions.addProject(it.trim(), PROJECT_COLORS[data.projects.size % PROJECT_COLORS.size]) } }
         items(list, key = { "p" + it.id }) { p ->
             val tasks = data.tasks.filter { it.project_id == p.id && it.parent_id == null }
             val done = tasks.count { it.done }
@@ -477,7 +478,7 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
                 Box(Modifier.width(26.dp), contentAlignment = Alignment.Center) { ProjectMark(p) }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    EmojiText(p.name + if (p.archived) " (archived)" else "", style = Type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = paper.text)
+                    EmojiText(p.name + if (p.archived) " " + tr("(archived)") else "", style = Type.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = paper.text)
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(
                         progress = { if (tasks.isEmpty()) 0f else done.toFloat() / tasks.size },
@@ -485,13 +486,13 @@ fun ProjectsScreen(data: Snapshot, status: SyncStatus, actions: Actions, onOpen:
                         color = parseColor(p.color), trackColor = paper.border, drawStopIndicator = {},
                     )
                 }
-                Text("${tasks.size - done} to go", style = Type.handSmall, color = paper.muted)
+                Text(tr("{left} to go", "left" to tasks.size - done), style = Type.handSmall, color = paper.muted)
             }
         }
         if (data.projects.any { it.archived }) {
             item("arch") {
                 Text(
-                    if (showArchived) "Hide archived" else "Show archived",
+                    if (showArchived) tr("Hide archived") else tr("Show archived"),
                     style = Type.handSmall, color = paper.muted,
                     modifier = Modifier.clickable { showArchived = !showArchived }.padding(12.dp),
                 )
@@ -514,15 +515,15 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
     Page(status, data.outbox.size, state = listState, overlay = { DragOverlay(drag, listState) }) {
         item("top") {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", onClick = onBack)
+                PaperButton(icon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = tr("Back"), onClick = onBack)
                 Spacer(Modifier.weight(1f))
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More", tint = paper.text) }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, tr("More"), tint = paper.text) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Rename, emoji or colour") }, onClick = { menu = false; onEdit() })
+                        DropdownMenuItem(text = { Text(tr("Rename, emoji or colour")) }, onClick = { menu = false; onEdit() })
                         HorizontalDivider()
-                        Text("Tasks show in", style = Type.small, color = paper.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-                        for ((value, label) in listOf("dated" to "Today, Week & Calendar", "everywhere" to "Someday too (undated ones)", "project" to "Only this project")) {
+                        Text(tr("Tasks show in"), style = Type.small, color = paper.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+                        for ((value, label) in listOf("dated" to tr("Today, Week & Calendar"), "everywhere" to tr("Someday too (undated ones)"), "project" to tr("Only this project"))) {
                             DropdownMenuItem(
                                 text = { Text(label) },
                                 leadingIcon = { if (project.show_tasks == value) Icon(Icons.Outlined.Check, null, tint = paper.text) else Spacer(Modifier.size(24.dp)) },
@@ -530,8 +531,8 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
                             )
                         }
                         HorizontalDivider()
-                        DropdownMenuItem(text = { Text(if (project.archived) "Bring back" else "Archive") }, onClick = { menu = false; actions.archiveProject(project.id, !project.archived) })
-                        DropdownMenuItem(text = { Text("Delete project", color = paper.danger) }, onClick = { menu = false; actions.deleteProject(project.id); onBack() })
+                        DropdownMenuItem(text = { Text(if (project.archived) tr("Bring back") else tr("Archive")) }, onClick = { menu = false; actions.archiveProject(project.id, !project.archived) })
+                        DropdownMenuItem(text = { Text(tr("Delete project"), color = paper.danger) }, onClick = { menu = false; actions.deleteProject(project.id); onBack() })
                     }
                 }
             }
@@ -545,14 +546,14 @@ fun ProjectScreen(project: Project, data: Snapshot, status: SyncStatus, actions:
                     Highlighted(project.name, Type.title.copy(fontSize = Type.title.fontSize * 0.85f))
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("${open.size} to go · ${done.size} done", style = Type.hand, color = paper.pen)
+                Text(tr("{open} to go · {done} done", "open" to open.size, "done" to done.size), style = Type.hand, color = paper.pen)
                 ProjectDate(project, actions)
             }
         }
-        item("add") { TaskQuickAdd("Add to ${project.name}", askDate = true) { t, picked -> actions.quickAdd(t, projectId = project.id, picked = picked) } }
+        item("add") { TaskQuickAdd(tr("Add to {title}", "title" to project.name), askDate = true) { t, picked -> actions.quickAdd(t, projectId = project.id, picked = picked) } }
         taskItems(open, data, h, showDate = true, showProject = false, keyPrefix = "o", rowModifier = { Modifier.draggableTask(drag, it, "o${it.id}") })
         if (done.isNotEmpty()) {
-            item("done") { SectionHead("Done") }
+            item("done") { SectionHead(tr("Done")) }
             taskItems(done, data, h, showProject = false, keyPrefix = "d")
         }
         projectExtras(extras)

@@ -2,6 +2,7 @@ package io.github.mikamakescode.tudu.data
 
 import kotlinx.serialization.Serializable
 import java.time.LocalDateTime
+import io.github.mikamakescode.tudu.tr
 
 /** A reminder set on an appointment: a plain one, "prep" (get ready) or "leave" (time to go, on top of the travel time). */
 @Serializable
@@ -33,14 +34,13 @@ fun beforeWords(min: Int, allDay: Boolean = false): String {
         val days = min / 1440 + 1
         val at = days * 1440 - min
         val time = Dates.time("%02d:%02d".format(at / 60, at % 60))
-        return if (days == 1) "The day before at $time" else "$days days before at $time"
+        return if (days == 1) tr("The day before at {time}", "time" to time) else tr("{days} days before at {time}", "days" to days, "time" to time)
     }
-    fun many(n: Int, unit: String) = "$n $unit${if (n == 1) "" else "s"} before"
     return when {
-        min == 0 -> if (allDay) "At midnight, as the day starts" else "At the start"
-        min % 10080 == 0 -> many(min / 10080, "week")
-        min % 1440 == 0 -> many(min / 1440, "day")
-        min % 60 == 0 -> many(min / 60, "hour")
-        else -> Dates.duration(min) + " before"
+        min == 0 -> if (allDay) tr("At midnight, as the day starts") else tr("At the start")
+        min % 10080 == 0 -> (min / 10080).let { if (it == 1) tr("{n} week before", "n" to it) else tr("{n} weeks before", "n" to it) }
+        min % 1440 == 0 -> (min / 1440).let { if (it == 1) tr("{n} day before", "n" to it) else tr("{n} days before", "n" to it) }
+        min % 60 == 0 -> (min / 60).let { if (it == 1) tr("{min} hour before", "min" to it) else tr("{min} hours before", "min" to it) }
+        else -> tr("{before_min} before", "before_min" to Dates.duration(min))
     }
 }

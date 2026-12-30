@@ -16,6 +16,7 @@ import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
 import java.time.Instant
+import io.github.mikamakescode.tudu.tr
 
 @Serializable
 data class NoteShare(val user_id: Long, val username: String = "", val can_edit: Boolean = false)
@@ -50,7 +51,7 @@ data class Note(
 )
 
 /** Shown in place of the text of a note whose contents are hidden. */
-const val HIDDEN_TEXT = "🙈 Contents hidden"
+val HIDDEN_TEXT = tr("🙈 Contents hidden")
 
 /** What was changed on this phone and not sent yet. Null fields are unchanged. */
 @Serializable
@@ -285,7 +286,7 @@ object Notes {
         } catch (e: AuthException) {
             throw e
         } catch (e: Exception) {
-            e.message ?: "Couldn't reach the server"
+            e.message ?: tr("Couldn't reach the server")
         }
     }
 
@@ -310,7 +311,7 @@ object Notes {
                 } catch (e: AuthException) {
                     throw e
                 } catch (e: IOException) {
-                    return "Offline: kept on this phone, sent later"
+                    return tr("Offline: kept on this phone, sent later")
                 } catch (e: ServerException) {
                     return e.message
                 }
@@ -322,8 +323,8 @@ object Notes {
                         saveUnsent(_unsent.value - uid)
                         put(fresh)
                         when (fresh.merge) {
-                            "merged" -> merged.value = "${fresh.merged_with.ifEmpty { "Someone" }} was writing here too: both of your changes are kept."
-                            "conflict" -> merged.value = "You and ${fresh.merged_with.ifEmpty { "someone" }} changed the same lines at once: both versions are kept, one under the other."
+                            "merged" -> merged.value = tr("{merged_with} was writing here too: both of your changes are kept.", "merged_with" to fresh.merged_with.ifEmpty { tr("Someone") })
+                            "conflict" -> merged.value = tr("You and {merged_with} changed the same lines at once: both versions are kept, one under the other.", "merged_with" to fresh.merged_with.ifEmpty { tr("someone") })
                         }
                     } else if (now != null) {
                         // More was written meanwhile: send that next, from the same starting point and as

@@ -1,6 +1,8 @@
 package io.github.mikamakescode.tudu.data
 
 import android.content.Context
+import io.github.mikamakescode.tudu.N_
+import io.github.mikamakescode.tudu.dateFormat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -12,6 +14,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import io.github.mikamakescode.tudu.tr
 
 /** A party, dinner, trip or other event being planned. See backend/app/gather_routes.py. */
 @Serializable
@@ -309,32 +312,32 @@ data class GatheringTemplate(
 
 /** What can be switched on and off for each event, in the order it is shown. */
 enum class GatheringPart(val key: String, val label: String, val hint: String) {
-    Todo("todo", "To do", "Tasks that move along if the day does"),
-    Lists("lists", "Checklists", "Your own lists to tick off, with times and lengths"),
-    Guests("guests", "Guests", "Who's coming, and what they don't eat"),
-    Invite("invite", "Invitation", "A page guests answer on, without an account"),
-    Trip("trip", "Travel and places", "Bookings, hotels and places to see"),
-    Programme("programme", "Programme", "What happens when, how long it takes, and who does it"),
-    Menu("menu", "Menu", "Dishes, diets and a cooking plan"),
-    Supplies("supplies", "To get and bring", "A shopping list, and who brings what"),
-    Packing("packing", "Packing list", "With lists to use again"),
-    Budget("budget", "Budget and bookings", "What it costs, and when to pay"),
-    Split("split", "Split the costs", "Who paid, and who owes whom"),
-    Notes("notes", "Notes", "Anything else"),
+    Todo("todo", tr("To do"), tr("Tasks that move along if the day does")),
+    Lists("lists", tr("Checklists"), tr("Your own lists to tick off, with times and lengths")),
+    Guests("guests", tr("Guests"), tr("Who's coming, and what they don't eat")),
+    Invite("invite", tr("Invitation"), tr("A page guests answer on, without an account")),
+    Trip("trip", tr("Travel and places"), tr("Bookings, hotels and places to see")),
+    Programme("programme", tr("Programme"), tr("What happens when, how long it takes, and who does it")),
+    Menu("menu", tr("Menu"), tr("Dishes, diets and a cooking plan")),
+    Supplies("supplies", tr("To get and bring"), tr("A shopping list, and who brings what")),
+    Packing("packing", tr("Packing list"), tr("With lists to use again")),
+    Budget("budget", tr("Budget and bookings"), tr("What it costs, and when to pay")),
+    Split("split", tr("Split the costs"), tr("Who paid, and who owes whom")),
+    Notes("notes", tr("Notes"), tr("Anything else")),
 }
 
 val DIETS = linkedMapOf(
-    "vegetarian" to "Vegetarian", "vegan" to "Vegan", "gluten" to "No gluten", "milk" to "No milk", "egg" to "No egg", "nuts" to "No nuts",
-    "fish" to "No fish", "shellfish" to "No shellfish", "soy" to "No soy", "sesame" to "No sesame", "pork" to "No pork", "alcohol" to "No alcohol",
+    "vegetarian" to tr("Vegetarian"), "vegan" to tr("Vegan"), "gluten" to tr("No gluten"), "milk" to tr("No milk"), "egg" to tr("No egg"), "nuts" to tr("No nuts"),
+    "fish" to tr("No fish"), "shellfish" to tr("No shellfish"), "soy" to tr("No soy"), "sesame" to tr("No sesame"), "pork" to tr("No pork"), "alcohol" to tr("No alcohol"),
 )
 
 val CONTAINS = listOf("gluten", "milk", "egg", "nuts", "fish", "shellfish", "soy", "sesame", "meat", "pork", "alcohol")
 
-val COURSES = listOf("snack" to "Snacks", "starter" to "Starters", "main" to "Mains", "side" to "Sides", "dessert" to "Dessert", "drink" to "Drinks", "" to "Other")
+val COURSES = listOf("snack" to tr("Snacks"), "starter" to tr("Starters"), "main" to tr("Mains"), "side" to tr("Sides"), "dessert" to tr("Dessert"), "drink" to tr("Drinks"), "" to tr("Other"))
 
 enum class MomentKind(val key: String, val label: String, val icon: String) {
-    Flight("flight", "Flight", "✈️"), Train("train", "Train", "🚆"), Bus("bus", "Bus", "🚌"), Ferry("ferry", "Ferry", "⛴️"), Car("car", "Car", "🚗"),
-    Stay("stay", "Place to stay", "🛏️"), Place("place", "Place to see", "📍"), Food("food", "Somewhere to eat", "🍴");
+    Flight("flight", tr("Flight"), "✈️"), Train("train", tr("Train"), "🚆"), Bus("bus", tr("Bus"), "🚌"), Ferry("ferry", tr("Ferry"), "⛴️"), Car("car", tr("Car"), "🚗"),
+    Stay("stay", tr("Place to stay"), "🛏️"), Place("place", tr("Place to see"), "📍"), Food("food", tr("Somewhere to eat"), "🍴");
 
     companion object {
         fun of(key: String) = entries.find { it.key == key }
@@ -343,19 +346,19 @@ enum class MomentKind(val key: String, val label: String, val icon: String) {
 
 /** The kinds of gathering. */
 enum class GatheringKind(val key: String, val label: String, val icon: String) {
-    Party("party", "Party", "🎉"),
-    Dinner("dinner", "Dinner", "🍽️"),
-    Trip("trip", "Trip", "🧳"),
-    Celebration("celebration", "Celebration", "🎂"),
-    Meetup("meetup", "Get-together", "☕"),
-    Other("other", "Something else", "✨");
+    Party("party", tr("Party"), "🎉"),
+    Dinner("dinner", tr("Dinner"), "🍽️"),
+    Trip("trip", tr("Trip"), "🧳"),
+    Celebration("celebration", tr("Celebration"), "🎂"),
+    Meetup("meetup", tr("Get-together"), "☕"),
+    Other("other", tr("Something else"), "✨");
 
     companion object {
         fun of(key: String) = entries.find { it.key == key }
     }
 }
 
-val GUEST_REPLIES = listOf("" to "Not invited yet", "invited" to "No answer yet", "yes" to "Coming", "maybe" to "Maybe", "no" to "Can't come")
+val GUEST_REPLIES = listOf("" to tr("Not invited yet"), "invited" to tr("No answer yet"), "yes" to tr("Coming"), "maybe" to tr("Maybe"), "no" to tr("Can't come"))
 
 fun Gathering.isPast(today: LocalDate = Dates.today()): Boolean = last?.let { it < today } == true
 
@@ -366,25 +369,25 @@ fun Gathering.isOn(day: LocalDate): Boolean {
 
 /** "In 12 days", "Tomorrow", "On now", or when it was. */
 fun Gathering.countdown(today: LocalDate = Dates.today()): String {
-    if (status == "cancelled") return "Cancelled"
-    val from = first ?: return "No date yet"
+    if (status == "cancelled") return tr("Cancelled")
+    val from = first ?: return tr("No date yet")
     val left = from.toEpochDay() - today.toEpochDay()
     return when {
-        isPast(today) -> "Was ${Dates.monthDay(from)}"
-        left < 0 -> "On now"
-        left == 0L -> "Today!"
-        left == 1L -> "Tomorrow"
-        left < 60 -> "In $left days"
-        else -> "In ${Math.round(left / 30.4)} months"
+        isPast(today) -> tr("Was {start_date}", "start_date" to Dates.monthDay(from))
+        left < 0 -> tr("On now")
+        left == 0L -> tr("Today!")
+        left == 1L -> tr("Tomorrow")
+        left < 60 -> tr("In {left} days", "left" to left)
+        else -> tr("In {left} months", "left" to Math.round(left / 30.4))
     }
 }
 
 private fun longDay(d: LocalDate, today: LocalDate): String =
-    d.format(DateTimeFormatter.ofPattern(if (d.year == today.year) "EEE, MMM d" else "EEE, MMM d, yyyy", Locale.getDefault()))
+    d.format(dateFormat(if (d.year == today.year) N_("EEE, MMM d##date") else N_("EEE, MMM d, yyyy##date")))
 
 /** The day or days, with the times. */
 fun Gathering.whenText(today: LocalDate = Dates.today()): String {
-    val from = first ?: return "No date yet"
+    val from = first ?: return tr("No date yet")
     val until = last!!
     val start = Dates.time(start_time)?.let { ", $it" } ?: ""
     val end = Dates.time(end_time)
@@ -395,7 +398,7 @@ fun Gathering.whenText(today: LocalDate = Dates.today()): String {
 /** "8 coming · 2 maybe · 3 to answer", counting everyone in a couple or family. */
 fun Gathering.guestLine(): String {
     fun n(reply: String) = guests.filter { it.reply == reply }.sumOf { it.people }
-    return listOf(n("yes") to "coming", n("maybe") to "maybe", n("invited") to "to answer", n("") to "to invite", n("no") to "can't come")
+    return listOf(n("yes") to tr("coming"), n("maybe") to tr("maybe"), n("invited") to tr("to answer"), n("") to tr("to invite"), n("no") to tr("can't come"))
         .filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" }
 }
 
@@ -428,17 +431,23 @@ fun Gathering.inviteUrl(server: String, guest: GatheringGuest? = null): String {
 
 /** "3 weeks before", "On the day". */
 fun daysText(days: Int?): String {
-    if (days == null) return "No day"
-    if (days == 0) return "On the day"
+    if (days == null) return tr("No day")
+    if (days == 0) return tr("On the day")
     val n = Math.abs(days)
-    val (amount, unit) = if (n >= 60 && n % 30 == 0) n / 30 to "month" else if (n >= 7 && n % 7 == 0) n / 7 to "week" else n to "day"
-    return "$amount $unit${if (amount == 1) "" else "s"} ${if (days < 0) "before" else "after"}"
+    val before = days < 0
+    if (n >= 60 && n % 30 == 0) return if (before) tr("{n} months before", "n" to n / 30) else tr("{n} months after", "n" to n / 30)
+    if (n >= 7 && n % 7 == 0) return when (val w = n / 7) {
+        1 -> if (before) tr("{n} week before", "n" to w) else tr("{n} week after", "n" to w)
+        else -> if (before) tr("{n} weeks before", "n" to w) else tr("{n} weeks after", "n" to w)
+    }
+    if (n == 1) return if (before) tr("{n} day before", "n" to n) else tr("{n} day after", "n" to n)
+    return if (before) tr("{n} days before", "n" to n) else tr("{n} days after", "n" to n)
 }
 
 /** "The day before, 16:00" or, with no time to serve at, "1 h 30 min before". */
 fun CookingStep.whenText(): String {
-    val at = Dates.time(time) ?: return (if (before_min >= 60) "${before_min / 60} h" + (if (before_min % 60 > 0) " ${before_min % 60} min" else "") else "$before_min min") + " before"
-    return when (days_before) { 0 -> ""; 1 -> "The day before, "; else -> "$days_before days before, " } + at
+    val at = Dates.time(time) ?: return tr("{before_min} before", "before_min" to Dates.duration(before_min))
+    return when (days_before) { 0 -> ""; 1 -> tr("The day before,") + " "; else -> tr("{n} days before,", "n" to days_before) + " " } + at
 }
 
 fun Gathering.money(n: Double): String = num(n) + if (currency.isNotEmpty()) " $currency" else ""

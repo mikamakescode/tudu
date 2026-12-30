@@ -34,6 +34,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
+import io.github.mikamakescode.tudu.tr
 
 private class GNode(val id: String, var label: String, val missing: Boolean, var x: Float, var y: Float) {
     var vx = 0f
@@ -62,7 +63,7 @@ fun NoteGraph(focus: String?, onOpen: (String) -> Unit, modifier: Modifier = Mod
         val live = list.filter { !it.trashed }
         val links = mutableListOf<Pair<String, String>>()
         val labels = linkedMapOf<String, Pair<String, Boolean>>()
-        live.forEach { labels[it.uid] = it.title.ifBlank { "Untitled" } to false }
+        live.forEach { labels[it.uid] = it.title.ifBlank { tr("Untitled") } to false }
         for (n in live) for (t in linksOf(n.body)) {
             val hit = Notes.findByTitle(t)
             if (hit != null) { if (hit.uid != n.uid) links += n.uid to hit.uid }
@@ -179,7 +180,7 @@ fun NoteGraph(focus: String?, onOpen: (String) -> Unit, modifier: Modifier = Mod
                 }
             }
         }
-        if (edges.isEmpty() && nodes.size <= 1) Text("No links yet. Write [[a note's name]] in a note to link them.", style = Type.small, color = paper.muted,
+        if (edges.isEmpty() && nodes.size <= 1) Text(tr("No links yet. Write [[a note's name]] in a note to link them."), style = Type.small, color = paper.muted,
             modifier = Modifier.align(Alignment.Center).padding(16.dp))
     }
 }
