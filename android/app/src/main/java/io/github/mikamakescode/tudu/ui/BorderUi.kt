@@ -121,8 +121,8 @@ private fun Modifier.glassPage(glass: Glass, state: LazyListState): Modifier {
                 }
                 if (first.index == 0 && start > 0) drawImage(top, dstOffset = IntOffset(0, start - topHeight), dstSize = IntSize(width, topHeight))
                 if (end < size.height) {
-                    // The strips end wherever they are by now, so what is left of them under the bottom goes, and lead covers the cut.
-                    val lead = 3.4f * u
+                    // The strips end wherever they are by now, so what is left of them under the bottom goes, and lead covers the cut in glass.
+                    val lead = glass.lead * u
                     drawRect(Color.Black, Offset(0f, end - lead), Size(stripWidth.toFloat(), size.height))
                     drawRect(Color.Black, Offset(size.width - stripWidth, end - lead), Size(stripWidth.toFloat(), size.height))
                     drawImage(bottom, dstOffset = IntOffset(0, end), dstSize = IntSize(width, bottomHeight))
