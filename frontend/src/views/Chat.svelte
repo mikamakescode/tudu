@@ -159,10 +159,8 @@
     const at = el?.selectionStart ?? text.length
     const end = el?.selectionEnd ?? at
     text = text.slice(0, at) + emoji + text.slice(end)
-    tick().then(() => {
-      el?.focus()
-      el?.setSelectionRange(at + emoji.length, at + emoji.length)
-    })
+    // The next one goes right after this one.
+    tick().then(() => el?.setSelectionRange(at + emoji.length, at + emoji.length))
   }
 
   function startEdit(m: ChatMessage) {
@@ -337,7 +335,7 @@
         ></textarea>
         <button class="primary send" disabled={!text.trim() || sending} aria-label="Send">Send</button>
       </form>
-      <EmojiPicker bind:open={pickingEmoji} title="Emoji" onpick={insertEmoji} />
+      <EmojiPicker bind:open={pickingEmoji} title="Emoji" several onpick={insertEmoji} ondone={() => input?.focus()} />
       <ReactPicker bind:this={reactPicker} list={(mid) => chat.messages.find((m) => m.id === mid)?.reactions ?? []}
         onreact={(mid, emoji, on) => chat.react(mid, emoji, on)} />
     {:else}
