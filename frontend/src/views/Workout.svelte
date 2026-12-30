@@ -131,7 +131,7 @@
       <select bind:value={measure} aria-label={tr('Counted in')}>
         <option value="weight">{tr('Weight and reps')}</option>
         <option value="reps">{tr('Reps')}</option>
-        <option value="time">{tr('Time')}</option>
+        <option value="time">{tr('Time##length')}</option>
       </select>
       <button class="ghost" disabled={!adding.trim()}>{tr('Add')}</button>
     </form>

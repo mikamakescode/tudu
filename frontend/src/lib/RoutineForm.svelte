@@ -105,7 +105,7 @@
             <select bind:value={x.measure} aria-label={tr('Counted in')}>
               <option value="weight">{tr('Weight and reps')}</option>
               <option value="reps">{tr('Reps')}</option>
-              <option value="time">{tr('Time')}</option>
+              <option value="time">{tr('Time##length')}</option>
             </select>
             <label><span class="num"><NumberField value={x.sets} max={20} label={tr('Sets')} onchange={(v) => (x.sets = v)} /></span> {tr('sets of')}</label>
             {#if x.measure === 'time'}

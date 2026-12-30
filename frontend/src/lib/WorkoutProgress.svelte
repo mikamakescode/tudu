@@ -38,7 +38,7 @@
       {#each data.kinds as k (k.kind)}
         <div class="card">
           <h3><Emoji icon={KINDS[k.kind].icon} /> {KINDS[k.kind].label}</h3>
-          <p>{tr('{n} each week', { n: { metres: tr('Distance'), seconds: tr('Time'), count: tr('Times') }[unitOf(k)] })}</p>
+          <p>{tr('{n} each week', { n: { metres: tr('Distance'), seconds: tr('Time##length'), count: tr('Times') }[unitOf(k)] })}</p>
           <WorkoutChart bars label={tr('{label}, week by week', { label: KINDS[k.kind].label })} points={k.weeks.map((w) => ({ day: w.monday, when: `Week of ${shortDate(w.monday)}:`, value: w[unitOf(k)], text: weekText(k, w) }))} />
         </div>
       {/each}

@@ -40,7 +40,7 @@
     {/each}
   </ul>
   {#if g.sharers.length < 2}
-    <p class="hint">{g.parts.includes('budget') ? g.parts.includes('budget') && g.parts.includes('supplies') ? tr('Add everyone who shares, yourself too. Then note who paid for each thing under Budget and bookings or To get and bring.') : tr('Add everyone who shares, yourself too. Then note who paid for each thing under Budget and bookings.') : g.parts.includes('budget') && g.parts.includes('supplies') ? tr('Add everyone who shares, yourself too. Then note who paid for each thing under To get and bring or To get and bring.') : tr('Add everyone who shares, yourself too. Then note who paid for each thing under To get and bring.')}</p>
+    <p class="hint">{!g.parts.includes('budget') ? tr('Add everyone who shares, yourself too. Then note who paid for each thing under To get and bring.') : g.parts.includes('supplies') ? tr('Add everyone who shares, yourself too. Then note who paid for each thing under Budget and bookings or To get and bring.') : tr('Add everyone who shares, yourself too. Then note who paid for each thing under Budget and bookings.')}</p>
   {:else if g.settle.length}
     <h3>{tr('To make it even')}</h3>
     <ul class="lines">

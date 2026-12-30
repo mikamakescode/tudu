@@ -44,7 +44,7 @@
       <ul class="lines">
         {#each doneLast(g.others_tasks, (t) => t.done) as t (t.id)}
           <li class:faded={t.done} class:crossed={t.done} animate:flip={{ duration: 250 }}>
-            <input type="checkbox" checked={t.done} aria-label={tr('Done: {title}', { title: t.title })} onchange={(e) => gather.act(g.id, 'PATCH', tr('tasks/{id}', { id: t.id }), { done: e.currentTarget.checked })} />
+            <input type="checkbox" checked={t.done} aria-label={tr('Done: {title}', { title: t.title })} onchange={(e) => gather.act(g.id, 'PATCH', `tasks/${t.id}`, { done: e.currentTarget.checked })} />
             <span class="what">{t.title}</span>
             {#if t.due_date}<span class="tag">{shortDate(t.due_date)}</span>{/if}
             <select class="whose" value={String(t.user_id)} aria-label={tr('Who does {title}', { title: t.title })} onchange={(e) => hand(t.id, Number(e.currentTarget.value))}>
