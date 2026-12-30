@@ -16,6 +16,7 @@ from sqlmodel import Session, col, select
 from . import db, push
 from .auth import require_auth
 from .db import get_session
+from .i18n import tr
 from .models import (
     ChatMember,
     ChatMessage,
@@ -85,7 +86,7 @@ def _can_manage(room: ChatRoom, user: User) -> bool:
 def _get(session: Session, user: User, room_id: int) -> ChatRoom:
     room = session.get(ChatRoom, room_id)
     if room is None or not _can_see(session, room, user):
-        raise HTTPException(404, "Chat room not found")
+        raise HTTPException(404, tr("Chat room not found"))
     return room
 
 
@@ -148,7 +149,7 @@ def _set_members(session: Session, room: ChatRoom, ids: list[int], me: User) -> 
     wanted = {i for i in ids if i in people} | {me.id}
     unknown = [i for i in ids if i not in people]
     if unknown:
-        raise HTTPException(404, "Account not found")
+        raise HTTPException(404, tr("Account not found"))
     session.exec(delete(ChatMember).where(ChatMember.room_id == room.id))
     for i in sorted(wanted):
         session.add(ChatMember(room_id=room.id, user_id=i))
@@ -175,7 +176,7 @@ def list_rooms(session: Session = Depends(get_session), user: User = Depends(req
 
 @chat_api.post("/rooms", response_model=ChatRoomRead, status_code=201)
 def create_room(body: ChatRoomCreate, session: Session = Depends(get_session), user: User = Depends(require_auth)):
-    room = ChatRoom(name=body.name.strip() or "Chat", icon=body.icon, everyone=body.everyone, created_by=user.id)
+    room = ChatRoom(name=body.name.strip() or tr("Chat"), icon=body.icon, everyone=body.everyone, created_by=user.id)
     session.add(room)
     session.flush()
     if not body.everyone:
@@ -196,10 +197,10 @@ def update_room(
 ):
     room = _get(session, user, room_id)
     if not _can_manage(room, user):
-        raise HTTPException(403, "Only the person who made this room (or an admin) can change it")
+        raise HTTPException(403, tr("Only the person who made this room (or an admin) can change it"))
     changes = body.model_dump(exclude_unset=True)
     if room.is_default and changes.get("everyone") is False:
-        raise HTTPException(409, "The Everyone room always includes everyone")
+        raise HTTPException(409, tr("The Everyone room always includes everyone"))
     if "name" in changes and changes["name"] is not None:
         room.name = changes["name"].strip() or room.name
     if changes.get("icon") is not None:
@@ -223,9 +224,9 @@ def update_room(
 def delete_room(room_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     room = _get(session, user, room_id)
     if room.is_default:
-        raise HTTPException(409, "The Everyone room can't be deleted")
+        raise HTTPException(409, tr("The Everyone room can't be deleted"))
     if not _can_manage(room, user):
-        raise HTTPException(403, "Only the person who made this room (or an admin) can delete it")
+        raise HTTPException(403, tr("Only the person who made this room (or an admin) can delete it"))
     messages = select(ChatMessage.id).where(ChatMessage.room_id == room.id)
     session.exec(delete(ChatReaction).where(col(ChatReaction.message_id).in_(messages)))
     for model in (ChatMessage, ChatMember, ChatRead):
@@ -239,7 +240,7 @@ def delete_room(room_id: int, session: Session = Depends(get_session), user: Use
 def leave_room(room_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     room = _get(session, user, room_id)
     if room.everyone:
-        raise HTTPException(409, "Everyone is in this room. Mute it instead.")
+        raise HTTPException(409, tr("Everyone is in this room. Mute it instead."))
     session.exec(delete(ChatMember).where(ChatMember.room_id == room.id, ChatMember.user_id == user.id))
     session.exec(delete(ChatRead).where(ChatRead.room_id == room.id, ChatRead.user_id == user.id))
     session.commit()
@@ -298,15 +299,19 @@ def _notify(room_id: int, message_id: int) -> None:
             muted = set(session.exec(
                 select(ChatRead.user_id).where(ChatRead.room_id == room.id, ChatRead.muted == True)  # noqa: E712
             ))
-            title = m.author if room.is_default else f"{m.author} in {room.name}"
+
+            def title(mention: bool) -> str:
+                if mention:
+                    return tr("{author} mentioned you", author=m.author) if room.is_default else tr("{author} mentioned you in {room}", author=m.author, room=room.name)
+                return m.author if room.is_default else tr("{author} in {room}", author=m.author, room=room.name)
+
             body = m.body if len(m.body) <= 180 else m.body[:177] + "…"
             people = _people(session)
             called = mentioned(people, m.body)
             for uid in _member_ids(session, room, people):
                 if uid == m.user_id or (uid in muted and uid not in called):
                     continue
-                t = f"{m.author} mentioned you" + ("" if room.is_default else f" in {room.name}") if uid in called else title
-                push.send_to(session, uid, {"title": t, "body": body, "tag": f"chat-{room.id}", "url": f"#/chat/{room.id}"})
+                push.send_to(session, uid, lambda: {"title": title(uid in called), "body": body, "tag": f"chat-{room.id}", "url": f"#/chat/{room.id}"})
     except Exception as e:  # never let a notification break sending
         log.warning("Chat notification failed: %s", e)
 
@@ -322,7 +327,7 @@ def send_message(
     room = _get(session, user, room_id)
     text = body.body.strip()
     if not text:
-        raise HTTPException(422, "Write something first")
+        raise HTTPException(422, tr("Write something first"))
     m = ChatMessage(room_id=room.id, user_id=user.id, author=user.username, body=text)
     session.add(m)
     room.last_at = utcnow()
@@ -342,9 +347,9 @@ def _own_message(session: Session, user: User, room_id: int, message_id: int, ad
     _get(session, user, room_id)
     m = session.get(ChatMessage, message_id)
     if m is None or m.room_id != room_id or m.deleted:
-        raise HTTPException(404, "Message not found")
+        raise HTTPException(404, tr("Message not found"))
     if m.user_id != user.id and not (admin_ok and user.is_admin):
-        raise HTTPException(403, "That's someone else's message")
+        raise HTTPException(403, tr("That's someone else's message"))
     return m
 
 
@@ -359,7 +364,7 @@ def edit_message(
     m = _own_message(session, user, room_id, message_id, admin_ok=False)
     text = body.body.strip()
     if not text:
-        raise HTTPException(422, "Write something first")
+        raise HTTPException(422, tr("Write something first"))
     m.body = text
     m.edited_at = utcnow()
     session.add(m)
@@ -396,7 +401,7 @@ def react(
     _get(session, user, room_id)
     m = session.get(ChatMessage, message_id)
     if m is None or m.room_id != room_id or m.deleted:
-        raise HTTPException(404, "Message not found")
+        raise HTTPException(404, tr("Message not found"))
     set_reaction(session, ChatReaction, "message_id", m, body, user)
     return _msgs(session, [m], user)[0]
 
@@ -415,7 +420,7 @@ def changed_messages(
     try:
         t = as_utc(datetime.fromisoformat(since.replace("Z", "+00:00")))
     except ValueError:
-        raise HTTPException(422, "since must be a time") from None
+        raise HTTPException(422, tr("since must be a time")) from None
     rows = session.exec(
         select(ChatMessage).where(ChatMessage.room_id == room.id, (ChatMessage.edited_at > t) | (ChatMessage.reacted_at > t))
         .order_by(col(ChatMessage.id)).limit(200)

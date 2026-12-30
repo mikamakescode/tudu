@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { theme, HIGHLIGHTERS, MODES } from '../theme.svelte'
   import ThemeMini from './ThemeMini.svelte'
 
@@ -6,13 +7,13 @@
   const current = $derived(MODES.find((m) => m.id === theme.mode)!)
 </script>
 
-<h2>Theme</h2>
-<p class="sub">Saved on this device, so your phone and your computer can look different.</p>
+<h2>{tr('Theme')}</h2>
+<p class="sub">{tr('Saved on this device, so your phone and your computer can look different.')}</p>
 
 <div>
   {#each groups as g (g.name)}
     <h3>{g.name}</h3>
-    <div class="themes" role="radiogroup" aria-label={`${g.name} themes`}>
+    <div class="themes" role="radiogroup" aria-label={tr('{name} themes', { name: g.name })}>
       {#each g.themes as m (m.id)}
         <button
           type="button"
@@ -37,9 +38,9 @@
 </div>
 
 {#if theme.hasHighlighter}
-  <h3>Highlighter</h3>
-  <p class="sub">Marks today and the page you're on.</p>
-  <div class="pens" role="radiogroup" aria-label="Highlighter colour">
+  <h3>{tr('Highlighter')}</h3>
+  <p class="sub">{tr("Marks today and the page you're on.")}</p>
+  <div class="pens" role="radiogroup" aria-label={tr('Highlighter colour')}>
     {#each HIGHLIGHTERS as h (h.color)}
       <button
         type="button"

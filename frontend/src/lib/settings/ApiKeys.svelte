@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from '../i18n'
   import { onMount } from 'svelte'
   import { api, getServer } from '../api'
   import type { ApiKey } from '../types'
@@ -42,7 +43,7 @@
   }
 
   async function remove(k: ApiKey) {
-    if (!confirm(`Delete the key "${k.name}"? Anything using it stops working straight away.`)) return
+    if (!confirm(tr('Delete the key "{name}"? Anything using it stops working straight away.', { name: k.name }))) return
     busy = true
     error = ''
     try {
@@ -67,15 +68,14 @@
   }
 
   function when(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+    return new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
   }
 </script>
 
 <section class="block">
-  <h2>API keys</h2>
+  <h2>{tr('API keys')}</h2>
   <p class="sub">
-    Let an AI assistant or a script use your TUDU. A key can see and change your tasks, projects and calendar, but
-    not your password or other people. Delete a key to cut it off.
+    {tr('Let an AI assistant or a script use your TUDU. A key can see and change your tasks, projects and calendar, but not your password or other people. Delete a key to cut it off.')}
   </p>
 
   {#if keys.length}
@@ -84,9 +84,9 @@
         <li>
           <div class="who">
             <strong>{k.name}</strong>
-            <small>made {when(k.created_at)}, last used {when(k.last_used_at)}</small>
+            <small>{tr('made {created_at}, last used {last_used_at}', { created_at: when(k.created_at), last_used_at: when(k.last_used_at) })}</small>
           </div>
-          <button class="ghost small danger" disabled={busy} onclick={() => remove(k)}>Delete</button>
+          <button class="ghost small danger" disabled={busy} onclick={() => remove(k)}>{tr('Delete')}</button>
         </li>
       {/each}
     </ul>
@@ -94,38 +94,38 @@
 
   {#if fresh}
     <div class="fresh">
-      <p class="sub"><strong>Your new key "{fresh.name}".</strong> Copy it now: it won't be shown again.</p>
+      <p class="sub"><strong>{tr('Your new key "{name}".', { name: fresh.name })}</strong> {tr("Copy it now: it won't be shown again.")}</p>
       <div class="copyline">
         <code>{fresh.key}</code>
-        <button class="primary small" onclick={() => copy(fresh!.key, 'key')}>{copied === 'key' ? 'Copied' : 'Copy'}</button>
+        <button class="primary small" onclick={() => copy(fresh!.key, 'key')}>{copied === 'key' ? tr('Copied') : tr('Copy')}</button>
       </div>
     </div>
   {/if}
 
   {#if adding}
     <form class="form" onsubmit={add}>
-      <label><span>What is it for?</span>
-        <input bind:value={name} placeholder="My assistant" maxlength="100" required /></label>
+      <label><span>{tr('What is it for?')}</span>
+        <input bind:value={name} placeholder={tr('My assistant')} maxlength="100" required /></label>
       <div class="row">
-        <button class="primary small" disabled={busy}>Make key</button>
-        <button type="button" class="ghost small" onclick={() => (adding = false)}>Cancel</button>
+        <button class="primary small" disabled={busy}>{tr('Make key')}</button>
+        <button type="button" class="ghost small" onclick={() => (adding = false)}>{tr('Cancel')}</button>
       </div>
     </form>
   {:else}
     <div class="row">
-      <button class="primary small" onclick={() => ((adding = true), (fresh = null))}>Make a key</button>
+      <button class="primary small" onclick={() => ((adding = true), (fresh = null))}>{tr('Make a key')}</button>
     </div>
   {/if}
 
   <div class="addrs">
-    <p class="sub">AI assistants that speak MCP connect to this address, with the key as a "Bearer" token:</p>
+    <p class="sub">{tr('AI assistants that speak MCP connect to this address, with the key as a "Bearer" token:')}</p>
     <div class="copyline">
       <code>{mcpUrl}</code>
-      <button class="ghost small" onclick={() => copy(mcpUrl, 'mcp')}>{copied === 'mcp' ? 'Copied' : 'Copy'}</button>
+      <button class="ghost small" onclick={() => copy(mcpUrl, 'mcp')}>{copied === 'mcp' ? tr('Copied') : tr('Copy')}</button>
     </div>
     <p class="sub">
-      Everything else can use the JSON API; it is described at <a href="{base}/docs" target="_blank" rel="noopener"
-        >{base}/docs</a
+      {tr('Everything else can use the JSON API; it is described at')} <a href="{base}/docs" target="_blank" rel="noopener"
+        >{tr('{base}/docs', { base })}</a
       >.
     </p>
   </div>

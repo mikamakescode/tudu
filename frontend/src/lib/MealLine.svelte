@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { durationLabel } from './dates'
   import { kitchen } from './kitchen.svelte'
   import EmojiText from './EmojiText.svelte'
@@ -20,15 +21,15 @@
 <div class="meal" class:cooked={meal.cooked}>
   <span class="what">
     {#if slot}<span class="slot">{meal.slot}</span>{/if}
-    {#if meal.url}<a href={meal.url} target="_blank" rel="noopener noreferrer" title="Open the recipe in PantryNanny"><EmojiText text={meal.title} /></a>{:else}<EmojiText text={meal.title} />{/if}
+    {#if meal.url}<a href={meal.url} target="_blank" rel="noopener noreferrer" title={tr('Open the recipe in PantryNanny')}><EmojiText text={meal.title} /></a>{:else}<EmojiText text={meal.title} />{/if}
     <small>
-      {[meal.minutes ? durationLabel(meal.minutes) : '', meal.cooked ? 'cooked' : '', meal.note].filter(Boolean).join(' · ')}
-      {#if buy.length}<span class="missing">Not in the house: {buy.join(', ')}</span>
-      {:else if meal.missing.length && !meal.cooked}<span class="missing">What's missing is on the shopping list</span>{/if}
+      {[meal.minutes ? durationLabel(meal.minutes) : '', meal.cooked ? tr('cooked') : '', meal.note].filter(Boolean).join(' · ')}
+      {#if buy.length}<span class="missing">{tr('Not in the house: {buy}', { buy: buy.join(', ') })}</span>
+      {:else if meal.missing.length && !meal.cooked}<span class="missing">{tr("What's missing is on the shopping list")}</span>{/if}
     </small>
   </span>
   {#if buy.length}
-    <button class="ghost small" disabled={busy} onclick={add} aria-label="Put what {meal.title} needs on the shopping list">🛒 Add</button>
+    <button class="ghost small" disabled={busy} onclick={add} aria-label={tr('Put what {title} needs on the shopping list', { title: meal.title })}>{tr('🛒 Add')}</button>
   {/if}
 </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { shortDuration } from './dates'
 
   /** A time of day and how long something takes: the usual lengths, or any number of minutes. */
@@ -13,18 +14,18 @@
 </script>
 
 <label class="part">
-  <span class="label">Time</span>
+  <span class="label">{tr('Time')}</span>
   <input type="time" bind:value={time} />
 </label>
 <div class="part">
-  <span class="label">How long it takes</span>
+  <span class="label">{tr('How long it takes')}</span>
   <div class="row">
     {#each DURATIONS as d (d)}
       <button type="button" class="pill" class:on={takes === d} aria-pressed={takes === d} onclick={() => (minutes = minutes === d ? null : d)}>
         {shortDuration(d)}
       </button>
     {/each}
-    <span class="own"><input type="number" min="1" max="1440" bind:value={minutes} aria-label="Minutes" placeholder="–" /> min</span>
+    <span class="own"><input type="number" min="1" max="1440" bind:value={minutes} aria-label={tr('Minutes')} placeholder="–" /> {tr('min')}</span>
   </div>
 </div>
 

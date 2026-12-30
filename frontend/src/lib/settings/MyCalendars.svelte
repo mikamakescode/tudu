@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   /** Make, rename, recolour and delete your own calendars; import and export .ics files; the bin. */
   import { api } from '../api'
   import { calendar } from '../calendar.svelte'
@@ -37,7 +38,7 @@
     e.preventDefault()
     const name = newName.trim()
     if (!name) return
-    act(() => api.makeCalendar(name, newColor), `Made “${name}”.`).then(() => (newName = ''))
+    act(() => api.makeCalendar(name, newColor), tr('Made “{name}”.', { name })).then(() => (newName = ''))
   }
 
   async function exportIt(url: string, name: string) {
@@ -62,7 +63,7 @@
     const target = importTo || own[0]?.url
     if (!target) return
     if (file.size > 10 * 1024 * 1024) {
-      err = 'That file is too big (over 10 MB).'
+      err = tr('That file is too big (over 10 MB).')
       return
     }
     const text = await file.text()
@@ -70,7 +71,7 @@
     err = msg = ''
     try {
       const r = await api.importIcs(target, text)
-      msg = `Added ${r.added} appointment${r.added === 1 ? '' : 's'}${r.skipped ? `; ${r.skipped} were already there` : ''}.`
+      msg = r.added === 1 ? r.skipped ? tr('Added {added} appointment; {skipped} were already there.', { added: r.added, skipped: r.skipped }) : tr('Added {added} appointment.', { added: r.added }) : r.skipped ? tr('Added {added} appointments; {skipped} were already there.', { added: r.added, skipped: r.skipped }) : tr('Added {added} appointments.', { added: r.added })
       await calendar.refresh()
     } catch (e2) {
       err = e2 instanceof Error ? e2.message : String(e2)
@@ -88,33 +89,33 @@
   }
   async function restore(t: TrashItem) {
     if (await calendar.restore(t.id)) {
-      msg = `“${t.title}” is back.`
+      msg = tr('“{title}” is back.', { title: t.title })
       await loadBin()
     } else err = calendar.error
   }
-  const SCOPE = { all: '', this: ' (one repeat)', following: ' (this and later repeats)' }
+  const SCOPE = { all: '', this: ` ${tr('(one repeat)')}`, following: ` ${tr('(this and later repeats)')}` }
 </script>
 
 {#if calendar.own}
   <div class="mine">
-    <h3>Your calendars</h3>
+    <h3>{tr('Your calendars')}</h3>
     <ul>
       {#each own as c (c.url)}
         <li>
-          <input type="color" value={c.color} aria-label="Colour of {c.name}" onchange={(e) => act(() => api.changeCalendar(c.url, { color: e.currentTarget.value }), 'Colour changed.')} disabled={busy} />
+          <input type="color" value={c.color} aria-label={tr('Colour of {name}', { name: c.name })} onchange={(e) => act(() => api.changeCalendar(c.url, { color: e.currentTarget.value }), tr('Colour changed.'))} disabled={busy} />
           {#if renaming === c.url}
-            <form class="inline" onsubmit={(e) => { e.preventDefault(); act(() => api.changeCalendar(c.url, { name: renameTo }), 'Renamed.').then(() => (renaming = '')) }}>
-              <input bind:value={renameTo} aria-label="New name" maxlength="100" required />
-              <button class="primary small" disabled={busy}>Save</button>
-              <button type="button" class="ghost small" onclick={() => (renaming = '')}>Cancel</button>
+            <form class="inline" onsubmit={(e) => { e.preventDefault(); act(() => api.changeCalendar(c.url, { name: renameTo }), tr('Renamed.')).then(() => (renaming = '')) }}>
+              <input bind:value={renameTo} aria-label={tr('New name')} maxlength="100" required />
+              <button class="primary small" disabled={busy}>{tr('Save')}</button>
+              <button type="button" class="ghost small" onclick={() => (renaming = '')}>{tr('Cancel')}</button>
             </form>
           {:else}
             <span class="name">{c.name}</span>
-            <button class="ghost small" onclick={() => ((renaming = c.url), (renameTo = c.name))}>Rename</button>
-            <button class="ghost small" onclick={() => exportIt(c.url, c.name)}>Export .ics</button>
+            <button class="ghost small" onclick={() => ((renaming = c.url), (renameTo = c.name))}>{tr('Rename')}</button>
+            <button class="ghost small" onclick={() => exportIt(c.url, c.name)}>{tr('Export .ics')}</button>
             {#if own.length > 1}
-              <button class="ghost small danger" disabled={busy} onclick={() => (confirming === c.url ? act(() => api.deleteCalendar(c.url), `Deleted “${c.name}”.`).then(() => (confirming = '')) : (confirming = c.url))}>
-                {confirming === c.url ? 'Delete it and all its appointments?' : 'Delete'}
+              <button class="ghost small danger" disabled={busy} onclick={() => (confirming === c.url ? act(() => api.deleteCalendar(c.url), tr('Deleted “{name}”.', { name: c.name })).then(() => (confirming = '')) : (confirming = c.url))}>
+                {confirming === c.url ? tr('Delete it and all its appointments?') : tr('Delete')}
               </button>
             {/if}
           {/if}
@@ -122,36 +123,36 @@
       {/each}
     </ul>
     <form class="inline" onsubmit={make}>
-      <input type="color" bind:value={newColor} aria-label="Colour" />
-      <input bind:value={newName} placeholder="New calendar, e.g. Family" aria-label="New calendar name" maxlength="100" />
-      <button class="ghost small" disabled={busy || !newName.trim()}>Add calendar</button>
+      <input type="color" bind:value={newColor} aria-label={tr('Colour')} />
+      <input bind:value={newName} placeholder={tr('New calendar, e.g. Family')} aria-label={tr('New calendar name')} maxlength="100" />
+      <button class="ghost small" disabled={busy || !newName.trim()}>{tr('Add calendar')}</button>
     </form>
 
     <div class="inline">
-      <span>Import an .ics file (an invitation or another calendar's export) into</span>
-      <select bind:value={importTo} aria-label="Import into">
+      <span>{tr("Import an .ics file (an invitation or another calendar's export) into")}</span>
+      <select bind:value={importTo} aria-label={tr('Import into')}>
         {#each own as c (c.url)}<option value={c.url}>{c.name}</option>{/each}
       </select>
-      <label class="ghost small file">Choose file…<input type="file" accept=".ics,text/calendar" onchange={importFile} disabled={busy} /></label>
+      <label class="ghost small file">{tr('Choose file…')}<input type="file" accept=".ics,text/calendar" onchange={importFile} disabled={busy} /></label>
     </div>
 
     <details ontoggle={(e) => (e.currentTarget as HTMLDetailsElement).open && loadBin()}>
-      <summary>Recently deleted appointments</summary>
+      <summary>{tr('Recently deleted appointments')}</summary>
       {#if bin === null}
-        <p class="sub">Loading…</p>
+        <p class="sub">{tr('Loading…')}</p>
       {:else if !bin.length}
-        <p class="sub">Nothing deleted in the last 30 days.</p>
+        <p class="sub">{tr('Nothing deleted in the last 30 days.')}</p>
       {:else}
         <ul>
           {#each bin as t (t.id)}
             <li>
-              <span class="name">{t.title || '(no title)'}{SCOPE[t.scope]}</span>
-              <span class="sub-inline">{t.start ? new Date(t.start.length > 10 ? t.start : `${t.start}T12:00`).toLocaleDateString() : ''} · deleted {new Date(t.deleted_at).toLocaleDateString()}</span>
-              <button class="ghost small" onclick={() => restore(t)}>Put back</button>
+              <span class="name">{t.title || tr('(no title)')}{SCOPE[t.scope]}</span>
+              <span class="sub-inline">{`${t.start ? new Date(t.start.length > 10 ? t.start : `${t.start}T12:00`).toLocaleDateString() : ''} · ${tr('deleted {date}', { date: new Date(t.deleted_at).toLocaleDateString() })}`}</span>
+              <button class="ghost small" onclick={() => restore(t)}>{tr('Put back')}</button>
             </li>
           {/each}
         </ul>
-        <p class="sub">Putting back a repeating appointment brings back the whole series as it was when you deleted from it.</p>
+        <p class="sub">{tr('Putting back a repeating appointment brings back the whole series as it was when you deleted from it.')}</p>
       {/if}
     </details>
     {#if msg}<p class="msg">{msg}</p>{/if}

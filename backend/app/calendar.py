@@ -24,6 +24,7 @@ import icalendar
 import recurring_ical_events
 
 from .event_props import PropError, apply_extra, end_series_before, move_rule, move_until, read_extra
+from .i18n import tr
 
 NS = {
     "d": "DAV:",
@@ -132,7 +133,7 @@ def clean_emails(values: list[str]) -> list[str]:
         if v.startswith("mailto:"):
             v = v[7:]
         if not EMAIL.match(v):
-            raise CalendarError(f'"{v}" is not an email address.')
+            raise CalendarError(tr('"{n}" is not an email address.', n=v))
         if v not in out:
             out.append(v)
     return out
@@ -142,7 +143,7 @@ def _multistatus(text: str) -> list[ET.Element]:
     try:
         root = ET.fromstring(text)
     except ET.ParseError as e:
-        raise CalendarError("The calendar server sent a reply TUDU could not read.") from e
+        raise CalendarError(tr("The calendar server sent a reply TUDU could not read.")) from e
     return root.findall("d:response", NS)
 
 
@@ -207,9 +208,9 @@ class CalDAVClient:
         try:
             r = await client.request(method, url, content=body.encode() if body is not None else None, headers=h)
         except httpx.HTTPError as e:
-            raise CalendarError(f"Could not reach the calendar server ({e.__class__.__name__}).") from e
+            raise CalendarError(tr("Could not reach the calendar server ({error}).", error=e.__class__.__name__)) from e
         if r.status_code == 401:
-            raise CalendarError("The calendar server refused the login. Check the user name and app password.")
+            raise CalendarError(tr("The calendar server refused the login. Check the user name and app password."))
         return r
 
     # ---------- Discovery ----------
@@ -238,8 +239,8 @@ class CalDAVClient:
                         self._who(resp2)
                         return urljoin(str(r2.url), home)
         raise CalendarError(
-            "Could not find any calendars at that address. Use your Nextcloud address, "
-            "for example https://cloud.example.com"
+            tr("Could not find any calendars at that address. Use your Nextcloud address, "
+            "for example https://cloud.example.com")
         )
 
     def _who(self, resp: ET.Element) -> None:
@@ -277,7 +278,7 @@ class CalDAVClient:
             home = await self._home(c)
             r = await self._dav(c, "PROPFIND", home, PROPFIND_CALENDARS, "1")
             if r.status_code != 207:
-                raise CalendarError(f"The calendar server answered {r.status_code} when listing calendars.")
+                raise CalendarError(tr("The calendar server answered {status_code} when listing calendars.", status_code=r.status_code))
             found = []
             for resp in _multistatus(r.text):
                 href = resp.findtext("d:href", namespaces=NS)
@@ -288,7 +289,7 @@ class CalDAVClient:
                     # A calendar subscription made in Nextcloud: the server only keeps the
                     # address, and calendar apps read it from there themselves.
                     source = _href(resp, "cs:source")
-                    name = (prop.findtext("d:displayname", namespaces=NS) or "").strip() or "Subscription"
+                    name = (prop.findtext("d:displayname", namespaces=NS) or "").strip() or tr("Subscription")
                     if source and not (self.only and name.casefold() not in self.only):
                         found.append(Calendar(
                             name=name, url=urljoin(str(r.url), href),
@@ -348,7 +349,7 @@ class CalDAVClient:
             cals = await self.calendars(client)
             cal = next((c for c in cals if c.url == calendar_url), None)
             if cal is None:
-                raise CalendarError("A shared calendar is gone. Its owner may have removed it.")
+                raise CalendarError(tr("A shared calendar is gone. Its owner may have removed it."))
             return cal, await self._calendar_events(client, cal, start, end)
 
     async def events_at(self, calendar_url: str, hrefs: list[str], start: date, end: date) -> list[dict]:
@@ -363,7 +364,7 @@ class CalDAVClient:
             body = REPORT_SOME.format(hrefs="".join(f"<d:href>{_xml(quote(p))}</d:href>" for p in sorted(wanted)))
             r = await self._dav(client, "REPORT", cal.url, body, "1")
             if r.status_code != 207:
-                raise CalendarError(f'The calendar server answered {r.status_code} for "{cal.name}".')
+                raise CalendarError(tr('The calendar server answered {status_code} for "{name}".', status_code=r.status_code, name=cal.name))
             # Never pass on anything that wasn't asked for.
             return [e for e in self._read_events(r, cal, start, end) if unquote(urlsplit(e["href"]).path) in wanted]
 
@@ -380,7 +381,7 @@ class CalDAVClient:
         body = REPORT_EVENTS.format(start=lo.strftime(fmt), end=hi.strftime(fmt))
         r = await self._dav(client, "REPORT", cal.url, body, "1")
         if r.status_code != 207:
-            raise CalendarError(f'The calendar server answered {r.status_code} for "{cal.name}".')
+            raise CalendarError(tr('The calendar server answered {status_code} for "{name}".', status_code=r.status_code, name=cal.name))
         return self._read_events(r, cal, start, end)
 
     @staticmethod
@@ -404,16 +405,16 @@ class CalDAVClient:
     async def make_calendar(self, name: str, color: str) -> Calendar:
         name = name.strip()[:100]
         if not name:
-            raise CalendarError("Give the calendar a name.")
+            raise CalendarError(tr("Give the calendar a name."))
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-            raise CalendarError("Pick a colour.")
+            raise CalendarError(tr("Pick a colour."))
         async with httpx.AsyncClient(**self._client_args) as client:
             home = await self._home(client)
             slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "calendar"
             url = home.rstrip("/") + f"/{slug}-{uuid.uuid4().hex[:6]}/"
             r = await self._dav(client, "MKCALENDAR", url, MKCALENDAR.format(name=_xml(name), color=color))
             if r.status_code not in (200, 201):
-                raise CalendarError(f"The calendar server answered {r.status_code} when making the calendar.")
+                raise CalendarError(tr("The calendar server answered {status_code} when making the calendar.", status_code=r.status_code))
         self._forget_calendars()
         return Calendar(name=name, url=url, color=color.lower())
 
@@ -421,11 +422,11 @@ class CalDAVClient:
         props = ""
         if name is not None:
             if not name.strip():
-                raise CalendarError("Give the calendar a name.")
+                raise CalendarError(tr("Give the calendar a name."))
             props += f"<d:displayname>{_xml(name.strip()[:100])}</d:displayname>"
         if color is not None:
             if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-                raise CalendarError("Pick a colour.")
+                raise CalendarError(tr("Pick a colour."))
             props += f"<a:calendar-color>{color}</a:calendar-color>"
         if not props:
             return
@@ -433,7 +434,7 @@ class CalDAVClient:
             await self._own_calendar(client, url)
             r = await self._dav(client, "PROPPATCH", url, PROPPATCH.format(props=props))
             if r.status_code not in (200, 207):
-                raise CalendarError(f"The calendar server answered {r.status_code} when changing the calendar.")
+                raise CalendarError(tr("The calendar server answered {status_code} when changing the calendar.", status_code=r.status_code))
         self._forget_calendars()
 
     async def delete_calendar(self, url: str) -> None:
@@ -441,16 +442,16 @@ class CalDAVClient:
             await self._own_calendar(client, url)
             r = await self._dav(client, "DELETE", url)
             if r.status_code not in (200, 204, 404):
-                raise CalendarError(f"The calendar server answered {r.status_code} when deleting the calendar.")
+                raise CalendarError(tr("The calendar server answered {status_code} when deleting the calendar.", status_code=r.status_code))
         self._forget_calendars()
 
     async def _own_calendar(self, client: httpx.AsyncClient, url: str) -> Calendar:
         cals = await self.calendars(client)
         cal = next((c for c in cals if c.url.rstrip("/") == url.rstrip("/") and c.source == "own"), None)
         if cal is None:
-            raise CalendarError("That calendar was not found. Reload and try again.")
+            raise CalendarError(tr("That calendar was not found. Reload and try again."))
         if not cal.writable:
-            raise CalendarError(f'"{cal.name}" is read only.')
+            raise CalendarError(tr('"{name}" is read only.', name=cal.name))
         return cal
 
     # ---------- Import and export ----------
@@ -460,7 +461,7 @@ class CalDAVClient:
         async with httpx.AsyncClient(**self._client_args) as client:
             r = await self._dav(client, "REPORT", url, REPORT_ALL, "1")
             if r.status_code != 207:
-                raise CalendarError(f"The calendar server answered {r.status_code} when reading the calendar.")
+                raise CalendarError(tr("The calendar server answered {status_code} when reading the calendar.", status_code=r.status_code))
             out = []
             for resp in _multistatus(r.text):
                 data = resp.findtext("d:propstat/d:prop/c:calendar-data", namespaces=NS)
@@ -473,7 +474,7 @@ class CalDAVClient:
         """One calendar as a single .ics file: (calendar name, file contents)."""
         cal = next((c for c in await self.calendars() if c.url.rstrip("/") == url.rstrip("/") and not c.feed_url), None)
         if cal is None:
-            raise CalendarError("That calendar was not found.")
+            raise CalendarError(tr("That calendar was not found."))
         out = icalendar.Calendar()
         out.add("prodid", "-//TUDU//EN")
         out.add("version", "2.0")
@@ -502,7 +503,7 @@ class CalDAVClient:
         try:
             parsed = icalendar.Calendar.from_ical(ics)
         except Exception as e:
-            raise CalendarError("That file is not a calendar file (.ics).") from e
+            raise CalendarError(tr("That file is not a calendar file (.ics).")) from e
         groups: dict[str, list] = {}
         zones = [c for c in parsed.subcomponents if c.name == "VTIMEZONE"]
         for comp in parsed.subcomponents:
@@ -514,9 +515,9 @@ class CalDAVClient:
                 comp.add("uid", uid)
             groups.setdefault(uid, []).append(comp)
         if not groups:
-            raise CalendarError("There are no appointments in that file.")
+            raise CalendarError(tr("There are no appointments in that file."))
         if len(groups) > 5000:
-            raise CalendarError("That file has too many appointments (over 5000).")
+            raise CalendarError(tr("That file has too many appointments (over 5000)."))
         added = skipped = 0
         async with httpx.AsyncClient(**self._client_args) as client:
             cal = await self._own_calendar(client, url)
@@ -540,7 +541,7 @@ class CalDAVClient:
                 elif r.status_code in (409, 412, 403):
                     skipped += 1  # already there (same UID)
                 else:
-                    raise CalendarError(f"The calendar server answered {r.status_code} after {added} appointments.")
+                    raise CalendarError(tr("The calendar server answered {status_code} after {added} appointments.", status_code=r.status_code, added=added))
         self._forget_events()
         return {"added": added, "skipped": skipped}
 
@@ -570,7 +571,7 @@ class CalDAVClient:
         """Only touch addresses inside the user's own calendars."""
         cals = await self.calendars(client)
         if not any(url.startswith(c.url) for c in cals if not c.feed_url):
-            raise CalendarError("That appointment is not in one of your calendars.")
+            raise CalendarError(tr("That appointment is not in one of your calendars."))
 
     async def create(self, calendar_url: str, data: "EventInput") -> str:
         """Add an appointment. Returns its address."""
@@ -615,7 +616,7 @@ class CalDAVClient:
             # Someone else's invitation: its guest list is theirs to change.
             before = {_address(x) for x in _as_list(ev.get("ATTENDEE"))} - {organizer, ""} - set(self.addresses)
             if set(wanted) != before:
-                raise CalendarError("Only the person who sent the invitation can change who is invited.")
+                raise CalendarError(tr("Only the person who sent the invitation can change who is invited."))
             return
         old = {_address(a): a for a in _as_list(ev.get("ATTENDEE"))}
         ev.pop("ATTENDEE", None)
@@ -623,8 +624,8 @@ class CalDAVClient:
             ev.pop("ORGANIZER", None)
             return
         if not self.addresses:
-            where = "Settings, Calendar" if self.local else "Nextcloud, under Personal settings, Personal info"
-            raise CalendarError(f"TUDU doesn't know your email address, so it can't send invitations. Add it in {where}.")
+            where = tr("Settings, Calendar") if self.local else tr("Nextcloud, under Personal settings, Personal info")
+            raise CalendarError(tr("TUDU doesn't know your email address, so it can't send invitations. Add it in {where}.", where=where))
         if not organizer:
             org = icalendar.vCalAddress("mailto:" + self.email)
             if self.display_name:
@@ -646,9 +647,9 @@ class CalDAVClient:
         await self._own(client, href)
         r = await self._dav(client, "GET", href)
         if r.status_code == 404:
-            raise CalendarError("That appointment no longer exists. It may have been deleted in another app.")
+            raise CalendarError(tr("That appointment no longer exists. It may have been deleted in another app."))
         if r.status_code != 200:
-            raise CalendarError(f"The calendar server answered {r.status_code} when opening the appointment.")
+            raise CalendarError(tr("The calendar server answered {status_code} when opening the appointment.", status_code=r.status_code))
         return icalendar.Calendar.from_ical(r.text), r.headers.get("ETag", "")
 
     async def _save(self, client: httpx.AsyncClient, href: str, cal: icalendar.Calendar, etag: str) -> None:
@@ -664,7 +665,7 @@ class CalDAVClient:
         cals = await self.calendars(client)
         matches = [c for c in cals if url.startswith(c.url) and not c.feed_url]
         if not matches:
-            raise CalendarError("That appointment is not in one of your calendars.")
+            raise CalendarError(tr("That appointment is not in one of your calendars."))
         return max(matches, key=lambda c: len(c.url))
 
     async def update(
@@ -694,15 +695,15 @@ class CalDAVClient:
             if calendar_url and calendar_url.rstrip("/") != source.url.rstrip("/"):
                 target = await self._calendar_of(client, calendar_url)
                 if target.url.rstrip("/") != calendar_url.rstrip("/"):
-                    raise CalendarError("That calendar was not found. Reload and try again.")
+                    raise CalendarError(tr("That calendar was not found. Reload and try again."))
                 if not target.writable:
-                    raise CalendarError(f'You are not allowed to add appointments to "{target.name}".')
+                    raise CalendarError(tr('You are not allowed to add appointments to "{name}".', name=target.name))
             cal, current = await self._load(client, href)
             if etag and current and etag != current:
-                raise CalendarError("This appointment was changed somewhere else. Reload and try again.")
+                raise CalendarError(tr("This appointment was changed somewhere else. Reload and try again."))
             master = _master(cal)
             if master is None:
-                raise CalendarError("TUDU could not read that appointment.")
+                raise CalendarError(tr("TUDU could not read that appointment."))
             if occurrence and following and not only_this and not _is_first(master, occurrence):
                 new_href = await self._split(client, href, etag or current, cal, master, occurrence, data, target or source)
                 self._forget_events()
@@ -880,7 +881,7 @@ class CalDAVClient:
             for key, value in texts.items():
                 c.pop(key, None)
                 if value or key == "SUMMARY":
-                    c.add(key.lower(), value or "(no title)")
+                    c.add(key.lower(), value or tr("(no title)"))
             try:
                 apply_extra(c, change)
             except PropError as e:
@@ -913,7 +914,7 @@ class CalDAVClient:
             # Could not remove the original (changed elsewhere, or read-only): undo the copy.
             await self._dav(client, "DELETE", new_href)
             if r.status_code == 403:
-                raise CalendarError("TUDU can't remove the appointment from its calendar (it may be shared read-only), so it was not moved.")
+                raise CalendarError(tr("TUDU can't remove the appointment from its calendar (it may be shared read-only), so it was not moved."))
             _check_write(r)
         return new_href
 
@@ -925,7 +926,7 @@ class CalDAVClient:
                 cal, current = await self._load(client, href)
                 master = _master(cal)
                 if master is None:
-                    raise CalendarError("TUDU could not read that appointment.")
+                    raise CalendarError(tr("TUDU could not read that appointment."))
                 if not _is_first(master, occurrence):
                     _cut(cal, master, _occ(master, occurrence))
                     _touch(master)
@@ -936,7 +937,7 @@ class CalDAVClient:
                 cal, current = await self._load(client, href)
                 master = _master(cal)
                 if master is None:
-                    raise CalendarError("TUDU could not read that appointment.")
+                    raise CalendarError(tr("TUDU could not read that appointment."))
                 _skip(cal, master, occurrence)
                 await self._save(client, href, cal, etag or current)
             else:
@@ -1051,14 +1052,14 @@ def _in_zone_of(value: datetime, original) -> datetime:
 
 
 def _apply(ev: icalendar.Event, data: EventInput, shift: timedelta | None) -> None:
-    for key, value in (("summary", data.title.strip() or "(no title)"), ("location", data.location.strip()), ("description", data.description.strip())):
+    for key, value in (("summary", data.title.strip() or tr("(no title)")), ("location", data.location.strip()), ("description", data.description.strip())):
         ev.pop(key.upper(), None)
         if value:
             ev.add(key, value)
     new_start = _parse_dt(data.start, data.all_day, data.timezone)
     new_end = _parse_dt(data.end, data.all_day, data.timezone)
     if new_end <= new_start and not data.all_day:
-        raise CalendarError("The appointment must end after it starts.")
+        raise CalendarError(tr("The appointment must end after it starts."))
     if data.all_day and new_end <= new_start:
         new_end = new_start + timedelta(days=1)
     old_start = ev["DTSTART"].dt if "DTSTART" in ev else None
@@ -1206,11 +1207,11 @@ def _add_timezones(cal: icalendar.Calendar) -> None:
 
 def _check_write(r: httpx.Response) -> None:
     if r.status_code == 412:
-        raise CalendarError("This appointment was changed somewhere else. Reload and try again.")
+        raise CalendarError(tr("This appointment was changed somewhere else. Reload and try again."))
     if r.status_code == 403:
-        raise CalendarError("You are not allowed to change this calendar (it may be shared read-only).")
+        raise CalendarError(tr("You are not allowed to change this calendar (it may be shared read-only)."))
     if r.status_code not in (200, 201, 204):
-        raise CalendarError(f"The calendar server answered {r.status_code} when saving.")
+        raise CalendarError(tr("The calendar server answered {status_code} when saving.", status_code=r.status_code))
 
 
 class _Borrowed:
@@ -1281,7 +1282,7 @@ def parse_events(
                 "owner": cal.owner,
                 "writable": cal.writable,
                 "color": cal.color,
-                "title": str(ev.get("SUMMARY", "")).strip() or "(no title)",
+                "title": str(ev.get("SUMMARY", "")).strip() or tr("(no title)"),
                 "start": _iso(s),
                 "end": _iso(e),
                 "all_day": all_day,
@@ -1342,25 +1343,25 @@ async def fetch_feed(url: str, fresh: bool = False) -> str:
     if hit and not fresh and time.monotonic() - hit[0] < 600:
         return hit[1]
     if urlsplit(url).scheme not in ("http", "https"):
-        raise CalendarError("A calendar address starts with https://, http:// or webcal://")
+        raise CalendarError(tr("A calendar address starts with https://, http:// or webcal://"))
     try:
         async with httpx.AsyncClient(
             timeout=20, follow_redirects=True, transport=feed_transport, headers={"User-Agent": "TUDU"}
         ) as client:
             async with client.stream("GET", url) as r:
                 if r.status_code != 200:
-                    raise CalendarError(f"The calendar address answered {r.status_code}.")
+                    raise CalendarError(tr("The calendar address answered {status_code}.", status_code=r.status_code))
                 chunks, size = [], 0
                 async for chunk in r.aiter_bytes():
                     size += len(chunk)
                     if size > FEED_LIMIT:
-                        raise CalendarError("That calendar is too big (over 10 MB).")
+                        raise CalendarError(tr("That calendar is too big (over 10 MB)."))
                     chunks.append(chunk)
     except httpx.HTTPError as e:
-        raise CalendarError(f"Could not reach that calendar address ({e.__class__.__name__}).") from e
+        raise CalendarError(tr("Could not reach that calendar address ({error}).", error=e.__class__.__name__)) from e
     text = b"".join(chunks).decode("utf-8", errors="replace")
     if "BEGIN:VCALENDAR" not in text[:2000].upper():
-        raise CalendarError("That address is not a calendar (no iCalendar data there).")
+        raise CalendarError(tr("That address is not a calendar (no iCalendar data there)."))
     if len(_feeds) > 100:
         _feeds.clear()
     _feeds[url] = (time.monotonic(), text)

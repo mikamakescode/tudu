@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { store } from './store.svelte'
   import { parseQuick, splitLines } from './quickparse'
   import { HIGHLIGHTERS } from './theme.svelte'
@@ -10,7 +11,7 @@
     project_id = null,
     goal_id = null,
     gathering_id = null,
-    placeholder = 'Add a task',
+    placeholder = tr('Add a task'),
     compact = false,
   }: { due_date?: string | null; project_id?: number | null; goal_id?: number | null; gathering_id?: number | null; placeholder?: string; compact?: boolean } = $props()
 
@@ -90,7 +91,7 @@
     busy = false
     if (added.length) {
       clearPicks()
-      store.say(`Added ${added.length} task${added.length === 1 ? '' : 's'}`, () => {
+      store.say(added.length === 1 ? tr('Added {count} task', { count: added.length }) : tr('Added {count} tasks', { count: added.length }), () => {
         for (const id of added) store.deleteNow(id)
       })
     }
@@ -106,7 +107,7 @@
       bind:value={title}
       {placeholder}
       aria-label={placeholder}
-      title="Shortcuts: 14:30 for a time, 30m or 1h for how long, #label. Paste several lines to add several tasks."
+      title={tr('Shortcuts: 14:30 for a time, 30m or 1h for how long, #label. Paste several lines to add several tasks.')}
       onpaste={paste}
       maxlength="500"
     />
@@ -115,8 +116,8 @@
       class="when"
       class:set={!!says}
       aria-expanded={open}
-      aria-label={says ? `Time and how long it takes: ${says}` : 'Set a time and how long it takes'}
-      title="Set a time and how long it takes"
+      aria-label={says ? tr('Time and how long it takes: {says}', { says }) : tr('Set a time and how long it takes')}
+      title={tr('Set a time and how long it takes')}
       onclick={() => (open = !open)}
     >
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
@@ -128,12 +129,12 @@
     <div class="panel">
       {#if !due_date}
         <label class="part">
-          <span class="label">Date</span>
+          <span class="label">{tr('Date')}</span>
           <input type="date" bind:value={date} />
         </label>
       {/if}
       <TimeAndLength bind:time={() => at, (v) => (time = v)} bind:minutes {takes} />
-      <button type="submit" class="primary add">Add</button>
+      <button type="submit" class="primary add">{tr('Add')}</button>
     </div>
   {/if}
 </form>

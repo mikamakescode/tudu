@@ -2,6 +2,7 @@ import { api } from './api'
 import { store } from './store.svelte'
 import { tabs } from './tabs.svelte'
 import type { Kitchen, KitchenItem, Meal, ShopLine } from './types'
+import { tr } from './i18n'
 
 const EMPTY: Kitchen = { connected: false, url: '', problem: '', meals: [], items: [], added: [], skipped: [] }
 
@@ -88,14 +89,14 @@ class KitchenStore {
 
   private tell(k: Kitchen) {
     const n = k.added.length
-    if (n) store.say(n === 1 ? `${k.added[0]} is on the shopping list` : `${n} things put on the shopping list`)
-    else if (k.skipped.length) store.say(k.skipped.length === 1 ? `${k.skipped[0]} is on the list already` : 'They are on the list already')
-    else store.say('Nothing is missing')
+    if (n) store.say(n === 1 ? tr('{added} is on the shopping list', { added: k.added[0] }) : tr('{n} things put on the shopping list', { n }))
+    else if (k.skipped.length) store.say(k.skipped.length === 1 ? tr('{skipped} is on the list already', { skipped: k.skipped[0] }) : tr('They are on the list already'))
+    else store.say(tr('Nothing is missing'))
   }
 
   async remove(i: KitchenItem) {
     const line = { text: i.name, amount: i.amount }
-    if (await this.run(() => api.deleteShopItem(i.id))) store.say('Taken off the list', () => this.run(() => api.addShopItems([line], i.note)))
+    if (await this.run(() => api.deleteShopItem(i.id))) store.say(tr('Taken off the list'), () => this.run(() => api.addShopItems([line], i.note)))
   }
 
   /** The missing ingredients of a meal that aren't on the list yet. */

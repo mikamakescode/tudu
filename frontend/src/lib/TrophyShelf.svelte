@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from './i18n'
   import { habits } from './habits.svelte'
   import { parse } from './dates'
   import Emoji from './Emoji.svelte'
@@ -20,12 +21,12 @@
 
 {#each years as y (y.year)}
   <div class="shelf">
-    <ul aria-label="{person.name}'s trophies in {y.year}">
+    <ul aria-label={tr("{name}'s trophies in {year}", { name: person.name, year: y.year })}>
       {#each y.list as t (t.id)}
         <li title={t.reward}>
           <span class="cup"><Emoji icon={t.icon || '🏆'} /></span>
           <strong><EmojiText text={t.title} /></strong>
-          <small>{parse(t.day).toLocaleDateString(undefined, { month: 'long' })}</small>
+          <small>{parse(t.day).toLocaleDateString(locale(), { month: 'long' })}</small>
         </li>
       {/each}
     </ul>

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { matchAccount, tr } from './lib/i18n'
+  import { api } from './lib/api'
+  import OopsBar from './lib/OopsBar.svelte'
   import EmojiText from './lib/EmojiText.svelte'
   import { onMount } from 'svelte'
   import { store } from './lib/store.svelte'
@@ -108,6 +111,10 @@
   $effect(() => {
     if (store.loggedIn) push.check()
   })
+  // The account keeps the language too; without a connection it's told next time.
+  $effect(() => {
+    if (store.loggedIn) api.me().then((me) => matchAccount(me.language, api.setLanguage)).catch(() => {})
+  })
   // Find out whether a calendar is connected, once logged in.
   $effect(() => {
     if (store.loggedIn && !calendar.checked) calendar.checkStatus()
@@ -172,6 +179,7 @@
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
 </script>
 
+<OopsBar />
 {#if !store.loggedIn}
   <Login />
 {:else}
@@ -193,13 +201,13 @@
             <span class="tile minis">
               {#each tabs.more.slice(0, 4) as t (t.key)}<TabPicture tab={t.key} />{/each}
             </span>
-            <span class="label">More</span>
+            <span class="label">{tr('More')}</span>
           </button>
         {/if}
       </nav>
       {#if tabs.on('projects') && store.listProjects.length}
         <div class="side-projects">
-          <h3>Projects</h3>
+          <h3>{tr('Projects')}</h3>
           {#each store.listProjects as p (p.id)}
             <a
               href="#/projects/{p.id}"
@@ -214,7 +222,7 @@
       {/if}
       {#if store.labels.length}
         <div class="side-projects">
-          <h3>Labels</h3>
+          <h3>{tr('Labels')}</h3>
           {#each store.labels as l (l.id)}
             <a href="#/labels/{l.id}" class:active={router.route.name === 'label' && router.route.id === l.id}>
               <span class="hash" style:color={l.color}>#</span>
@@ -226,28 +234,28 @@
       </div>
       <a href="#/settings" class="settings-link" class:active={active === 'settings'}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={gear} /></svg>
-        <span class="label">Settings</span>
+        <span class="label">{tr('Settings')}</span>
       </a>
     </aside>
 
     <main class="main" class:timing={!!store.timing}>
       {#if tabs.on('chat') && router.route.name !== 'chat' && router.route.name !== 'boards'}
-        <a href={chat.unread || !forum.unread ? '#/chat' : '#/boards'} class="phone-chat" aria-label={chatUnread ? `Pigeon Post, ${chatUnread} unread` : 'Pigeon Post'}>
+        <a href={chat.unread || !forum.unread ? '#/chat' : '#/boards'} class="phone-chat" aria-label={chatUnread ? tr('Pigeon Post, {chatUnread} unread', { chatUnread }) : tr('Pigeon Post')}>
           <TabPicture tab="chat" />
           {#if chatUnread}<span class="dot">{chatUnread}</span>{/if}
         </a>
       {/if}
-      <a href="#/settings" class="phone-settings" aria-label="Settings">
+      <a href="#/settings" class="phone-settings" aria-label={tr('Settings')}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d={gear} /></svg>
       </a>
       {#if store.error}
         <div class="error-bar" role="alert">
           {store.error}
-          <button class="ghost small" onclick={() => store.refresh()}>Retry</button>
+          <button class="ghost small" onclick={() => store.refresh()}>{tr('Retry')}</button>
         </div>
       {/if}
       {#if !store.loaded && !store.error}
-        <p class="sub">Loading…</p>
+        <p class="sub">{tr('Loading…')}</p>
       {:else if router.route.name === 'evening'}
         <Evening />
       {:else if router.route.name === 'week'}

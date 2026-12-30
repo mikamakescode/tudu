@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { daysText } from '../gather.svelte'
   import { addDays, shortDate, today } from '../dates'
   import type { PlanTask } from '../types'
@@ -19,17 +20,17 @@
 <ul>
   {#each plan as t, i (t)}
     <li>
-      <input value={t.title} aria-label="Task" maxlength="500" oninput={(e) => (plan[i].title = e.currentTarget.value)} />
-      <select value={t.days == null ? '' : String(t.days)} aria-label="When: {t.title}" onchange={(e) => (plan[i].days = e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}>
-        <option value="">No day</option>
+      <input value={t.title} aria-label={tr('Task')} maxlength="500" oninput={(e) => (plan[i].title = e.currentTarget.value)} />
+      <select value={t.days == null ? '' : String(t.days)} aria-label={tr('When: {title}', { title: t.title })} onchange={(e) => (plan[i].days = e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}>
+        <option value="">{tr('No day')}</option>
         {#each choices as c (c)}<option value={String(c)}>{daysText(c)}</option>{/each}
       </select>
       <span class="when">{when(t.days)}</span>
-      <button type="button" class="ghost small" onclick={() => (plan = plan.filter((x) => x !== t))} aria-label="Leave out {t.title}">✕</button>
+      <button type="button" class="ghost small" onclick={() => (plan = plan.filter((x) => x !== t))} aria-label={tr('Leave out {title}', { title: t.title })}>✕</button>
     </li>
   {/each}
 </ul>
-<button type="button" class="ghost small" onclick={() => (plan = [...plan, { title: '', days: null }])}>+ Add a task</button>
+<button type="button" class="ghost small" onclick={() => (plan = [...plan, { title: '', days: null }])}>{tr('+ Add a task')}</button>
 
 <style>
   ul {

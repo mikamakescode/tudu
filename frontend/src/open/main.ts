@@ -1,10 +1,4 @@
-/** The pages people can open without an account, at /open/<token>. A small app of its own: it knows nothing of the rest of TUDU. */
-import { mount } from 'svelte'
-import '@fontsource-variable/inter'
-import '@fontsource-variable/fraunces'
-import '@fontsource/caveat/600.css'
-import '../my-emoji-font.css'
-import '../app.css'
-import Open from './Open.svelte'
+/** The language comes first, so that every text on the page is made in it. Then the page itself. */
+import { loadLanguage } from '../lib/i18n'
 
-export default mount(Open, { target: document.getElementById('app')! })
+loadLanguage().then(() => import('./open-main'))

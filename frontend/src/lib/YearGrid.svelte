@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { plainText } from './myEmoji'
   import { calendar, colorOf } from './calendar.svelte'
   import { addDays, addMonths, today, weekStart, weekdayName, monthName, parse } from './dates'
@@ -36,7 +37,7 @@
               class:busy={list.length > 0}
               style:--cal={list[0] ? colorOf(list[0]) : undefined}
               title={list.length ? list.map((e) => plainText(e.title)).join('\n') : undefined}
-              aria-label="{d}, {list.length} appointments"
+              aria-label={tr('{day}, {count} appointments', { day: d, count: list.length })}
               onclick={() => go(`/calendar/month/${d}`)}
             >
               <span>{parse(d).getDate()}</span>

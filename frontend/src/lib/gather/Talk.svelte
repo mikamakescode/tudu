@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { tick } from 'svelte'
   import EmojiText from '../EmojiText.svelte'
   import type { Talk } from './helper.svelte'
@@ -38,12 +39,12 @@
         <p class:me={m.me} class:first={i === 0 && !m.me}><EmojiText text={m.text} /></p>
       {/each}
       {#if talk.busy}
-        <p class="busy"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> {talk.busy === 'drafting' ? 'Drafting your plan. This can take a minute or two.' : 'Thinking…'}</p>
+        <p class="busy"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> {talk.busy === 'drafting' ? tr('Drafting your plan. This can take a minute or two.') : tr('Thinking…')}</p>
       {/if}
     </div>
   {/if}
   {#if talk.error}
-    <p class="danger-text" role="alert">{talk.error} <button type="button" class="ghost small" onclick={() => talk.retry()}>Try again</button></p>
+    <p class="danger-text" role="alert">{talk.error} <button type="button" class="ghost small" onclick={() => talk.retry()}>{tr('Try again')}</button></p>
   {/if}
   {#if talk.choices.length && !talk.busy}
     <div class="choices">
@@ -53,7 +54,7 @@
   <form onsubmit={(e) => { e.preventDefault(); send(words) }}>
     <!-- svelte-ignore a11y_autofocus -->
     <textarea bind:this={field} bind:value={words} rows="1" {placeholder} aria-label={placeholder} maxlength="4000" autofocus={focus} onkeydown={key}></textarea>
-    <button class="primary" disabled={!words.trim() || !!talk.busy}>Send</button>
+    <button class="primary" disabled={!words.trim() || !!talk.busy}>{tr('Send')}</button>
   </form>
 </div>
 

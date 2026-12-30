@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import EmojiText from './EmojiText.svelte'
   import { store, spentSeconds } from './store.svelte'
   import { clock, durationLabel } from './dates'
@@ -44,22 +45,22 @@
 </script>
 
 {#if task}
-  <div class="timer" class:over role="timer" aria-label="Timer for {task.title}">
+  <div class="timer" class:over role="timer" aria-label={tr('Timer for {title}', { title: task.title })}>
     <button class="what" onclick={() => (store.editing = task.id)}>
       <span class="name"><EmojiText text={task.title} /></span>
       <span class="detail">
-        {#if over}Time's up, {clock(-left)} over{:else if planned}of {durationLabel(task.duration_min!)}{:else}time spent{/if}
+        {#if over}{tr("Time's up, {n} over", { n: clock(-left) })}{:else if planned}{tr('of {duration_min}', { duration_min: durationLabel(task.duration_min!) })}{:else}{tr('time spent')}{/if}
       </span>
     </button>
     <span class="clock">{planned && !over ? clock(left) : clock(spent)}</span>
     <button
       class="ghost small"
-      title="5 more minutes"
+      title={tr('5 more minutes')}
       onclick={() => store.updateTask(task.id, { duration_min: Math.max(task.duration_min ?? 0, Math.ceil(spent / 60)) + 5 })}
       >+5</button
     >
-    <button class="ghost small" onclick={() => store.stopTimer(task.id)} aria-label="Stop timer">■</button>
-    <button class="ghost small" onclick={() => store.updateTask(task.id, { done: true })}>Done</button>
+    <button class="ghost small" onclick={() => store.stopTimer(task.id)} aria-label={tr('Stop timer')}>■</button>
+    <button class="ghost small" onclick={() => store.updateTask(task.id, { done: true })}>{tr('Done')}</button>
     {#if planned}<span class="bar" style:width="{progress * 100}%"></span>{/if}
   </div>
 {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { store } from '../lib/store.svelte'
   import { calendar } from '../lib/calendar.svelte'
   import EventList from '../lib/EventList.svelte'
@@ -17,7 +18,7 @@
   const days = $derived(Array.from({ length: 7 }, (_, i) => addDays(start, i)))
   const end = $derived(days[6])
   const unscheduled = $derived(store.planned.filter((x) => !x.done && !x.due_date))
-  const range = $derived(`${shortDate(start)} to ${shortDate(end)}`)
+  const range = $derived(tr('{start} to {end}', { start: shortDate(start), end: shortDate(end) }))
   /** ISO week number, as printed in paper planners. */
   const weekNo = $derived.by(() => {
     const d = new Date(start + 'T00:00:00')
@@ -63,17 +64,17 @@
 
 <header class="view-head row">
   <div>
-    <h1>Week {weekNo}</h1>
+    <h1>{tr('Week {weekNo}', { weekNo })}</h1>
     <p class="hand">{range}</p>
   </div>
   <div class="nav">
-    <button class="ghost small" aria-label="Previous week" onclick={() => go(`/week/${addDays(start, -7)}`)}>‹</button>
-    <button class="ghost small" onclick={() => go('/week')}>This week</button>
-    <button class="ghost small" aria-label="Next week" onclick={() => go(`/week/${addDays(start, 7)}`)}>›</button>
+    <button class="ghost small" aria-label={tr('Previous week')} onclick={() => go(`/week/${addDays(start, -7)}`)}>‹</button>
+    <button class="ghost small" onclick={() => go('/week')}>{tr('This week')}</button>
+    <button class="ghost small" aria-label={tr('Next week')} onclick={() => go(`/week/${addDays(start, 7)}`)}>›</button>
   </div>
 </header>
 
-<p class="hint">Hold a task and drag it to another day, or up and down to change the order.</p>
+<p class="hint">{tr('Hold a task and drag it to another day, or up and down to change the order.')}</p>
 
 <div class="board">
   {#each days as d (d)}
@@ -94,7 +95,7 @@
       </h2>
       <Deadlines day={d} compact />
       {#if showEvents}<EventList events={calendar.eventsOn(d)} day={d} compact />{/if}
-      <QuickAdd due_date={d} placeholder="Add" compact />
+      <QuickAdd due_date={d} placeholder={tr('Add')} compact />
       <TaskList tasks={list} showDate={false} zone={false} compact />
     </section>
   {/each}
@@ -103,11 +104,11 @@
     class="day tray"
     class:over={over === 'none'}
     role="list"
-    aria-label="Someday"
+    aria-label={tr('Someday')}
     use:dayZone={'none'}
   >
-    <h2><span class="wd">Someday</span>{#if unscheduled.length}<span class="count">{unscheduled.length}</span>{/if}</h2>
-    <TaskList tasks={unscheduled} showDate={false} zone={false} compact empty="Everything has a day." />
+    <h2><span class="wd">{tr('Someday')}</span>{#if unscheduled.length}<span class="count">{unscheduled.length}</span>{/if}</h2>
+    <TaskList tasks={unscheduled} showDate={false} zone={false} compact empty={tr('Everything has a day.')} />
   </section>
 </div>
 

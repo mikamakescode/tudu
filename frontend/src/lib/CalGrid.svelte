@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from './i18n'
   import { plainText } from './myEmoji'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
@@ -42,7 +43,7 @@
     if (e.all_day || dayOf(e.start, false) !== d) return ''
     // Short, like a pencilled note: "9a", "5:30p", or "9", "17.30" on a 24-hour device.
     return new Date(e.start)
-      .toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+      .toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
       .replace(/[:.]00(?=\s|$)/, '')
       .replace(/\s?([AaPp])\.?\s?[Mm]\.?$/, (_, x: string) => x.toLowerCase())
   }
@@ -56,7 +57,7 @@
   </div>
   {#each weeks as week (week[0])}
     <div class="week">
-      {#if planner.prefs.weekNumbers}<a class="wkno" href="#/calendar/week/{week[0]}" title="Week {weekNumber(addDays(week[0], 3))}">{weekNumber(addDays(week[0], 3))}</a>{/if}
+      {#if planner.prefs.weekNumbers}<a class="wkno" href="#/calendar/week/{week[0]}" title={tr('Week {week}', { week: weekNumber(addDays(week[0], 3)) })}>{weekNumber(addDays(week[0], 3))}</a>{/if}
       {#each week as d (d)}
         {@const list = calendar.eventsOn(d)}
         {@const tasks = tasksOn(d)}
@@ -74,7 +75,7 @@
           <button
             type="button"
             class="num"
-            aria-label="{weekdayName(d, 'long')} {label(d)}, {list.length} appointments, {tasks.length} tasks"
+            aria-label={tr('{day} {day2}, {count} appointments, {count2} tasks', { day: weekdayName(d, 'long'), day2: label(d), count: list.length, count2: tasks.length })}
             aria-pressed={d === selected}
             onclick={(e) => {
               e.stopPropagation()
@@ -85,8 +86,8 @@
             <button
               type="button"
               class="add"
-              aria-label="Add a task or appointment on {weekdayName(d, 'long')} {label(d)}"
-              title="Add a task or appointment"
+              aria-label={tr('Add a task or appointment on {day} {day2}', { day: weekdayName(d, 'long'), day2: label(d) })}
+              title={tr('Add a task or appointment')}
               onclick={(e) => {
                 e.stopPropagation()
                 calendar.editing = { day: d }
@@ -118,7 +119,7 @@
               <li class="task" class:done={x.done}><EmojiText text={x.title} /></li>
             {/each}
             {#if total > max}
-              <li class="more">+ {total - room} more</li>
+              <li class="more">{tr('+ {total} more', { total: total - room })}</li>
             {/if}
           </ul>
           {#if total}

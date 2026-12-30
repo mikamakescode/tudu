@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { habits } from './habits.svelte'
   import type { Habit, HabitLevel } from './types'
 
@@ -10,11 +11,11 @@
 </script>
 
 <span class="ticks">
-  <button type="button" class="tick" aria-pressed={level === 'target'} aria-label="{habit.title}: {habit.target || 'done'}" onclick={() => set('target')}>
-    <span class="mark" aria-hidden="true">✓</span>{habit.target || 'Done'}
+  <button type="button" class="tick" aria-pressed={level === 'target'} aria-label={`${habit.title}: ${habit.target || 'done'}`} onclick={() => set('target')}>
+    <span class="mark" aria-hidden="true">✓</span>{habit.target || tr('Done')}
   </button>
   {#if habit.floor}
-    <button type="button" class="tick floor" aria-pressed={level === 'floor'} aria-label="{habit.title}, bad day: {habit.floor}" title="Bad day? This counts too." onclick={() => set('floor')}>
+    <button type="button" class="tick floor" aria-pressed={level === 'floor'} aria-label={tr('{title}, bad day: {floor}', { title: habit.title, floor: habit.floor })} title={tr('Bad day? This counts too.')} onclick={() => set('floor')}>
       <span class="mark" aria-hidden="true">✓</span>{habit.floor}
     </button>
   {/if}

@@ -7,6 +7,7 @@ are on, so these take the table and that column's name.
 from fastapi import HTTPException
 from sqlmodel import Session, col, select
 
+from .i18n import tr
 from .models import ReactionRead, ReactionSet, User, utcnow
 
 # Different emoji on one message; anyone can still join the ones already there.
@@ -48,7 +49,7 @@ def set_reaction(session: Session, table, key: str, item, body: ReactionSet, use
         return
     if body.on:
         if not alike and len({r.emoji for r in rows}) >= MAX_EMOJI:
-            raise HTTPException(409, "That's enough different emoji on one message")
+            raise HTTPException(409, tr("That's enough different emoji on one message"))
         session.add(table(**{key: item.id}, user_id=user.id, emoji=alike[0].emoji if alike else body.emoji))
     for r in mine:
         session.delete(r)

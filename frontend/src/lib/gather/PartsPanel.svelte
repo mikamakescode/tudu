@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { store } from '../store.svelte'
   import Together from './Together.svelte'
   import { gather, PARTS } from '../gather.svelte'
@@ -21,14 +22,14 @@
   async function save(e: SubmitEvent) {
     e.preventDefault()
     if (name.trim() && (await gather.send(g.id, 'POST', 'template', { name: name.trim() }))) {
-      store.say(`Saved. Find “${name.trim()}” under Plan something`)
+      store.say(tr('Saved. Find “{name}” under Plan something', { name: name.trim() }))
       saving = false
     }
   }
 </script>
 
 <div class="panel gather-part">
-  <h3>What this event has</h3>
+  <h3>{tr('What this event has')}</h3>
   <div class="parts">
     {#each PARTS as p (p.key)}
       <label>
@@ -37,21 +38,21 @@
       </label>
     {/each}
   </div>
-  <p class="hint">Switching something off hides it here; what you wrote is kept.</p>
-  <h3>Plan it together</h3>
+  <p class="hint">{tr('Switching something off hides it here; what you wrote is kept.')}</p>
+  <h3>{tr('Plan it together')}</h3>
   <Together {g} />
-  <h3>Use it again</h3>
+  <h3>{tr('Use it again')}</h3>
   {#if saving}
     <form class="row" onsubmit={save}>
       <!-- svelte-ignore a11y_autofocus -->
-      <input class="name" bind:value={name} aria-label="Name of the template" maxlength="100" autofocus />
-      <button class="primary small" disabled={!name.trim()}>Save</button>
-      <button type="button" class="ghost small" onclick={() => (saving = false)}>Cancel</button>
+      <input class="name" bind:value={name} aria-label={tr('Name of the template')} maxlength="100" autofocus />
+      <button class="primary small" disabled={!name.trim()}>{tr('Save')}</button>
+      <button type="button" class="ghost small" onclick={() => (saving = false)}>{tr('Cancel')}</button>
     </form>
   {:else}
     <p class="hint">
-      Keep the tasks, programme, menu and lists to start from another time, without the guests and prices.
-      <button class="ghost small" onclick={() => { name = g.title.slice(0, 100); saving = true }}>Save as a template</button>
+      {tr('Keep the tasks, programme, menu and lists to start from another time, without the guests and prices.')}
+      <button class="ghost small" onclick={() => { name = g.title.slice(0, 100); saving = true }}>{tr('Save as a template')}</button>
     </p>
   {/if}
 </div>

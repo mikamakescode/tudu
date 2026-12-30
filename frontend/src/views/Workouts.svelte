@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { api } from '../lib/api'
   import { addDays, mondayOf, relativeLabel, shortDate, today, weekdayName } from '../lib/dates'
   import { plainText } from '../lib/myEmoji'
@@ -28,27 +29,27 @@
   let logging = $state(false)
 
   async function remove(r: Routine) {
-    if (!confirm(`Delete ${plainText(r.name)}? What you already did stays in your progress.`)) return
+    if (!confirm(tr('Delete {name}? What you already did stays in your progress.', { name: plainText(r.name) }))) return
     if (await workouts.run(() => api.deleteRoutine(r.id))) editing = null
   }
 </script>
 
 <header class="view-head">
-  <h1>Workouts</h1>
-  <p class="sub">Put your routines on the week, and tick them off on the day.</p>
+  <h1>{tr('Workouts')}</h1>
+  <p class="sub">{tr('Put your routines on the week, and tick them off on the day.')}</p>
 </header>
 
 {#if !workouts.loaded}
-  <p class="sub">Loading…</p>
+  <p class="sub">{tr('Loading…')}</p>
 {:else}
   {#if missed.length}
     <section class="card">
       {#each missed as p (p.uid)}
         <div class="missed">
-          <span><Emoji icon={p.icon || KINDS[p.kind].icon} /> <EmojiText text={p.name} /> <small>from {weekdayName(p.day, 'long')}</small></span>
-          <button class="ghost small" onclick={() => workouts.skip(p)}>Skip it</button>
-          <label class="ghost move">Move to… <input type="date" min={t} aria-label="Move {plainText(p.name)} to" onchange={(e) => e.currentTarget.value && workouts.move(p, e.currentTarget.value)} /></label>
-          <button class="primary small" onclick={() => workouts.move(p, t)}>Do it today</button>
+          <span><Emoji icon={p.icon || KINDS[p.kind].icon} /> <EmojiText text={p.name} /> <small>{tr('from {day}', { day: weekdayName(p.day, 'long') })}</small></span>
+          <button class="ghost small" onclick={() => workouts.skip(p)}>{tr('Skip it')}</button>
+          <label class="ghost move">{tr('Move to…')} <input type="date" min={t} aria-label={tr('Move {name} to', { name: plainText(p.name) })} onchange={(e) => e.currentTarget.value && workouts.move(p, e.currentTarget.value)} /></label>
+          <button class="primary small" onclick={() => workouts.move(p, t)}>{tr('Do it today')}</button>
         </div>
       {/each}
     </section>
@@ -57,11 +58,11 @@
   {#if workouts.data.plan.length}
     <section class="week-box">
       <div class="section-head">
-        <h2>{week === 0 ? 'This week' : week === 1 ? 'Next week' : week === -1 ? 'Last week' : `Week of ${shortDate(monday)}`}</h2>
+        <h2>{week === 0 ? tr('This week') : week === 1 ? tr('Next week') : week === -1 ? tr('Last week') : tr('Week of {monday}', { monday: shortDate(monday) })}</h2>
         <span>
-          <button class="ghost small" aria-label="Week before" disabled={week <= -3} onclick={() => week--}>‹</button>
-          {#if week}<button class="ghost small" onclick={() => (week = 0)}>This week</button>{/if}
-          <button class="ghost small" aria-label="Next week" disabled={week >= 3} onclick={() => week++}>›</button>
+          <button class="ghost small" aria-label={tr('Week before')} disabled={week <= -3} onclick={() => week--}>‹</button>
+          {#if week}<button class="ghost small" onclick={() => (week = 0)}>{tr('This week')}</button>{/if}
+          <button class="ghost small" aria-label={tr('Next week')} disabled={week >= 3} onclick={() => week++}>›</button>
         </span>
       </div>
       <div class="week">
@@ -70,10 +71,10 @@
             <h3>{weekdayName(d)} <small>{Number(d.slice(8))}</small></h3>
             <div class="items">
               {#each workouts.on(d) as p (p.uid)}
-                <a class="item {p.status}" href="#/workouts/{p.uid}" title={p.status === 'skipped' ? 'Skipped' : undefined}>
+                <a class="item {p.status}" href="#/workouts/{p.uid}" title={p.status === 'skipped' ? tr('Skipped') : undefined}>
                   <Emoji icon={p.icon || KINDS[p.kind].icon} />
                   <span><EmojiText text={p.name} /></span>
-                  {#if p.status === 'done'}<b aria-label="done">✓</b>{:else if p.status === 'skipped'}<small>skipped</small>{/if}
+                  {#if p.status === 'done'}<b aria-label={tr('done')}>✓</b>{:else if p.status === 'skipped'}<small>{tr('skipped')}</small>{/if}
                 </a>
               {/each}
             </div>
@@ -84,7 +85,7 @@
   {/if}
 
   <section class="routines">
-    <div class="section-head"><h2>Routines</h2></div>
+    <div class="section-head"><h2>{tr('Routines')}</h2></div>
     {#each workouts.data.routines as r (r.id)}
       {#if editing === r.id}
         <div class="card">
@@ -101,15 +102,15 @@
         </div>
       {:else}
         <div class="card routine">
-          <button type="button" class="name" title="Change this routine" onclick={() => (editing = r.id)}>
+          <button type="button" class="name" title={tr('Change this routine')} onclick={() => (editing = r.id)}>
             <span class="big"><Emoji icon={r.icon || KINDS[r.kind].icon} /></span>
             <span><strong><EmojiText text={r.name} /></strong><small>{[daysText(r.days), routineText(r)].filter(Boolean).join(' · ')}</small></span>
           </button>
-          <button class="ghost small" onclick={() => go(workouts.extra(r))}>Do it now</button>
+          <button class="ghost small" onclick={() => go(workouts.extra(r))}>{tr('Do it now')}</button>
         </div>
       {/if}
     {:else}
-      {#if editing === null && !suggesting}<p class="sub">No routines yet. A routine is something you do again and again, such as "Strength A" or "Run". The Rebounder one comes with an easy first session.</p>{/if}
+      {#if editing === null && !suggesting}<p class="sub">{tr('No routines yet. A routine is something you do again and again, such as "Strength A" or "Run". The Rebounder one comes with an easy first session.')}</p>{/if}
     {/each}
 
     {#if editing === 0}
@@ -127,12 +128,12 @@
       <div class="card"><WorkoutSuggest onclose={() => (suggesting = false)} /></div>
     {:else}
       <div class="buttons">
-        <button class="primary" onclick={() => (editing = 0)}>+ Routine</button>
-        <button class="ghost" onclick={() => (suggesting = true)}>✨ Suggest a plan</button>
-        <button class="ghost" aria-expanded={logging} onclick={() => (logging = !logging)}>Write down something extra</button>
+        <button class="primary" onclick={() => (editing = 0)}>{tr('+ Routine')}</button>
+        <button class="ghost" onclick={() => (suggesting = true)}>{tr('✨ Suggest a plan')}</button>
+        <button class="ghost" aria-expanded={logging} onclick={() => (logging = !logging)}>{tr('Write down something extra')}</button>
       </div>
       {#if logging}
-        <div class="buttons" role="group" aria-label="What did you do {relativeLabel(t)}?">
+        <div class="buttons" role="group" aria-label={tr('What did you do {t}?', { t: relativeLabel(t) })}>
           {#each KIND_LIST as k (k)}<button class="ghost small" onclick={() => go(workouts.extra(k))}><Emoji icon={KINDS[k].icon} /> {KINDS[k].label}</button>{/each}
         </div>
       {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { flip } from 'svelte/animate'
   import QuickAdd from '../QuickAdd.svelte'
   import TaskList from '../TaskList.svelte'
@@ -30,24 +31,24 @@
 </script>
 
 <section class="gather-part">
-  <div class="section-head"><h2>To do</h2>{#if all}<span class="tally">{allDone} of {all} done</span>{/if}</div>
-  <QuickAdd gathering_id={g.id} placeholder="Add something to do" />
-  <TaskList tasks={open} byDay={open.some((t) => t.due_date)} draggable={!open.some((t) => t.due_date)} empty={done.length ? 'All done.' : 'Nothing to do yet.'} />
+  <div class="section-head"><h2>{tr('To do')}</h2>{#if all}<span class="tally">{tr('{allDone} of {all} done', { allDone, all })}</span>{/if}</div>
+  <QuickAdd gathering_id={g.id} placeholder={tr('Add something to do')} />
+  <TaskList tasks={open} byDay={open.some((t) => t.due_date)} draggable={!open.some((t) => t.due_date)} empty={done.length ? tr('All done.') : tr('Nothing to do yet.')} />
   {#if done.length}
-    <button class="ghost small toggle" onclick={() => (showDone = !showDone)}>{showDone ? 'Hide' : 'Show'} {done.length} done</button>
+    <button class="ghost small toggle" onclick={() => (showDone = !showDone)}>{showDone ? tr('Hide {count} done', { count: done.length }) : tr('Show {count} done', { count: done.length })}</button>
     {#if showDone}<TaskList tasks={done} />{/if}
   {/if}
   {#if g.members.length > 1}
     {#if g.others_tasks.length}
-      <h3>The others</h3>
+      <h3>{tr('The others')}</h3>
       <ul class="lines">
         {#each doneLast(g.others_tasks, (t) => t.done) as t (t.id)}
           <li class:faded={t.done} class:crossed={t.done} animate:flip={{ duration: 250 }}>
-            <input type="checkbox" checked={t.done} aria-label="Done: {t.title}" onchange={(e) => gather.act(g.id, 'PATCH', `tasks/${t.id}`, { done: e.currentTarget.checked })} />
+            <input type="checkbox" checked={t.done} aria-label={tr('Done: {title}', { title: t.title })} onchange={(e) => gather.act(g.id, 'PATCH', tr('tasks/{id}', { id: t.id }), { done: e.currentTarget.checked })} />
             <span class="what">{t.title}</span>
             {#if t.due_date}<span class="tag">{shortDate(t.due_date)}</span>{/if}
-            <select class="whose" value={String(t.user_id)} aria-label="Who does {t.title}" onchange={(e) => hand(t.id, Number(e.currentTarget.value))}>
-              {#each g.members as m (m.user_id)}<option value={String(m.user_id)}>{m.me ? 'You' : m.username}</option>{/each}
+            <select class="whose" value={String(t.user_id)} aria-label={tr('Who does {title}', { title: t.title })} onchange={(e) => hand(t.id, Number(e.currentTarget.value))}>
+              {#each g.members as m (m.user_id)}<option value={String(m.user_id)}>{m.me ? tr('You') : m.username}</option>{/each}
             </select>
           </li>
         {/each}
@@ -55,13 +56,13 @@
     {/if}
     {#if open.length}
       <div class="row">
-        <select bind:value={give} aria-label="Task to give away">
-          <option value="">Give a task to someone…</option>
+        <select bind:value={give} aria-label={tr('Task to give away')}>
+          <option value="">{tr('Give a task to someone…')}</option>
           {#each open as t (t.id)}<option value={String(t.id)}>{t.title}</option>{/each}
         </select>
         {#if give}
-          <select aria-label="Who gets it" onchange={giveTo}>
-            <option value="">Who?</option>
+          <select aria-label={tr('Who gets it')} onchange={giveTo}>
+            <option value="">{tr('Who?')}</option>
             {#each g.members.filter((m) => !m.me) as m (m.user_id)}<option value={String(m.user_id)}>{m.username}</option>{/each}
           </select>
         {/if}

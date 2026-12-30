@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import Giving from '../lib/Giving.svelte'
   import type { GivingList, Taken } from '../lib/types'
   import { call, setKey, token } from './client'
@@ -48,13 +49,13 @@
   {#snippet gate()}
     <div class="gate">
       {#if own}
-        <p>Then here it is as your guests see it, but without what's reserved. That stays a surprise.</p>
-        <button class="ghost small" onclick={() => (own = false)}>It isn't mine</button>
+        <p>{tr("Then here it is as your guests see it, but without what's reserved. That stays a surprise.")}</p>
+        <button class="ghost small" onclick={() => (own = false)}>{tr("It isn't mine")}</button>
       {:else}
-        <p><strong>Is this your own list?</strong> Then you shouldn't see what others have reserved.</p>
+        <p><strong>{tr('Is this your own list?')}</strong> {tr("Then you shouldn't see what others have reserved.")}</p>
         <div class="buttons">
-          <button class="primary" onclick={give}>No, I'm finding a gift</button>
-          <button class="ghost" onclick={() => (own = true)}>Yes, it's mine</button>
+          <button class="primary" onclick={give}>{tr("No, I'm finding a gift")}</button>
+          <button class="ghost" onclick={() => (own = true)}>{tr("Yes, it's mine")}</button>
         </div>
       {/if}
     </div>

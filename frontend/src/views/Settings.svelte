@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
+  import LanguageChoice from '../lib/settings/LanguageChoice.svelte'
+  import OopsButton from '../lib/OopsButton.svelte'
   import { store } from '../lib/store.svelte'
   import { logout } from '../lib/api'
   import { push } from '../lib/push.svelte'
@@ -72,56 +75,58 @@
 </script>
 
 <header class="view-head">
-  <h1>Settings</h1>
+  <h1>{tr('Settings')}</h1>
 </header>
 
+<OopsButton />
+
 <Account {me} onlogout={doLogout} />
+
+<section class="block" id="language" use:reveal>
+  <LanguageChoice />
+</section>
 
 <section class="block" id="theme" use:reveal>
   <ThemeChoice />
 </section>
 
 <section class="block" id="notifications" use:reveal>
-  <h2>Notifications</h2>
+  <h2>{tr('Notifications')}</h2>
   {#if push.state === 'on'}
-    <p class="sub">On for this device. Pigeon Post messages, reminders and "time's up" alerts pop up here, even when TUDU is closed.</p>
+    <p class="sub">{tr('On for this device. Pigeon Post messages, reminders and "time\'s up" alerts pop up here, even when TUDU is closed.')}</p>
     <div class="row">
-      <button class="ghost small" disabled={push.busy} onclick={() => push.test()}>Send a test</button>
-      <button class="ghost small" disabled={push.busy} onclick={turnOff}>Turn off</button>
+      <button class="ghost small" disabled={push.busy} onclick={() => push.test()}>{tr('Send a test')}</button>
+      <button class="ghost small" disabled={push.busy} onclick={turnOff}>{tr('Turn off')}</button>
     </div>
     {#if calendar.own}<EventNotifyOpts />{/if}
   {:else if push.state === 'off'}
     <p class="sub">
-      Off for this device. Turn them on to hear about new Pigeon Post messages, reminders and appointments, even when TUDU is
-      closed. Do this on every phone and computer you want them on. Your browser will ask for permission.
+      {tr('Off for this device. Turn them on to hear about new Pigeon Post messages, reminders and appointments, even when TUDU is closed. Do this on every phone and computer you want them on. Your browser will ask for permission.')}
     </p>
     <div class="row">
-      <button class="primary small" disabled={push.busy} onclick={() => push.enable()}>Turn on notifications</button>
+      <button class="primary small" disabled={push.busy} onclick={() => push.enable()}>{tr('Turn on notifications')}</button>
     </div>
   {:else if push.state === 'denied'}
     <p class="sub">
-      Notifications are blocked for TUDU in this browser. Allow them in the browser's site settings (the icon next to
-      the address), then reload.
+      {tr("Notifications are blocked for TUDU in this browser. Allow them in the browser's site settings (the icon next to the address), then reload.")}
     </p>
   {:else if push.state === 'insecure'}
     <p class="sub">
-      Notifications need a secure (https) address. Open TUDU through its https address, such as tudu.tdgs.org, to turn
-      them on.
+      {tr('Notifications need a secure (https) address. Open TUDU through its https address, such as tudu.tdgs.org, to turn them on.')}
     </p>
   {:else if push.state === 'unsupported'}
     <p class="sub">
-      This browser can't receive notifications. On an iPhone or iPad, add TUDU to the home screen first and open it from
-      there.
+      {tr("This browser can't receive notifications. On an iPhone or iPad, add TUDU to the home screen first and open it from there.")}
     </p>
   {:else}
-    <p class="sub">Checking…</p>
+    <p class="sub">{tr('Checking…')}</p>
   {/if}
   {#if push.message}<p class="sub msg">{push.message}</p>{/if}
 </section>
 
 <section class="block" id="pantrynanny" use:reveal>
   <h2>PantryNanny</h2>
-  <p class="sub">Shows tonight's dinner in Today and the shopping list in the Kitchen tab.</p>
+  <p class="sub">{tr("Shows tonight's dinner in Today and the shopping list in the Kitchen tab.")}</p>
   <PantrySetup />
 </section>
 
@@ -135,40 +140,39 @@
 <ApiKeys />
 
 <section class="block" id="tabs" use:reveal>
-  <h2>Tabs</h2>
-  <p class="sub">Switch off the ones you don't use. Nothing in them is deleted, and they come back as you left them. Counts for all your devices.</p>
+  <h2>{tr('Tabs')}</h2>
+  <p class="sub">{tr("Switch off the ones you don't use. Nothing in them is deleted, and they come back as you left them. Counts for all your devices.")}</p>
   <TabChoice />
 </section>
 
 <section class="block" id="evening" use:reveal>
-  <h2>Evening close</h2>
+  <h2>{tr('Evening close')}</h2>
   <EveningSetup />
 </section>
 
 <section class="block">
-  <h2>Emoji while you type</h2>
+  <h2>{tr('Emoji while you type')}</h2>
   <p class="sub">
-    Write a word such as “cat” or “kat” and the matching emoji pop up. Tap one to put it in place of the word, or just
-    keep writing. To see more, start with a colon, like :cat. Works in English and Danish. Saved on this device.
+    {tr('Write a word such as “cat” or “kat” and the matching emoji pop up. Tap one to put it in place of the word, or just keep writing. To see more, start with a colon, like :cat. Works in English and Danish. Saved on this device.')}
   </p>
   <label class="toggle">
     <input type="checkbox" checked={emojiSuggest.on} onchange={(e) => emojiSuggest.set(e.currentTarget.checked)} />
-    Show matching emoji
+    {tr('Show matching emoji')}
   </label>
 </section>
 
 <section class="block">
-  <h2>Calendar</h2>
+  <h2>{tr('Calendar')}</h2>
   {#if !calendar.checked}
-    <p class="sub">Checking…</p>
+    <p class="sub">{tr('Checking…')}</p>
   {:else if !calendar.configured}
-    <p class="sub danger-text">{calendar.error || "Your calendar can't be opened right now."}</p>
+    <p class="sub danger-text">{calendar.error || tr("Your calendar can't be opened right now.")}</p>
   {:else if calendar.error}
     <p class="sub danger-text">{calendar.error}</p>
   {:else}
     <p class="sub">
-      You have {calendar.calendars.length === 1 ? '1 calendar' : `${calendar.calendars.length} calendars`}.
-      {#if calendar.calendars.length > 1}Untick a calendar to hide it everywhere in TUDU.{/if}
+      {calendar.calendars.length === 1 ? tr('You have 1 calendar.') : tr('You have {count} calendars.', { count: calendar.calendars.length })}
+      {#if calendar.calendars.length > 1}{tr('Untick a calendar to hide it everywhere in TUDU.')}{/if}
     </p>
     {#if calendar.calendars.length > 1}
       <div class="cals">
@@ -194,43 +198,43 @@
       checked={calendar.showInPlanner}
       onchange={(e) => calendar.setShowInPlanner(e.currentTarget.checked)}
     />
-    Show appointments in Today and Week
+    {tr('Show appointments in Today and Week')}
   </label>
-  <p class="sub">This only affects Today and Week, not the Calendar view. These choices are saved on this device.</p>
+  <p class="sub">{tr('This only affects Today and Week, not the Calendar view. These choices are saved on this device.')}</p>
 </section>
 
 <section class="block">
-  <h2>Plans</h2>
+  <h2>{tr('Plans')}</h2>
   <Plans />
 </section>
 
 <section class="block">
-  <h2>Weeks and working hours</h2>
+  <h2>{tr('Weeks and working hours')}</h2>
   <div class="prefs">
-    <label>Weeks start on
+    <label>{tr('Weeks start on')}
       <select value={planner.prefs.firstDay} onchange={(e) => planner.set({ firstDay: Number(e.currentTarget.value) })}>
-        {#each [1, 0, 6] as d (d)}<option value={d}>{['Sunday', 'Monday', '', '', '', '', 'Saturday'][d]}</option>{/each}
+        {#each [1, 0, 6] as d (d)}<option value={d}>{[tr('Sunday'), tr('Monday'), '', '', '', '', tr('Saturday')][d]}</option>{/each}
       </select>
     </label>
     <label class="toggle">
       <input type="checkbox" checked={planner.prefs.weekNumbers} onchange={(e) => planner.set({ weekNumbers: e.currentTarget.checked })} />
-      Show week numbers
+      {tr('Show week numbers')}
     </label>
-    <label>Working hours
+    <label>{tr('Working hours')}
       <input type="time" value={planner.prefs.workStart} onchange={(e) => e.currentTarget.value && planner.set({ workStart: e.currentTarget.value })} />
-      to
+      {tr('to')}
       <input type="time" value={planner.prefs.workEnd} onchange={(e) => e.currentTarget.value && planner.set({ workEnd: e.currentTarget.value })} />
     </label>
-    <div class="days" role="group" aria-label="Working days">
+    <div class="days" role="group" aria-label={tr('Working days')}>
       {#each [1, 2, 3, 4, 5, 6, 0] as d (d)}
         {@const on = planner.prefs.workDays.includes(d)}
         <button type="button" class="ghost small" aria-pressed={on}
           onclick={() => planner.set({ workDays: on ? planner.prefs.workDays.filter((x) => x !== d) : [...planner.prefs.workDays, d] })}
-        >{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]}</button>
+        >{[tr('Sun'), tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat')][d]}</button>
       {/each}
     </div>
   </div>
-  <p class="sub">Working hours are shaded in the Day view and used when TUDU suggests free time. Saved on this device.</p>
+  <p class="sub">{tr('Working hours are shaded in the Day view and used when TUDU suggests free time. Saved on this device.')}</p>
 </section>
 
 <style>

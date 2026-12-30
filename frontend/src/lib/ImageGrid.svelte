@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { shrinkPhoto } from './plants.svelte'
   import type { Picture } from './types'
 
   /** Pictures as a grid of thumbnails; tap one to see it large, caption it or delete it. */
   let {
-    title = 'Pictures',
+    title = tr('Pictures'),
     images,
     url,
     onadd,
@@ -40,12 +41,12 @@
     if (!list.length || busy) return
     error = ''
     for (const [n, f] of list.entries()) {
-      busy = list.length > 1 ? `Adding ${n + 1} of ${list.length}…` : 'Adding…'
+      busy = list.length > 1 ? tr('Adding {n} of {count}…', { n: n + 1, count: list.length }) : tr('Adding…')
       let small: Blob
       try {
         small = await shrinkPhoto(f, 2000)
       } catch {
-        error = `This browser can't read ${f.name}. Try a JPEG or PNG.`
+        error = tr("This browser can't read {name}. Try a JPEG or PNG.", { name: f.name })
         continue
       }
       await onadd(small)
@@ -87,7 +88,7 @@
 >
   <div class="section-head">
     <h2>{title}</h2>
-    <button class="ghost small" onclick={() => picker.click()} disabled={!!busy}>{busy || '+ Picture'}</button>
+    <button class="ghost small" onclick={() => picker.click()} disabled={!!busy}>{busy || tr('+ Picture')}</button>
   </div>
   <input
     bind:this={picker}
@@ -105,27 +106,27 @@
   {#if images.length}
     <div class="grid">
       {#each images as i (i.id)}
-        <button class="thumb" onclick={() => (openId = i.id)} aria-label={i.caption || 'Open picture'}>
+        <button class="thumb" onclick={() => (openId = i.id)} aria-label={i.caption || tr('Open picture')}>
           {#await url(i.id)}
             <span class="wait"></span>
           {:then src}
             <img {src} alt={i.caption} />
           {:catch}
-            <span class="wait">Couldn't load</span>
+            <span class="wait">{tr("Couldn't load")}</span>
           {/await}
           {#if i.caption}<span class="cap">{i.caption}</span>{/if}
         </button>
       {/each}
     </div>
   {:else}
-    <p class="sub">Photos, sketches and inspiration. Drop them here or press + Picture.</p>
+    <p class="sub">{tr('Photos, sketches and inspiration. Drop them here or press + Picture.')}</p>
   {/if}
 </section>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
-  aria-label="Picture"
+  aria-label={tr('Picture')}
   onkeydown={keys}
   onclose={() => {
     openId = null
@@ -138,23 +139,23 @@
       {#await url(open.id) then src}<img {src} alt={open.caption} />{/await}
     </div>
     <div class="tools">
-      {#if images.length > 1}<button class="ghost small" onclick={() => step(-1)} aria-label="Previous picture">‹</button>{/if}
+      {#if images.length > 1}<button class="ghost small" onclick={() => step(-1)} aria-label={tr('Previous picture')}>‹</button>{/if}
       {#key open.id}
-        <input value={open.caption} placeholder="Add a caption" aria-label="Caption" maxlength="300" onchange={(e) => oncaption(open.id, e.currentTarget.value.trim())} />
+        <input value={open.caption} placeholder={tr('Add a caption')} aria-label={tr('Caption')} maxlength="300" onchange={(e) => oncaption(open.id, e.currentTarget.value.trim())} />
       {/key}
-      {#if images.length > 1}<button class="ghost small" onclick={() => step(1)} aria-label="Next picture">›</button>{/if}
+      {#if images.length > 1}<button class="ghost small" onclick={() => step(1)} aria-label={tr('Next picture')}>›</button>{/if}
       {#if confirming}
         <button
           class="danger small"
           onclick={() => {
             onremove(open.id)
             openId = null
-          }}>Delete picture</button
+          }}>{tr('Delete picture')}</button
         >
-        <button class="ghost small" onclick={() => (confirming = false)}>Keep</button>
+        <button class="ghost small" onclick={() => (confirming = false)}>{tr('Keep')}</button>
       {:else}
-        <button class="ghost small danger-text" onclick={() => (confirming = true)}>Delete</button>
-        <button class="ghost small" onclick={() => (openId = null)}>Close</button>
+        <button class="ghost small danger-text" onclick={() => (confirming = true)}>{tr('Delete')}</button>
+        <button class="ghost small" onclick={() => (openId = null)}>{tr('Close')}</button>
       {/if}
     </div>
   {/if}

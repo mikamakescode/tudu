@@ -1,16 +1,18 @@
 /** Repeat rules for appointments: the iCalendar RRULE text, a form-friendly shape, and words for it. */
 
+import { lang, listOf, locale, tr } from './i18n'
+
 export type Freq = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY'
 export const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const
 export type Wd = (typeof WEEKDAYS)[number]
 const WD_NAMES: Record<Wd, string> = {
-  MO: 'Monday',
-  TU: 'Tuesday',
-  WE: 'Wednesday',
-  TH: 'Thursday',
-  FR: 'Friday',
-  SA: 'Saturday',
-  SU: 'Sunday',
+  MO: tr('Monday'),
+  TU: tr('Tuesday'),
+  WE: tr('Wednesday'),
+  TH: tr('Thursday'),
+  FR: tr('Friday'),
+  SA: tr('Saturday'),
+  SU: tr('Sunday'),
 }
 
 export interface Repeat {
@@ -96,36 +98,44 @@ export function buildRule(r: Repeat, day: string): string {
   return out.join(';')
 }
 
-const ORD = ['', 'first', 'second', 'third', 'fourth', 'fifth']
-
 /** The repeat in plain words, e.g. "Every 2 weeks on Monday and Wednesday, until 31 Jan 2027". */
 export function describe(r: Repeat, day: string): string {
-  if (!r.freq) return "Doesn't repeat"
-  if (isWeekdays(r) && r.ends === 'never') return 'Every weekday (Monday to Friday)'
-  const unit = { DAILY: 'day', WEEKLY: 'week', MONTHLY: 'month', YEARLY: 'year' }[r.freq]
-  let s = r.interval > 1 ? `Every ${r.interval} ${unit}s` : `Every ${unit}`
-  if (r.freq === 'DAILY' && r.interval === 1) s = 'Every day'
+  if (!r.freq) return tr("Doesn't repeat")
+  if (isWeekdays(r) && r.ends === 'never') return tr('Every weekday (Monday to Friday)')
+  const n = r.interval
+  let every = {
+    DAILY: () => (n > 1 ? tr('Every {n} days', { n }) : tr('Every day')),
+    WEEKLY: () => (n > 1 ? tr('Every {n} weeks', { n }) : tr('Every week')),
+    MONTHLY: () => (n > 1 ? tr('Every {n} months', { n }) : tr('Every month')),
+    YEARLY: () => (n > 1 ? tr('Every {n} years', { n }) : tr('Every year')),
+  }[r.freq]()
   if (r.freq === 'WEEKLY') {
     const names = WEEKDAYS.filter((d) => r.days.includes(d)).map((d) => WD_NAMES[d])
-    if (names.length) s += ` on ${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names.at(-1) : names[0]}`
+    if (names.length) every = tr('{every} on {days}', { every, days: listOf(names) })
   }
   if (r.freq === 'MONTHLY') {
-    const wd = WD_NAMES[wdOf(day)]
-    if (r.monthly === 'date') s += ` on the ${Number(day.slice(8, 10))}${suffix(Number(day.slice(8, 10)))}`
-    else if (r.monthly === 'last') s += ` on the last ${wd}`
-    else s += ` on the ${ORD[nth(day).n]} ${wd}`
+    const weekday = WD_NAMES[wdOf(day)]
+    if (r.monthly === 'date') every = tr('{every} on the {nth}', { every, nth: dayNumber(day) })
+    else if (r.monthly === 'last') every = tr('{every} on the last {weekday}', { every, weekday })
+    else every = tr('{every} on the {nth} {weekday}', { every, nth: ordinal(nth(day).n), weekday })
   }
   if (r.freq === 'YEARLY')
-    s += ` on ${new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`
-  if (r.ends === 'after') s += `, ${r.count} time${r.count === 1 ? '' : 's'}`
+    every = tr('{every} on {date}', { every, date: new Date(`${day}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) })
+  if (r.ends === 'after') return r.count === 1 ? tr('{every}, {count} time', { every, count: r.count }) : tr('{every}, {count} times', { every, count: r.count })
   if (r.ends === 'on' && r.until)
-    s += `, until ${new Date(`${r.until}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
-  return s
+    return tr('{every}, until {date}', { every, date: new Date(`${r.until}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }) })
+  return every
 }
 
-function suffix(n: number): string {
-  if (n % 100 >= 11 && n % 100 <= 13) return 'th'
-  return ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'
+/** "first" to "fifth", for the weekday of a month. */
+const ordinal = (n: number) => ['', tr('first##ordinal'), tr('second##ordinal'), tr('third##ordinal'), tr('fourth##ordinal'), tr('fifth##ordinal')][n]
+
+/** The day of the month in a sentence: "3rd", or just "3" where a language has no such ending. */
+function dayNumber(day: string): string {
+  const n = Number(day.slice(8, 10))
+  if (lang() !== 'en') return String(n)
+  if (n >= 11 && n <= 13) return `${n}th`
+  return n + (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 }
 
 /** Ready-made repeats for the quick picker, for an appointment on `day`. */
@@ -133,13 +143,13 @@ export function presets(day: string): { label: string; rule: Repeat }[] {
   const wd = wdOf(day)
   const base = { ...NO_REPEAT, days: [wd] }
   const list: { label: string; rule: Repeat }[] = [
-    { label: "Doesn't repeat", rule: base },
-    { label: 'Every day', rule: { ...base, freq: 'DAILY' } },
-    { label: 'Every weekday', rule: { ...base, freq: 'WEEKLY', days: ['MO', 'TU', 'WE', 'TH', 'FR'] } },
-    { label: `Every week on ${WD_NAMES[wd]}`, rule: { ...base, freq: 'WEEKLY' } },
-    { label: 'Every 2 weeks', rule: { ...base, freq: 'WEEKLY', interval: 2 } },
-    { label: `Every month on the ${Number(day.slice(8, 10))}${suffix(Number(day.slice(8, 10)))}`, rule: { ...base, freq: 'MONTHLY' } },
-    { label: 'Every year', rule: { ...base, freq: 'YEARLY' } },
+    { label: tr("Doesn't repeat"), rule: base },
+    { label: tr('Every day'), rule: { ...base, freq: 'DAILY' } },
+    { label: tr('Every weekday'), rule: { ...base, freq: 'WEEKLY', days: ['MO', 'TU', 'WE', 'TH', 'FR'] } },
+    { label: tr('Every week on {day}', { day: WD_NAMES[wd] }), rule: { ...base, freq: 'WEEKLY' } },
+    { label: tr('Every 2 weeks'), rule: { ...base, freq: 'WEEKLY', interval: 2 } },
+    { label: tr('Every month on the {day}', { day: dayNumber(day) }), rule: { ...base, freq: 'MONTHLY' } },
+    { label: tr('Every year'), rule: { ...base, freq: 'YEARLY' } },
   ]
   return list
 }

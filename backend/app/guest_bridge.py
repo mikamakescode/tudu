@@ -69,7 +69,7 @@ class Bridge:
         self.sent = marks
 
     async def handle(self, req: dict) -> None:
-        headers = {k: v for k, v in (("X-Open-Key", req.get("key")), ("Content-Type", req.get("type"))) if v}
+        headers = {k: v for k, v in (("X-Open-Key", req.get("key")), ("Content-Type", req.get("type")), ("X-Tudu-Language", req.get("lang"))) if v}
         try:
             url = httpx.URL("http://home/api/open/").copy_with(raw_path=b"/api/open/" + str(req["path"]).encode("ascii"))
             res = await self.home.request(req["method"], url, headers=headers, content=(req.get("body") or "").encode())

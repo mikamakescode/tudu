@@ -29,6 +29,8 @@ from zoneinfo import ZoneInfo
 
 import icalendar
 
+from .i18n import N_, tr
+
 
 class PropError(ValueError):
     """A value the person typed that can't be stored. The message is shown to them."""
@@ -68,9 +70,9 @@ def _url(value: str, what: str) -> str:
         v = "https://" + v
     parts = urlsplit(v)
     if parts.scheme.lower() not in ("http", "https") or not parts.netloc:
-        raise PropError(f"The {what} must be a web address (https://…).")
+        raise PropError(tr("The {what} must be a web address (https://…).", what=tr(what)))
     if len(v) > 2000:
-        raise PropError(f"The {what} is too long.")
+        raise PropError(tr("The {what} is too long.", what=tr(what)))
     return v
 
 
@@ -97,20 +99,20 @@ def check_rrule(text: str) -> str:
     try:
         rule = icalendar.vRecur.from_ical(text)
     except Exception as e:
-        raise PropError("TUDU could not read that repeat rule.") from e
+        raise PropError(tr("TUDU could not read that repeat rule.")) from e
     freq = (rule.get("FREQ") or [""])[0]
     if str(freq).upper() not in FREQS:
-        raise PropError("A repeat must be daily, weekly, monthly or yearly.")
+        raise PropError(tr("A repeat must be daily, weekly, monthly or yearly."))
     interval = (rule.get("INTERVAL") or [1])[0]
     if not 1 <= int(interval) <= 999:
-        raise PropError("Repeat every 1 to 999 days, weeks, months or years.")
+        raise PropError(tr("Repeat every 1 to 999 days, weeks, months or years."))
     if rule.get("COUNT") and rule.get("UNTIL"):
-        raise PropError("A repeat ends either after a number of times or on a date, not both.")
+        raise PropError(tr("A repeat ends either after a number of times or on a date, not both."))
     if rule.get("COUNT") and not 1 <= int(rule["COUNT"][0]) <= 5000:
-        raise PropError("A repeat can happen at most 5000 times.")
+        raise PropError(tr("A repeat can happen at most 5000 times."))
     for d in rule.get("BYDAY") or []:
         if not re.fullmatch(r"[+-]?\d{0,2}(MO|TU|WE|TH|FR|SA|SU)", str(d).upper()):
-            raise PropError("Unknown weekday in the repeat rule.")
+            raise PropError(tr("Unknown weekday in the repeat rule."))
     return rule.to_ical().decode()
 
 
@@ -279,13 +281,13 @@ def check_alarms(alarms: list[dict]) -> list[dict]:
     for a in alarms[:20]:
         kind = str(a.get("kind") or "remind")
         if kind not in ALARM_KINDS:
-            raise PropError("Unknown kind of reminder.")
+            raise PropError(tr("Unknown kind of reminder."))
         try:
             minutes = int(a.get("minutes", 0))
         except (TypeError, ValueError) as e:
-            raise PropError("A reminder needs a number of minutes.") from e
+            raise PropError(tr("A reminder needs a number of minutes.")) from e
         if not 0 <= minutes <= 60 * 24 * 90:
-            raise PropError("Reminders can be from 0 minutes to 90 days before.")
+            raise PropError(tr("Reminders can be from 0 minutes to 90 days before."))
         note = str(a.get("note") or "").strip()[:200]
         item = {"kind": kind, "minutes": minutes, "note": note}
         if item not in out:
@@ -304,8 +306,8 @@ def set_alarms(ev: icalendar.Event, alarms: list[dict], title: str, travel_befor
         al.add("trigger", timedelta(minutes=-before))
         text = {
             "remind": title,
-            "prep": f"Get ready: {title}",
-            "leave": f"Time to leave: {title}",
+            "prep": tr("Get ready: {title}", title=title),
+            "leave": tr("Time to leave: {title}", title=title),
         }[a["kind"]]
         if a["note"]:
             text += f" ({a['note']})"
@@ -349,7 +351,7 @@ def apply_extra(ev: icalendar.Event, data) -> None:
     """Write the optional fields the app sent. A field left as None keeps what is there."""
     if data.status is not None:
         if data.status not in STATUSES:
-            raise PropError("Unknown status.")
+            raise PropError(tr("Unknown status."))
         ev.pop("X-TUDU-DONE", None)
         _set(ev, "STATUS", "CONFIRMED" if data.status == "done" else data.status.upper())
         if data.status == "done":
@@ -361,7 +363,7 @@ def apply_extra(ev: icalendar.Event, data) -> None:
     if data.color is not None:
         c = data.color.strip().lower()
         if c and not color_hex(c):
-            raise PropError("Unknown colour.")
+            raise PropError(tr("Unknown colour."))
         _set(ev, "COLOR", c)
     if data.categories is not None:
         cats = []
@@ -373,10 +375,10 @@ def apply_extra(ev: icalendar.Event, data) -> None:
         if cats:
             ev.add("categories", cats[:30])
     if data.url is not None:
-        _set(ev, "URL", _url(data.url, "web address"))
+        _set(ev, "URL", _url(data.url, N_("web address")))
     if data.meeting is not None:
         ev.pop("CONFERENCE", None)
-        m = _url(data.meeting, "meeting link")
+        m = _url(data.meeting, N_("meeting link"))
         if m:
             ev.add("conference", icalendar.vUri(m), parameters={"VALUE": "URI", "FEATURE": "VIDEO"})
     if data.icon is not None:
@@ -393,7 +395,7 @@ def apply_extra(ev: icalendar.Event, data) -> None:
     if data.attachments is not None:
         ev.pop("ATTACH", None)
         for link in data.attachments[:30]:
-            u = _url(str(link.get("url", "")), "attachment link")
+            u = _url(str(link.get("url", "")), N_("attachment link"))
             if not u:
                 continue
             params = {"VALUE": "URI"}
@@ -403,7 +405,7 @@ def apply_extra(ev: icalendar.Event, data) -> None:
             ev.add("attach", icalendar.vUri(u), parameters=params)
     if data.rrule is not None:
         set_rrule(ev, data.rrule)
-    title = str(ev.get("SUMMARY", "")).strip() or "Appointment"
+    title = str(ev.get("SUMMARY", "")).strip() or tr("Appointment")
     travel = int(str(ev.get("X-TUDU-TRAVEL-BEFORE", "0")) or 0)
     if data.alarms is not None:
         set_alarms(ev, data.alarms, title, travel)

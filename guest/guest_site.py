@@ -163,6 +163,7 @@ def create_site(key: str, data: Path, static: Path) -> FastAPI:
             "path": request.scope["raw_path"].decode("ascii").partition("/api/open/")[2],
             "key": (x_open_key or "")[:100],
             "type": request.headers.get("content-type", "")[:100],
+            "lang": request.headers.get("x-tudu-language", "")[:5],
             "body": text,
         })
         if answer is not None:

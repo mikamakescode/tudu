@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from './i18n'
   import Emoji from './Emoji.svelte'
   import { evening, leftOver } from './evening.svelte'
   import { parse, today } from './dates'
@@ -10,21 +11,21 @@
 
   const left = $derived(leftOver(evening.day).length)
   // After midnight it is still the evening of the day before.
-  const name = $derived(evening.day === today() ? 'the day' : parse(evening.day).toLocaleDateString(undefined, { weekday: 'long' }))
+  const name = $derived(evening.day === today() ? tr('the day') : parse(evening.day).toLocaleDateString(locale(), { weekday: 'long' }))
 </script>
 
 {#if evening.late}
-  <section class="card" aria-label="Evening close">
+  <section class="card" aria-label={tr('Evening close')}>
     <span class="moon" aria-hidden="true"><Emoji icon="🌙" size={26} /></span>
     {#if evening.closed}
-      <span class="text">The day is closed. Sleep well.</span>
-      <button class="ghost small" onclick={() => go('#/evening')}>Look again</button>
+      <span class="text">{tr('The day is closed. Sleep well.')}</span>
+      <button class="ghost small" onclick={() => go('#/evening')}>{tr('Look again')}</button>
     {:else}
       <span class="text">
-        <strong>Close {name}</strong>
-        <small>{left ? `${left} left over. ` : ''}Look back, then see what's next.</small>
+        <strong>{tr('Close {name}', { name })}</strong>
+        <small>{left ? tr("{left} left over. Look back, then see what's next.", { left }) : tr("Look back, then see what's next.")}</small>
       </span>
-      <button class="primary small" onclick={() => go('#/evening')}>Start</button>
+      <button class="primary small" onclick={() => go('#/evening')}>{tr('Start')}</button>
     {/if}
   </section>
 {/if}

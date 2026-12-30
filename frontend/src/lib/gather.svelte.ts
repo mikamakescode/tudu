@@ -5,81 +5,88 @@ import { store } from './store.svelte'
 import { openUrl } from './openLink'
 import { TABS } from './tabs.svelte'
 import type { Course, Gathering, Proposal, GatheringInput, GatheringKind, GatheringPart, GatheringParts, GatheringTemplate, GuestReply, MomentKind } from './types'
+import { locale, tr } from './i18n'
 
 /** What the tab is called. Rename it in tabs.svelte.ts (and Tab.title in the Android app). */
 export const GATHER = TABS.find((t) => t.key === 'gather')!.label
 
 export const KINDS: { key: GatheringKind; label: string; icon: string }[] = [
-  { key: 'party', label: 'Party', icon: '🎉' },
-  { key: 'dinner', label: 'Dinner', icon: '🍽️' },
-  { key: 'trip', label: 'Trip', icon: '🧳' },
-  { key: 'celebration', label: 'Celebration', icon: '🎂' },
-  { key: 'meetup', label: 'Get-together', icon: '☕' },
-  { key: 'other', label: 'Something else', icon: '✨' },
+  { key: 'party', label: tr('Party'), icon: '🎉' },
+  { key: 'dinner', label: tr('Dinner'), icon: '🍽️' },
+  { key: 'trip', label: tr('Trip'), icon: '🧳' },
+  { key: 'celebration', label: tr('Celebration'), icon: '🎂' },
+  { key: 'meetup', label: tr('Get-together'), icon: '☕' },
+  { key: 'other', label: tr('Something else'), icon: '✨' },
 ]
 
 /** What can be switched on and off for each event, in the order it is shown. */
 export const PARTS: { key: GatheringPart; label: string; hint: string }[] = [
-  { key: 'todo', label: 'To do', hint: 'Tasks that move along if the day does' },
-  { key: 'lists', label: 'Checklists', hint: 'Your own lists to tick off, with times and lengths' },
-  { key: 'guests', label: 'Guests', hint: "Who's coming, and what they don't eat" },
-  { key: 'invite', label: 'Invitation', hint: 'A page guests answer on, without an account' },
-  { key: 'trip', label: 'Travel and places', hint: 'Bookings, hotels and places to see' },
-  { key: 'programme', label: 'Programme', hint: 'What happens when, how long it takes, and who does it' },
-  { key: 'menu', label: 'Menu', hint: 'Dishes, diets and a cooking plan' },
-  { key: 'supplies', label: 'To get and bring', hint: 'A shopping list, and who brings what' },
-  { key: 'packing', label: 'Packing list', hint: 'With lists to use again' },
-  { key: 'budget', label: 'Budget and bookings', hint: 'What it costs, and when to pay' },
-  { key: 'split', label: 'Split the costs', hint: 'Who paid, and who owes whom' },
-  { key: 'notes', label: 'Notes', hint: 'Anything else' },
+  { key: 'todo', label: tr('To do'), hint: tr('Tasks that move along if the day does') },
+  { key: 'lists', label: tr('Checklists'), hint: tr('Your own lists to tick off, with times and lengths') },
+  { key: 'guests', label: tr('Guests'), hint: tr("Who's coming, and what they don't eat") },
+  { key: 'invite', label: tr('Invitation'), hint: tr('A page guests answer on, without an account') },
+  { key: 'trip', label: tr('Travel and places'), hint: tr('Bookings, hotels and places to see') },
+  { key: 'programme', label: tr('Programme'), hint: tr('What happens when, how long it takes, and who does it') },
+  { key: 'menu', label: tr('Menu'), hint: tr('Dishes, diets and a cooking plan') },
+  { key: 'supplies', label: tr('To get and bring'), hint: tr('A shopping list, and who brings what') },
+  { key: 'packing', label: tr('Packing list'), hint: tr('With lists to use again') },
+  { key: 'budget', label: tr('Budget and bookings'), hint: tr('What it costs, and when to pay') },
+  { key: 'split', label: tr('Split the costs'), hint: tr('Who paid, and who owes whom') },
+  { key: 'notes', label: tr('Notes'), hint: tr('Anything else') },
 ]
 
 export const DIETS: Record<string, string> = {
-  vegetarian: 'Vegetarian',
-  vegan: 'Vegan',
-  gluten: 'No gluten',
-  milk: 'No milk',
-  egg: 'No egg',
-  nuts: 'No nuts',
-  fish: 'No fish',
-  shellfish: 'No shellfish',
-  soy: 'No soy',
-  sesame: 'No sesame',
-  pork: 'No pork',
-  alcohol: 'No alcohol',
+  vegetarian: tr('Vegetarian'),
+  vegan: tr('Vegan'),
+  gluten: tr('No gluten'),
+  milk: tr('No milk'),
+  egg: tr('No egg'),
+  nuts: tr('No nuts'),
+  fish: tr('No fish'),
+  shellfish: tr('No shellfish'),
+  soy: tr('No soy'),
+  sesame: tr('No sesame'),
+  pork: tr('No pork'),
+  alcohol: tr('No alcohol'),
 }
 
+/** What a dish can contain, as shown on its chips. */
+export const containsText = (x: string) =>
+  ({
+    gluten: tr('gluten'), milk: tr('milk'), egg: tr('egg'), nuts: tr('nuts'), fish: tr('fish'), shellfish: tr('shellfish'),
+    soy: tr('soy'), sesame: tr('sesame'), meat: tr('meat'), pork: tr('pork'), alcohol: tr('alcohol'),
+  })[x] ?? x
 export const CONTAINS = ['gluten', 'milk', 'egg', 'nuts', 'fish', 'shellfish', 'soy', 'sesame', 'meat', 'pork', 'alcohol']
 
 export const COURSES: { key: Course; label: string }[] = [
-  { key: 'snack', label: 'Snacks' },
-  { key: 'starter', label: 'Starters' },
-  { key: 'main', label: 'Mains' },
-  { key: 'side', label: 'Sides' },
-  { key: 'dessert', label: 'Dessert' },
-  { key: 'drink', label: 'Drinks' },
-  { key: '', label: 'Other' },
+  { key: 'snack', label: tr('Snacks') },
+  { key: 'starter', label: tr('Starters') },
+  { key: 'main', label: tr('Mains') },
+  { key: 'side', label: tr('Sides') },
+  { key: 'dessert', label: tr('Dessert') },
+  { key: 'drink', label: tr('Drinks') },
+  { key: '', label: tr('Other') },
 ]
 
 export const MOMENT_KINDS: { key: MomentKind; label: string; icon: string }[] = [
-  { key: 'flight', label: 'Flight', icon: '✈️' },
-  { key: 'train', label: 'Train', icon: '🚆' },
-  { key: 'bus', label: 'Bus', icon: '🚌' },
-  { key: 'ferry', label: 'Ferry', icon: '⛴️' },
-  { key: 'car', label: 'Car', icon: '🚗' },
-  { key: 'stay', label: 'Place to stay', icon: '🛏️' },
-  { key: 'place', label: 'Place to see', icon: '📍' },
-  { key: 'food', label: 'Somewhere to eat', icon: '🍴' },
+  { key: 'flight', label: tr('Flight'), icon: '✈️' },
+  { key: 'train', label: tr('Train'), icon: '🚆' },
+  { key: 'bus', label: tr('Bus'), icon: '🚌' },
+  { key: 'ferry', label: tr('Ferry'), icon: '⛴️' },
+  { key: 'car', label: tr('Car'), icon: '🚗' },
+  { key: 'stay', label: tr('Place to stay'), icon: '🛏️' },
+  { key: 'place', label: tr('Place to see'), icon: '📍' },
+  { key: 'food', label: tr('Somewhere to eat'), icon: '🍴' },
 ]
 
 export const momentIcon = (k: MomentKind) => MOMENT_KINDS.find((x) => x.key === k)?.icon ?? ''
 
 export const REPLIES: { key: GuestReply; label: string }[] = [
-  { key: '', label: 'Not invited yet' },
-  { key: 'invited', label: 'No answer yet' },
-  { key: 'yes', label: 'Coming' },
-  { key: 'maybe', label: 'Maybe' },
-  { key: 'no', label: "Can't come" },
+  { key: '', label: tr('Not invited yet') },
+  { key: 'invited', label: tr('No answer yet') },
+  { key: 'yes', label: tr('Coming') },
+  { key: 'maybe', label: tr('Maybe') },
+  { key: 'no', label: tr("Can't come") },
 ]
 
 /** The person's gatherings. Things to do are ordinary tasks (gathering_id), kept in the main store. */
@@ -179,8 +186,8 @@ class Gather {
     })
     if (!undo) return false
     await store.refresh()
-    if (undoing) store.say('Put back as it was')
-    else store.say(`Changed the plan in ${proposals.length} ${proposals.length === 1 ? 'place' : 'places'}`, undo.length ? () => this.apply(id, undo, true) : undefined)
+    if (undoing) store.say(tr('Put back as it was'))
+    else store.say(proposals.length === 1 ? tr('Changed the plan in {count} place', { count: proposals.length }) : tr('Changed the plan in {count} places', { count: proposals.length }), undo.length ? () => this.apply(id, undo, true) : undefined)
     return true
   }
 
@@ -217,12 +224,12 @@ export function isPast(g: Gathering): boolean {
 
 const longDay = (s: string) => {
   const year = parse(s).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const }
-  return parse(s).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', ...year })
+  return parse(s).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', ...year })
 }
 
 /** "Sat 6 Feb, 18:00 – 23:00", "Fri 12 Feb – Sun 14 Feb" or "No date yet". */
 export function whenText(g: Gathering): string {
-  if (!g.start_date) return 'No date yet'
+  if (!g.start_date) return tr('No date yet')
   const from = g.start_time ? `, ${timeLabel(g.start_time)}` : ''
   const to = g.end_time ? timeLabel(g.end_time) : ''
   if (g.end_date && g.end_date !== g.start_date) return `${longDay(g.start_date)}${from} – ${longDay(g.end_date)}${to ? `, ${to}` : ''}`
@@ -231,15 +238,15 @@ export function whenText(g: Gathering): string {
 
 /** "In 12 days", "Tomorrow", "On now", or when it was. */
 export function countdown(g: Gathering): string {
-  if (g.status === 'cancelled') return 'Cancelled'
-  if (!g.start_date) return 'No date yet'
+  if (g.status === 'cancelled') return tr('Cancelled')
+  if (!g.start_date) return tr('No date yet')
   const left = daysBetween(today(), g.start_date)
-  if (isPast(g)) return `Was ${shortDate(g.start_date)}`
-  if (left < 0) return 'On now'
-  if (left === 0) return 'Today!'
-  if (left === 1) return 'Tomorrow'
-  if (left < 60) return `In ${left} days`
-  return `In ${Math.round(left / 30.4)} months`
+  if (isPast(g)) return tr('Was {start_date}', { start_date: shortDate(g.start_date) })
+  if (left < 0) return tr('On now')
+  if (left === 0) return tr('Today!')
+  if (left === 1) return tr('Tomorrow')
+  if (left < 60) return tr('In {left} days', { left })
+  return tr('In {left} months', { left: Math.round(left / 30.4) })
 }
 
 /** How many people said what. */
@@ -253,11 +260,11 @@ export function headcount(g: Gathering) {
 export function guestLine(g: Gathering): string {
   const n = headcount(g)
   return [
-    n.yes && `${n.yes} coming`,
-    n.maybe && `${n.maybe} maybe`,
-    n.waiting && `${n.waiting} to answer`,
-    n.uninvited && `${n.uninvited} to invite`,
-    n.no && `${n.no} can't come`,
+    n.yes && tr('{yes} coming', { yes: n.yes }),
+    n.maybe && tr('{maybe} maybe', { maybe: n.maybe }),
+    n.waiting && tr('{waiting} to answer', { waiting: n.waiting }),
+    n.uninvited && tr('{uninvited} to invite', { uninvited: n.uninvited }),
+    n.no && tr("{no} can't come", { no: n.no }),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -285,11 +292,18 @@ export const inviteUrl = (g: Gathering, guest?: { key: string }) =>
 
 /** "3 weeks before", "On the day". */
 export function daysText(days: number | null): string {
-  if (days == null) return 'No day'
-  if (days === 0) return 'On the day'
+  if (days == null) return tr('No day')
+  if (days === 0) return tr('On the day')
   const n = Math.abs(days)
-  const amount = n >= 60 && n % 30 === 0 ? [n / 30, 'month'] : n >= 7 && n % 7 === 0 ? [n / 7, 'week'] : [n, 'day']
-  return `${amount[0]} ${amount[1]}${amount[0] === 1 ? '' : 's'} ${days < 0 ? 'before' : 'after'}`
+  const [k, unit] = n >= 60 && n % 30 === 0 ? [n / 30, 'month'] : n >= 7 && n % 7 === 0 ? [n / 7, 'week'] : [n, 'day']
+  if (days < 0) {
+    if (unit === 'month') return tr('{n} months before', { n: k })
+    if (unit === 'week') return k === 1 ? tr('{n} week before', { n: k }) : tr('{n} weeks before', { n: k })
+    return k === 1 ? tr('{n} day before', { n: k }) : tr('{n} days before', { n: k })
+  }
+  if (unit === 'month') return tr('{n} months after', { n: k })
+  if (unit === 'week') return k === 1 ? tr('{n} week after', { n: k }) : tr('{n} weeks after', { n: k })
+  return k === 1 ? tr('{n} day after', { n: k }) : tr('{n} days after', { n: k })
 }
 
 // ---------- For the fields that are written straight on the page ----------

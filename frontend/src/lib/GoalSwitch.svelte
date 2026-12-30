@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { tr } from './i18n'
   /** The two halves of the Goals tab. */
   let { on }: { on: 'goals' | 'habits' } = $props()
 </script>
 
-<nav aria-label="Goals or habits">
-  <a href="#/goals" aria-current={on === 'goals' ? 'page' : undefined}>Goals</a>
-  <a href="#/habits" aria-current={on === 'habits' ? 'page' : undefined}>Habits</a>
+<nav aria-label={tr('Goals or habits')}>
+  <a href="#/goals" aria-current={on === 'goals' ? 'page' : undefined}>{tr('Goals')}</a>
+  <a href="#/habits" aria-current={on === 'habits' ? 'page' : undefined}>{tr('Habits')}</a>
 </nav>
 
 <style>

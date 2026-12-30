@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from './i18n'
   import { plainText } from './myEmoji'
   import ZoomPicture from './ZoomPicture.svelte'
   import { onMount, untrack, type Snippet } from 'svelte'
@@ -55,7 +56,7 @@
   )
   const days = $derived(data.day ? daysBetween(today(), data.day) : null)
   const dayText = $derived(
-    data.day ? parse(data.day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '',
+    data.day ? parse(data.day).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '',
   )
 
   function take(answer: Taken) {
@@ -113,7 +114,7 @@
   <p class="big"><Emoji icon={data.icon || '🎁'} size={44} /></p>
   <h1><EmojiText text={data.title} /></h1>
   {#if data.day}
-    <p class="hand">{dayText}{days === 0 ? ', today!' : days === 1 ? ', tomorrow' : days !== null && days > 1 && days < 60 ? `, in ${days} days` : ''}</p>
+    <p class="hand">{dayText}{days === 0 ? tr(', today!') : days === 1 ? tr(', tomorrow') : days !== null && days > 1 && days < 60 ? tr(', in {days} days', { days }) : ''}</p>
   {/if}
   {#if data.note}<p class="note"><EmojiText text={data.note} /></p>{/if}
 </header>
@@ -121,15 +122,15 @@
 {#if !giving}
   {@render gate?.()}
 {:else}
-  <p class="hint">Reserve what you'd like to give, so nobody else buys it too. The owner of the list isn't told that it's reserved, and nobody is told that it was you.</p>
+  <p class="hint">{tr("Reserve what you'd like to give, so nobody else buys it too. The owner of the list isn't told that it's reserved, and nobody is told that it was you.")}</p>
 {/if}
 
 {#each gone as g (g.wish_id)}
   <div class="news" role="status">
     <p>
-      You reserved <strong><EmojiText text={g.title} /></strong>, but it's no longer on the list{g.gone === 'received' ? ": it's been marked as received" : ''}.
+      {tr('You reserved')} <strong><EmojiText text={g.title} /></strong>{tr(", but it's no longer on the list{n}.", { n: g.gone === 'received' ? tr(": it's been marked as received") : '' })}
     </p>
-    <button class="ghost small" disabled={busy} onclick={() => send(() => reserve(g.wish_id, 0, ''))}>OK</button>
+    <button class="ghost small" disabled={busy} onclick={() => send(() => reserve(g.wish_id, 0, ''))}>{tr('OK')}</button>
   </div>
 {/each}
 
@@ -137,9 +138,9 @@
 
 {#if data.wishes.length}
   {#if data.prioritized}
-    <p class="order">Numbered by what's wished for the most</p>
+    <p class="order">{tr("Numbered by what's wished for the most")}</p>
   {:else if data.prioritized === false}
-    <p class="order">Not prioritized{data.wishes.some((w) => w.favourite) ? ', apart from the ones wished for the most' : ''}</p>
+    <p class="order">{data.wishes.some((w) => w.favourite) ? tr('Not prioritized, apart from the ones wished for the most') : tr('Not prioritized')}</p>
   {/if}
   <ul>
     {#each list as w (w.id)}
@@ -155,12 +156,12 @@
           {/if}
         {/if}
         <div class="body">
-          <h2>{#if data.prioritized}<span class="place" title="Number {place(w)}">{place(w)}</span>{/if}<EmojiText text={w.title} />{#if w.quantity > 1}{' '}<span class="many">× {w.quantity}</span>{/if}</h2>
-          {#if w.favourite && !data.prioritized}<span class="most">Wished for the most</span>{/if}
+          <h2>{#if data.prioritized}<span class="place" title={tr('Number {w}', { w: place(w) })}>{place(w)}</span>{/if}<EmojiText text={w.title} />{#if w.quantity > 1}{' '}<span class="many">× {w.quantity}</span>{/if}</h2>
+          {#if w.favourite && !data.prioritized}<span class="most">{tr('Wished for the most')}</span>{/if}
           {#if w.note}<p class="about"><EmojiText text={w.note} /></p>{/if}
           <p class="stats">
-            {#if w.price != null}<span>About {priceText(w)}</span>{/if}
-            {#if safeUrl(w.url)}<a href={w.url} target="_blank" rel="noreferrer">See it at {shopOf(w.url)}</a>{/if}
+            {#if w.price != null}<span>{tr('About {w}', { w: priceText(w) })}</span>{/if}
+            {#if safeUrl(w.url)}<a href={w.url} target="_blank" rel="noreferrer">{tr('See it at {url}', { url: shopOf(w.url) })}</a>{/if}
           </p>
           {#if giving && now}
             {#if asking?.id === w.id}
@@ -173,36 +174,36 @@
               >
                 {#if asking.what === 'reserve'}
                   {#if left(w) > 1}
-                    <label>How many? <select bind:value={count}>{#each Array.from({ length: left(w) }, (_, i) => i + 1) as n (n)}<option value={n}>{n}</option>{/each}</select></label>
+                    <label>{tr('How many?')} <select bind:value={count}>{#each Array.from({ length: left(w) }, (_, i) => i + 1) as n (n)}<option value={n}>{n}</option>{/each}</select></label>
                   {/if}
                   {#if undo}
                     <label>
-                      A secret word, if you like. With it you can undo this from another device.
+                      {tr('A secret word, if you like. With it you can undo this from another device.')}
                       <input bind:value={word} maxlength="100" autocomplete="off" />
                     </label>
                   {/if}
                 {:else}
-                  <label>The secret word you chose when you reserved it <input bind:value={word} maxlength="100" autocomplete="off" required /></label>
+                  <label>{tr('The secret word you chose when you reserved it')} <input bind:value={word} maxlength="100" autocomplete="off" required /></label>
                 {/if}
                 {#if error}<p class="error" role="alert">{error}</p>{/if}
                 <div class="buttons">
-                  <button class="primary small" disabled={busy}>{asking.what === 'undo' ? 'Undo the reservation' : 'Reserve it'}</button>
-                  <button type="button" class="ghost small" onclick={() => { asking = null; error = '' }}>Cancel</button>
+                  <button class="primary small" disabled={busy}>{asking.what === 'undo' ? tr('Undo the reservation') : tr('Reserve it')}</button>
+                  <button type="button" class="ghost small" onclick={() => { asking = null; error = '' }}>{tr('Cancel')}</button>
                 </div>
               </form>
             {:else}
               <div class="buttons">
                 {#if my}
-                  <span class="hand">You're giving {w.quantity > 1 ? (my === 1 ? 'one' : my) : 'this'}</span>
-                  <button class="ghost small" disabled={busy} onclick={() => send(() => reserve(w.id, 0, ''))}>Change my mind</button>
+                  <span class="hand">{tr("You're giving {n}", { n: w.quantity > 1 ? (my === 1 ? 'one' : my) : 'this' })}</span>
+                  <button class="ghost small" disabled={busy} onclick={() => send(() => reserve(w.id, 0, ''))}>{tr('Change my mind')}</button>
                 {/if}
                 {#if left(w)}
-                  <button class={my ? 'ghost small' : 'primary small'} disabled={busy} onclick={() => give(w)}>{my ? 'Give more' : "I'll give this"}</button>
-                  {#if w.quantity > 1}<span class="stats">{left(w)} of {w.quantity} still free</span>{/if}
+                  <button class={my ? 'ghost small' : 'primary small'} disabled={busy} onclick={() => give(w)}>{my ? tr('Give more') : tr("I'll give this")}</button>
+                  {#if w.quantity > 1}<span class="stats">{tr('{w} of {quantity} still free', { w: left(w), quantity: w.quantity })}</span>{/if}
                 {:else if !my}
-                  <span class="stats">Someone is already giving this</span>
+                  <span class="stats">{tr('Someone is already giving this')}</span>
                 {/if}
-                {#if undo && taken(w) > my}<button class="quiet" onclick={() => ask(w.id, 'undo')}>Was it you?</button>{/if}
+                {#if undo && taken(w) > my}<button class="quiet" onclick={() => ask(w.id, 'undo')}>{tr('Was it you?')}</button>{/if}
               </div>
             {/if}
           {/if}
@@ -211,7 +212,7 @@
     {/each}
   </ul>
 {:else}
-  <p class="hint">There's nothing on this list right now.</p>
+  <p class="hint">{tr("There's nothing on this list right now.")}</p>
 {/if}
 
 <style>

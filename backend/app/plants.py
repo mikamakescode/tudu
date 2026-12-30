@@ -23,6 +23,7 @@ import httpx
 from . import pet_safety
 from . import plant_sources as sources
 from .config import settings
+from .i18n import N_, for_ai, tr
 
 log = logging.getLogger("tudu")
 
@@ -31,14 +32,14 @@ ADVICE_KEYS = ("light", "water", "humidity", "temperature", "soil", "feeding", "
 
 # The verb for each kind of care, used in task titles.
 VERBS = {
-    "water": "Water",
-    "feed": "Feed",
-    "mist": "Mist",
-    "rotate": "Turn",
-    "clean": "Dust leaves of",
-    "prune": "Prune",
-    "repot": "Repot",
-    "check": "Check",
+    "water": N_("Water {name}"),
+    "feed": N_("Feed {name}"),
+    "mist": N_("Mist {name}"),
+    "rotate": N_("Turn {name}"),
+    "clean": N_("Dust leaves of {name}"),
+    "prune": N_("Prune {name}"),
+    "repot": N_("Repot {name}"),
+    "check": N_("Check {name}"),
 }
 
 
@@ -143,7 +144,7 @@ def clean_care(raw: Any, source: str, model: str = "") -> dict[str, Any]:
     plans = raw.get("plans") if isinstance(raw.get("plans"), dict) else {}
     best, good = clean_plan(plans.get("best")), clean_plan(plans.get("good"))
     if not best["tasks"] or not any(t["kind"] == "water" for t in best["tasks"]):
-        raise AIError("The care plan had no watering schedule")
+        raise AIError(tr("The care plan had no watering schedule"))
     if not good["tasks"]:
         good = best
     problems = raw.get("problems") or []
@@ -181,31 +182,31 @@ def basic_care(light: str, pot_cm: int | None) -> dict[str, Any]:
         water -= 2
     growing = [3, 4, 5, 6, 7, 8, 9]
     best = {
-        "summary": "A general houseplant routine. Add an AI server in Tudu's settings for advice for this exact plant.",
+        "summary": tr("A general houseplant routine. Add an AI server in Tudu's settings for advice for this exact plant."),
         "advice": {
-            "water": "Water when the top 2-3 cm of soil is dry. Water until it runs out of the bottom, then empty the saucer.",
-            "light": "Most houseplants like bright light without hot midday sun.",
-            "feeding": "Feed with half-strength liquid plant food in spring and summer. No food in winter.",
-            "repotting": "Repot in spring, into a pot 2-4 cm wider, when roots fill the pot.",
+            "water": tr("Water when the top 2-3 cm of soil is dry. Water until it runs out of the bottom, then empty the saucer."),
+            "light": tr("Most houseplants like bright light without hot midday sun."),
+            "feeding": tr("Feed with half-strength liquid plant food in spring and summer. No food in winter."),
+            "repotting": tr("Repot in spring, into a pot 2-4 cm wider, when roots fill the pot."),
         },
         "tasks": [
-            {"kind": "water", "every_days": water, "winter_every_days": water * 2, "how": "Water when the top few cm are dry, until it drains."},
-            {"kind": "feed", "every_days": 14, "months": growing, "start_in_days": 14, "how": "Half-strength liquid plant food in the water."},
-            {"kind": "rotate", "every_days": 14, "start_in_days": 7, "how": "Turn the pot a quarter so it grows evenly."},
-            {"kind": "clean", "every_days": 60, "start_in_days": 30, "how": "Wipe dust off the leaves with a damp cloth."},
-            {"kind": "repot", "every_days": 365, "months": [3, 4, 5], "start_in_days": 300, "how": "Check the roots; move up one pot size if they circle the pot."},
+            {"kind": "water", "every_days": water, "winter_every_days": water * 2, "how": tr("Water when the top few cm are dry, until it drains.")},
+            {"kind": "feed", "every_days": 14, "months": growing, "start_in_days": 14, "how": tr("Half-strength liquid plant food in the water.")},
+            {"kind": "rotate", "every_days": 14, "start_in_days": 7, "how": tr("Turn the pot a quarter so it grows evenly.")},
+            {"kind": "clean", "every_days": 60, "start_in_days": 30, "how": tr("Wipe dust off the leaves with a damp cloth.")},
+            {"kind": "repot", "every_days": 365, "months": [3, 4, 5], "start_in_days": 300, "how": tr("Check the roots; move up one pot size if they circle the pot.")},
         ],
     }
     good = {
-        "summary": "The minimum to keep it healthy.",
+        "summary": tr("The minimum to keep it healthy."),
         "advice": {
-            "water": "Water when the soil is dry a finger deep.",
-            "feeding": "Feed once a month in spring and summer.",
+            "water": tr("Water when the soil is dry a finger deep."),
+            "feeding": tr("Feed once a month in spring and summer."),
         },
         "tasks": [
-            {"kind": "water", "every_days": water + 2, "winter_every_days": (water + 2) * 2, "how": "Water when the soil is dry a finger deep."},
-            {"kind": "feed", "every_days": 30, "months": growing, "start_in_days": 30, "how": "Liquid plant food in the water."},
-            {"kind": "repot", "every_days": 730, "months": [3, 4, 5], "start_in_days": 600, "how": "Move up one pot size if the roots fill the pot."},
+            {"kind": "water", "every_days": water + 2, "winter_every_days": (water + 2) * 2, "how": tr("Water when the soil is dry a finger deep.")},
+            {"kind": "feed", "every_days": 30, "months": growing, "start_in_days": 30, "how": tr("Liquid plant food in the water.")},
+            {"kind": "repot", "every_days": 730, "months": [3, 4, 5], "start_in_days": 600, "how": tr("Move up one pot size if the roots fill the pot.")},
         ],
     }
     return clean_care({"plans": {"best": best, "good": good}}, "basic")
@@ -235,7 +236,7 @@ async def model_name() -> str:
         r.raise_for_status()
         _found_model = r.json()["data"][0]["id"]
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
-        raise AIError(f"Couldn't find a model at {url}. Set TUDU_AI_MODEL in the .env file.") from None
+        raise AIError(tr("Couldn't find a model at {url}. Set TUDU_AI_MODEL in the .env file.", url=url)) from None
     return _found_model
 
 
@@ -350,17 +351,19 @@ def _parse_json(text: str) -> Any:
         text = m.group(1)
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
-        raise AIError("The AI didn't answer with JSON")
+        raise AIError(tr("The AI didn't answer with JSON"))
     try:
         return json.loads(text[start : end + 1])
     except json.JSONDecodeError as e:
-        raise AIError(f"The AI's answer wasn't valid JSON ({e.msg})") from None
+        raise AIError(tr("The AI's answer wasn't valid JSON ({msg})", msg=e.msg)) from None
 
 
-async def chat(messages: list[dict[str, Any]], model: str | None = None) -> str:
-    """Send a chat to the AI server and return its answer."""
+async def chat(messages: list[dict[str, Any]], model: str | None = None, translate: bool = True) -> str:
+    """Send a chat to the AI server and return its answer, in the person's language unless told not to."""
+    if translate and for_ai() and messages[0]["role"] == "system":
+        messages = [{**messages[0], "content": messages[0]["content"] + for_ai()}, *messages[1:]]
     if not ai_configured():
-        raise AIError("No AI server is set up. Add TUDU_AI_URL to the .env file.")
+        raise AIError(tr("No AI server is set up. Add TUDU_AI_URL to the .env file."))
     url = settings.ai_url.rstrip("/")
     if not url.endswith("/chat/completions"):
         url += "/chat/completions"
@@ -380,15 +383,15 @@ async def chat(messages: list[dict[str, Any]], model: str | None = None) -> str:
                 body.pop("response_format")
                 r = await client.post(url, json=body, headers=headers)
         except httpx.TimeoutException:
-            raise AIError("The AI server took too long to answer") from None
+            raise AIError(tr("The AI server took too long to answer")) from None
         except httpx.HTTPError as e:
-            raise AIError(f"Couldn't reach the AI server at {settings.ai_url} ({type(e).__name__})") from None
+            raise AIError(tr("Couldn't reach the AI server at {ai_url} ({error})", ai_url=settings.ai_url, error=type(e).__name__)) from None
     if r.status_code >= 400:
-        raise AIError(f"The AI server said {r.status_code}: {r.text[:200]}")
+        raise AIError(tr("The AI server said {status_code}: {text}", status_code=r.status_code, text=r.text[:200]))
     try:
         return r.json()["choices"][0]["message"]["content"] or ""
     except (ValueError, KeyError, IndexError, TypeError):
-        raise AIError("The AI server's answer wasn't in the expected format") from None
+        raise AIError(tr("The AI server's answer wasn't in the expected format")) from None
 
 
 async def ai_care(plant: Any, home: dict[str, Any] | None = None, others: list[Any] = (),
@@ -438,7 +441,7 @@ async def identify(photo: bytes, mime: str) -> dict[str, Any]:
     )
     raw = _parse_json(answer)
     if not isinstance(raw, dict) or not _text(raw.get("species")):
-        raise AIError("The AI couldn't tell which plant this is")
+        raise AIError(tr("The AI couldn't tell which plant this is"))
     light = _text(raw.get("light")).lower()
     alts = raw.get("alternatives") if isinstance(raw.get("alternatives"), list) else []
     taxon = await sources._safe(sources.inat_taxon(_text(raw.get("species"), 200)))
@@ -532,28 +535,28 @@ async def suggest(home: dict[str, Any], plants: list[Any], room: str = "", wish:
     raw = _parse_json(answer)
     items = raw.get("suggestions") if isinstance(raw, dict) else raw
     if not isinstance(items, list):
-        raise AIError("The AI's answer had no suggestions")
+        raise AIError(tr("The AI's answer had no suggestions"))
     rooms = [r["name"] for r in home.get("rooms") or []]
     out = [c for c in (clean_suggestion(x, rooms) for x in items) if c]
     if not out:
-        raise AIError("The AI's answer had no suggestions")
+        raise AIError(tr("The AI's answer had no suggestions"))
     entries = await sources._safe(sources.aspca_entries())
     cat = has_cat(home)
     if cat and not entries:
-        raise AIError("Couldn't reach the ASPCA plant list to check the ideas are safe for your cat. Try again later.")
+        raise AIError(tr("Couldn't reach the ASPCA plant list to check the ideas are safe for your cat. Try again later."))
     checked = await asyncio.gather(*[verify_suggestion(x, entries) for x in out])
     out = [x for x in checked if x]
     if not out:
-        raise AIError("None of the AI's ideas could be found on iNaturalist, so none could be checked. Try again.")
+        raise AIError(tr("None of the AI's ideas could be found on iNaturalist, so none could be checked. Try again."))
     if cat:
         # Only plants the ASPCA lists as non-toxic to cats; never anything unverified.
         out = [x for x in out if x["cats"]["verdict"] == "safe"]
         if not out:
-            raise AIError("None of the ideas are on the ASPCA's list of plants that are safe for cats. Try again.")
+            raise AIError(tr("None of the ideas are on the ASPCA's list of plants that are safe for cats. Try again."))
     elif pet_safety.has_pets(home):
         out = [x for x in out if x["pet_safe"]]
         if not out:
-            raise AIError("The AI only suggested plants that are poisonous to pets. Try again.")
+            raise AIError(tr("The AI only suggested plants that are poisonous to pets. Try again."))
     return sorted(out, key=lambda x: not x["pet_safe"])[:12]
 
 

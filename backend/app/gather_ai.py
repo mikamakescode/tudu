@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from . import plants as ai
 from .event_ai import _clock, _day
 from .event_ai import _text as line
+from .i18n import N_, tr
 from .models import CONTAINS, COURSES, GATHERING_KINDS, GATHERING_PARTS, Proposal
 
 MAX_QUESTIONS = 4
@@ -220,16 +221,23 @@ def _length(minutes: int) -> str:
 
 def days_text(days: int) -> str:
     if days == 0:
-        return "on the day"
+        return tr("on the day")
     n = abs(days)
-    amount, unit = (n // 30, "month") if n >= 60 and n % 30 == 0 else (n // 7, "week") if n % 7 == 0 else (n, "day")
-    return f"{amount} {unit}{'' if amount == 1 else 's'} {'before' if days < 0 else 'after'}"
+    if n >= 60 and n % 30 == 0:
+        return tr("{n} months before", n=n // 30) if days < 0 else tr("{n} months after", n=n // 30)
+    if n == 7:
+        return tr("1 week before") if days < 0 else tr("1 week after")
+    if n % 7 == 0:
+        return tr("{n} weeks before", n=n // 7) if days < 0 else tr("{n} weeks after", n=n // 7)
+    if n == 1:
+        return tr("1 day before") if days < 0 else tr("1 day after")
+    return tr("{n} days before", n=n) if days < 0 else tr("{n} days after", n=n)
 
 
 def describe(part: str, f: dict[str, Any], day: int | None = None) -> str:
     """"18:00 · 1 h · Anna": everything about a line but its title."""
     bits = [
-        f"day {day + 1}" if day else "",
+        tr("day {n}", n=day + 1) if day else "",
         days_text(f["days"]) if f.get("days") is not None else "",
         f.get("time") or "",
         f.get("amount") or "",
@@ -239,7 +247,7 @@ def describe(part: str, f: dict[str, Any], day: int | None = None) -> str:
         f.get("who") or "",
         f.get("note") or "",
         ", ".join((f.get("ingredients") or "").splitlines()),
-        "has " + ", ".join(f["contains"]) if part == "dishes" and f.get("contains") else "",
+        tr("has {what}", what=", ".join(tr(x) for x in f["contains"])) if part == "dishes" and f.get("contains") else "",
     ]
     return " · ".join(b for b in bits if b)[:1000]
 
@@ -273,7 +281,7 @@ def additions(raw: Any, seen: set[tuple[str, str, str]]) -> list[Proposal]:
             continue
         for x in rows[:12]:
             if isinstance(x, dict) and isinstance(x.get("items"), list):
-                name = line(x.get("name"), 100) or "Checklist"
+                name = line(x.get("name"), 100) or tr("Checklist")
                 out += [_added("checks", r, seen, name) for r in x["items"][:60]]
     return [p for p in out if p][:250]
 
@@ -304,7 +312,7 @@ def read_event(raw: Any, before: EventDraft, today: date) -> EventDraft:
 # ---------- The plan as the AI sees it, and changes to it ----------
 
 EVENT_GROUPS = (
-    ("Name", ("title",)), ("Day", ("start_date", "end_date")), ("Time", ("start_time", "end_time")), ("Food on the table", ("serve_time",)), ("Place", ("place",)),
+    (N_("Name"), ("title",)), (N_("Day"), ("start_date", "end_date")), (N_("Time"), ("start_time", "end_time")), (N_("Food on the table"), ("serve_time",)), (N_("Place"), ("place",)),
 )
 
 
@@ -368,7 +376,7 @@ def _event_changes(raw: dict[str, Any], view: PlanView, today: date) -> list[Pro
             continue
         show = [after[k] for k in keys if after[k] and (k != "end_date" or k in new)]
         out.append(Proposal(
-            op="change", part="event", fields=new, text=text, detail=" – ".join(show),
+            op="change", part="event", fields=new, text=tr(text), detail=" – ".join(show),
             before=" – ".join(str(view.event[k]) for k in keys if view.event.get(k)),
         ))
     return out
@@ -395,7 +403,7 @@ def changes(raw: dict[str, Any], view: PlanView, today: date) -> list[Proposal]:
         was = describe(part, old, day)
         out.append(Proposal(
             op="change", part=part, id=int(code[1:]), list=on, fields=new, text=after["title"], detail=describe(part, after, day),
-            before=" · ".join(x for x in (old["title"] if "title" in new else "", was) if x) or "no time",
+            before=" · ".join(x for x in (old["title"] if "title" in new else "", was) if x) or tr("no time"),
         ))
     for r in (raw.get("remove") if isinstance(raw.get("remove"), list) else [])[:60]:
         code = line(r.get("code") if isinstance(r, dict) else r, 20).upper()
@@ -467,10 +475,10 @@ async def draft(messages: list[Said], event: EventDraft, plan: list[Proposal], t
     raw = await _json([{"role": "system", "content": "\n\n".join(system)}, *talk])
     event = read_event(raw.get("event"), event, today)
     if not event.title:
-        event.title = line(next((m.text for m in messages if m.me), "My event"), 80)
+        event.title = line(next((m.text for m in messages if m.me), tr("My event")), 80)
     proposals = additions(raw.get("add"), set())
     if not proposals:
-        raise ai.AIError("The AI didn't come up with a plan this time. Try again, or tell it a bit more.")
+        raise ai.AIError(tr("The AI didn't come up with a plan this time. Try again, or tell it a bit more."))
     return HelperAnswer(say=ai._text(raw.get("say"), 1500), event=event, parts=parts_for(event.kind, proposals), proposals=proposals)
 
 
@@ -481,5 +489,5 @@ async def suggest(messages: list[Said], view: PlanView, today: date) -> HelperAn
     proposals = changes(raw, view, today) + additions(raw.get("add"), view.seen())
     say = ai._text(raw.get("say"), 3000)
     if not say and not proposals:
-        raise ai.AIError("The AI had no answer this time. Try again, or say it another way.")
-    return HelperAnswer(say=say or "Here is what I would change.", choices=_choices(raw.get("choices"), 3), proposals=proposals)
+        raise ai.AIError(tr("The AI had no answer this time. Try again, or say it another way."))
+    return HelperAnswer(say=say or tr("Here is what I would change."), choices=_choices(raw.get("choices"), 3), proposals=proposals)

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from . import push
 from .db import get_session
+from .i18n import tr
 from .models import (
     Gathering,
     GatheringDate,
@@ -37,7 +38,7 @@ def _on(g: Gathering, part: str) -> bool:
 def _gathering(session: Session, link: PublicLink) -> Gathering:
     g = session.get(Gathering, link.target_id)
     if g is None or not _on(g, "invite"):
-        raise HTTPException(404, "This invitation has been closed. Ask the host.")
+        raise HTTPException(404, tr("This invitation has been closed. Ask the host."))
     return g
 
 
@@ -110,7 +111,7 @@ def invitation(session: Session, link: PublicLink, key: str | None) -> OpenPage 
         } if me else None,
     }
     when = f"{g.start_date.day} {g.start_date:%B %Y}" if g.start_date else ""
-    return OpenPage(title=g.title, description=", ".join(x for x in (when, g.place) if x) or "You're invited", data=data)
+    return OpenPage(title=g.title, description=", ".join(x for x in (when, g.place) if x) or tr("You're invited"), data=data)
 
 
 def _rows_votes(session: Session, g: Gathering) -> list[GatheringVote]:
@@ -126,10 +127,10 @@ def answer(
 ):
     g = _gathering(session, link)
     if g.status == "cancelled":
-        raise HTTPException(409, "This has been cancelled.")
+        raise HTTPException(409, tr("This has been cancelled."))
     name = " ".join(body.name.split())
     if not name:
-        raise HTTPException(422, "Write your name first")
+        raise HTTPException(422, tr("Write your name first"))
     guest = _guest(session, g, key)
     if guest is None:
         guests = _rows(session, GatheringGuest, g)
@@ -137,7 +138,7 @@ def answer(
         guest = next((x for x in guests if x.answered_at is None and x.reply in ("", "invited") and x.name.casefold() == name.casefold()), None)
         if guest is None:
             if len(guests) >= MAX_GUESTS:
-                raise HTTPException(409, "The guest list is full. Ask the host.")
+                raise HTTPException(409, tr("The guest list is full. Ask the host."))
             guest = GatheringGuest(gathering_id=g.id, user_id=g.user_id, name=name)
         # A new key: whoever had a link of their own to this name keeps it no longer.
         guest.key = new_key()
@@ -169,9 +170,15 @@ def answer(
         _put_back(session, g, guest)
     session.commit()
     if first or guest.reply != before:
-        says = {"yes": "is coming", "maybe": "might come", "no": "can't come"}.get(guest.reply, "voted for a day")
-        extra = f" ({guest.people})" if guest.reply == "yes" and guest.people > 1 else ""
-        push.send_to(session, g.user_id, {"title": g.title, "body": f"{guest.name}{extra} {says}.", "tag": f"gather-{g.id}-{guest.id}", "url": f"#/gather/{g.id}"})
+        def says() -> str:
+            name = f"{guest.name} ({guest.people})" if guest.reply == "yes" and guest.people > 1 else guest.name
+            if guest.reply == "yes":
+                return tr("{name} is coming.", name=name)
+            if guest.reply == "maybe":
+                return tr("{name} might come.", name=name)
+            return tr("{name} can't come.", name=name) if guest.reply == "no" else tr("{name} voted for a day.", name=name)
+
+        push.send_to(session, g.user_id, lambda: {"title": g.title, "body": says(), "tag": f"gather-{g.id}-{guest.id}", "url": f"#/gather/{g.id}"})
     return {"key": guest.key, "page": show(session, link, guest.key)}
 
 
@@ -192,13 +199,13 @@ def bring(
     g = _gathering(session, link)
     guest = _guest(session, g, key)
     if guest is None or guest.answered_at is None:
-        raise HTTPException(403, "Answer the invitation first, so the host knows who brings it")
+        raise HTTPException(403, tr("Answer the invitation first, so the host knows who brings it"))
     s = session.get(GatheringSupply, body.supply_id)
     if s is None or s.gathering_id != g.id or not s.wanted:
-        raise HTTPException(404, "That isn't on the list any more")
+        raise HTTPException(404, tr("That isn't on the list any more"))
     if body.bring and s.guest_id != guest.id:
         if s.who or s.done:
-            raise HTTPException(409, "Someone else just picked that")
+            raise HTTPException(409, tr("Someone else just picked that"))
         s.guest_id, s.who = guest.id, guest.name
     elif not body.bring and s.guest_id == guest.id:
         s.guest_id, s.who = None, ""

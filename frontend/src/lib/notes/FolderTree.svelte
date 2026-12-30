@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import Emoji from '../Emoji.svelte'
   import type { Note } from '../types'
 
@@ -49,7 +50,7 @@
   const notesIn = (folder: string) =>
     list
       .filter((n) => (n.mine ? n.notebook : '') === folder)
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (a.title || 'Untitled').localeCompare(b.title || 'Untitled'))
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (a.title || tr('Untitled')).localeCompare(b.title || tr('Untitled')))
   const name = (path: string) => path.split('/').pop()!
   const countIn = (folder: string) => list.filter((n) => n.mine && (n.notebook === folder || n.notebook.startsWith(folder + '/'))).length
 
@@ -94,7 +95,7 @@
       ondragstart={(e) => dragNote(e, n)}
     >
       <span class="ic">{#if n.icon}<Emoji icon={n.icon} size={15} />{:else if n.kind === 'canvas'}▦{:else}<span class="dot"></span>{/if}</span>
-      <span class="nm">{n.title || 'Untitled'}</span>
+      <span class="nm">{n.title || tr('Untitled')}</span>
       {#if n.pinned}<span class="pin">📌</span>{/if}
       {#if !n.mine}<span class="from">{n.owner}</span>{/if}
     </a>
@@ -125,7 +126,7 @@
       <span class="ic">{closed[path] ? '📁' : '📂'}</span>
       <span class="nm">{name(path)}</span>
       <span class="count">{countIn(path) || ''}</span>
-      <button type="button" class="more" aria-label="Folder options for {name(path)}" onclick={(e) => (e.stopPropagation(), onfolder(path, e))}>⋯</button>
+      <button type="button" class="more" aria-label={tr('Folder options for {path}', { path: name(path) })} onclick={(e) => (e.stopPropagation(), onfolder(path, e))}>⋯</button>
     </div>
     {#if !closed[path]}
       <ul role="group">
@@ -140,7 +141,7 @@
   class="tree"
   role="tree"
   tabindex="-1"
-  aria-label="Folders"
+  aria-label={tr('Folders')}
   ondragover={(e) => allow(e, '')}
   ondragleave={(e) => e.currentTarget === e.target && (over = null)}
   ondrop={(e) => drop(e, '')}
@@ -151,7 +152,7 @@
     {#each notesIn('') as n (n.uid)}{@render noteRow(n, 0)}{/each}
   </ul>
   {#if !list.length && !folders.length}
-    <p class="sub">No notes yet.</p>
+    <p class="sub">{tr('No notes yet.')}</p>
   {/if}
 </div>
 

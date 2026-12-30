@@ -18,6 +18,7 @@ from .auth import require_auth
 from .db import get_session
 from .gather_ai import EventDraft, HelperAnswer, PlanView, Said
 from .gather_routes import LINES, add_line, add_plan, change_gathering, change_line, plan_day, remove_line, set_due
+from .i18n import tr
 from .models import (
     ChecklistFields,
     Gathering,
@@ -184,7 +185,7 @@ def _values(row: SQLModel, names: Any) -> dict[str, Any]:
 
 
 def _checklist(session: Session, g: Gathering, name: str, undo: list[Proposal]) -> int:
-    name = name.strip()[:100] or "Checklist"
+    name = name.strip()[:100] or tr("Checklist")
     for x in session.exec(select(GatheringChecklist).where(GatheringChecklist.gathering_id == g.id)):
         if x.title.casefold() == name.casefold():
             return x.id
@@ -203,7 +204,7 @@ def _add(session: Session, g: Gathering, p: Proposal, undo: list[Proposal]) -> N
             fields["day"] = min(g.start_date + timedelta(days=p.day), g.end_date).isoformat()
         elif not g.start_date:
             # Without a date there is nowhere to keep the day but in the words.
-            fields["title"] = f"Day {p.day + 1}: {fields.get('title', '')}"[:300]
+            fields["title"] = tr("Day {n}: {title}", n=p.day + 1, title=fields.get("title", ""))[:300]
     row = add_line(session, g, p.part, new.model_validate(fields))
     # Something that was ticked, or had its place on a checklist, gets that back when it is put back.
     kept = {k: fields[k] for k in ("done", "position") if fields.get(k) and k in changes.model_fields}
@@ -229,7 +230,7 @@ def _apply(session: Session, g: Gathering, user: User, proposals: list[Proposal]
             undo.append(_change_event(session, g, p, today))
             continue
         if p.part != "tasks" and p.part not in LINES:
-            raise HTTPException(422, f"There is no list called {p.part}")
+            raise HTTPException(422, tr("There is no list called {part}", part=p.part))
         if p.op == "add":
             if p.part == "tasks":
                 tasks.append(PlanTask.model_validate({k: v for k, v in p.fields.items() if k in PlanTask.model_fields}))
@@ -275,7 +276,7 @@ def _apply(session: Session, g: Gathering, user: User, proposals: list[Proposal]
         wanted -= {"programme"} - set(now)  # a trip shows its programme anyway
     if wanted != set(now):
         change_gathering(session, g, GatheringUpdate(parts=list(wanted)), today)
-        undo.append(Proposal(op="change", part="event", fields={"parts": now}, text="What it has"))
+        undo.append(Proposal(op="change", part="event", fields={"parts": now}, text=tr("What it has")))
     return undo
 
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from '../i18n'
   /** Connect a phone or a calendar program to the calendars in Tudu (CalDAV), each with a password of its own. */
   import { onMount } from 'svelte'
   import { api, getServer } from '../api'
@@ -38,7 +39,7 @@
   }
 
   function remove(p: ApiKey) {
-    if (!confirm(`Disconnect "${p.name}"? Its calendar stops updating straight away.`)) return
+    if (!confirm(tr('Disconnect "{name}"? Its calendar stops updating straight away.', { name: p.name }))) return
     run(async () => {
       await api.removeCalendarPassword(p.id)
       if (fresh?.id === p.id) fresh = null
@@ -55,22 +56,21 @@
     }
   }
 
-  const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  const when = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
 </script>
 
 <div class="apps">
-  <h3>Phones and other calendar apps</h3>
+  <h3>{tr('Phones and other calendar apps')}</h3>
   <p class="sub">
-    See and change your Tudu calendars in the calendar app on your phone or computer (CalDAV). Give each one a password
-    of its own; it opens your calendars and nothing else.
+    {tr('See and change your Tudu calendars in the calendar app on your phone or computer (CalDAV). Give each one a password of its own; it opens your calendars and nothing else.')}
   </p>
 
   {#if list.length}
     <ul>
       {#each list as p (p.id)}
         <li>
-          <span><strong>{p.name}</strong> <small>last used {when(p.last_used_at)}</small></span>
-          <button class="ghost small danger" disabled={busy} onclick={() => remove(p)}>Disconnect</button>
+          <span><strong>{p.name}</strong> <small>{tr('last used {last_used_at}', { last_used_at: when(p.last_used_at) })}</small></span>
+          <button class="ghost small danger" disabled={busy} onclick={() => remove(p)}>{tr('Disconnect')}</button>
         </li>
       {/each}
     </ul>
@@ -78,36 +78,34 @@
 
   {#if fresh}
     <div class="fresh">
-      <p class="sub"><strong>Type this into “{fresh.name}” now.</strong> The password won't be shown again.</p>
-      {#each [['Address', address], ['User name', fresh.username], ['Password', fresh.password]] as [label, value] (label)}
+      <p class="sub"><strong>{tr('Type this into “{name}” now.', { name: fresh.name })}</strong> {tr("The password won't be shown again.")}</p>
+      {#each [[tr('Address'), address], [tr('User name'), fresh.username], [tr('Password'), fresh.password]] as [label, value] (label)}
         <div class="line">
           <span>{label}</span><code>{value}</code>
-          <button class="ghost small" onclick={() => copy(value, label)}>{copied === label ? 'Copied' : 'Copy'}</button>
+          <button class="ghost small" onclick={() => copy(value, label)}>{copied === label ? tr('Copied') : tr('Copy')}</button>
         </div>
       {/each}
     </div>
   {/if}
 
   <form onsubmit={add}>
-    <input bind:value={name} placeholder="What is it? E.g. My phone" aria-label="Name of the phone or app" maxlength="100" required />
-    <button class="ghost small" disabled={busy || !name.trim()}>Make a password</button>
+    <input bind:value={name} placeholder={tr('What is it? E.g. My phone')} aria-label={tr('Name of the phone or app')} maxlength="100" required />
+    <button class="ghost small" disabled={busy || !name.trim()}>{tr('Make a password')}</button>
   </form>
 
   <details>
-    <summary>How to connect</summary>
+    <summary>{tr('How to connect')}</summary>
     <ul class="how">
       <li>
-        <strong>Android:</strong> install DAVx⁵ (free on F-Droid). Add an account, choose “Login with URL and user name”,
-        and type the address, user name and password. Tick your calendars. They then show in any calendar app on the phone.
+        <strong>{tr('Android:')}</strong> {tr('install DAVx⁵ (free on F-Droid). Add an account, choose “Login with URL and user name”, and type the address, user name and password. Tick your calendars. They then show in any calendar app on the phone.')}
       </li>
       <li>
-        <strong>iPhone and iPad:</strong> Settings → Apps → Calendar → Calendar Accounts → Add Account → Other → Add CalDAV
-        Account. The server is <code>{server.replace(/^https?:\/\//, '')}</code>.
+        <strong>{tr('iPhone and iPad:')}</strong> {`${tr('Settings')} → ${tr('Apps')} → ${tr('Calendar')} → ${tr('Calendar Accounts')} → ${tr('Add Account')} → ${tr('Other')} → ${tr('Add CalDAV Account. The server is')}`} <code>{server.replace(/^https?:\/\//, '')}</code>.
       </li>
-      <li><strong>Mac:</strong> Calendar → Add Account → Other CalDAV Account → Manual.</li>
-      <li><strong>Thunderbird:</strong> New Calendar → On the Network. The location is the address.</li>
+      <li><strong>{tr('Mac:')}</strong> {`${tr('Calendar')} → ${tr('Add Account')} → ${tr('Other CalDAV Account')} → ${tr('Manual.')}`}</li>
+      <li><strong>{tr('Thunderbird:')}</strong> {`${tr('New Calendar')} → ${tr('On the Network. The location is the address.')}`}</li>
     </ul>
-    <p class="sub">The address is <code>{address}</code>. A phone can only reach it where it can reach Tudu itself.</p>
+    <p class="sub">{tr('The address is')} <code>{address}</code>{tr('. A phone can only reach it where it can reach Tudu itself.')}</p>
   </details>
   {#if error}<p class="sub danger-text">{error}</p>{/if}
 </div>

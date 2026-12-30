@@ -20,6 +20,7 @@ from .forum_routes import forget_user as forget_forum_user
 from .gather_routes import forget_user_gatherings
 from .cleaning_routes import forget_user_cleaning
 from .habit_routes import forget_user_habits
+from .i18n import N_, tr
 from .kitchen_routes import forget_user_kitchen
 from .workout_routes import forget_user_workouts
 from .note_routes import forget_user_notes
@@ -57,6 +58,7 @@ from .models import (
     PublicLink,
     PushSubscription,
     TabSettings,
+    LanguageSetting,
     Task,
     TaskLabel,
     User,
@@ -82,7 +84,7 @@ def change_password(
     session: Session = Depends(get_session),
 ):
     if not verify_password(body.current_password, user.password_hash):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your current password isn't right")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, tr("Your current password isn't right"))
     user.password_hash = hash_password(body.new_password)
     session.add(user)
     # Log out everywhere else; this device stays logged in. API keys keep working.
@@ -91,6 +93,15 @@ def change_password(
             AuthToken.user_id == user.id, AuthToken.token != token.token, AuthToken.kind == "login"
         )
     )
+    session.commit()
+    return Response(status_code=204)
+
+
+@accounts.put("/me/language", status_code=204)
+def put_language(body: LanguageSetting, user: User = Depends(require_auth), session: Session = Depends(get_session)):
+    """The language of what Tudu sends by itself, and what a new device starts in."""
+    user.language = body.language
+    session.add(user)
     session.commit()
     return Response(status_code=204)
 
@@ -128,7 +139,7 @@ def patch_evening(body: EveningUpdate, user: User = Depends(require_auth), sessi
     if body.closed_day is not None:
         # Somewhere on earth it can already be tomorrow, but no later than that.
         if body.closed_day > utcnow().date() + timedelta(days=1):
-            raise HTTPException(422, "That day isn't here yet")
+            raise HTTPException(422, tr("That day isn't here yet"))
         if user.closed_day is None or body.closed_day > user.closed_day:
             user.closed_day = body.closed_day
     session.add(user)
@@ -175,7 +186,7 @@ def delete_api_key(
     rows = session.exec(select(AuthToken).where(AuthToken.user_id == user.id, AuthToken.kind == "api")).all()
     row = next((r for r in rows if r.token[:16] == key_id), None)
     if row is None:
-        raise HTTPException(404, "API key not found")
+        raise HTTPException(404, tr("API key not found"))
     session.delete(row)
     session.commit()
     return Response(status_code=204)
@@ -186,7 +197,7 @@ def delete_api_key(
 admin = APIRouter(prefix="/api/users", dependencies=[Depends(require_admin)])
 
 # An admin could simply switch it off again.
-CHILD_ADMIN = "A child's account can't be an admin"
+CHILD_ADMIN = N_("A child's account can't be an admin")
 
 
 @admin.get("", response_model=list[UserRead])
@@ -198,9 +209,9 @@ def list_users(session: Session = Depends(get_session)):
 def create_user(body: UserCreate, session: Session = Depends(get_session)):
     name = clean_username(body.username)
     if session.exec(select(User).where(User.username == name)).first():
-        raise HTTPException(status.HTTP_409_CONFLICT, f"There's already an account called {name}")
+        raise HTTPException(status.HTTP_409_CONFLICT, tr("There's already an account called {name}", name=name))
     if body.is_admin and body.is_child:
-        raise HTTPException(status.HTTP_409_CONFLICT, CHILD_ADMIN)
+        raise HTTPException(status.HTTP_409_CONFLICT, tr(CHILD_ADMIN))
     user = User(
         username=name, password_hash=hash_password(body.password), is_admin=body.is_admin, is_child=body.is_child
     )
@@ -213,7 +224,7 @@ def create_user(body: UserCreate, session: Session = Depends(get_session)):
 def _get_user(session: Session, user_id: int) -> User:
     user = session.get(User, user_id)
     if user is None:
-        raise HTTPException(404, "Account not found")
+        raise HTTPException(404, tr("Account not found"))
     return user
 
 
@@ -228,13 +239,13 @@ def update_user(user_id: int, body: UserUpdate, session: Session = Depends(get_s
     is_admin = user.is_admin if body.is_admin is None else body.is_admin
     is_child = user.is_child if body.is_child is None else body.is_child
     if is_admin and is_child:
-        raise HTTPException(status.HTTP_409_CONFLICT, CHILD_ADMIN)
+        raise HTTPException(status.HTTP_409_CONFLICT, tr(CHILD_ADMIN))
     user.is_child = is_child
     if body.is_admin is not None and body.is_admin != user.is_admin:
         if not body.is_admin and user.is_owner:
-            raise HTTPException(status.HTTP_409_CONFLICT, "The first account always stays an admin")
+            raise HTTPException(status.HTTP_409_CONFLICT, tr("The first account always stays an admin"))
         if not body.is_admin and _admins(session) <= 1:
-            raise HTTPException(status.HTTP_409_CONFLICT, "There has to be at least one admin")
+            raise HTTPException(status.HTTP_409_CONFLICT, tr("There has to be at least one admin"))
         user.is_admin = body.is_admin
     if body.password is not None:
         user.password_hash = hash_password(body.password)
@@ -250,9 +261,9 @@ def delete_user(user_id: int, me: User = Depends(require_auth), session: Session
     """Delete an account and everything in it: tasks, projects, labels and logins."""
     user = _get_user(session, user_id)
     if user.id == me.id:
-        raise HTTPException(status.HTTP_409_CONFLICT, "You can't delete your own account")
+        raise HTTPException(status.HTTP_409_CONFLICT, tr("You can't delete your own account"))
     if user.is_owner:
-        raise HTTPException(status.HTTP_409_CONFLICT, "The first account can't be deleted")
+        raise HTTPException(status.HTTP_409_CONFLICT, tr("The first account can't be deleted"))
     forget_user(session, user.id)
     forget_forum_user(session, user.id)
     forget_user_notes(session, user.id)

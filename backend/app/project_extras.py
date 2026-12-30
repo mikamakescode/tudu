@@ -14,6 +14,7 @@ from sqlmodel import Session, col, select
 from .auth import require_auth
 from .config import settings
 from .db import get_session
+from .i18n import tr
 from .models import (
     ProjectExtras,
     ProjectImage,
@@ -72,7 +73,7 @@ def list_extras(project_id: int | None = None, session: Session = Depends(get_se
 def _get_item(session: Session, user: User, item_id: int) -> ProjectItem:
     item = session.get(ProjectItem, item_id)
     if item is None or item.user_id != user.id:
-        raise HTTPException(404, "Not found")
+        raise HTTPException(404, tr("Not found"))
     return item
 
 
@@ -108,7 +109,7 @@ def delete_item(item_id: int, session: Session = Depends(get_session), user: Use
 def _get_image(session: Session, user: User, image_id: int) -> ProjectImage:
     image = session.get(ProjectImage, image_id)
     if image is None or image.user_id != user.id:
-        raise HTTPException(404, "No such picture")
+        raise HTTPException(404, tr("No such picture"))
     return image
 
 
@@ -124,12 +125,12 @@ async def add_image(
     _get_project(session, user, project_id)
     mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if mime not in IMAGE_TYPES:
-        raise HTTPException(415, "Send a JPEG, PNG, WebP or GIF picture")
+        raise HTTPException(415, tr("Send a JPEG, PNG, WebP or GIF picture"))
     data = await request.body()
     if not data:
-        raise HTTPException(422, "The picture is empty")
+        raise HTTPException(422, tr("The picture is empty"))
     if len(data) > MAX_IMAGE:
-        raise HTTPException(413, "The picture is too big (15 MB at most)")
+        raise HTTPException(413, tr("The picture is too big (15 MB at most)"))
     image = ProjectImage(project_id=project_id, user_id=user.id, mime=mime, caption=caption.strip())
     session.add(image)
     session.flush()
@@ -146,7 +147,7 @@ def get_image(image_id: int, session: Session = Depends(get_session), user: User
     image = _get_image(session, user, image_id)
     path = image_path(image.id)
     if not path.exists():
-        raise HTTPException(404, "No such picture")
+        raise HTTPException(404, tr("No such picture"))
     return Response(
         path.read_bytes(),
         media_type=image.mime,

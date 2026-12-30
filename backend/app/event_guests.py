@@ -21,6 +21,7 @@ from . import push
 from .auth import require_auth
 from .calendar import ANSWERS, _address, _as_list
 from .db import get_session
+from .i18n import tr
 from .invite_mail import _guests, _line, _when
 from .models import DavCalendar, DavObject, EventGuest, PublicLink, User, as_utc, utcnow
 from .public_links import OpenPage, drop_link, make_link, open_page, read_link, show, visitor
@@ -87,7 +88,7 @@ def event_page(session: Session, link: PublicLink, _key: str | None) -> OpenPage
     ev, me = _invited(cal, guest.email)[0]
     host = session.get(User, guest.user_id)
     name = str(getattr(ev.get("ORGANIZER"), "params", {}).get("CN", "")).strip()
-    title, when = _line(ev.get("SUMMARY", "")) or "Appointment", _when(ev)
+    title, when = _line(ev.get("SUMMARY", "")) or tr("Appointment"), _when(ev)
     # What the invitation email says too, and no more: not who else is invited.
     data = {
         "title": title,
@@ -114,14 +115,14 @@ def coming(body: GuestAnswer, link: PublicLink = Depends(visitor(KIND)), session
     """Say whether this guest is coming (to all its repeats)."""
     page = show(session, link)["data"]
     if page["cancelled"] or page["over"]:
-        raise HTTPException(409, "This has been cancelled." if page["cancelled"] else "This is already over.")
+        raise HTTPException(409, tr("This has been cancelled.") if page["cancelled"] else tr("This is already over."))
     guest = session.get(EventGuest, link.target_id)
     user_id, email, uid = guest.user_id, guest.email, guest.uid
     with store.write_lock:
         session.expire_all()  # it may have changed while waiting
         found = _find(session, user_id, uid, email)
         if found is None:
-            raise HTTPException(404, "You are no longer invited to this.")
+            raise HTTPException(404, tr("You are no longer invited to this."))
         cal, obj, parsed = found
         for _, me in _invited(parsed, email):
             me.params["PARTSTAT"] = PARTSTAT[body.answer]
@@ -129,9 +130,11 @@ def coming(body: GuestAnswer, link: PublicLink = Depends(visitor(KIND)), session
         store.put_object(session, cal, obj.name, parsed.to_ical().decode())
         session.commit()
     if page["answer"] != body.answer:
-        said = {"yes": "is going", "no": "is not going", "maybe": "may be going"}[body.answer]
-        push.send_to(session, user_id, {
-            "title": page["title"], "body": f"{email} {said}.", "tag": f"event-guest-{link.target_id}", "url": "#/calendar",
+        def said() -> str:
+            return {"yes": tr("{name} is going.", name=email), "no": tr("{name} is not going.", name=email), "maybe": tr("{name} may be going.", name=email)}[body.answer]
+
+        push.send_to(session, user_id, lambda: {
+            "title": page["title"], "body": said(), "tag": f"event-guest-{link.target_id}", "url": "#/calendar",
         })
     return show(session, link)
 
@@ -149,7 +152,7 @@ def copy_link(body: GuestRef, user: User = Depends(require_auth), session: Sessi
     obj = store.find_object(session, cal, where[2]) if cal else None
     email = body.email.strip().lower()
     if obj is None or email not in _guests(icalendar.Calendar.from_ical(obj.ics), user.email):
-        raise HTTPException(404, "That guest isn't on the list of one of your appointments")
+        raise HTTPException(404, tr("That guest isn't on the list of one of your appointments"))
     url = guest_link(session, user.id, obj.uid, email)
     session.commit()
     return {"url": url}

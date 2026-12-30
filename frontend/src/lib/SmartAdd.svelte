@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from './i18n'
   /**
    * Add an appointment by typing or saying it ("Lunch with Bo tomorrow 12:30 at Café Noir"),
    * or let the AI find appointments in pasted text, an email, an invitation or a picture.
@@ -35,7 +36,7 @@
     }
     voiceErr = ''
     rec = new Speech()
-    rec.lang = navigator.language || 'en-GB'
+    rec.lang = locale() ?? (navigator.language || 'en-GB')
     rec.interimResults = true
     rec.continuous = false
     rec.onresult = (e) => {
@@ -49,7 +50,7 @@
       if (final) use()
     }
     rec.onerror = (e) => {
-      voiceErr = e.error === 'not-allowed' ? 'Allow the microphone for TUDU to talk to it.' : e.error === 'no-speech' ? "Didn't hear anything." : `Voice didn't work (${e.error}).`
+      voiceErr = e.error === 'not-allowed' ? tr('Allow the microphone for TUDU to talk to it.') : e.error === 'no-speech' ? tr("Didn't hear anything.") : tr("Voice didn't work ({error}).", { error: e.error })
     }
     rec.onend = () => (listening = false)
     rec.start()
@@ -79,11 +80,11 @@
       return
     }
     if (!f.type.startsWith('image/')) {
-      err = 'Pick a picture or an .ics file.'
+      err = tr('Pick a picture or an .ics file.')
       return
     }
     if (f.size > 8 * 1024 * 1024) {
-      err = 'That picture is too big (over 8 MB).'
+      err = tr('That picture is too big (over 8 MB).')
       return
     }
     image = await new Promise<string>((res, rej) => {
@@ -100,7 +101,7 @@
     err = ''
     try {
       const r = await api.extractEvents({ text: paste, image, today: today(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone })
-      if (!r.events.length) err = 'No appointments with a date were found.'
+      if (!r.events.length) err = tr('No appointments with a date were found.')
       else {
         onfound(r.events)
         paste = image = imageName = ''
@@ -118,8 +119,8 @@
   <div class="say">
     <input
       bind:value={text}
-      placeholder="Type it: Lunch with Bo tomorrow 12:30 at Café Noir"
-      aria-label="Type the appointment in your own words"
+      placeholder={tr('Type it: Lunch with Bo tomorrow 12:30 at Café Noir')}
+      aria-label={tr('Type the appointment in your own words')}
       onkeydown={(e) => {
         if (e.key === 'Enter') {
           e.preventDefault()
@@ -128,30 +129,30 @@
       }}
     />
     {#if Speech}
-      <button type="button" class="ghost small mic" class:on={listening} onclick={listen} aria-label={listening ? 'Stop listening' : 'Say it'} title={listening ? 'Stop listening' : 'Say it'}>{listening ? '■' : '🎙️'}</button>
+      <button type="button" class="ghost small mic" class:on={listening} onclick={listen} aria-label={listening ? tr('Stop listening') : tr('Say it')} title={listening ? tr('Stop listening') : tr('Say it')}>{listening ? '■' : '🎙️'}</button>
     {/if}
-    <button type="button" class="ghost small" onclick={() => (open = !open)} aria-expanded={open} title="Find appointments in text, an email, an invitation or a picture">✨</button>
+    <button type="button" class="ghost small" onclick={() => (open = !open)} aria-expanded={open} title={tr('Find appointments in text, an email, an invitation or a picture')}>✨</button>
   </div>
   {#if parsed}
     <div class="got">
       <span class="t">{parsed.title}</span>
       {#each parsed.found as f (f)}<span class="chip">{f}</span>{/each}
-      <button type="button" class="primary small" onclick={use}>Fill in</button>
+      <button type="button" class="primary small" onclick={use}>{tr('Fill in')}</button>
     </div>
   {/if}
   {#if voiceErr}<p class="msg danger-text">{voiceErr}</p>{/if}
 
   {#if open}
     <div class="find">
-      <textarea bind:value={paste} rows="4" placeholder="Paste an email, a booking confirmation, a message or an .ics invitation"></textarea>
+      <textarea bind:value={paste} rows="4" placeholder={tr('Paste an email, a booking confirmation, a message or an .ics invitation')}></textarea>
       <div class="row">
-        <label class="ghost small file">{imageName ? `🖼️ ${imageName}` : 'Add a picture or .ics…'}<input type="file" accept="image/*,.ics,text/calendar" onchange={pick} /></label>
+        <label class="ghost small file">{imageName ? `🖼️ ${imageName}` : tr('Add a picture or .ics…')}<input type="file" accept="image/*,.ics,text/calendar" onchange={pick} /></label>
         {#if imageName}<button type="button" class="ghost small" onclick={() => (image = imageName = '')}>×</button>{/if}
         <span class="spacer"></span>
-        <button type="button" class="primary small" onclick={find} disabled={busy || (!paste.trim() && !image)}>{busy ? 'Reading…' : 'Find appointments'}</button>
+        <button type="button" class="primary small" onclick={find} disabled={busy || (!paste.trim() && !image)}>{busy ? tr('Reading…') : tr('Find appointments')}</button>
       </div>
       {#if aiReady === false}
-        <p class="sub">.ics invitations work now. For text and pictures, your AI server needs to be set up on the server (TUDU_AI_URL in the .env file, see docs/plants.md).</p>
+        <p class="sub">{tr('.ics invitations work now. For text and pictures, your AI server needs to be set up on the server (TUDU_AI_URL in the .env file, see docs/plants.md).')}</p>
       {/if}
       {#if err}<p class="msg danger-text">{err}</p>{/if}
     </div>

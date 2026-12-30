@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { doneLast } from '../lib/order'
   import { api } from '../lib/api'
   import { habits } from '../lib/habits.svelte'
@@ -55,30 +56,30 @@
     if (body.name && (await habits.run(() => (id ? api.updatePerson(id, body) : api.addPerson(body))))) person = null
   }
   async function removePerson(p: Person) {
-    if (!confirm(`Remove ${plainText(p.name)}, with their habits, stars and trophies? This can't be undone.`)) return
+    if (!confirm(tr("Remove {name}, with their habits, stars and trophies? This can't be undone.", { name: plainText(p.name) }))) return
     if (await habits.run(() => api.removePerson(p.id))) person = null
   }
 </script>
 
 <header class="view-head">
   <GoalSwitch on="habits" />
-  <h1>Habits</h1>
-  <p class="sub">Small things, often. A missed day takes a little away, never everything.</p>
+  <h1>{tr('Habits')}</h1>
+  <p class="sub">{tr('Small things, often. A missed day takes a little away, never everything.')}</p>
 </header>
 
 {#snippet personForm(p?: Person)}
   <form class="person-form" onsubmit={savePerson}>
-    <button type="button" class="icon-btn" aria-label="Choose an icon" onclick={() => (picking = true)}><Emoji icon={icon || '🙂'} /></button>
+    <button type="button" class="icon-btn" aria-label={tr('Choose an icon')} onclick={() => (picking = true)}><Emoji icon={icon || '🙂'} /></button>
     <!-- svelte-ignore a11y_autofocus -->
-    <input bind:value={name} placeholder="Name" aria-label="Name" maxlength="60" required autofocus />
-    <button class="primary small">{p ? 'Save' : 'Add'}</button>
-    <button type="button" class="ghost small" onclick={() => (person = null)}>Cancel</button>
-    {#if p && !p.is_me}<button type="button" class="ghost small danger" onclick={() => removePerson(p)}>Remove…</button>{/if}
+    <input bind:value={name} placeholder={tr('Name')} aria-label={tr('Name')} maxlength="60" required autofocus />
+    <button class="primary small">{p ? tr('Save') : tr('Add')}</button>
+    <button type="button" class="ghost small" onclick={() => (person = null)}>{tr('Cancel')}</button>
+    {#if p && !p.is_me}<button type="button" class="ghost small danger" onclick={() => removePerson(p)}>{tr('Remove…')}</button>{/if}
   </form>
 {/snippet}
 
 {#if !habits.loaded}
-  <p class="sub">Loading…</p>
+  <p class="sub">{tr('Loading…')}</p>
 {:else}
   {#each habits.data.people as p (p.id)}
     <section class="card">
@@ -86,11 +87,11 @@
         {@render personForm(p)}
       {:else}
         <div class="top">
-          <button type="button" class="who" title="Change name or icon" onclick={() => edit(p)}>
+          <button type="button" class="who" title={tr('Change name or icon')} onclick={() => edit(p)}>
             <Emoji icon={p.icon || '🙂'} size={26} />
             <h2><EmojiText text={p.name} /></h2>
           </button>
-          <button type="button" class="jar" aria-expanded={jar === p.id} title="What went in and out of the jar" onclick={() => ((lines = []), (jar = jar === p.id ? null : p.id))}>
+          <button type="button" class="jar" aria-expanded={jar === p.id} title={tr('What went in and out of the jar')} onclick={() => ((lines = []), (jar = jar === p.id ? null : p.id))}>
             ⭐ {p.stars}
           </button>
         </div>
@@ -102,11 +103,11 @@
             <li>
               <span>{shortDate(s.day)}</span>
               <span class="what"><EmojiText text={s.text} /></span>
-              {#if s.trophy_id !== null}<button class="ghost small" title="Take the trophy down and put the stars back" onclick={() => giveBack(s)}>Undo</button>{/if}
+              {#if s.trophy_id !== null}<button class="ghost small" title={tr('Take the trophy down and put the stars back')} onclick={() => giveBack(s)}>{tr('Undo')}</button>{/if}
               <b>{s.amount > 0 ? `+${s.amount}` : `−${-s.amount}`}</b>
             </li>
           {:else}
-            <li>Each habit or chore you tick puts a star in the jar.</li>
+            <li>{tr('Each habit or chore you tick puts a star in the jar.')}</li>
           {/each}
         </ul>
       {/if}
@@ -124,7 +125,7 @@
           }}
         />
       {:else}
-        <button class="ghost small add" onclick={() => (adding = p.id)}>+ Habit</button>
+        <button class="ghost small add" onclick={() => (adding = p.id)}>{tr('+ Habit')}</button>
       {/if}
 
       <Rewards person={p} />
@@ -135,11 +136,11 @@
   {#if person === 0}
     <section class="card">{@render personForm()}</section>
   {:else}
-    <button class="ghost" onclick={() => edit()}>+ Someone in the family</button>
-    <p class="sub">They don't need an account. Only you see this page.</p>
+    <button class="ghost" onclick={() => edit()}>{tr('+ Someone in the family')}</button>
+    <p class="sub">{tr("They don't need an account. Only you see this page.")}</p>
   {/if}
 {/if}
-<EmojiPicker bind:open={picking} value={icon} title="Icon" onpick={(e) => (icon = e)} />
+<EmojiPicker bind:open={picking} value={icon} title={tr('Icon')} onpick={(e) => (icon = e)} />
 
 <style>
   .card {

@@ -14,6 +14,7 @@ from . import plants as care
 from .auth import require_auth
 from .config import settings
 from .db import get_session
+from .i18n import N_, tr
 from .models import (
     PetCheck,
     HomeData,
@@ -89,7 +90,7 @@ def _read(session: Session, plant: Plant) -> PlantRead:
 def _get(session: Session, user: User, plant_id: int) -> Plant:
     plant = session.get(Plant, plant_id)
     if plant is None or plant.user_id != user.id:
-        raise HTTPException(404, "Plant not found")
+        raise HTTPException(404, tr("Plant not found"))
     return plant
 
 
@@ -115,7 +116,7 @@ def _plants_project(session: Session, user: User, plant: Plant) -> int:
 
 
 def _title(kind: str, plant: Plant) -> str:
-    return f"{care.VERBS.get(kind, kind.title())} {plant.name}"
+    return tr(care.VERBS[kind], name=plant.name) if kind in care.VERBS else f"{kind.title()} {plant.name}"
 
 
 def _clear_tasks(session: Session, plant: Plant) -> None:
@@ -162,7 +163,17 @@ ROUNDS = {
     "prune": ("home", 14),
     "repot": ("home", 31),
 }
-ROUND_VERBS = {"rotate": "Turn", "clean": "Dust", "check": "Check"}
+# What the round is called: for one room, and for the whole home.
+ROUND_TITLES = {
+    "water": (N_("Water the {room} plants"), N_("Water the plants")),
+    "feed": (N_("Feed the {room} plants"), N_("Feed the plants")),
+    "mist": (N_("Mist the {room} plants"), N_("Mist the plants")),
+    "rotate": (N_("Turn the {room} plants"), N_("Turn the plants")),
+    "clean": (N_("Dust the {room} plants"), N_("Dust the plants")),
+    "prune": (N_("Prune the {room} plants"), N_("Prune the plants")),
+    "repot": (N_("Repot the {room} plants"), N_("Repot the plants")),
+    "check": (N_("Check the {room} plants"), N_("Check the plants")),
+}
 
 
 def is_round(task: Task) -> bool:
@@ -170,12 +181,12 @@ def is_round(task: Task) -> bool:
 
 
 def _round_title(kind: str, scope: str) -> str:
-    verb = ROUND_VERBS.get(kind, care.VERBS.get(kind, kind.title()))
+    one, every = ROUND_TITLES.get(kind, (kind.title() + " the {room} plants", kind.title() + " the plants"))
     if scope:
         # "Living room" reads "the living room plants", but "TV room" stays as it is.
         name = scope[0].lower() + scope[1:] if scope[1:2].islower() else scope
-        return f"{verb} the {name} plants"
-    return f"{verb} the plants"
+        return tr(one, room=name)
+    return tr(every)
 
 
 def regroup(session: Session, user: User) -> None:
@@ -274,7 +285,7 @@ def schedule(session: Session, user: User, plant: Plant, plan: str, today: date)
     """Put the chosen plan on the calendar: one repeating task per kind of care."""
     data = _care(plant)
     if not data:
-        raise HTTPException(409, "This plant has no care plan yet")
+        raise HTTPException(409, tr("This plant has no care plan yet"))
     _clear_tasks(session, plant)
     plant.plan = plan
     plant.project_id = _plants_project(session, user, plant)
@@ -368,7 +379,7 @@ async def ai_status():
         try:
             model = await care.model_name()
         except care.AIError:
-            model = "your AI"
+            model = tr("your AI")
     return {
         "configured": care.ai_configured(),
         "model": model,
@@ -537,12 +548,12 @@ def stop_plan(plant_id: int, session: Session = Depends(get_session), user: User
 async def _photo_body(request: Request) -> tuple[bytes, str]:
     mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
     if mime not in PHOTO_TYPES:
-        raise HTTPException(415, "Send a JPEG, PNG or WebP picture")
+        raise HTTPException(415, tr("Send a JPEG, PNG or WebP picture"))
     data = await request.body()
     if not data:
-        raise HTTPException(422, "The picture is empty")
+        raise HTTPException(422, tr("The picture is empty"))
     if len(data) > MAX_PHOTO:
-        raise HTTPException(413, "The picture is too big (8 MB at most)")
+        raise HTTPException(413, tr("The picture is too big (8 MB at most)"))
     return data, mime
 
 
@@ -585,7 +596,7 @@ def get_photo(plant_id: int, session: Session = Depends(get_session), user: User
     plant = _get(session, user, plant_id)
     path = _photo_path(plant)
     if not path.is_file():
-        raise HTTPException(404, "No photo")
+        raise HTTPException(404, tr("No photo"))
     kind = path.with_suffix(".type")
     mime = kind.read_text() if kind.is_file() else "image/jpeg"
     return FileResponse(path, media_type=mime, headers={"Cache-Control": "private, max-age=31536000"})
@@ -660,7 +671,7 @@ def delete_log(plant_id: int, log_id: int, session: Session = Depends(get_sessio
     plant = _get(session, user, plant_id)
     entry = session.get(PlantLog, log_id)
     if entry is None or entry.plant_id != plant.id:
-        raise HTTPException(404, "Log entry not found")
+        raise HTTPException(404, tr("Log entry not found"))
     session.delete(entry)
     session.commit()
     return Response(status_code=204)
@@ -682,9 +693,9 @@ def snooze(
     task.due_date = max(task.due_date or today, today) + timedelta(days=body.days)
     task.updated_at = utcnow()
     if task.plant_id:
-        note = "Soil still wet" if body.reason == "wet" else body.reason
+        note = tr("Soil still wet") if body.reason == "wet" else body.reason
         session.add(PlantLog(user_id=user.id, plant_id=task.plant_id, kind="snooze",
-                             day=today, note=f"{note}: {task.plant_care or 'care'} moved {body.days} days on".strip(": ")))
+                             day=today, note=tr("{note}: moved {n} days on", note=note, n=body.days).strip(": ")))
     session.add(task)
     if task.plant_id or is_round(task):
         if is_round(task):

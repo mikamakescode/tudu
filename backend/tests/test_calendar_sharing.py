@@ -244,7 +244,7 @@ def family(client, server, monkeypatch):  # noqa: F811
     from app import calendar_routes
 
     told = []
-    monkeypatch.setattr(calendar_routes.push, "send_to", lambda session, uid, note: told.append((uid, note["title"], note["body"])))
+    monkeypatch.setattr(calendar_routes.push, "send_to", lambda session, uid, note: told.append((uid, note()["title"], note()["body"])))
     calendar_routes._clients.clear()
     client.put("/api/calendar/settings", json={"url": server, "username": USER, "password": PASSWORD})
     people = {}

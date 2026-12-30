@@ -3,6 +3,7 @@
  * Each device (browser) has to be switched on once.
  */
 import { api, lastUsername } from './api'
+import { tr } from './i18n'
 
 /** Who said no to notifications on this device, so TUDU doesn't offer them again. */
 const DECLINED_KEY = 'tudu.notify-declined'
@@ -75,7 +76,7 @@ class Push {
         return
       }
       const reg = await this.registration()
-      if (!reg) throw new Error('This browser has no service worker support')
+      if (!reg) throw new Error(tr('This browser has no service worker support'))
       await navigator.serviceWorker.ready
       const { key } = await api.pushKey()
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToBytes(key) })
@@ -109,9 +110,9 @@ class Push {
     try {
       const reg = await this.registration()
       const sub = await reg?.pushManager.getSubscription()
-      if (!sub) throw new Error('Notifications are not on for this device')
+      if (!sub) throw new Error(tr('Notifications are not on for this device'))
       await api.pushTest(sub.endpoint)
-      this.message = 'Sent. It should pop up in a few seconds.'
+      this.message = tr('Sent. It should pop up in a few seconds.')
     } catch (e) {
       this.message = e instanceof Error ? e.message : String(e)
     } finally {

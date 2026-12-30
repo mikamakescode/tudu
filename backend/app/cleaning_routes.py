@@ -24,6 +24,7 @@ from .cleaning_models import (
     ChoreCreate,
     ChoreDaySet,
     ChoreDone,
+    ChoreFields,
     ChoreRead,
     ChoreShare,
     ChoreUpdate,
@@ -40,6 +41,7 @@ from .db import get_session
 from .habit_models import Person, Star
 from .habit_routes import Context as HabitContext
 from .habit_routes import _me
+from .i18n import N_, tr
 from .models import ChatPerson, User
 
 cleaning_api = APIRouter(prefix="/api/cleaning", dependencies=[Depends(require_auth)])
@@ -143,14 +145,14 @@ class Context(HabitContext):
         """One of your own chores, or one shared with you."""
         chore = self.session.exec(select(Chore).where(Chore.id == chore_id, _visible(self.user))).first()
         if chore is None:
-            raise HTTPException(404, "Chore not found")
+            raise HTTPException(404, tr("Chore not found"))
         return chore
 
     def share(self, share, key, row_id: int, wanted: set[int]) -> set[int]:
         """Share a room or chore with exactly these accounts. Returns the new ones."""
         wanted = wanted - {self.user.id}
         if set(self.session.exec(select(User.id).where(col(User.id).in_(wanted)))) != wanted:
-            raise HTTPException(404, "There's no such account")
+            raise HTTPException(404, tr("There's no such account"))
         now = set(self.session.exec(select(share.user_id).where(key == row_id)))
         self.session.exec(delete(share).where(key == row_id, col(share.user_id).in_(now - wanted)))
         for uid in wanted - now:
@@ -159,7 +161,7 @@ class Context(HabitContext):
 
     def tell(self, new: set[int], title: str, body: str) -> None:
         for uid in new:
-            push.send_to(self.session, uid, {"title": title, "body": body, "tag": "cleaning-shared", "url": "#/cleaning"})
+            push.send_to(self.session, uid, lambda: {"title": title, "body": tr(body, name=self.user.username), "tag": "cleaning-shared", "url": "#/cleaning"})
 
 
 @cleaning_api.get("", response_model=Cleaning)
@@ -170,7 +172,10 @@ def cleaning(c: Context = Depends()):
 @cleaning_api.get("/ideas", response_model=list[RoomIdea])
 def ideas():
     """Ready-made rooms with common chores to start from."""
-    return IDEAS
+    return [
+        RoomIdea(kind=i.kind, name=tr(i.name), icon=i.icon, chores=[ChoreFields(title=tr(c.title), every_days=c.every_days) for c in i.chores])
+        for i in IDEAS
+    ]
 
 
 # ---------- Rooms ----------
@@ -193,7 +198,7 @@ def add_room(body: RoomCreate, c: Context = Depends()):
 
 @cleaning_api.patch("/rooms/{room_id}", response_model=Cleaning)
 def update_room(room_id: int, body: RoomUpdate, c: Context = Depends()):
-    room = c.get(Room, room_id, "Room")
+    room = c.get(Room, room_id, N_("Room"))
     room.sqlmodel_update(body.model_dump(exclude_none=True))
     c.session.add(room)
     return c.saved()
@@ -210,7 +215,7 @@ def _forget_chores(session: Session, chore_ids) -> None:
 @cleaning_api.delete("/rooms/{room_id}", response_model=Cleaning)
 def delete_room(room_id: int, c: Context = Depends()):
     """Deletes the room with its chores."""
-    room = c.get(Room, room_id, "Room")
+    room = c.get(Room, room_id, N_("Room"))
     _forget_chores(c.session, c.session.exec(select(Chore.id).where(Chore.room_id == room.id)).all())
     c.session.exec(delete(RoomShare).where(RoomShare.room_id == room.id))
     c.session.delete(room)
@@ -220,10 +225,10 @@ def delete_room(room_id: int, c: Context = Depends()):
 @cleaning_api.put("/rooms/{room_id}/people", response_model=Cleaning)
 def share_room(room_id: int, body: SharePeople, c: Context = Depends()):
     """Which accounts here share all chores in the room, also those added later."""
-    room = c.get(Room, room_id, "Room")
+    room = c.get(Room, room_id, N_("Room"))
     new = c.share(RoomShare, RoomShare.room_id, room.id, set(body.user_ids))
     answer = c.saved()
-    c.tell(new, room.name, f"{c.user.username} shares the cleaning of this room with you.")
+    c.tell(new, room.name, N_("{name} shares the cleaning of this room with you."))
     return answer
 
 
@@ -240,7 +245,7 @@ def leave_room(room_id: int, c: Context = Depends()):
 
 @cleaning_api.post("/chores", response_model=Cleaning, status_code=201)
 def add_chore(body: ChoreCreate, c: Context = Depends()):
-    c.get(Room, body.room_id, "Room")
+    c.get(Room, body.room_id, N_("Room"))
     c.session.add(Chore(
         **body.model_dump(exclude={"due", "time", "minutes"}), user_id=c.user.id, added_on=c.today,
         moved_to=body.due, once_time=body.time, once_minutes=body.minutes,
@@ -255,9 +260,9 @@ def update_chore(chore_id: int, body: ChoreUpdate, c: Context = Depends()):
     timing = body.model_dump(include={"time", "minutes"}, exclude_unset=True)
     changes = body.model_dump(exclude={"time", "minutes"}, exclude_none=True)
     if chore.user_id != c.user.id and changes.keys() - {"due"}:
-        raise HTTPException(403, "Only the owner can change this chore")
+        raise HTTPException(403, tr("Only the owner can change this chore"))
     if "room_id" in changes:
-        c.get(Room, changes["room_id"], "Room")
+        c.get(Room, changes["room_id"], N_("Room"))
     due = changes.pop("due", None)
     last = c.session.exec(select(func.max(ChoreDone.day)).where(ChoreDone.chore_id == chore.id)).one()
     if due is not None:
@@ -274,17 +279,17 @@ def update_chore(chore_id: int, body: ChoreUpdate, c: Context = Depends()):
 
 @cleaning_api.delete("/chores/{chore_id}", response_model=Cleaning)
 def delete_chore(chore_id: int, c: Context = Depends()):
-    _forget_chores(c.session, [c.get(Chore, chore_id, "Chore").id])
+    _forget_chores(c.session, [c.get(Chore, chore_id, N_("Chore")).id])
     return c.saved()
 
 
 @cleaning_api.put("/chores/{chore_id}/people", response_model=Cleaning)
 def share_chore(chore_id: int, body: SharePeople, c: Context = Depends()):
     """Which accounts here share this one chore."""
-    chore = c.get(Chore, chore_id, "Chore")
+    chore = c.get(Chore, chore_id, N_("Chore"))
     new = c.share(ChoreShare, ChoreShare.chore_id, chore.id, set(body.user_ids))
     answer = c.saved()
-    c.tell(new, chore.title, f"{c.user.username} shares this chore with you.")
+    c.tell(new, chore.title, N_("{name} shares this chore with you."))
     return answer
 
 
@@ -296,9 +301,9 @@ def set_day(chore_id: int, day: date, body: ChoreDaySet, c: Context = Depends())
     """
     chore = c.chore(chore_id)
     if day > c.today:
-        raise HTTPException(422, "That day hasn't come yet")
+        raise HTTPException(422, tr("That day hasn't come yet"))
     if day < c.today - timedelta(days=366):
-        raise HTTPException(422, "That's more than a year ago")
+        raise HTTPException(422, tr("That's more than a year ago"))
     row = c.session.exec(select(ChoreDone).where(ChoreDone.chore_id == chore.id, ChoreDone.day == day)).first()
     jar = _my_jar(c.session, c.user)
     if body.done and row is None:
@@ -315,7 +320,7 @@ def set_day(chore_id: int, day: date, body: ChoreDaySet, c: Context = Depends())
             c.session.rollback()
     elif not body.done and row is not None:
         if c.user.id not in (row.user_id, chore.user_id):
-            raise HTTPException(409, "Someone else did this one, so only they or the owner can take it away")
+            raise HTTPException(409, tr("Someone else did this one, so only they or the owner can take it away"))
         c.session.delete(row)
         c.session.exec(delete(Star).where(col(Star.chore_id) == chore.id, col(Star.day) == day))
     return c.saved()

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { doneLast } from '../lib/order'
   import { flip } from 'svelte/animate'
   import { api } from '../lib/api'
@@ -51,28 +52,28 @@
     if (id && name.trim() && (await cleaning.run(() => api.updateRoom(id, { name: name.trim(), icon })))) editing = null
   }
   async function removeRoom(r: Room) {
-    const chores = r.chores.length ? ` and its ${r.chores.length === 1 ? 'chore' : `${r.chores.length} chores`}` : ''
-    if (!confirm(`Delete ${plainText(r.name)}${chores}? This can't be undone. The stars stay in the jar.`)) return
+    const chores = r.chores.length ? r.chores.length === 1 ? ` ${tr('and its chore')}` : ` ${tr('and its {count} chores', { count: r.chores.length })}` : ''
+    if (!confirm(tr("Delete {name}{chores}? This can't be undone. The stars stay in the jar.", { name: plainText(r.name), chores }))) return
     if (await cleaning.run(() => api.deleteRoom(r.id))) editing = null
   }
   async function leave(r: Room) {
-    if (!confirm(`Stop sharing ${plainText(r.name)} with ${r.owner}? The stars you earned stay in your jar.`)) return
+    if (!confirm(tr('Stop sharing {name} with {owner}? The stars you earned stay in your jar.', { name: plainText(r.name), owner: r.owner }))) return
     await cleaning.run(() => api.leaveRoom(r.id))
   }
 </script>
 
 <header class="view-head">
   <div class="line">
-    <h1>Cleaning</h1>
-    {#if tabs.on('goals') && cleaning.loaded}<a class="jar" href="#/habits" title="Your jar, with its rewards">⭐ {cleaning.data.stars}</a>{/if}
+    <h1>{tr('Cleaning')}</h1>
+    {#if tabs.on('goals') && cleaning.loaded}<a class="jar" href="#/habits" title={tr('Your jar, with its rewards')}>⭐ {cleaning.data.stars}</a>{/if}
   </div>
   <p class="sub">
-    {#if cleaning.chores.length}{due ? `${due} to do today. ` : 'Nothing to do today. '}{/if}Each chore counts from when it was last done, so nothing piles up.
+    {#if cleaning.chores.length}{due ? `${tr('{due} to do today.', { due })} ` : `${tr('Nothing to do today.')} `}{/if}{tr('Each chore counts from when it was last done, so nothing piles up.')}
   </p>
 </header>
 
 {#if !cleaning.loaded}
-  <p class="sub">Loading…</p>
+  <p class="sub">{tr('Loading…')}</p>
 {:else}
   <div class="rooms">
     {#each cleaning.data.rooms as r (r.id)}
@@ -80,11 +81,11 @@
       <section class="card">
         {#if editing === r.id}
           <form class="room-form" onsubmit={saveRoom}>
-            <button type="button" class="icon-btn" aria-label="Choose an icon" onclick={() => (picking = true)}><Emoji icon={icon || '🧹'} /></button>
-            <input bind:value={name} aria-label="Room" maxlength="60" required />
-            <button class="primary small">Save</button>
-            <button type="button" class="ghost small" onclick={() => (editing = null)}>Cancel</button>
-            <button type="button" class="ghost small danger" onclick={() => removeRoom(r)}>Delete…</button>
+            <button type="button" class="icon-btn" aria-label={tr('Choose an icon')} onclick={() => (picking = true)}><Emoji icon={icon || '🧹'} /></button>
+            <input bind:value={name} aria-label={tr('Room')} maxlength="60" required />
+            <button class="primary small">{tr('Save')}</button>
+            <button type="button" class="ghost small" onclick={() => (editing = null)}>{tr('Cancel')}</button>
+            <button type="button" class="ghost small danger" onclick={() => removeRoom(r)}>{tr('Delete…')}</button>
           </form>
         {:else if r.owner}
           <div class="who">
@@ -92,14 +93,14 @@
             <h2><EmojiText text={r.name} /></h2>
           </div>
         {:else}
-          <button type="button" class="who" title="Change name or icon" onclick={() => edit(r)}>
+          <button type="button" class="who" title={tr('Change name or icon')} onclick={() => edit(r)}>
             <Emoji icon={r.icon || '🧹'} size={26} />
             <h2><EmojiText text={r.name} /></h2>
           </button>
         {/if}
-        {#if r.owner || r.people.length}<p class="with">{r.owner ? `${r.owner} shares this with you` : sharedWith(r.people)}</p>{/if}
+        {#if r.owner || r.people.length}<p class="with">{r.owner ? tr('{owner} shares this with you', { owner: r.owner }) : sharedWith(r.people)}</p>{/if}
         <div class="state {state.level}">
-          <span class="bar" role="img" aria-label="{Math.round(state.fresh * 100)}% fresh"><span style:width="{state.fresh * 100}%"></span></span>
+          <span class="bar" role="img" aria-label={tr('{fresh}% fresh', { fresh: Math.round(state.fresh * 100) })}><span style:width="{state.fresh * 100}%"></span></span>
           <span class="text">{state.text}</span>
         </div>
 
@@ -108,9 +109,9 @@
             <li animate:flip={{ duration: 250 }}>
               <div class="chore">
                 <ChoreTick chore={c} day={t} locked={!canUntick(r, c, t)} />
-                <button type="button" class="name" aria-expanded={open === c.id} title="Change" onclick={() => (open = open === c.id ? null : c.id)}>
+                <button type="button" class="name" aria-expanded={open === c.id} title={tr('Change')} onclick={() => (open = open === c.id ? null : c.id)}>
                   <span><EmojiText text={c.title} /></span>
-                  <small>{everyText(c.every_days)}, {lastText(c)}{#if c.time || c.minutes}{' · '}next {[c.time && `at ${timeLabel(c.time)}`, c.minutes && `for ${durationLabel(c.minutes)}`].filter(Boolean).join(', ')}{/if}{#if c.people.length}{' · '}{sharedWith(c.people)}{/if}</small>
+                  <small>{everyText(c.every_days)}, {lastText(c)}{#if c.time || c.minutes}{` · ${tr('next {when}', { when: [c.time && tr('at {time}', { time: timeLabel(c.time) }), c.minutes && tr('for {minutes}', { minutes: durationLabel(c.minutes) })].filter(Boolean).join(', ') })}`}{/if}{#if c.people.length}{' · '}{sharedWith(c.people)}{/if}</small>
                 </button>
                 <span class="when" class:now={c.due === t} class:over={daysLate(c) > 0}>{dueText(c)}</span>
               </div>
@@ -121,19 +122,18 @@
         {#if adding === r.id}
           <ChoreForm room={r} idea={ideas.find((i) => i.kind === r.kind)} onclose={() => (adding = null)} />
         {:else if r.owner}
-          <button class="ghost small add" onclick={() => leave(r)}>Stop sharing…</button>
+          <button class="ghost small add" onclick={() => leave(r)}>{tr('Stop sharing…')}</button>
         {:else}
-          <button class="ghost small add" onclick={() => (adding = r.id)}>+ Chore</button>
+          <button class="ghost small add" onclick={() => (adding = r.id)}>{tr('+ Chore')}</button>
           {#if cleaning.others.length}
-            <button class="ghost small add" aria-expanded={sharing === r.id} onclick={() => (sharing = sharing === r.id ? null : r.id)}>Share</button>
+            <button class="ghost small add" aria-expanded={sharing === r.id} onclick={() => (sharing = sharing === r.id ? null : r.id)}>{tr('Share')}</button>
           {/if}
         {/if}
         {#if sharing === r.id}
           <div class="share">
             <PeoplePick people={cleaning.others} picked={r.people} onpick={(ids) => cleaning.run(() => api.shareRoom(r.id, ids))} />
             <p class="sub">
-              They see all chores in this room, in their own Cleaning tab and Today. Done by one is done for everyone, and the stars go to
-              whoever did it. To share just one chore, open that chore.
+              {tr('They see all chores in this room, in their own Cleaning tab and Today. Done by one is done for everyone, and the stars go to whoever did it. To share just one chore, open that chore.')}
             </p>
           </div>
         {/if}
@@ -144,10 +144,10 @@
   {#if addingRoom || !cleaning.data.rooms.length}
     <section class="card new"><RoomForm {ideas} first={!cleaning.data.rooms.length} onclose={() => (addingRoom = false)} /></section>
   {:else}
-    <button class="ghost" onclick={() => (addingRoom = true)}>+ Room</button>
+    <button class="ghost" onclick={() => (addingRoom = true)}>{tr('+ Room')}</button>
   {/if}
 {/if}
-<EmojiPicker bind:open={picking} value={icon} title="Room icon" onpick={(e) => (icon = e)} />
+<EmojiPicker bind:open={picking} value={icon} title={tr('Room icon')} onpick={(e) => (icon = e)} />
 
 <style>
   .line {

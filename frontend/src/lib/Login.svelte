@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { login, getServer, lastUsername } from './api'
   import { store } from './store.svelte'
+  import LanguagePick from './LanguagePick.svelte'
 
   let username = $state(lastUsername())
   let password = $state('')
@@ -19,7 +21,7 @@
       store.loggedIn = true
       await store.refresh()
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Could not log in'
+      error = err instanceof Error ? err.message : tr('Could not log in')
     } finally {
       busy = false
     }
@@ -30,15 +32,15 @@
   <form onsubmit={submit}>
     <img src="./icon-192.png" alt="" width="72" height="72" />
     <h1>TUDU</h1>
-    <p class="sub">Plan your days, weeks and projects.</p>
+    <p class="sub">{tr('Plan your days, weeks and projects.')}</p>
     {#if showServer}
       <label>
-        <span>Server address</span>
+        <span>{tr('Server address')}</span>
         <input bind:value={server} placeholder="https://tudu.example.com" inputmode="url" autocomplete="url" />
       </label>
     {/if}
     <label>
-      <span>User name</span>
+      <span>{tr('User name')}</span>
       <input
         bind:value={username}
         autocomplete="username"
@@ -49,7 +51,7 @@
       />
     </label>
     <label>
-      <span>Password</span>
+      <span>{tr('Password')}</span>
       <!-- Not bind:value, as Svelte only allows that with a fixed type. -->
       <span class="password">
         <input
@@ -65,16 +67,17 @@
         <button
           type="button"
           class="show"
-          aria-label={showPassword ? 'Hide password' : 'Show password'}
-          onclick={() => (showPassword = !showPassword)}>{showPassword ? 'Hide' : 'Show'}</button
+          aria-label={showPassword ? tr('Hide password') : tr('Show password')}
+          onclick={() => (showPassword = !showPassword)}>{showPassword ? tr('Hide') : tr('Show')}</button
         >
       </span>
     </label>
     {#if error}<p class="error">{error}</p>{/if}
-    <button class="primary" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
+    <button class="primary" disabled={busy}>{busy ? tr('Logging in…') : tr('Log in')}</button>
     {#if !showServer}
-      <button type="button" class="link" onclick={() => (showServer = true)}>Use a different server</button>
+      <button type="button" class="link" onclick={() => (showServer = true)}>{tr('Use a different server')}</button>
     {/if}
+    <LanguagePick />
   </form>
 </main>
 

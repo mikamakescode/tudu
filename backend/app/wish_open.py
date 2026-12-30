@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Field, Session, SQLModel, select
 
 from .db import get_session
+from .i18n import tr
 from .models import PublicLink
 from .public_links import OpenPage, VisitorKey, new_key, open_page, visitor
 from .wish_giving import Taken, change, drop, hashed, hashed_word, taken
@@ -27,7 +28,7 @@ def show_wishlist(session: Session, link: PublicLink, key: str | None) -> OpenPa
     wishes = [x for x in visible(session, w) if not x.received]
     return OpenPage(
         title=w.title,
-        description="A wish list. Open it to see the wishes and reserve one.",
+        description=tr("A wish list. Open it to see the wishes and reserve one."),
         data={
             "title": w.title, "icon": w.icon, "note": w.note, "day": w.day.isoformat() if w.day else None,
             "prioritized": w.prioritized,
@@ -92,7 +93,7 @@ def undo(
         WishReservation.word == word, WishReservation.word != "",
     )).all()
     if not found:
-        raise HTTPException(404, "That isn't the word used for this wish")
+        raise HTTPException(404, tr("That isn't the word used for this wish"))
     drop(session, list(found))
     session.commit()
     return taken(session, link.target_id, hashed("guest", key) if key else "")

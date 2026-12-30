@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { untrack } from 'svelte'
   import { api } from './api'
   import { habits, isOn, rateText, whenText } from './habits.svelte'
@@ -43,7 +44,7 @@
   // "Times a week" has no planned weekday, so compare the days with each other.
   const most = $derived(Math.max(1, ...(stats?.weekdays.map((w) => w.shown) ?? [])))
   const label = (d: string) =>
-    `${shortDate(d)}: ${h.recent[d] === 'target' ? h.target || 'done' : h.recent[d] === 'floor' ? `${h.floor || 'bad-day floor'} (bad day)` : d > t ? 'to come' : isOn(h, d) ? 'not done' : 'not planned'}`
+    `${shortDate(d)}: ${h.recent[d] === 'target' ? h.target || tr('done') : h.recent[d] === 'floor' ? tr('{floor} (bad day)', { floor: h.floor || tr('bad-day floor') }) : d > t ? tr('to come') : isOn(h, d) ? tr('not done') : tr('not planned')}`
 
   async function remove() {
     await habits.run(() => api.deleteHabit(h.id))
@@ -67,10 +68,10 @@
         <span class="big" aria-hidden="true"><Emoji icon={h.icon || '🌱'} /></span>
         <span>
           <strong><EmojiText text={h.title} /></strong>
-          <small>{h.paused ? 'Taking a break' : whenText(h)}</small>
+          <small>{h.paused ? tr('Taking a break') : whenText(h)}</small>
         </span>
       </button>
-      <span class="rate" title="The last 30 days">
+      <span class="rate" title={tr('The last 30 days')}>
         <b>{rateText(h)}</b>
         <span class="bar" aria-hidden="true"><span style:width="{part(h.rate) * 100}%"></span></span>
       </span>
@@ -80,7 +81,7 @@
 
   {#if shown && !editing}
     <div class="detail">
-      <div class="cal" role="group" aria-label="The last five weeks. Pick a day to tick it afterwards.">
+      <div class="cal" role="group" aria-label={tr('The last five weeks. Pick a day to tick it afterwards.')}>
         {#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as d, i (i)}<span class="head" aria-hidden="true">{d}</span>{/each}
         {#each weeks as week (week[0])}
           {#each week as d (d)}
@@ -100,35 +101,35 @@
       {#if picked}
         <div class="picked-row"><span>{shortDate(picked)}</span> <HabitTick habit={h} day={picked} /></div>
       {:else}
-        <p class="hint">Forgot one? Pick the day.{h.floor ? ' Lighter days are the bad-day ones; they count just as much.' : ''}</p>
+        <p class="hint">{h.floor ? tr('Forgot one? Pick the day. Lighter days are the bad-day ones; they count just as much.') : tr('Forgot one? Pick the day.')}</p>
       {/if}
 
       {#if stats}
         <p class="total">
-          {stats.total} {stats.total === 1 ? 'day' : 'days'} since {shortDate(h.started_on)}{#if h.floor && stats.total}, {stats.target} of them on target{/if}
+          {stats.total === 1 ? tr('{total} day since {started_on}', { total: stats.total, started_on: shortDate(h.started_on) }) : tr('{total} days since {started_on}', { total: stats.total, started_on: shortDate(h.started_on) })}{#if h.floor && stats.total}{tr(', {target} of them on target', { target: stats.target })}{/if}
         </p>
         <div class="charts">
           <table>
-            <caption>By month</caption>
+            <caption>{tr('By month')}</caption>
             <tbody>
               {#each stats.months as m (m.month)}
                 <tr>
                   <th scope="row">{monthName(`${m.month}-01`, 'short')}</th>
                   <td class="wide"><span class="bar"><span style:width="{part(m) * 100}%"></span></span></td>
-                  <td>{m.shown} of {m.due}</td>
+                  <td>{tr('{shown} of {due}', { shown: m.shown, due: m.due })}</td>
                 </tr>
               {/each}
             </tbody>
           </table>
           <table>
-            <caption>By weekday</caption>
+            <caption>{tr('By weekday')}</caption>
             <tbody>
               {#each stats.weekdays as w, i (i)}
                 {#if w.due || w.shown || h.per_week}
                   <tr>
-                    <th scope="row">{['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]}</th>
+                    <th scope="row">{[tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')][i]}</th>
                     <td class="wide"><span class="bar"><span style:width="{(w.due ? part(w) : w.shown / most) * 100}%"></span></span></td>
-                    <td>{w.due ? `${w.shown} of ${w.due}` : w.shown}</td>
+                    <td>{w.due ? tr('{shown} of {due}', { shown: w.shown, due: w.due }) : w.shown}</td>
                   </tr>
                 {/if}
               {/each}
@@ -139,15 +140,15 @@
 
       <div class="actions">
         {#if deleting}
-          <span>Delete this habit and its days? The stars stay in the jar.</span>
-          <button class="ghost small danger" onclick={remove}>Delete</button>
-          <button class="ghost small" onclick={() => (deleting = false)}>Keep it</button>
+          <span>{tr('Delete this habit and its days? The stars stay in the jar.')}</span>
+          <button class="ghost small danger" onclick={remove}>{tr('Delete')}</button>
+          <button class="ghost small" onclick={() => (deleting = false)}>{tr('Keep it')}</button>
         {:else}
-          <button class="ghost small" onclick={() => (editing = true)}>Change</button>
-          <button class="ghost small" title="Days off don't count against it" onclick={() => habits.run(() => api.updateHabit(h.id, { paused: !h.paused }))}>
-            {h.paused ? 'Start again' : 'Take a break'}
+          <button class="ghost small" onclick={() => (editing = true)}>{tr('Change')}</button>
+          <button class="ghost small" title={tr("Days off don't count against it")} onclick={() => habits.run(() => api.updateHabit(h.id, { paused: !h.paused }))}>
+            {h.paused ? tr('Start again') : tr('Take a break')}
           </button>
-          <button class="ghost small danger" onclick={() => (deleting = true)}>Delete…</button>
+          <button class="ghost small danger" onclick={() => (deleting = true)}>{tr('Delete…')}</button>
         {/if}
       </div>
     </div>

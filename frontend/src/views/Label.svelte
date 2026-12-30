@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { store } from '../lib/store.svelte'
   import { go } from '../lib/router.svelte'
   import { HIGHLIGHTERS } from '../lib/theme.svelte'
@@ -29,33 +30,33 @@
 </script>
 
 {#if !label}
-  <p class="sub">{store.loaded ? 'This label no longer exists.' : 'Loading…'}</p>
+  <p class="sub">{store.loaded ? tr('This label no longer exists.') : tr('Loading…')}</p>
 {:else}
   <header class="view-head">
-    <a class="back" href="#/projects">‹ Projects and labels</a>
+    <a class="back" href="#/projects">{tr('‹ Projects and labels')}</a>
     {#if editing}
       <form onsubmit={rename} class="rename">
-        <input bind:value={name} aria-label="Label name" maxlength="60" />
-        <button class="primary small">Save</button>
-        <button type="button" class="ghost small" onclick={() => (editing = false)}>Cancel</button>
+        <input bind:value={name} aria-label={tr('Label name')} maxlength="60" />
+        <button class="primary small">{tr('Save')}</button>
+        <button type="button" class="ghost small" onclick={() => (editing = false)}>{tr('Cancel')}</button>
       </form>
     {:else}
       <h1><span class="tag" style:--tag={label.color}>#{label.name}</span></h1>
     {/if}
-    <p class="sub">{open.length} open, {done.length} done</p>
+    <p class="sub">{tr('{count} open, {count2} done', { count: open.length, count2: done.length })}</p>
   </header>
 
-  <TaskList tasks={open} empty="No open tasks with this label. Add it to a task from the task's editor." />
+  <TaskList tasks={open} empty={tr("No open tasks with this label. Add it to a task from the task's editor.")} />
 
   {#if done.length}
     <button class="ghost small toggle" onclick={() => (showDone = !showDone)}>
-      {showDone ? 'Hide' : 'Show'} {done.length} done
+      {showDone ? tr('Hide {count} done', { count: done.length }) : tr('Show {count} done', { count: done.length })}
     </button>
     {#if showDone}<TaskList tasks={done} />{/if}
   {/if}
 
   <footer class="settings">
-    <div class="swatches" role="radiogroup" aria-label="Highlighter colour">
+    <div class="swatches" role="radiogroup" aria-label={tr('Highlighter colour')}>
       {#each HIGHLIGHTERS as h (h.color)}
         <button
           class="swatch"
@@ -69,12 +70,12 @@
       {/each}
     </div>
     <span class="spacer"></span>
-    <button class="ghost small" onclick={() => ((name = label.name), (editing = true))}>Rename</button>
+    <button class="ghost small" onclick={() => ((name = label.name), (editing = true))}>{tr('Rename')}</button>
     {#if confirmDelete}
-      <button class="danger small" onclick={remove}>Delete label</button>
-      <button class="ghost small" onclick={() => (confirmDelete = false)}>Keep</button>
+      <button class="danger small" onclick={remove}>{tr('Delete label')}</button>
+      <button class="ghost small" onclick={() => (confirmDelete = false)}>{tr('Keep')}</button>
     {:else}
-      <button class="ghost small danger-text" onclick={() => (confirmDelete = true)}>Delete…</button>
+      <button class="ghost small danger-text" onclick={() => (confirmDelete = true)}>{tr('Delete…')}</button>
     {/if}
   </footer>
 {/if}

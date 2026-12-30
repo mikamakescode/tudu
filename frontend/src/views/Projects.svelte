@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import EmojiText from '../lib/EmojiText.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import { store } from '../lib/store.svelte'
@@ -26,16 +27,16 @@
 </script>
 
 <header class="view-head">
-  <h1>Projects</h1>
-  <p class="sub">Group related tasks and watch them move.</p>
+  <h1>{tr('Projects')}</h1>
+  <p class="sub">{tr('Group related tasks and watch them move.')}</p>
 </header>
 
 <form class="new" onsubmit={create}>
-  <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an emoji" title="Choose an emoji">
+  <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Choose an emoji')} title={tr('Choose an emoji')}>
     {#if icon}<Emoji {icon} />{:else}<span class="plus" aria-hidden="true">☺︎</span>{/if}
   </button>
-  <input bind:value={name} placeholder="New project name" aria-label="New project name" maxlength="200" />
-  <div class="swatches" role="radiogroup" aria-label="Color">
+  <input bind:value={name} placeholder={tr('New project name')} aria-label={tr('New project name')} maxlength="200" />
+  <div class="swatches" role="radiogroup" aria-label={tr('Color')}>
     {#each COLORS as c (c)}
       <button
         type="button"
@@ -49,9 +50,9 @@
       ></button>
     {/each}
   </div>
-  <button class="primary" disabled={!name.trim()}>Create</button>
+  <button class="primary" disabled={!name.trim()}>{tr('Create')}</button>
 </form>
-<EmojiPicker bind:open={picking} value={icon} title="Project emoji" onpick={(e) => (icon = e)} />
+<EmojiPicker bind:open={picking} value={icon} title={tr('Project emoji')} onpick={(e) => (icon = e)} />
 
 {#if store.listProjects.length}
   <ul class="cards">
@@ -61,17 +62,17 @@
         <button class="card" onclick={() => go(`/projects/${p.id}`)}>
           <span class="name"><ProjectMark icon={p.icon} color={p.color} /><EmojiText text={p.name} /></span>
           <span class="bar"><span style:width="{pct}%" style:background={p.color}></span></span>
-          <span class="stats">{p.done_count} of {p.task_count} done</span>
+          <span class="stats">{tr('{done_count} of {task_count} done', { done_count: p.done_count, task_count: p.task_count })}</span>
         </button>
       </li>
     {/each}
   </ul>
 {:else}
-  <p class="empty">No projects yet. Create one above.</p>
+  <p class="empty">{tr('No projects yet. Create one above.')}</p>
 {/if}
 
 <section class="labels">
-  <h2>Labels</h2>
+  <h2>{tr('Labels')}</h2>
   {#if store.labels.length}
     <div class="tags">
       {#each store.labels as l (l.id)}
@@ -80,7 +81,7 @@
       {/each}
     </div>
   {:else}
-    <p class="empty">Labels cut across projects, like #errands or #calls. Add them to a task from the task's editor.</p>
+    <p class="empty">{tr("Labels cut across projects, like #errands or #calls. Add them to a task from the task's editor.")}</p>
   {/if}
 </section>
 

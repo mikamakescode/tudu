@@ -1,6 +1,7 @@
 import { api } from './api'
 import { store } from './store.svelte'
 import type { Goal, GoalInput } from './types'
+import { locale, tr } from './i18n'
 
 /** The person's goals. Steps are ordinary tasks (goal_id), kept in the main store. */
 class Goals {
@@ -81,7 +82,7 @@ class Goals {
     try {
       const g = this.put(await api.resetGoal(id))
       await store.refresh()
-      store.say(`Reset “${g.title}”`, async () => {
+      store.say(tr('Reset “{title}”', { title: g.title }), async () => {
         const event = (await api.goalHistory(id).catch(() => [])).find((e) => e.kind === 'reset' && e.can_undo)
         if (event) await this.undoEvent(id, event.id)
       })
@@ -125,12 +126,12 @@ export function stepsOf(g: Goal) {
 export function progressOf(g: Goal): { value: number; label: string } {
   if (g.kind === 'number') {
     const value = g.status === 'achieved' ? 1 : g.target ? Math.min(1, Math.max(0, g.amount / g.target)) : 0
-    return { value, label: `${fmt(g.amount)}${g.target ? ` of ${fmt(g.target)}` : ''}${g.unit ? ` ${g.unit}` : ''}` }
+    return { value, label: g.target ? tr('{amount} of {target}{n}', { amount: fmt(g.amount), target: fmt(g.target), n: g.unit ? ` ${g.unit}` : '' }) : `${fmt(g.amount)}${g.unit ? ` ${g.unit}` : ''}` }
   }
   const steps = stepsOf(g)
   const done = steps.filter((t) => t.done).length
   const value = g.status === 'achieved' ? 1 : steps.length ? done / steps.length : 0
-  return { value, label: steps.length ? `${done} of ${steps.length} steps` : 'No steps yet' }
+  return { value, label: steps.length ? tr('{done} of {count} steps', { done, count: steps.length }) : tr('No steps yet') }
 }
 
-export const fmt = (n: number) => (Number.isInteger(n) ? n.toLocaleString() : n.toLocaleString(undefined, { maximumFractionDigits: 2 }))
+export const fmt = (n: number) => (Number.isInteger(n) ? n.toLocaleString(locale()) : n.toLocaleString(locale(), { maximumFractionDigits: 2 }))

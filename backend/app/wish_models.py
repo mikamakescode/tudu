@@ -6,6 +6,7 @@ from pydantic import field_validator
 from sqlalchemy import UniqueConstraint
 from sqlmodel import Field, SQLModel
 
+from .i18n import tr
 from .models import ChatPerson, PublicLinkRead, utcnow
 
 
@@ -17,7 +18,7 @@ def _web_address(v: str | None) -> str | None:
     if v and "://" not in v and "." in v.split("/")[0] and ":" not in v.split("/")[0]:
         v = f"https://{v}"
     if v and not v.lower().startswith(("http://", "https://")):
-        raise ValueError("The link must start with http:// or https://")
+        raise ValueError(tr("The link must start with http:// or https://"))
     return v
 
 

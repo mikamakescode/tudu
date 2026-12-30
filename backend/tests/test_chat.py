@@ -95,7 +95,7 @@ def test_notifies_others(client, monkeypatch):
     from app import push
 
     sent = []
-    monkeypatch.setattr(push, "send_to", lambda session, uid, payload: sent.append((uid, payload)))
+    monkeypatch.setattr(push, "send_to", lambda session, uid, payload: sent.append((uid, payload())))
     bob = _login(client, "bob")
     room = client.get("/api/chat/rooms").json()[0]
     client.post(f"/api/chat/rooms/{room['id']}/messages", json={"body": "Dinner at 6"}, headers=bob)

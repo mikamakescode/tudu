@@ -29,6 +29,7 @@
 </script>
 
 <script lang="ts">
+  import { tr } from '../i18n'
   import { onMount, tick } from 'svelte'
   import { HIDDEN, render } from '../markdown'
   import { notes } from '../notes.svelte'
@@ -305,13 +306,13 @@
       ? {
           id: uid(),
           type: 'group',
-          label: 'Group',
+          label: tr('Group'),
           x: Math.min(...sel.map((n) => n.x)) - 30,
           y: Math.min(...sel.map((n) => n.y)) - 50,
           width: Math.max(...sel.map((n) => n.x + n.width)) - Math.min(...sel.map((n) => n.x)) + 60,
           height: Math.max(...sel.map((n) => n.y + n.height)) - Math.min(...sel.map((n) => n.y)) + 80,
         }
-      : { id: uid(), type: 'group', label: 'Group', x: snap(at.x - 250), y: snap(at.y - 160), width: 500, height: 320 }
+      : { id: uid(), type: 'group', label: tr('Group'), x: snap(at.x - 250), y: snap(at.y - 160), width: 500, height: 320 }
     board.nodes.unshift(g)
     selected = [g.id]
     save()
@@ -355,8 +356,8 @@
     const target = notes.findByTitle(name) ?? notes.findByTitle(name.split('/').pop() ?? '')
     if (target)
       return {
-        title: target.title || 'Untitled',
-        html: target.hidden ? `<p class="sub">${HIDDEN}</p>` : target.kind === 'canvas' ? '<p class="sub">A canvas</p>' : render(target.body, { resolve: notes.resolver(owner), depth: 1 }),
+        title: target.title || tr('Untitled'),
+        html: target.hidden ? `<p class="sub">${HIDDEN}</p>` : target.kind === 'canvas' ? `<p class="sub">${tr('A canvas')}</p>` : render(target.body, { resolve: notes.resolver(owner), depth: 1 }),
         missing: false,
       }
     const f = notes.findFile(n.file ?? '', owner)
@@ -366,7 +367,7 @@
         html: render(`![[${f.name}]]`, { resolve: notes.resolver(owner), depth: 1 }),
         missing: false,
       }
-    return { title: name || 'Missing', html: '', missing: true }
+    return { title: name || tr('Missing'), html: '', missing: true }
   }
 
   let content: HTMLDivElement | undefined = $state()
@@ -384,31 +385,31 @@
 
 <div class="board-wrap">
   {#if canEdit}
-    <div class="tools" role="toolbar" aria-label="Canvas">
-      <button class="tool" onclick={() => addText()} title="Add a card (or double-click the board)">＋ Card</button>
-      <button class="tool" onclick={addNote} title="Put a note on the board">＋ Note</button>
-      <button class="tool" onclick={addGroup} title="A box to group cards">＋ Group</button>
+    <div class="tools" role="toolbar" aria-label={tr('Canvas')}>
+      <button class="tool" onclick={() => addText()} title={tr('Add a card (or double-click the board)')}>{tr('＋ Card')}</button>
+      <button class="tool" onclick={addNote} title={tr('Put a note on the board')}>{tr('＋ Note')}</button>
+      <button class="tool" onclick={addGroup} title={tr('A box to group cards')}>{tr('＋ Group')}</button>
       <span class="sep"></span>
       {#if selected.length || selEdge}
-        <span class="swatches" role="group" aria-label="Colour">
-          <button class="sw none" onclick={() => colour('')} aria-label="No colour"></button>
+        <span class="swatches" role="group" aria-label={tr('Colour')}>
+          <button class="sw none" onclick={() => colour('')} aria-label={tr('No colour')}></button>
           {#each Object.entries(COLOURS) as [k, c] (k)}
-            <button class="sw" style="background:{c}" onclick={() => colour(k)} aria-label="Colour {k}"></button>
+            <button class="sw" style="background:{c}" onclick={() => colour(k)} aria-label={tr('Colour {k}', { k })}></button>
           {/each}
         </span>
         {#if selectedNode?.type === 'group'}
-          <input class="label-in" value={selectedNode.label ?? ''} oninput={(e) => ((selectedNode.label = e.currentTarget.value), save())} placeholder="Group name" aria-label="Group name" />
+          <input class="label-in" value={selectedNode.label ?? ''} oninput={(e) => ((selectedNode.label = e.currentTarget.value), save())} placeholder={tr('Group name')} aria-label={tr('Group name')} />
         {/if}
         {#if selectedEdge}
-          <input class="label-in" value={selectedEdge.label ?? ''} oninput={(e) => ((selectedEdge.label = e.currentTarget.value || undefined), save())} placeholder="Line label" aria-label="Line label" />
+          <input class="label-in" value={selectedEdge.label ?? ''} oninput={(e) => ((selectedEdge.label = e.currentTarget.value || undefined), save())} placeholder={tr('Line label')} aria-label={tr('Line label')} />
         {/if}
-        <button class="tool danger-text" onclick={remove}>Delete</button>
+        <button class="tool danger-text" onclick={remove}>{tr('Delete')}</button>
       {/if}
       <span class="grow"></span>
-      <button class="tool" onclick={() => zoomAt(wrap!.getBoundingClientRect().left + wrap!.clientWidth / 2, wrap!.getBoundingClientRect().top + wrap!.clientHeight / 2, 1 / 1.25)} aria-label="Zoom out">−</button>
+      <button class="tool" onclick={() => zoomAt(wrap!.getBoundingClientRect().left + wrap!.clientWidth / 2, wrap!.getBoundingClientRect().top + wrap!.clientHeight / 2, 1 / 1.25)} aria-label={tr('Zoom out')}>−</button>
       <span class="zoom">{Math.round(view.k * 100)}%</span>
-      <button class="tool" onclick={() => zoomAt(wrap!.getBoundingClientRect().left + wrap!.clientWidth / 2, wrap!.getBoundingClientRect().top + wrap!.clientHeight / 2, 1.25)} aria-label="Zoom in">+</button>
-      <button class="tool" onclick={fit}>Fit</button>
+      <button class="tool" onclick={() => zoomAt(wrap!.getBoundingClientRect().left + wrap!.clientWidth / 2, wrap!.getBoundingClientRect().top + wrap!.clientHeight / 2, 1.25)} aria-label={tr('Zoom in')}>+</button>
+      <button class="tool" onclick={fit}>{tr('Fit')}</button>
     </div>
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -471,10 +472,10 @@
                 oninput={(e) => setText(n, e.currentTarget.value)}
                 onblur={() => (editingId = '')}
                 onkeydown={(e) => e.key === 'Escape' && (editingId = '')}
-                aria-label="Card text"
+                aria-label={tr('Card text')}
               ></textarea>
             {:else}
-              <div class="content scroll reading">{@html render(n.text ?? '', { resolve: notes.resolver(owner), depth: 1 }) || '<p class="placeholder">Double-click to write</p>'}</div>
+              <div class="content scroll reading">{@html render(n.text ?? '', { resolve: notes.resolver(owner), depth: 1 }) || `<p class="placeholder">${tr('Double-click to write')}</p>`}</div>
             {/if}
           {:else if n.type === 'file'}
             {@const f = fileCard(n)}
@@ -487,15 +488,15 @@
           {/if}
           {#if canEdit && selected.includes(n.id) && selected.length === 1}
             {#each ['top', 'right', 'bottom', 'left'] as const as s (s)}
-              <span class="handle {s}" onpointerdown={(e) => linkDown(e, n, s)} title="Drag to another card to connect"></span>
+              <span class="handle {s}" onpointerdown={(e) => linkDown(e, n, s)} title={tr('Drag to another card to connect')}></span>
             {/each}
-            <span class="resize" onpointerdown={(e) => resizeDown(e, n)} title="Drag to resize"></span>
+            <span class="resize" onpointerdown={(e) => resizeDown(e, n)} title={tr('Drag to resize')}></span>
           {/if}
         </div>
       {/each}
     </div>
     {#if !board.nodes.length}
-      <p class="hint">{canEdit ? 'Double-click anywhere to add a card. Drag from a card’s edge dot to another card to connect them.' : 'This canvas is empty.'}</p>
+      <p class="hint">{canEdit ? tr('Double-click anywhere to add a card. Drag from a card’s edge dot to another card to connect them.') : tr('This canvas is empty.')}</p>
     {/if}
   </div>
 </div>

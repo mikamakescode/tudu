@@ -49,8 +49,8 @@ self.addEventListener('push', (event) => {
       data: { task: data.task, snooze: data.snooze, url: data.url },
       actions: data.snooze
         ? [
-            { action: 'snooze', title: 'Snooze 10 min' },
-            { action: 'dismiss', title: 'Dismiss' },
+            { action: 'snooze', title: data.snooze_label || 'Snooze 10 min' },
+            { action: 'dismiss', title: data.dismiss_label || 'Dismiss' },
           ]
         : [],
     }),

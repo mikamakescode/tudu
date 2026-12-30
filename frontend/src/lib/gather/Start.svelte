@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import Emoji from '../Emoji.svelte'
   import EmojiPicker from '../EmojiPicker.svelte'
   import { go } from '../router.svelte'
@@ -45,34 +46,34 @@
 </script>
 
 <div class="start">
-  <Talk {talk} placeholder={drafted ? 'Anything to change? “Fewer games, and no nuts”' : talk.started ? 'Your answer' : 'A birthday for 12 children, a weekend in Skagen…'} />
+  <Talk {talk} placeholder={drafted ? tr('Anything to change? “Fewer games, and no nuts”') : talk.started ? tr('Your answer') : tr('A birthday for 12 children, a weekend in Skagen…')} />
   {#if !drafted}
     <div class="ways">
-      {#if talk.started && !talk.busy}<button class="ghost small" onclick={() => talk.go(true)}>That's all, draft the plan</button>{/if}
-      {#if talk.started}<button class="ghost small" onclick={() => talk.restart()}>Start over</button>{/if}
-      <button class="ghost small" onclick={onmyself}>Fill it in myself</button>
+      {#if talk.started && !talk.busy}<button class="ghost small" onclick={() => talk.go(true)}>{tr("That's all, draft the plan")}</button>{/if}
+      {#if talk.started}<button class="ghost small" onclick={() => talk.restart()}>{tr('Start over')}</button>{/if}
+      <button class="ghost small" onclick={onmyself}>{tr('Fill it in myself')}</button>
     </div>
   {:else}
     <form class="draft" class:waiting={!!talk.busy} onsubmit={create}>
       <div class="title-row">
-        <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label="Choose an icon" title="Choose an icon"><Emoji icon={iconOf({ icon: e.icon, kind: e.kind || 'other' } as Gathering)} /></button>
-        <input bind:value={talk.event.title} aria-label="Name" maxlength="200" required />
+        <button type="button" class="icon-btn" onclick={() => (picking = true)} aria-label={tr('Choose an icon')} title={tr('Choose an icon')}><Emoji icon={iconOf({ icon: e.icon, kind: e.kind || 'other' } as Gathering)} /></button>
+        <input bind:value={talk.event.title} aria-label={tr('Name')} maxlength="200" required />
       </div>
       <div class="row">
-        <label><span>Day</span><input type="date" bind:value={talk.event.start_date} /></label>
-        <label><span>Last day, if more than one</span><input type="date" bind:value={talk.event.end_date} min={e.start_date} disabled={!e.start_date} /></label>
-        <label><span>Starts at</span><input type="time" bind:value={talk.event.start_time} /></label>
-        <label><span>Ends at</span><input type="time" bind:value={talk.event.end_time} /></label>
-        <label class="grow"><span>Where</span><input bind:value={talk.event.place} maxlength="300" /></label>
+        <label><span>{tr('Day')}</span><input type="date" bind:value={talk.event.start_date} /></label>
+        <label><span>{tr('Last day, if more than one')}</span><input type="date" bind:value={talk.event.end_date} min={e.start_date} disabled={!e.start_date} /></label>
+        <label><span>{tr('Starts at')}</span><input type="time" bind:value={talk.event.start_time} /></label>
+        <label><span>{tr('Ends at')}</span><input type="time" bind:value={talk.event.end_time} /></label>
+        <label class="grow"><span>{tr('Where')}</span><input bind:value={talk.event.place} maxlength="300" /></label>
       </div>
       <div class="plan"><Proposals {talk} /></div>
-      <p class="sub">An AI made this draft, so read it through, and check allergies yourself. Untick what you don't want; you can change everything afterwards.</p>
+      <p class="sub">{tr("An AI made this draft, so read it through, and check allergies yourself. Untick what you don't want; you can change everything afterwards.")}</p>
       <div class="end">
-        <button type="button" class="ghost" onclick={() => talk.restart()}>Start over</button>
-        <button class="primary" disabled={saving || !!talk.busy || !e.title.trim()}>{saving ? 'Saving…' : `Start planning with ${count === 1 ? 'this one' : `these ${count}`}`}</button>
+        <button type="button" class="ghost" onclick={() => talk.restart()}>{tr('Start over')}</button>
+        <button class="primary" disabled={saving || !!talk.busy || !e.title.trim()}>{saving ? tr('Saving…') : count === 1 ? tr('Start planning with this one') : tr('Start planning with these {count}', { count })}</button>
       </div>
     </form>
-    <EmojiPicker bind:open={picking} value={e.icon} title="Icon" onpick={(x) => (talk.event.icon = x)} />
+    <EmojiPicker bind:open={picking} value={e.icon} title={tr('Icon')} onpick={(x) => (talk.event.icon = x)} />
   {/if}
 </div>
 

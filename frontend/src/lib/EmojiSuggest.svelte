@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { onMount } from 'svelte'
   import Emoji from './Emoji.svelte'
   import { emojiFor, loadEmojiWords, wordAt, type Typed } from './emojiWords'
@@ -194,7 +195,7 @@
 
 <!-- pointerdown is stopped so the field keeps the cursor and a phone keeps its keyboard open. -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div bind:this={strip} class="strip" class:off={!hits.length} popover="manual" role="group" aria-label="Matching emoji" onpointerdown={(e) => e.pointerType === 'mouse' && e.preventDefault()} onmousedown={(e) => e.preventDefault()}>
+<div bind:this={strip} class="strip" class:off={!hits.length} popover="manual" role="group" aria-label={tr('Matching emoji')} onpointerdown={(e) => e.pointerType === 'mouse' && e.preventDefault()} onmousedown={(e) => e.preventDefault()}>
   {#each hits as e, i (e)}
     <button type="button" tabindex="-1" class:at={asked && i === at} aria-label={myEmojiName(e)} title={myEmojiName(e)} onclick={(ev) => (ev.stopPropagation(), pick(e))}><Emoji icon={e} /></button>
   {/each}

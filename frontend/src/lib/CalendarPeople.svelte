@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   /** For each of your calendars, who here can see it, and who can change it too. Each tap is saved straight away. */
   import { onMount } from 'svelte'
   import { api } from './api'
@@ -37,14 +38,14 @@
 </script>
 
 {#if !calendar.people.length}
-  <p class="sub">There's nobody else on your Tudu yet. An admin can add people in Settings.</p>
+  <p class="sub">{tr("There's nobody else on your Tudu yet. An admin can add people in Settings.")}</p>
 {:else}
-  <p class="sub">Tap the people who may see a calendar. It shows in their own Tudu calendar. Then choose if they can only look, or also add and change appointments.</p>
+  <p class="sub">{tr('Tap the people who may see a calendar. It shows in their own Tudu calendar. Then choose if they can only look, or also add and change appointments.')}</p>
   <ul>
     {#each mine as c (c.url)}
       <li>
         <span class="name"><span class="dot" style:background={c.color}></span>{c.name}</span>
-        <span class="people" role="group" aria-label="Who can see {c.name}">
+        <span class="people" role="group" aria-label={tr('Who can see {name}', { name: c.name })}>
           {#each calendar.people as p (p.id)}
             {@const on = sees(c.url).includes(p.id)}
             <button type="button" class="ghost small" class:on aria-pressed={on} disabled={busy || !shares} onclick={() => toggle(c.url, p.id)}>{p.username}</button>
@@ -52,17 +53,17 @@
         </span>
         {#each of(c.url) as s (s.id)}
           <label class="may">
-            <span>{s.with_username} can</span>
+            <span>{tr('{with_username} can', { with_username: s.with_username })}</span>
             <select value={s.can_edit ? 'edit' : 'look'} disabled={busy} onchange={(e) => allow(c.url, s.with_user_id, e.currentTarget.value === 'edit')}>
-              <option value="look">only look</option>
-              <option value="edit">also add and change</option>
+              <option value="look">{tr('only look')}</option>
+              <option value="edit">{tr('also add and change')}</option>
             </select>
           </label>
         {/each}
       </li>
     {/each}
   </ul>
-  <p class="sub">To share a single appointment, open it and pick people under Guests.</p>
+  <p class="sub">{tr('To share a single appointment, open it and pick people under Guests.')}</p>
 {/if}
 {#if error}<p class="sub danger-text" role="alert">{error}</p>{/if}
 

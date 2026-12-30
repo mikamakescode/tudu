@@ -1,6 +1,7 @@
 import { api, AuthError, getToken } from './api'
 import { daysBetween } from './dates'
 import type { Label, Project, Task, TaskInput } from './types'
+import { tr } from './i18n'
 
 const UNDO_MS = 6000
 
@@ -164,7 +165,7 @@ class Store {
     this.tasks = this.tasks.filter((t) => !gone.includes(t))
     const timer = setTimeout(() => this.commitDelete(id), UNDO_MS)
     this.pending.set(id, { timer, tasks: gone })
-    this.say(`Deleted “${short(main.title)}”`, () => this.undoDelete(id))
+    this.say(tr('Deleted “{title}”', { title: short(main.title) }), () => this.undoDelete(id))
   }
 
   private undoDelete(id: number) {
@@ -236,7 +237,7 @@ class Store {
     try {
       const before = this.tasks.find((t) => t.id === id)
       this.merge([await api.snooze(id, days, reason)])
-      this.say(days === 1 ? 'Moved to tomorrow' : `Moved ${days} days on`)
+      this.say(days === 1 ? tr('Moved to tomorrow') : tr('Moved {days} days on', { days }))
       // Snoozing plant care can split up or join a round.
       if (before?.plant_care || before?.plant_id) await this.refresh()
     } catch (e) {

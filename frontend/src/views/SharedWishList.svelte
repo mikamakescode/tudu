@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import Giving from '../lib/Giving.svelte'
   import { sharedWishPictureUrl } from '../lib/api'
   import { wishes } from '../lib/wishes.svelte'
@@ -10,12 +11,12 @@
   const w = $derived(wishes.shared.find((x) => x.id === id))
 </script>
 
-<a class="back" href="#/wishes">‹ Wishes</a>
+<a class="back" href="#/wishes">{tr('‹ Wishes')}</a>
 {#if !w}
-  <p class="sub">{wishes.loaded ? 'This list is no longer shared with you.' : 'Loading…'}</p>
+  <p class="sub">{wishes.loaded ? tr('This list is no longer shared with you.') : tr('Loading…')}</p>
 {:else}
   <div class="page">
-    <p class="from">From {w.owner}</p>
+    <p class="from">{tr('From {owner}', { owner: w.owner })}</p>
     <Giving
       data={w}
       refresh={() => wishes.lookAt(id).catch(() => {})}

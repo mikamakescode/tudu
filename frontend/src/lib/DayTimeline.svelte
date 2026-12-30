@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from './i18n'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
   /**
@@ -108,7 +109,7 @@
   const pad = (n: number) => String(n).padStart(2, '0')
   const hm = (min: number) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`
   function hourLabel(h: number): string {
-    return new Date(2026, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' })
+    return new Date(2026, 0, 1, h).toLocaleTimeString(locale(), { hour: 'numeric' })
   }
   // ---------- Dragging ----------
 
@@ -267,7 +268,7 @@
           class:past={d < t}
           role="grid"
           tabindex="0"
-          aria-label="{weekdayName(d, 'long')} {shortDate(d)}. Press Enter to add."
+          aria-label={tr('{day} {day2}. Press Enter to add.', { day: weekdayName(d, 'long'), day2: shortDate(d) })}
           onclick={(e) => addAt(e, d)}
           onkeydown={(e) => keyAdd(e, d)}
         >
@@ -283,10 +284,10 @@
             {@const left = `calc(${(b.col / b.cols) * 100}% + ${s.shift * 100}% + 2px)`}
             {@const width = `calc(${100 / b.cols}% - 4px)`}
             {#if b.before}
-              <div class="travel" style:top="{((s.top - b.before) / 60) * HOUR}px" style:height="{(b.before / 60) * HOUR}px" style:left={left} style:width={width} style:--cal={e ? colorOf(e) : 'var(--muted)'} title="Travel there"></div>
+              <div class="travel" style:top="{((s.top - b.before) / 60) * HOUR}px" style:height="{(b.before / 60) * HOUR}px" style:left={left} style:width={width} style:--cal={e ? colorOf(e) : 'var(--muted)'} title={tr('Travel there')}></div>
             {/if}
             {#if b.after}
-              <div class="travel" style:top="{((s.top + s.height) / 60) * HOUR}px" style:height="{(b.after / 60) * HOUR}px" style:left={left} style:width={width} style:--cal={e ? colorOf(e) : 'var(--muted)'} title="Travel back"></div>
+              <div class="travel" style:top="{((s.top + s.height) / 60) * HOUR}px" style:height="{(b.after / 60) * HOUR}px" style:left={left} style:width={width} style:--cal={e ? colorOf(e) : 'var(--muted)'} title={tr('Travel back')}></div>
             {/if}
             <div
               class="appt"
@@ -320,16 +321,16 @@
               <span class="bw">
                 {#if drag?.block.key === b.key}{hm(Math.max(0, s.top))}–{hm(Math.min(24 * 60, s.top + s.height))}
                 {:else if e}{timeOf(e.start)}–{timeOf(e.end)}{#if e.location} · {e.location}{/if}
-                {:else if b.task}{b.task.due_time}{#if b.task.duration_min} · {b.task.duration_min} min{/if}{/if}
+                {:else if b.task}{b.task.due_time}{#if b.task.duration_min} {`· ${tr('{duration_min} min', { duration_min: b.task.duration_min })}`}{/if}{/if}
               </span>
               {#if e?.writable}
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <span class="grip" title="Drag to change the length" onpointerdown={(ev) => down(ev, b, i, 'resize')} onpointermove={move} onpointerup={up}></span>
+                <span class="grip" title={tr('Drag to change the length')} onpointerdown={(ev) => down(ev, b, i, 'resize')} onpointermove={move} onpointerup={up}></span>
               {/if}
             </div>
           {/each}
           {#if d === t}
-            <div class="now" style:top="{(nowMin / 60) * HOUR}px" aria-label="Now"><span></span></div>
+            <div class="now" style:top="{(nowMin / 60) * HOUR}px" aria-label={tr('Now')}><span></span></div>
           {/if}
         </div>
       {/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { flip } from 'svelte/animate'
   import { habits, isOn, rateText } from './habits.svelte'
   import { addDays, today } from './dates'
@@ -27,13 +28,13 @@
 {#if groups.length}
   <section>
     <div class="section-head">
-      <h2><a href="#/habits">Habits</a> · {done} of {total}</h2>
+      <h2><a href="#/habits">{tr('Habits')}</a> {`· ${tr('{done} of {total}', { done, total })}`}</h2>
     </div>
     {#each groups as g (g.person.id)}
       {#if named}
         <h3>
           {#if g.person.icon}<Emoji icon={g.person.icon} />{/if}
-          <EmojiText text={g.person.name} /> <small title="Stars in the jar">⭐ {g.person.stars}</small>
+          <EmojiText text={g.person.name} /> <small title={tr('Stars in the jar')}>⭐ {g.person.stars}</small>
         </h3>
       {/if}
       <ul>

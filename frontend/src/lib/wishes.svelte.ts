@@ -1,6 +1,7 @@
 import { api, getServer } from './api'
 import { store } from './store.svelte'
 import type { SharedWishList, Wish, WishInput, WishList, WishListInput } from './types'
+import { listOf, tr } from './i18n'
 
 /**
  * The person's own wish lists. Whether something is reserved is deliberately not known here:
@@ -79,7 +80,7 @@ class Wishes {
   async lookAt(id: number): Promise<SharedWishList> {
     this.shared = await api.sharedWishLists()
     const w = this.shared.find((x) => x.id === id)
-    if (!w) throw new Error('This list is no longer shared with you')
+    if (!w) throw new Error(tr('This list is no longer shared with you'))
     return w
   }
 
@@ -122,8 +123,8 @@ export const wishes = new Wishes()
 
 /** Who can see a list, in a few words. */
 export function sharedText(w: WishList): string {
-  const with_ = [...w.people.map((p) => p.username), ...(w.link ? ['a link'] : [])]
-  return with_.length ? `Shared with ${with_.length > 1 ? `${with_.slice(0, -1).join(', ')} and ` : ''}${with_.at(-1)}` : 'Only you can see it'
+  const with_ = [...w.people.map((p) => p.username), ...(w.link ? [tr('a link')] : [])]
+  return with_.length ? tr('Shared with {names}', { names: listOf(with_) }) : tr('Only you can see it')
 }
 
 /** The whole address to send to people. */

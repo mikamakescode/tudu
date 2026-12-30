@@ -1,5 +1,6 @@
 import { api } from '../api'
 import type { EventDraft, GatheringPart, HelperMessage, Proposal } from '../types'
+import { tr } from '../i18n'
 
 const NOTHING: EventDraft = { title: '', icon: '', kind: '', start_date: '', end_date: '', start_time: '', end_time: '', serve_time: '', place: '' }
 
@@ -27,7 +28,7 @@ export class Talk {
 
   restart() {
     this.round++
-    this.messages = this.id == null ? [{ me: false, text: 'What are you planning?' }] : []
+    this.messages = this.id == null ? [{ me: false, text: tr('What are you planning?') }] : []
     this.choices = []
     this.proposals = []
     this.kept = []

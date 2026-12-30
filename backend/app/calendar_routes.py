@@ -29,6 +29,7 @@ from .config import settings
 from .event_props import zone_ok
 from .dav import LocalTransport, is_private, recording
 from .db import get_session
+from .i18n import tr
 from .models import (
     CalendarFeed,
     CalendarFeedCreate,
@@ -195,7 +196,7 @@ async def _check_open(client: CalDAVClient, href: str) -> None:
     """Private appointments in someone else's calendar can't be changed: they only show as busy."""
     ics, _ = await client.snapshot(href)
     if ics and is_private(ics):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "That appointment is private, so only its owner can change it.")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, tr("That appointment is private, so only its owner can change it."))
 
 
 def _for_owner(data: EventInput) -> EventInput:
@@ -215,7 +216,7 @@ def hide_private(e: dict) -> dict:
     if not e.get("private"):
         return e
     out = {k: v for k, v in e.items() if k in _PRIVATE_KEEP}
-    out.update(title="Busy", location="", description="", attendees=[], organizer="", categories=[], alarms=[])
+    out.update(title=tr("Busy"), location="", description="", attendees=[], organizer="", categories=[], alarms=[])
     return out
 
 
@@ -330,7 +331,7 @@ class EventBody(BaseModel):
     @classmethod
     def _zone(cls, v: str | None) -> str | None:
         if v and not zone_ok(v):
-            raise ValueError("Unknown time zone")
+            raise ValueError(tr("Unknown time zone"))
         return v
 
     def input(self) -> EventInput:
@@ -406,7 +407,7 @@ async def list_events(
     cal: CalDAVClient = Depends(get_calendar),
 ):
     if end < start or end - start > timedelta(days=372):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Pick a range of at most a year")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("Pick a range of at most a year"))
     shared = await _shared_with(user, session)
     feeds = session.exec(select(CalendarFeed).where(CalendarFeed.user_id == user.id)).all()
     shared_by_me: dict[str, list[dict]] = {}
@@ -470,7 +471,7 @@ def _wanted(session: Session, user: User, user_ids: list[int]) -> set[int]:
     """The accounts to share with, or 404 when one doesn't exist."""
     wanted = set(user_ids) - {user.id}
     if set(session.exec(select(User.id).where(col(User.id).in_(wanted)))) != wanted:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That person was not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("That person was not found"))
     return wanted
 
 
@@ -498,14 +499,14 @@ async def add_share(
 ):
     other = session.get(User, body.with_user_id)
     if other is None or other.id == user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That person was not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("That person was not found"))
     try:
         cals = await cal.calendars()
     except CalendarError as e:
         raise _fail(e)
     mine = next((c for c in cals if c.url == body.calendar_url and c.source == "own"), None)
     if mine is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Only your own calendars can be shared")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Only your own calendars can be shared"))
     existing = session.exec(select(CalendarShare).where(
         CalendarShare.owner_id == user.id, CalendarShare.with_user_id == other.id,
         CalendarShare.calendar_url == mine.url,
@@ -549,7 +550,7 @@ async def set_calendar_people(
             raise _fail(e)
         mine = next((c for c in cals if c.url == body.calendar_url and c.source == "own"), None)
         if mine is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Only your own calendars can be shared")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Only your own calendars can be shared"))
         name = mine.name
     for row in rows:
         if row.with_user_id not in wanted:
@@ -564,9 +565,8 @@ async def set_calendar_people(
         ))
     session.commit()
     for uid in new:
-        also = " You can add appointments to it." if uid in editors else ""
-        push.send_to(session, uid, {
-            "title": name, "body": f"{user.username} shared a calendar with you.{also}", "tag": f"calendar-{user.id}", "url": "#/calendar",
+        push.send_to(session, uid, lambda: {
+            "title": name, "body": tr("{username} shared a calendar with you. You can add appointments to it.", username=user.username) if uid in editors else tr("{username} shared a calendar with you.", username=user.username), "tag": f"calendar-{user.id}", "url": "#/calendar",
         })
     return list_shares(user, session)
 
@@ -576,7 +576,7 @@ def remove_share(share_id: int, user: User = Depends(require_auth), session: Ses
     """Stop sharing. Works for the owner, and for the person it is shared with (to remove it)."""
     share = session.get(CalendarShare, share_id)
     if share is None or user.id not in (share.owner_id, share.with_user_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Not found"))
     session.delete(share)
     session.commit()
     return Response(status_code=204)
@@ -612,8 +612,8 @@ def _share_event(session: Session, user: User, href: str, calendar_url: str, tit
         session.add(EventShare(owner_id=user.id, with_user_id=uid, calendar_url=calendar_url, href=href, title=title[:500]))
     session.commit()
     for uid in new:
-        push.send_to(session, uid, {
-            "title": title or "Appointment", "body": f"{user.username} invited you to this.",
+        push.send_to(session, uid, lambda: {
+            "title": title or tr("Appointment"), "body": tr("{username} invited you to this.", username=user.username),
             "tag": f"event-invite-{user.id}", "url": "#/calendar",
         })
 
@@ -640,7 +640,7 @@ async def set_event_people(
         except CalendarError as e:
             raise _fail(e)
         if not ics:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "That appointment no longer exists")
+            raise HTTPException(status.HTTP_404_NOT_FOUND, tr("That appointment no longer exists"))
         title = title_of(ics)
     _share_event(session, user, body.href, calendar_url, title, wanted)
     rows = session.exec(select(EventShare).where(EventShare.owner_id == user.id, EventShare.href == body.href).order_by(EventShare.id))
@@ -661,7 +661,7 @@ async def invitations(today: date, user: User = Depends(require_auth), session: 
 def _my_invitation(session: Session, user: User, share_id: int) -> EventShare:
     share = session.get(EventShare, share_id)
     if share is None or share.with_user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "You are no longer invited to this")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("You are no longer invited to this"))
     return share
 
 
@@ -672,9 +672,12 @@ def _answer(session: Session, user: User, share: EventShare, answer: str) -> Non
     session.add(share)
     session.commit()
     if not told:
-        said = {"yes": "is going", "no": "is not going", "maybe": "may be going"}[answer]
-        push.send_to(session, share.owner_id, {
-            "title": share.title or "Appointment", "body": f"{user.username} {said}.",
+        def said() -> str:
+            name = user.username
+            return {"yes": tr("{name} is going.", name=name), "no": tr("{name} is not going.", name=name), "maybe": tr("{name} may be going.", name=name)}[answer]
+
+        push.send_to(session, share.owner_id, lambda: {
+            "title": share.title or tr("Appointment"), "body": said(),
             "tag": f"event-answer-{share.id}", "url": "#/calendar",
         })
 
@@ -742,7 +745,7 @@ async def add_feed(body: CalendarFeedCreate, user: User = Depends(require_auth),
             name = str(icalendar.Calendar.from_ical(text).get("X-WR-CALNAME", "")).strip()
         except Exception:
             name = ""
-    name = (name or urlsplit(feed_address(url)).hostname or "Calendar")[:200]
+    name = (name or urlsplit(feed_address(url)).hostname or tr("Calendar"))[:200]
     feed = CalendarFeed(user_id=user.id, name=name, url=url, color=body.color)
     session.add(feed)
     session.commit()
@@ -754,7 +757,7 @@ async def add_feed(body: CalendarFeedCreate, user: User = Depends(require_auth),
 def remove_feed(feed_id: int, user: User = Depends(require_auth), session: Session = Depends(get_session)):
     feed = session.get(CalendarFeed, feed_id)
     if feed is None or feed.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Not found"))
     session.delete(feed)
     session.commit()
     return Response(status_code=204)
@@ -773,7 +776,7 @@ async def create_event(
     data = body.input()
     if owner.id != user.id:
         if wanted or body.attendees:
-            raise HTTPException(status.HTTP_403_FORBIDDEN, f"Only {owner.username} can invite people to appointments in this calendar.")
+            raise HTTPException(status.HTTP_403_FORBIDDEN, tr("Only {username} can invite people to appointments in this calendar.", username=owner.username))
         data = _for_owner(data)
     try:
         with recording() as changes:
@@ -798,7 +801,7 @@ async def update_event(
     if body.calendar_url and (await _keeper(session, user, cal, body.calendar_url))[0].id != owner.id:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "An appointment can't move between your calendars and someone else's. Duplicate it there instead.",
+            tr("An appointment can't move between your calendars and someone else's. Duplicate it there instead."),
         )
     data = body.input()
     try:
@@ -890,7 +893,7 @@ async def restore_trash(
 ):
     row = session.get(CalendarTrash, trash_id)
     if row is None or row.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Not found"))
     try:
         with recording() as changes:
             await cal.restore(row.href, row.ics)
@@ -906,7 +909,7 @@ async def restore_trash(
 def forget_trash(trash_id: int, user: User = Depends(require_auth), session: Session = Depends(get_session)):
     row = session.get(CalendarTrash, trash_id)
     if row is None or row.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Not found"))
     _forget(session, row)
     session.commit()
     return Response(status_code=204)
@@ -995,7 +998,7 @@ class ExtractBody(BaseModel):
     @classmethod
     def _image(cls, v: str) -> str:
         if v and not re.match(r"^data:image/(png|jpe?g|webp|gif|heic|heif);base64,", v):
-            raise ValueError("The picture must be a PNG, JPEG, WebP or GIF")
+            raise ValueError(tr("The picture must be a PNG, JPEG, WebP or GIF"))
         return v
 
 
@@ -1012,7 +1015,7 @@ async def extract(body: ExtractBody):
     from . import event_ai
     from .plants import AIError
     if not body.text.strip() and not body.image:
-        raise HTTPException(422, "Paste some text or add a picture")
+        raise HTTPException(422, tr("Paste some text or add a picture"))
     try:
         return {"events": await event_ai.extract(body.text, body.image, body.today, body.timezone)}
     except AIError as e:

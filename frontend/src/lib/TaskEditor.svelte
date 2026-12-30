@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import EmojiInsert from './EmojiInsert.svelte'
   import { flip } from 'svelte/animate'
   import { doneLast } from './order'
@@ -178,15 +179,15 @@
   const remindOptions = $derived.by(() => {
     const list: { value: string; label: string }[] = []
     if (due) {
-      list.push({ value: '0', label: time ? 'At the time' : 'On the day, 9:00' })
+      list.push({ value: '0', label: time ? tr('At the time') : tr('On the day, 9:00') })
       if (time) {
-        list.push({ value: '10', label: '10 min before' })
-        list.push({ value: '30', label: '30 min before' })
-        list.push({ value: '60', label: '1 h before' })
+        list.push({ value: '10', label: tr('10 min before') })
+        list.push({ value: '30', label: tr('30 min before') })
+        list.push({ value: '60', label: tr('1 h before') })
       }
-      list.push({ value: '1440', label: time ? 'The day before' : 'The day before, 9:00' })
+      list.push({ value: '1440', label: time ? tr('The day before') : tr('The day before, 9:00') })
     }
-    list.push({ value: 'custom', label: 'Pick a time' })
+    list.push({ value: 'custom', label: tr('Pick a time') })
     return list
   })
 
@@ -237,13 +238,13 @@
   {#if task}
     <form onsubmit={save}>
       <div class="title-row">
-        <input class="title" bind:this={titleInput} bind:value={title} aria-label="Title" maxlength="500" required />
+        <input class="title" bind:this={titleInput} bind:value={title} aria-label={tr('Title')} maxlength="500" required />
         <EmojiInsert input={titleInput} value={title} onvalue={(v) => (title = v)} />
       </div>
-      <textarea bind:value={notes} rows="3" placeholder="Notes"></textarea>
+      <textarea bind:value={notes} rows="3" placeholder={tr('Notes')}></textarea>
 
       <section class="field">
-        <span class="label">Subtasks</span>
+        <span class="label">{tr('Subtasks')}</span>
         <ul class="subs">
           {#each subs as s (s.id)}
             <li class:done={s.done} animate:flip={{ duration: 250 }}>
@@ -251,25 +252,25 @@
                 type="checkbox"
                 class="check"
                 checked={s.done}
-                aria-label="Done"
+                aria-label={tr('Done')}
                 onchange={() => store.updateTask(s.id, { done: !s.done })}
               />
               <input
                 class="sub-title"
                 value={s.title}
-                aria-label="Subtask"
+                aria-label={tr('Subtask')}
                 onchange={(e) => renameSub(s.id, e.currentTarget.value)}
                 onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())}
               />
-              <button type="button" class="x" aria-label="Remove subtask" onclick={() => store.deleteNow(s.id)}>×</button>
+              <button type="button" class="x" aria-label={tr('Remove subtask')} onclick={() => store.deleteNow(s.id)}>×</button>
             </li>
           {/each}
           <li class="add">
             <span class="plus" aria-hidden="true">+</span>
             <input
               bind:value={newSub}
-              placeholder="Add a step"
-              aria-label="Add a subtask"
+              placeholder={tr('Add a step')}
+              aria-label={tr('Add a subtask')}
               maxlength="500"
               onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addSub())}
               onblur={() => addSub()}
@@ -280,23 +281,23 @@
       </section>
 
       <section class="field">
-        <span class="label">Date and time</span>
+        <span class="label">{tr('Date and time')}</span>
         <div class="row">
-          <input type="date" bind:value={due} aria-label="Due date" />
-          <input type="time" bind:value={time} aria-label="Time" class="time" />
-          {#if time}<button type="button" class="pill" onclick={() => (time = '')}>No time</button>{/if}
+          <input type="date" bind:value={due} aria-label={tr('Due date')} />
+          <input type="time" bind:value={time} aria-label={tr('Time')} class="time" />
+          {#if time}<button type="button" class="pill" onclick={() => (time = '')}>{tr('No time')}</button>{/if}
         </div>
         <div class="row">
-          <button type="button" class="pill" class:on={due === today()} onclick={() => (due = today())}>Today</button>
-          <button type="button" class="pill" class:on={due === addDays(today(), 1)} onclick={() => (due = addDays(today(), 1))}>Tomorrow</button>
-          <button type="button" class="pill" class:on={due === nextMonday} onclick={() => (due = nextMonday)}>Next week</button>
-          {#if due}<button type="button" class="pill" onclick={() => (due = addDays(due, 1))}>+1 day</button>{/if}
-          <button type="button" class="pill" class:on={!due} onclick={() => (due = '')}>No date</button>
+          <button type="button" class="pill" class:on={due === today()} onclick={() => (due = today())}>{tr('Today')}</button>
+          <button type="button" class="pill" class:on={due === addDays(today(), 1)} onclick={() => (due = addDays(today(), 1))}>{tr('Tomorrow')}</button>
+          <button type="button" class="pill" class:on={due === nextMonday} onclick={() => (due = nextMonday)}>{tr('Next week')}</button>
+          {#if due}<button type="button" class="pill" onclick={() => (due = addDays(due, 1))}>{tr('+1 day')}</button>{/if}
+          <button type="button" class="pill" class:on={!due} onclick={() => (due = '')}>{tr('No date')}</button>
         </div>
       </section>
 
       <section class="field">
-        <span class="label">Reminder</span>
+        <span class="label">{tr('Reminder')}</span>
         <label class="switch-row">
           <input
             type="checkbox"
@@ -305,7 +306,7 @@
             checked={remind !== ''}
             onchange={(e) => toggleRemind(e.currentTarget.checked)}
           />
-          <span>{remind ? 'Remind me' : 'No reminder'}</span>
+          <span>{remind ? tr('Remind me') : tr('No reminder')}</span>
         </label>
         {#if remind}
           <div class="row">
@@ -316,16 +317,16 @@
             {/each}
           </div>
           {#if remind === 'custom'}
-            <input type="datetime-local" class="when" bind:value={remindCustom} aria-label="Reminder time" />
+            <input type="datetime-local" class="when" bind:value={remindCustom} aria-label={tr('Reminder time')} />
           {/if}
           {#if push.state !== 'on'}
-            <a class="note" href="#/settings/notifications" onclick={close}>Turn on notifications for this device in Settings</a>
+            <a class="note" href="#/settings/notifications" onclick={close}>{tr('Turn on notifications for this device in Settings')}</a>
           {/if}
         {/if}
       </section>
 
       <section class="field">
-        <span class="label">How long it takes</span>
+        <span class="label">{tr('How long it takes')}</span>
         <div class="row">
           {#each DURATIONS as d (d)}
             <button type="button" class="pill" class:on={duration === d} onclick={() => (duration = duration === d ? null : d)}>
@@ -335,23 +336,23 @@
         </div>
         <div class="row">
           <span class="stepper">
-            <button type="button" class="step" aria-label="Shorter" onclick={() => step(-1)} disabled={!duration}>−</button>
-            <input type="number" min="1" max="1440" bind:value={duration} aria-label="Minutes" placeholder="–" />
-            <span class="unit">min</span>
-            <button type="button" class="step" aria-label="Longer" onclick={() => step(1)}>+</button>
+            <button type="button" class="step" aria-label={tr('Shorter')} onclick={() => step(-1)} disabled={!duration}>−</button>
+            <input type="number" min="1" max="1440" bind:value={duration} aria-label={tr('Minutes')} placeholder="–" />
+            <span class="unit">{tr('min')}</span>
+            <button type="button" class="step" aria-label={tr('Longer')} onclick={() => step(1)}>+</button>
           </span>
           {#if duration}
             {#if duration >= 60}<span class="hint">{durationLabel(Math.round(duration))}</span>{/if}
-            <button type="button" class="pill" onclick={() => (duration = null)}>Clear</button>
+            <button type="button" class="pill" onclick={() => (duration = null)}>{tr('Clear')}</button>
           {/if}
         </div>
       </section>
 
       <div class="grid three">
         <label class="field">
-          <span class="label">Repeat</span>
+          <span class="label">{tr('Repeat')}</span>
           <select bind:value={repeat}>
-            <option value="">Doesn't repeat</option>
+            <option value="">{tr("Doesn't repeat")}</option>
             {#each REPEATS as r (r.value)}
               <option value={r.value}>{r.label}</option>
             {/each}
@@ -359,43 +360,43 @@
           {#if repeat && repeatUnit}
             {#if repeat === 'perweek'}
               <span class="every">
-                <input type="number" min="1" max="7" bind:value={every} aria-label="Times a week" />
+                <input type="number" min="1" max="7" bind:value={every} aria-label={tr('Times a week')} />
                 {repeatUnit}
               </span>
             {:else}
               <span class="every">
-                every <input type="number" min="1" max="365" bind:value={every} aria-label="Repeat every" />
+                {tr('every')} <input type="number" min="1" max="365" bind:value={every} aria-label={tr('Repeat every')} />
                 {repeatUnit}
               </span>
             {/if}
           {/if}
         </label>
         <label class="field">
-          <span class="label">Priority</span>
+          <span class="label">{tr('Priority')}</span>
           <select bind:value={priority}>
-            <option value={0}>None</option>
-            <option value={1}>Low</option>
-            <option value={2}>Medium</option>
-            <option value={3}>High</option>
+            <option value={0}>{tr('None')}</option>
+            <option value={1}>{tr('Low')}</option>
+            <option value={2}>{tr('Medium')}</option>
+            <option value={3}>{tr('High')}</option>
           </select>
         </label>
         <label class="field">
-          <span class="label">Project</span>
+          <span class="label">{tr('Project')}</span>
           <select bind:value={project}>
-            <option value="">No project</option>
+            <option value="">{tr('No project')}</option>
             {#each store.projects as p (p.id)}
               <option value={String(p.id)}>{iconText(p.icon) ? `${iconText(p.icon)} ` : ''}{plainText(p.name)}</option>
             {/each}
           </select>
           {#if project}
-            <span class="ms"><input type="checkbox" bind:checked={milestone} /> A milestone of this project</span>
+            <span class="ms"><input type="checkbox" bind:checked={milestone} /> {tr('A milestone of this project')}</span>
           {/if}
         </label>
         {#if goals.active.length || goal}
           <label class="field">
-            <span class="label">A step towards</span>
+            <span class="label">{tr('A step towards')}</span>
             <select bind:value={goal}>
-              <option value="">No goal</option>
+              <option value="">{tr('No goal')}</option>
               {#each goals.list.filter((g) => g.status === 'active' || String(g.id) === goal) as g (g.id)}
                 <option value={String(g.id)}>{iconText(g.icon) || '🏆'} {plainText(g.title)}</option>
               {/each}
@@ -404,9 +405,9 @@
         {/if}
         {#if gather.upcoming.length || gathering}
           <label class="field">
-            <span class="label">To do for</span>
+            <span class="label">{tr('To do for')}</span>
             <select bind:value={gathering}>
-              <option value="">No gathering</option>
+              <option value="">{tr('No gathering')}</option>
               {#each gather.list.filter((g) => gather.upcoming.includes(g) || String(g.id) === gathering) as g (g.id)}
                 <option value={String(g.id)}>{iconText(iconOf(g)) || '🎉'} {plainText(g.title)}</option>
               {/each}
@@ -416,7 +417,7 @@
       </div>
 
       <section class="field">
-        <span class="label">Labels</span>
+        <span class="label">{tr('Labels')}</span>
         <div class="row">
           {#each store.labels as l (l.id)}
             <button
@@ -431,8 +432,8 @@
           <input
             class="new-label"
             bind:value={newLabel}
-            placeholder="+ new label"
-            aria-label="New label"
+            placeholder={tr('+ new label')}
+            aria-label={tr('New label')}
             maxlength="60"
             onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), addLabel())}
             onblur={addLabel}
@@ -442,27 +443,27 @@
 
       {#if !task.done}
         <section class="field timer">
-          <span class="label">Timer</span>
+          <span class="label">{tr('Timer')}</span>
           <div class="row">
             <span class="spent">
-              {#if spent >= 60}{durationLabel(Math.floor(spent / 60))} spent{:else if task.timer_started_at}Running…{:else}Nothing logged yet{/if}
+              {#if spent >= 60}{tr('{spent} spent', { spent: durationLabel(Math.floor(spent / 60)) })}{:else if task.timer_started_at}{tr('Running…')}{:else}{tr('Nothing logged yet')}{/if}
             </span>
             {#if task.timer_started_at}
-              <button type="button" class="pill on" onclick={() => store.stopTimer(task.id)}>■ Stop</button>
-              <button type="button" class="pill" onclick={() => extend(5)}>+5 min</button>
-              <button type="button" class="pill" onclick={() => extend(15)}>+15 min</button>
+              <button type="button" class="pill on" onclick={() => store.stopTimer(task.id)}>{tr('■ Stop')}</button>
+              <button type="button" class="pill" onclick={() => extend(5)}>{tr('+5 min')}</button>
+              <button type="button" class="pill" onclick={() => extend(15)}>{tr('+15 min')}</button>
             {:else}
               <button type="button" class="pill on" onclick={() => startTimer()}>
-                ▶ {duration ? `Start ${durationLabel(Math.round(duration))}` : 'Start'}
+                {duration ? tr('▶ Start {duration}', { duration: durationLabel(Math.round(duration)) }) : tr('▶ Start')}
               </button>
             {/if}
             {#if task.time_spent_sec > 0 && !task.timer_started_at}
-              <button type="button" class="pill" onclick={() => store.updateTask(task.id, { time_spent_sec: 0 })}>Reset</button>
+              <button type="button" class="pill" onclick={() => store.updateTask(task.id, { time_spent_sec: 0 })}>{tr('Reset')}</button>
             {/if}
           </div>
           {#if !task.timer_started_at}
             <div class="row">
-              <span class="hint">Or count down:</span>
+              <span class="hint">{tr('Or count down:')}</span>
               {#each TIMERS as m (m)}
                 <button type="button" class="pill" onclick={() => startTimer(m)}>▶ {shortDuration(m)}</button>
               {/each}
@@ -474,11 +475,11 @@
       <div class="actions">
         <button type="button" class="danger ghost delete" onclick={remove}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-          Delete task
+          {tr('Delete task')}
         </button>
         <span class="spacer"></span>
-        <button type="button" class="ghost" onclick={close}>Cancel</button>
-        <button type="submit" class="primary">Save</button>
+        <button type="button" class="ghost" onclick={close}>{tr('Cancel')}</button>
+        <button type="submit" class="primary">{tr('Save')}</button>
       </div>
     </form>
   {/if}

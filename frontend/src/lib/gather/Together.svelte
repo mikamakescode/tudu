@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { api } from '../api'
   import { gather } from '../gather.svelte'
   import { go } from '../router.svelte'
@@ -28,18 +29,18 @@
 
 <div class="gather-part">
   {#if g.mine}
-    <p class="hint">People on your Tudu who can see and change this plan. You can give them tasks.</p>
+    <p class="hint">{tr('People on your Tudu who can see and change this plan. You can give them tasks.')}</p>
     <div class="chips">
-      {#each others as p (p.id)}<button aria-pressed={planning.includes(p.id)} onclick={() => toggle(p.id)}>{p.username}</button>{:else}<span class="hint">There's nobody else on your Tudu yet. An admin can add people in Settings.</span>{/each}
+      {#each others as p (p.id)}<button aria-pressed={planning.includes(p.id)} onclick={() => toggle(p.id)}>{p.username}</button>{:else}<span class="hint">{tr("There's nobody else on your Tudu yet. An admin can add people in Settings.")}</span>{/each}
     </div>
   {:else}
     <p class="hint">
-      {g.members.find((m) => m.owner)?.username} made this plan, and you plan along.
+      {tr('{username} made this plan, and you plan along.', { username: g.members.find((m) => m.owner)?.username })}
       {#if leaving}
-        <button class="danger small" onclick={leave}>Leave, and give your tasks back</button>
-        <button class="ghost small" onclick={() => (leaving = false)}>Stay</button>
+        <button class="danger small" onclick={leave}>{tr('Leave, and give your tasks back')}</button>
+        <button class="ghost small" onclick={() => (leaving = false)}>{tr('Stay')}</button>
       {:else}
-        <button class="ghost small" onclick={() => (leaving = true)}>Leave…</button>
+        <button class="ghost small" onclick={() => (leaving = true)}>{tr('Leave…')}</button>
       {/if}
     </p>
   {/if}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { goals, stepsOf } from './goals.svelte'
   import type { Goal } from './types'
 
@@ -40,29 +41,29 @@
 
 <div class="wrap" bind:this={root}>
   {#if only === 'undo'}
-    <button class="ghost small" aria-haspopup="menu" aria-expanded={open} onclick={toggle}>↶ Undo Achieved ▾</button>
+    <button class="ghost small" aria-haspopup="menu" aria-expanded={open} onclick={toggle}>{tr('↶ Undo Achieved ▾')}</button>
   {:else}
-    <button class="ghost small dots" aria-haspopup="menu" aria-expanded={open} aria-label="Options for {goal.title}" title="Options" onclick={toggle}>⋯</button>
+    <button class="ghost small dots" aria-haspopup="menu" aria-expanded={open} aria-label={tr('Options for {title}', { title: goal.title })} title={tr('Options')} onclick={toggle}>⋯</button>
   {/if}
   {#if open}
     <div class="menu" class:left={align === 'left'} class:up role="menu">
       {#if deleting}
-        <p>Delete this goal? This can't be undone.</p>
-        <button role="menuitem" class="danger" onclick={() => remove(false)}>{hasSteps ? 'Delete goal and its steps' : 'Delete goal'}</button>
-        {#if hasSteps}<button role="menuitem" onclick={() => remove(true)}>Delete goal, keep steps as tasks</button>{/if}
-        <button role="menuitem" onclick={() => (open = false)}>Keep it</button>
+        <p>{tr("Delete this goal? This can't be undone.")}</p>
+        <button role="menuitem" class="danger" onclick={() => remove(false)}>{hasSteps ? tr('Delete goal and its steps') : tr('Delete goal')}</button>
+        {#if hasSteps}<button role="menuitem" onclick={() => remove(true)}>{tr('Delete goal, keep steps as tasks')}</button>{/if}
+        <button role="menuitem" onclick={() => (open = false)}>{tr('Keep it')}</button>
       {:else}
         {#if goal.status === 'achieved'}
           <button role="menuitem" onclick={() => run(() => goals.update(goal.id, { status: 'active' }))}>
-            Only undo Achieved
-            <small>{goal.kind === 'number' ? 'Keeps the amounts you added' : 'Keeps your ticked boxes'}</small>
+            {tr('Only undo Achieved')}
+            <small>{goal.kind === 'number' ? tr('Keeps the amounts you added') : tr('Keeps your ticked boxes')}</small>
           </button>
           <button role="menuitem" onclick={() => run(() => goals.reset(goal.id))}>
-            Reset the whole goal
-            <small>{goal.kind === 'number' ? 'Removes every amount and starts over' : 'Unticks every box and starts over'}</small>
+            {tr('Reset the whole goal')}
+            <small>{goal.kind === 'number' ? tr('Removes every amount and starts over') : tr('Unticks every box and starts over')}</small>
           </button>
         {/if}
-        {#if only !== 'undo'}<button role="menuitem" class="danger" onclick={() => (deleting = true)}>Delete goal…</button>{/if}
+        {#if only !== 'undo'}<button role="menuitem" class="danger" onclick={() => (deleting = true)}>{tr('Delete goal…')}</button>{/if}
       {/if}
     </div>
   {/if}

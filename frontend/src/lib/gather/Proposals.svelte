@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from '../i18n'
   import EmojiText from '../EmojiText.svelte'
   import { parse } from '../dates'
   import type { Talk } from './helper.svelte'
@@ -8,12 +9,12 @@
   let { talk }: { talk: Talk } = $props()
 
   const NAMES: Record<string, string> = {
-    event: 'The event', tasks: 'To do', moments: 'Programme', dishes: 'Menu', supplies: 'To get and bring', packing: 'Packing list', costs: 'Budget and bookings',
+    event: tr('The event'), tasks: tr('To do'), moments: tr('Programme'), dishes: tr('Menu'), supplies: tr('To get and bring'), packing: tr('Packing list'), costs: tr('Budget and bookings'),
   }
   const groups = $derived.by(() => {
     const by = new Map<string, number[]>()
     talk.proposals.forEach((p, i) => {
-      const name = p.part === 'checks' ? `Checklist: ${p.list}` : NAMES[p.part] ?? p.part
+      const name = p.part === 'checks' ? tr('Checklist: {list}', { list: p.list }) : NAMES[p.part] ?? p.part
       by.set(name, [...(by.get(name) ?? []), i])
     })
     return [...by]
@@ -22,7 +23,7 @@
 
   /** Days are sent as 2027-02-06. */
   const words = (p: Proposal, s: string) =>
-    p.part === 'event' ? s.replace(/\d{4}-\d\d-\d\d/g, (d) => parse(d).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })) : s
+    p.part === 'event' ? s.replace(/\d{4}-\d\d-\d\d/g, (d) => parse(d).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })) : s
 </script>
 
 {#each groups as [name, rows] (name)}
@@ -30,7 +31,7 @@
   <section>
     <h3>
       <label><input type="checkbox" checked={all} indeterminate={!all && rows.some((i) => talk.kept[i])} onchange={(e) => set(rows, e.currentTarget.checked)} /> {name}</label>
-      <small>{rows.filter((i) => talk.kept[i]).length} of {rows.length}</small>
+      <small>{tr('{count} of {count2}', { count: rows.filter((i) => talk.kept[i]).length, count2: rows.length })}</small>
     </h3>
     <ul>
       {#each rows as i (i)}
@@ -39,7 +40,7 @@
           <label>
             <input type="checkbox" bind:checked={talk.kept[i]} />
             <span>
-              {#if p.op !== 'add'}<b class="tag" class:warn={p.op === 'remove'}>{p.op === 'remove' ? 'Remove' : 'Change'}</b>{/if}
+              {#if p.op !== 'add'}<b class="tag" class:warn={p.op === 'remove'}>{p.op === 'remove' ? tr('Remove') : tr('Change')}</b>{/if}
               <EmojiText text={p.text} />
               {#if p.detail || p.before}
                 <small>{#if p.op === 'change' && p.before}<s>{words(p, p.before)}</s> →&nbsp;{/if}{words(p, p.detail)}</small>

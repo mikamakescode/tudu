@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { locale, tr } from '../lib/i18n'
   import { onDestroy, tick, untrack } from 'svelte'
   import { chat } from '../lib/chat.svelte'
   import { go } from '../lib/router.svelte'
@@ -42,9 +43,9 @@
 
   function preview(r: ChatRoom): string {
     const m = r.last_message
-    if (!m) return r.everyone ? 'Everyone here' : r.members.map((p) => p.username).join(', ')
-    const text = m.deleted ? 'Message deleted' : m.body.replace(/\s+/g, ' ')
-    return `${m.mine ? 'You' : m.author}: ${text}`
+    if (!m) return r.everyone ? tr('Everyone here') : r.members.map((p) => p.username).join(', ')
+    const text = m.deleted ? tr('Message deleted') : m.body.replace(/\s+/g, ' ')
+    return `${m.mine ? tr('You') : m.author}: ${text}`
   }
 
   // ---------- Room form (new or change) ----------
@@ -192,15 +193,15 @@
   const yesterday = addDays(t, -1)
   const dayOf = (utc: string) => iso(new Date(utc))
   function dayLabel(d: string) {
-    if (d === t) return 'Today'
-    if (d === yesterday) return 'Yesterday'
+    if (d === t) return tr('Today')
+    if (d === yesterday) return tr('Yesterday')
     return shortDate(d)
   }
-  const timeOf = (utc: string) => new Date(utc).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const timeOf = (utc: string) => new Date(utc).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 
   function stamp(utc: string) {
     const d = dayOf(utc)
-    return d === t ? timeOf(utc) : d === yesterday ? 'Yesterday' : shortDate(d)
+    return d === t ? timeOf(utc) : d === yesterday ? tr('Yesterday') : shortDate(d)
   }
 
   /** Only emoji (up to three): shown big, like in a phone chat. */
@@ -210,15 +211,15 @@
 </script>
 
 <div class="chat" class:in-room={id != null}>
-  <section class="rooms" aria-label="Chat rooms">
+  <section class="rooms" aria-label={tr('Chat rooms')}>
     <header class="view-head">
-      <h1>Pigeon Post</h1>
-      <p class="sub">Chat rooms: quick talk, with everyone or just the people you invite.</p>
+      <h1>{tr('Pigeon Post')}</h1>
+      <p class="sub">{tr('Chat rooms: quick talk, with everyone or just the people you invite.')}</p>
     </header>
     <ChatSwitch on="rooms" />
-    <button class="primary new-room" onclick={newRoom}>+ New room</button>
+    <button class="primary new-room" onclick={newRoom}>{tr('+ New room')}</button>
     {#if !chat.loaded}
-      <p class="sub">Loading…</p>
+      <p class="sub">{tr('Loading…')}</p>
     {:else}
       <ul>
         {#each chat.rooms as r (r.id)}
@@ -227,14 +228,14 @@
               <span class="room-icon" aria-hidden="true"><Emoji icon={r.icon || (r.everyone ? '💬' : '👥')} /></span>
               <span class="room-body">
                 <span class="room-top">
-                  <span class="room-name">{#if !r.everyone}<span class="lock" title="Private, invite only">🔒</span>{/if}{r.name}</span>
+                  <span class="room-name">{#if !r.everyone}<span class="lock" title={tr('Private, invite only')}>🔒</span>{/if}{r.name}</span>
                   {#if r.last_message}<span class="when">{stamp(r.last_message.created_at)}</span>{/if}
                 </span>
                 <span class="room-last">{preview(r)}</span>
               </span>
-              {#if r.mentioned && r.unread}<span class="count" title="Someone mentioned you" aria-label="You were mentioned">@</span>{/if}
-              {#if r.muted}<span class="muted-mark" title="Muted (only @mentions come through)" aria-label="Muted">🔕</span>
-              {:else if r.unread}<span class="count" aria-label="{r.unread} unread">{r.unread}</span>{/if}
+              {#if r.mentioned && r.unread}<span class="count" title={tr('Someone mentioned you')} aria-label={tr('You were mentioned')}>@</span>{/if}
+              {#if r.muted}<span class="muted-mark" title={tr('Muted (only @mentions come through)')} aria-label={tr('Muted')}>🔕</span>
+              {:else if r.unread}<span class="count" aria-label={tr('{unread} unread', { unread: r.unread })}>{r.unread}</span>{/if}
             </a>
           </li>
         {/each}
@@ -242,35 +243,35 @@
     {/if}
   </section>
 
-  <section class="room-view" aria-label={room?.name ?? 'Conversation'}>
+  <section class="room-view" aria-label={room?.name ?? tr('Conversation')}>
     {#if id != null && !room && chat.loaded}
-      <p class="sub pad">This room is gone, or you're no longer in it. <a href="#/chat">Back to Pigeon Post</a></p>
+      <p class="sub pad">{tr("This room is gone, or you're no longer in it.")} <a href="#/chat">{tr('Back to Pigeon Post')}</a></p>
     {:else if room}
       <header class="room-head">
-        <a href="#/chat" class="back" aria-label="All rooms">‹</a>
+        <a href="#/chat" class="back" aria-label={tr('All rooms')}>‹</a>
         <span class="head-icon" aria-hidden="true"><Emoji icon={room.icon || (room.everyone ? '💬' : '👥')} /></span>
         <div class="head-text">
           <h2>{room.name}</h2>
           <p class="members">
-            {room.everyone ? `Everyone · ${room.members.length} people` : `🔒 Private · ${room.members.map((p) => p.username).join(', ')}`}
+            {room.everyone ? `${tr('Everyone')} · ${tr('{count} people', { count: room.members.length })}` : `${tr('🔒 Private')} · ${room.members.map((p) => p.username).join(', ')}`}
           </p>
         </div>
         <div class="menu-wrap">
-          <button class="ghost small" aria-haspopup="menu" aria-expanded={menu} onclick={() => ((menu = !menu), (confirmDelete = null))} aria-label="Room options">⋯</button>
+          <button class="ghost small" aria-haspopup="menu" aria-expanded={menu} onclick={() => ((menu = !menu), (confirmDelete = null))} aria-label={tr('Room options')}>⋯</button>
           {#if menu}
             <div class="menu" role="menu">
               <button role="menuitem" onclick={() => ((menu = false), chat.setMuted(room.id, !room.muted))}>
-                {room.muted ? '🔔 Turn notifications on' : '🔕 Mute (only @mentions come through)'}
+                {room.muted ? tr('🔔 Turn notifications on') : tr('🔕 Mute (only @mentions come through)')}
               </button>
               {#if room.can_manage}
-                <button role="menuitem" onclick={() => editRoom(room)}>✏️ Name and who's invited</button>
+                <button role="menuitem" onclick={() => editRoom(room)}>{tr("✏️ Name and who's invited")}</button>
               {/if}
               {#if !room.everyone}
-                <button role="menuitem" onclick={() => leaveOrDelete(room, false)}>🚪 Leave room</button>
+                <button role="menuitem" onclick={() => leaveOrDelete(room, false)}>{tr('🚪 Leave room')}</button>
               {/if}
               {#if room.can_manage && !room.is_default}
                 <button role="menuitem" class="danger" onclick={() => leaveOrDelete(room, true)}>
-                  {confirmDelete === room.id ? 'Tap again to delete it for everyone' : '🗑️ Delete room'}
+                  {confirmDelete === room.id ? tr('Tap again to delete it for everyone') : tr('🗑️ Delete room')}
                 </button>
               {/if}
             </div>
@@ -279,9 +280,9 @@
       </header>
 
       <div class="messages" bind:this={scroller} onscroll={onScroll}>
-        {#if chat.loadingOlder}<p class="sub center">Loading older messages…</p>{/if}
+        {#if chat.loadingOlder}<p class="sub center">{tr('Loading older messages…')}</p>{/if}
         {#if !chat.messages.length}
-          <p class="empty">No messages yet. Say hello! 👋</p>
+          <p class="empty">{tr('No messages yet. Say hello! 👋')}</p>
         {/if}
         {#each chat.messages as m, i (m.id)}
           {@const prev = chat.messages[i - 1]}
@@ -297,26 +298,26 @@
                 <textarea bind:value={editText} rows="2" maxlength="4000" autofocus
                   onkeydown={(e) => (e.key === 'Escape' ? (editing = null) : e.key === 'Enter' && !e.shiftKey ? saveEdit(e) : null)}></textarea>
                 <div class="edit-buttons">
-                  <button type="button" class="ghost small" onclick={() => (editing = null)}>Cancel</button>
-                  <button class="primary small">Save</button>
+                  <button type="button" class="ghost small" onclick={() => (editing = null)}>{tr('Cancel')}</button>
+                  <button class="primary small">{tr('Save')}</button>
                 </div>
               </form>
             {:else}
               {@const size = m.deleted ? null : emojiSize(m.body)}
               <div class="bubble" class:deleted={m.deleted} class:big={size} class:large={size === 'large'}>
                 {#if m.deleted}
-                  <em>Message deleted</em>
+                  <em>{tr('Message deleted')}</em>
                 {:else}
                   {#each parts(m.body) as p}{#if p.href}<a href={p.href} target="_blank" rel="noopener noreferrer">{p.text}</a>{:else}<EmojiText text={p.text} />{/if}{/each}
                 {/if}
-                <span class="time" title={new Date(m.created_at).toLocaleString()}>{timeOf(m.created_at)}{m.edited_at && !m.deleted ? ' · edited' : ''}</span>
+                <span class="time" title={new Date(m.created_at).toLocaleString(locale())}>{timeOf(m.created_at)}{m.edited_at && !m.deleted ? ` · ${tr('edited')}` : ''}</span>
               </div>
               {#if !m.deleted}
                 <Reactions list={m.reactions} onreact={(emoji, on) => chat.react(m.id, emoji, on)} onadd={(b) => reactPicker?.open(m.id, b)} />
                 <span class="tools">
-                  <button class="ghost small" onclick={(e) => reactPicker?.open(m.id, e.currentTarget)} aria-label="React with an emoji" title="React">☺</button>
-                  {#if m.mine}<button class="ghost small" onclick={() => startEdit(m)} aria-label="Edit message" title="Edit">✏️</button>{/if}
-                  {#if m.mine || isAdmin}<button class="ghost small" onclick={() => chat.deleteMessage(m.id)} aria-label="Delete message" title="Delete">🗑️</button>{/if}
+                  <button class="ghost small" onclick={(e) => reactPicker?.open(m.id, e.currentTarget)} aria-label={tr('React with an emoji')} title={tr('React')}>☺</button>
+                  {#if m.mine}<button class="ghost small" onclick={() => startEdit(m)} aria-label={tr('Edit message')} title={tr('Edit')}>✏️</button>{/if}
+                  {#if m.mine || isAdmin}<button class="ghost small" onclick={() => chat.deleteMessage(m.id)} aria-label={tr('Delete message')} title={tr('Delete')}>🗑️</button>{/if}
                 </span>
               {/if}
             {/if}
@@ -325,44 +326,44 @@
       </div>
 
       <form class="composer" onsubmit={send}>
-        <button type="button" class="ghost emoji-btn" onclick={() => (pickingEmoji = true)} aria-label="Add an emoji" title="Emoji">☺</button>
+        <button type="button" class="ghost emoji-btn" onclick={() => (pickingEmoji = true)} aria-label={tr('Add an emoji')} title={tr('Emoji')}>☺</button>
         <textarea
           bind:this={input}
           bind:value={text}
           onkeydown={onKey}
           rows="1"
           maxlength="4000"
-          placeholder="Message {room.name}"
-          aria-label="Message"
+          placeholder={tr('Message {name}', { name: room.name })}
+          aria-label={tr('Message')}
         ></textarea>
-        <button class="primary send" disabled={!text.trim() || sending} aria-label="Send">Send</button>
+        <button class="primary send" disabled={!text.trim() || sending} aria-label={tr('Send')}>{tr('Send')}</button>
       </form>
-      <EmojiPicker bind:open={pickingEmoji} title="Emoji" onpick={insertEmoji} />
+      <EmojiPicker bind:open={pickingEmoji} title={tr('Emoji')} onpick={insertEmoji} />
       <ReactPicker bind:this={reactPicker} list={(mid) => chat.messages.find((m) => m.id === mid)?.reactions ?? []}
         onreact={(mid, emoji, on) => chat.react(mid, emoji, on)} />
     {:else}
-      <p class="sub pad">Pick a room to start chatting.</p>
+      <p class="sub pad">{tr('Pick a room to start chatting.')}</p>
     {/if}
   </section>
 </div>
 
 {#if form}
   <div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && (form = null)}>
-    <form class="dialog" onsubmit={saveRoom} aria-label={form.editing ? 'Change room' : 'New room'}>
-      <h2>{form.editing ? 'Change room' : 'New room'}</h2>
+    <form class="dialog" onsubmit={saveRoom} aria-label={form.editing ? tr('Change room') : tr('New room')}>
+      <h2>{form.editing ? tr('Change room') : tr('New room')}</h2>
       <div class="title-row">
-        <button type="button" class="icon-btn" onclick={() => (pickingIcon = true)} aria-label="Choose an icon" title="Choose an icon">
+        <button type="button" class="icon-btn" onclick={() => (pickingIcon = true)} aria-label={tr('Choose an icon')} title={tr('Choose an icon')}>
           <Emoji icon={form.icon || '💬'} />
         </button>
         <!-- svelte-ignore a11y_autofocus -->
-        <input bind:value={form.name} placeholder="Room name, e.g. Family or Christmas" maxlength="80" required autofocus aria-label="Room name" />
+        <input bind:value={form.name} placeholder={tr('Room name, e.g. Family or Christmas')} maxlength="80" required autofocus aria-label={tr('Room name')} />
       </div>
-      <div class="seg" role="group" aria-label="Who is in it">
-        <button type="button" aria-pressed={form.everyone} onclick={() => form && (form.everyone = true)}>Everyone</button>
-        <button type="button" aria-pressed={!form.everyone} onclick={() => form && (form.everyone = false)}>🔒 Private (invite only)</button>
+      <div class="seg" role="group" aria-label={tr('Who is in it')}>
+        <button type="button" aria-pressed={form.everyone} onclick={() => form && (form.everyone = true)}>{tr('Everyone')}</button>
+        <button type="button" aria-pressed={!form.everyone} onclick={() => form && (form.everyone = false)}>{tr('🔒 Private (invite only)')}</button>
       </div>
       {#if form.everyone}
-        <p class="sub">Everyone with an account here, also people added later.</p>
+        <p class="sub">{tr('Everyone with an account here, also people added later.')}</p>
       {:else}
         <ul class="people">
           {#each chat.people as p (p.id)}
@@ -374,15 +375,15 @@
             </li>
           {/each}
         </ul>
-        <p class="sub">Only the people you invite can see this room. You're always in your own rooms.</p>
+        <p class="sub">{tr("Only the people you invite can see this room. You're always in your own rooms.")}</p>
       {/if}
       <div class="row end">
-        <button type="button" class="ghost" onclick={() => (form = null)}>Cancel</button>
-        <button class="primary" disabled={!form.name.trim()}>{form.editing ? 'Save' : 'Create room'}</button>
+        <button type="button" class="ghost" onclick={() => (form = null)}>{tr('Cancel')}</button>
+        <button class="primary" disabled={!form.name.trim()}>{form.editing ? tr('Save') : tr('Create room')}</button>
       </div>
     </form>
   </div>
-  <EmojiPicker bind:open={pickingIcon} value={form.icon} title="Room icon" onpick={(e) => form && (form.icon = e)} />
+  <EmojiPicker bind:open={pickingIcon} value={form.icon} title={tr('Room icon')} onpick={(e) => form && (form.icon = e)} />
 {/if}
 
 <style>

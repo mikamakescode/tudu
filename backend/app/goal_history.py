@@ -11,6 +11,7 @@ from datetime import datetime, time, timezone
 from fastapi import HTTPException
 from sqlmodel import Session, col, delete, select, update
 
+from .i18n import tr
 from .models import Goal, GoalEntry, GoalEvent, GoalEventRead, Task, as_utc, utcnow
 
 TICKS = ("ticked", "unticked")
@@ -64,9 +65,9 @@ def task_ticked(session: Session, task: Task) -> None:
         mine = mine | (Goal.project_id == task.project_id)
     for goal in session.exec(select(Goal).where(Goal.user_id == task.user_id, mine)).all():
         if task.done:
-            log(session, goal, "ticked", f"Ticked off “{task.title}”", task_id=task.id)
+            log(session, goal, "ticked", tr("Ticked off “{title}”", title=task.title), task_id=task.id)
         else:
-            log(session, goal, "unticked", f"Unticked “{task.title}”", task_id=task.id)
+            log(session, goal, "unticked", tr("Unticked “{title}”", title=task.title), task_id=task.id)
 
 
 def task_gone(session: Session, task_id: int) -> None:
@@ -78,7 +79,7 @@ def task_gone(session: Session, task_id: int) -> None:
 
 def amount_added(session: Session, goal: Goal, entry: GoalEntry) -> None:
     note = f" ({entry.note})" if entry.note else ""
-    log(session, goal, "amount", f"Added {_amount(goal, entry.amount)}{note}", entry_id=entry.id)
+    log(session, goal, "amount", tr("Added {goal}{note}", goal=_amount(goal, entry.amount), note=note), entry_id=entry.id)
 
 
 def _drop_entry(session: Session, entry: GoalEntry) -> dict:
@@ -106,7 +107,7 @@ def _put_entry_back(session: Session, goal: Goal, kept: dict) -> None:
 
 
 def remove_amount(session: Session, goal: Goal, entry: GoalEntry) -> None:
-    text = f"Removed {_amount(goal, entry.amount)}"
+    text = tr("Removed {goal}", goal=_amount(goal, entry.amount))
     log(session, goal, "amount_removed", text, data_json=json.dumps(_drop_entry(session, entry)))
 
 
@@ -115,9 +116,9 @@ def remove_amount(session: Session, goal: Goal, entry: GoalEntry) -> None:
 def status_changed(session: Session, goal: Goal, before: str, achieved_on) -> None:
     kind = {"achieved": "achieved", "dropped": "dropped"}.get(goal.status, "resumed")
     text = {
-        "achieved": "Goal achieved",
-        "dropped": "Set aside",
-        "resumed": "Undid “Achieved”" if before == "achieved" else "Started working on it again",
+        "achieved": tr("Goal achieved"),
+        "dropped": tr("Set aside"),
+        "resumed": tr("Undid “Achieved”") if before == "achieved" else tr("Started working on it again"),
     }[kind]
     data = {"status": before, "achieved_on": achieved_on.isoformat() if achieved_on else None}
     log(session, goal, kind, text, data_json=json.dumps(data))
@@ -159,7 +160,7 @@ def reset(session: Session, goal: Goal) -> None:
         "unticked": unticked, "let_go": let_go, "entries": entries,
     }
     goal.status, goal.achieved_on = "active", None
-    log(session, goal, "reset", "Reset the goal", data_json=json.dumps(data))
+    log(session, goal, "reset", tr("Reset the goal"), data_json=json.dumps(data))
 
 
 def _undo_reset(session: Session, goal: Goal, data: dict) -> None:
@@ -228,9 +229,9 @@ def undo(session: Session, goal: Goal, event_id: int) -> None:
     events = _events(session, goal)
     event = next((e for e in events if e.id == event_id), None)
     if event is None:
-        raise HTTPException(404, "Not in this goal's history")
+        raise HTTPException(404, tr("Not in this goal's history"))
     if event.id not in _undoable(session, goal, events):
-        raise HTTPException(409, "This can't be undone any more")
+        raise HTTPException(409, tr("This can't be undone any more"))
     data = json.loads(event.data_json) if event.data_json else {}
     if event.kind in TICKS:
         _set_done(session, session.get(Task, event.task_id), event.kind == "unticked")
@@ -253,18 +254,18 @@ def seed(session: Session) -> None:
     """Goals from before there was a history: write down what is already known about them."""
     known = select(GoalEvent.goal_id).where(GoalEvent.kind == "created")
     for goal in session.exec(select(Goal).where(col(Goal.id).not_in(known))).all():
-        log(session, goal, "created", "Goal started", at=goal.created_at)
+        log(session, goal, "created", tr("Goal started"), at=goal.created_at)
         for task in session.exec(select(Task).where(Task.user_id == goal.user_id, Task.parent_id == None, Task.done == True, linked(goal))).all():  # noqa: E711, E712
-            log(session, goal, "ticked", f"Ticked off “{task.title}”", task_id=task.id, at=task.done_at or task.updated_at)
+            log(session, goal, "ticked", tr("Ticked off “{title}”", title=task.title), task_id=task.id, at=task.done_at or task.updated_at)
         for entry in session.exec(select(GoalEntry).where(GoalEntry.goal_id == goal.id)).all():
-            log(session, goal, "amount", f"Added {_amount(goal, entry.amount)}{f' ({entry.note})' if entry.note else ''}", entry_id=entry.id, at=entry.created_at)
+            log(session, goal, "amount", tr("Added {goal}{n}", goal=_amount(goal, entry.amount), n=f' ({entry.note})' if entry.note else ''), entry_id=entry.id, at=entry.created_at)
         if goal.status == "achieved":
             at = as_utc(goal.updated_at)
             if goal.achieved_on and at.date() != goal.achieved_on:
                 at = datetime.combine(goal.achieved_on, time(12), timezone.utc)
-            log(session, goal, "achieved", "Goal achieved", at=at, data_json=json.dumps({"status": "active", "achieved_on": None}))
+            log(session, goal, "achieved", tr(tr("Goal achieved")), at=at, data_json=json.dumps({"status": "active", "achieved_on": None}))
         elif goal.status == "dropped":
-            log(session, goal, "dropped", "Set aside", at=goal.updated_at, data_json=json.dumps({"status": "active", "achieved_on": None}))
+            log(session, goal, "dropped", tr(tr("Set aside")), at=goal.updated_at, data_json=json.dumps({"status": "active", "achieved_on": None}))
     session.commit()
 
 

@@ -6,6 +6,8 @@ from uuid import UUID
 from pydantic import field_validator
 from sqlmodel import Field, SQLModel
 
+from .i18n import tr
+
 
 class PantryLink(SQLModel, table=True):
     """Someone's PantryNanny. Its recipes, plan and list stay there; this is only the way in."""
@@ -62,7 +64,7 @@ class ShopLine(SQLModel):
     @classmethod
     def _written(cls, v: str) -> str:
         if not v.strip():
-            raise ValueError("Write what to buy")
+            raise ValueError(tr("Write what to buy"))
         return v
 
 

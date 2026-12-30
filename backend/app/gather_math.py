@@ -3,6 +3,7 @@ costs, and who owes whom."""
 
 from datetime import datetime, timedelta
 
+from .i18n import tr
 from .models import (
     CategoryTotal,
     CookingStep,
@@ -55,11 +56,11 @@ def cooking_plan(g: Gathering, dishes: list[GatheringDish]) -> list[CookingStep]
     for d in dishes:
         prep, cook, rest = d.prep_min or 0, d.cook_min or 0, d.rest_min or 0
         if prep:
-            step(prep + cook + rest, f"Start on {d.title}", d)
+            step(prep + cook + rest, tr("Start on {title}", title=d.title), d)
         if cook:
-            step(cook + rest, f"Cook {d.title}", d)
+            step(cook + rest, tr("Cook {title}", title=d.title), d)
         if rest:
-            step(rest, f"{d.title} is ready to rest or cool", d)
+            step(rest, tr("{title} is ready to rest or cool", title=d.title), d)
     return sorted(steps, key=lambda s: -s.before_min)
 
 
@@ -80,7 +81,7 @@ def totals(costs: list[GatheringCost], supplies: list[GatheringSupply]) -> Gathe
     # Something with a price and a tick has been bought.
     if any(s.cost for s in supplies):
         for s in supplies:
-            add("Things to get", None, s.cost or 0)
+            add(tr("Things to get"), None, s.cost or 0)
             paid += (s.cost or 0) if s.done else 0
     return GatheringTotals(
         expected=round(sum(t.expected for t in by.values()), 2),

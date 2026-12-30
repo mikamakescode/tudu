@@ -12,6 +12,7 @@ from sqlmodel import Session, col, func, select
 from . import goal_history
 from .auth import require_auth
 from .db import get_session
+from .i18n import tr
 from .models import (
     Goal,
     GoalCreate,
@@ -57,7 +58,7 @@ def _read(session: Session, goal: Goal) -> GoalRead:
 def _get(session: Session, user: User, goal_id: int) -> Goal:
     goal = session.get(Goal, goal_id)
     if goal is None or goal.user_id != user.id:
-        raise HTTPException(404, "Goal not found")
+        raise HTTPException(404, tr("Goal not found"))
     return goal
 
 
@@ -74,7 +75,7 @@ def _check_project(session: Session, user: User, project_id: int | None) -> None
         return
     project = session.get(Project, project_id)
     if project is None or project.user_id != user.id:
-        raise HTTPException(404, "Project not found")
+        raise HTTPException(404, tr("Project not found"))
 
 
 @goals_api.get("/goals", response_model=list[GoalRead])
@@ -94,7 +95,7 @@ def create_goal(body: GoalCreate, session: Session = Depends(get_session), user:
     goal.sort_order = (lowest or 0) - 1
     session.add(goal)
     session.flush()
-    goal_history.log(session, goal, "created", "Goal started")
+    goal_history.log(session, goal, "created", tr("Goal started"))
     for i, title in enumerate(t.strip() for t in body.steps):
         if title:
             session.add(Task(title=title[:500], goal_id=goal.id, user_id=user.id, sort_order=i + 1))
@@ -201,7 +202,7 @@ def add_entry(
 ):
     goal = _get(session, user, goal_id)
     if body.amount == 0:
-        raise HTTPException(422, "Add an amount other than 0")
+        raise HTTPException(422, tr("Add an amount other than 0"))
     entry = GoalEntry(
         user_id=user.id, goal_id=goal.id, amount=body.amount,
         day=body.day or _local_today(x_local_date), note=body.note,
@@ -221,7 +222,7 @@ def delete_entry(goal_id: int, entry_id: int, session: Session = Depends(get_ses
     goal = _get(session, user, goal_id)
     entry = session.get(GoalEntry, entry_id)
     if entry is None or entry.goal_id != goal.id:
-        raise HTTPException(404, "Entry not found")
+        raise HTTPException(404, tr("Entry not found"))
     goal_history.remove_amount(session, goal, entry)
     session.commit()
     session.refresh(goal)

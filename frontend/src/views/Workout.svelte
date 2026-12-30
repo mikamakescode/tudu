@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { onDestroy } from 'svelte'
   import { relativeLabel, shortDate, today } from '../lib/dates'
   import { go } from '../lib/router.svelte'
@@ -52,7 +53,7 @@
     go('#/workouts')
   }
   async function forget() {
-    if (!confirm(w?.planned_day ? 'Clear what you wrote? The workout goes back to its day in the plan.' : 'Delete this workout?')) return
+    if (!confirm(w?.planned_day ? tr('Clear what you wrote? The workout goes back to its day in the plan.') : tr('Delete this workout?'))) return
     if (await workouts.forget(uid)) go('#/workouts')
   }
 
@@ -76,63 +77,63 @@
   }
 </script>
 
-<a class="back" href="#/workouts">‹ Workouts</a>
+<a class="back" href="#/workouts">{tr('‹ Workouts')}</a>
 
 {#if !workouts.loaded}
-  <p class="sub">Loading…</p>
+  <p class="sub">{tr('Loading…')}</p>
 {:else if !w}
-  <p class="sub">This workout isn't here any more.</p>
+  <p class="sub">{tr("This workout isn't here any more.")}</p>
 {:else}
   <header class="view-head">
     <h1><Emoji icon={w.icon || kind.icon} /> <EmojiText text={w.name} /></h1>
     <div class="when">
-      <span class="hand">{w.status === 'done' ? 'Done' : w.status === 'skipped' ? 'Skipped' : ''} {relativeLabel(w.day)}</span>
-      <label>{begun ? 'Another day' : 'Move to'} <input type="date" value={w.day} max={begun ? today() : undefined} onchange={(e) => setDay(e.currentTarget.value)} /></label>
+      <span class="hand">{w.status === 'done' ? tr('Done') : w.status === 'skipped' ? tr('Skipped') : ''} {relativeLabel(w.day)}</span>
+      <label>{begun ? tr('Another day') : tr('Move to')} <input type="date" value={w.day} max={begun ? today() : undefined} onchange={(e) => setDay(e.currentTarget.value)} /></label>
     </div>
   </header>
 
   {#if routine?.note}<p class="note"><EmojiText text={routine.note} /></p>{/if}
-  {#if routine?.link}<p><a class="video" href={routine.link} target="_blank" rel="noopener noreferrer">▶ Open the video</a></p>{/if}
+  {#if routine?.link}<p><a class="video" href={routine.link} target="_blank" rel="noopener noreferrer">{tr('▶ Open the video')}</a></p>{/if}
 
   {#each w.exercises as e, i (i)}
     {@const before = workouts.lastSets(e.name, uid, w.day)}
     <section class="card">
       <div class="top">
         <h2><EmojiText text={e.name} /></h2>
-        <button class="ghost small" aria-label="Leave out {e.name} today" title="Leave out today" onclick={() => (w!.exercises.splice(i, 1), changed())}>✕</button>
+        <button class="ghost small" aria-label={tr('Leave out {name} today', { name: e.name })} title={tr('Leave out today')} onclick={() => (w!.exercises.splice(i, 1), changed())}>✕</button>
       </div>
       {#if e.note}<p class="tip"><EmojiText text={e.note} /></p>{/if}
-      <p class="last">{before ? `Last time (${shortDate(before.day)}): ${setsText(before.sets, e.measure)}` : 'First time'}</p>
+      <p class="last">{before ? tr('Last time ({day}): {sets}', { day: shortDate(before.day), sets: setsText(before.sets, e.measure) }) : tr('First time')}</p>
       <ol>
         {#each e.sets as s, n (n)}
           <li class:done={s.done}>
             <span class="n">{n + 1}</span>
             {#if e.measure === 'weight'}
-              <span class="num"><NumberField value={s.weight} decimals label="{e.name}, set {n + 1}: kilos" placeholder="0" onchange={(v) => ((s.weight = v), changed())} /></span> kg ×
+              <span class="num"><NumberField value={s.weight} decimals label={tr('{name}, set {n}: kilos', { name: e.name, n: n + 1 })} placeholder="0" onchange={(v) => ((s.weight = v), changed())} /></span> {tr('kg ×')}
             {/if}
             {#if e.measure === 'time'}
-              <span class="num"><NumberField value={s.seconds} time max={7200} label="{e.name}, set {n + 1}: seconds" placeholder="0" onchange={(v) => ((s.seconds = v), changed())} /></span> {s.seconds < 60 ? 'seconds' : 'min'}
+              <span class="num"><NumberField value={s.seconds} time max={7200} label={tr('{name}, set {n}: seconds', { name: e.name, n: n + 1 })} placeholder="0" onchange={(v) => ((s.seconds = v), changed())} /></span> {s.seconds < 60 ? tr('seconds') : tr('min')}
             {:else}
-              <span class="num"><NumberField value={s.reps} label="{e.name}, set {n + 1}: repetitions" placeholder="0" onchange={(v) => ((s.reps = v), changed())} /></span> reps
+              <span class="num"><NumberField value={s.reps} label={tr('{name}, set {n}: repetitions', { name: e.name, n: n + 1 })} placeholder="0" onchange={(v) => ((s.reps = v), changed())} /></span> {tr('reps')}
             {/if}
-            <button type="button" class="tick" aria-pressed={s.done} aria-label="{e.name}, set {n + 1} done" onclick={() => ((s.done = !s.done), changed())}>✓</button>
+            <button type="button" class="tick" aria-pressed={s.done} aria-label={tr('{name}, set {n} done', { name: e.name, n: n + 1 })} onclick={() => ((s.done = !s.done), changed())}>✓</button>
           </li>
         {/each}
       </ol>
-      <button class="ghost small" onclick={() => addSet(i)}>+ Set</button>
-      {#if e.sets.length > 1}<button class="ghost small" onclick={() => (e.sets.pop(), changed())}>− Set</button>{/if}
+      <button class="ghost small" onclick={() => addSet(i)}>{tr('+ Set')}</button>
+      {#if e.sets.length > 1}<button class="ghost small" onclick={() => (e.sets.pop(), changed())}>{tr('− Set')}</button>{/if}
     </section>
   {/each}
 
   {#if kind.exercises}
     <form class="add" onsubmit={addExercise}>
-      <input bind:value={adding} list="known-exercises" maxlength="80" placeholder="Another exercise" aria-label="Another exercise" />
-      <select bind:value={measure} aria-label="Counted in">
-        <option value="weight">Weight and reps</option>
-        <option value="reps">Reps</option>
-        <option value="time">Time</option>
+      <input bind:value={adding} list="known-exercises" maxlength="80" placeholder={tr('Another exercise')} aria-label={tr('Another exercise')} />
+      <select bind:value={measure} aria-label={tr('Counted in')}>
+        <option value="weight">{tr('Weight and reps')}</option>
+        <option value="reps">{tr('Reps')}</option>
+        <option value="time">{tr('Time')}</option>
       </select>
-      <button class="ghost" disabled={!adding.trim()}>Add</button>
+      <button class="ghost" disabled={!adding.trim()}>{tr('Add')}</button>
     </form>
     <datalist id="known-exercises">
       {#each Object.keys(workouts.data.last_exercises) as name (name)}<option value={name[0].toUpperCase() + name.slice(1)}></option>{/each}
@@ -140,19 +141,19 @@
   {/if}
 
   <section class="card">
-    {#if lastText}<p class="last">Last time ({shortDate(last!.day)}): {lastText}</p>{/if}
+    {#if lastText}<p class="last">{tr('Last time ({day}): {lastText}', { day: shortDate(last!.day), lastText })}</p>{/if}
     <div class="fields">
-      <label><span>Time in minutes, such as 25 or 24:30</span>
-        <NumberField value={w.seconds} time unit="min" max={86400} label="Time in minutes" placeholder={routine?.minutes ? String(routine.minutes) : ''} onchange={(v) => ((w!.seconds = v), changed())} />
+      <label><span>{tr('Time in minutes, such as 25 or 24:30')}</span>
+        <NumberField value={w.seconds} time unit="min" max={86400} label={tr('Time in minutes')} placeholder={routine?.minutes ? String(routine.minutes) : ''} onchange={(v) => ((w!.seconds = v), changed())} />
       </label>
       {#if kind.distance}
         {@const km = kind.distance === 'km'}
-        <label><span>Distance in {km ? 'kilometres' : 'metres'}</span>
+        <label><span>{km ? tr('Distance in kilometres') : tr('Distance in metres')}</span>
           <NumberField
             value={km ? w.metres / 1000 : w.metres}
             decimals={km}
             max={km ? 500 : 100000}
-            label="Distance in {km ? 'kilometres' : 'metres'}"
+            label={km ? tr('Distance in kilometres') : tr('Distance in metres')}
             placeholder={routine?.metres ? String(km ? routine.metres / 1000 : routine.metres) : ''}
             onchange={(v) => ((w!.metres = km ? Math.round(v * 1000) : v), changed())}
           />
@@ -160,23 +161,23 @@
       {/if}
     </div>
     {#if pace(w)}<p class="pace">{pace(w)}</p>{/if}
-    <div class="feel" role="group" aria-label="How did it feel?">
-      <span>How did it feel?</span>
-      {#each ['Easy', 'Just right', 'Hard'] as name, n (name)}
+    <div class="feel" role="group" aria-label={tr('How did it feel?')}>
+      <span>{tr('How did it feel?')}</span>
+      {#each [tr('Easy'), tr('Just right'), tr('Hard')] as name, n (name)}
         <button type="button" class="ghost small" aria-pressed={w.feeling === n + 1} onclick={() => ((w!.feeling = w!.feeling === n + 1 ? 0 : n + 1), changed())}>{name}</button>
       {/each}
     </div>
-    <textarea bind:value={w.note} oninput={changed} rows="2" maxlength="2000" aria-label="Notes" placeholder={w.kind === 'vr' ? 'Which songs, what score?' : 'Anything to remember for next time?'}></textarea>
+    <textarea bind:value={w.note} oninput={changed} rows="2" maxlength="2000" aria-label={tr('Notes')} placeholder={w.kind === 'vr' ? tr('Which songs, what score?') : tr('Anything to remember for next time?')}></textarea>
   </section>
 
   <div class="end">
     {#if w.status !== 'done'}
-      <button class="primary" onclick={finish}>✓ Done</button>
-      {#if known && w.status !== 'skipped'}<button class="ghost" onclick={skip}>Skip it</button>{/if}
+      <button class="primary" onclick={finish}>{`✓ ${tr('Done')}`}</button>
+      {#if known && w.status !== 'skipped'}<button class="ghost" onclick={skip}>{tr('Skip it')}</button>{/if}
     {/if}
-    {#if begun}<button class="ghost danger" onclick={forget}>{w.planned_day ? 'Clear…' : 'Delete…'}</button>{/if}
+    {#if begun}<button class="ghost danger" onclick={forget}>{w.planned_day ? tr('Clear…') : tr('Delete…')}</button>{/if}
   </div>
-  {#if w.status !== 'done' && w.exercises.length}<p class="sub">If you tick no sets, Done counts them all as they stand.</p>{/if}
+  {#if w.status !== 'done' && w.exercises.length}<p class="sub">{tr('If you tick no sets, Done counts them all as they stand.')}</p>{/if}
 {/if}
 
 <style>

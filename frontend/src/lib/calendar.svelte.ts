@@ -2,6 +2,7 @@ import { api, AuthError } from './api'
 import { addDays, today } from './dates'
 import { store } from './store.svelte'
 import type { Answer, CalEvent, CalEventInput, CalendarInfo, RepeatScope } from './types'
+import { locale, tr } from './i18n'
 
 const SHOW_KEY = 'tudu-show-appointments'
 const HIDDEN_KEY = 'tudu-hidden-calendars'
@@ -66,7 +67,7 @@ export function dayOf(value: string, allDay: boolean): string {
 
 /** "14:30" in the person's own locale. */
 export function timeOf(value: string): string {
-  return new Date(value).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return new Date(value).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 }
 
 /** The first and last day an appointment takes place on. */
@@ -468,7 +469,7 @@ class CalendarStore {
     }
     const ok = await this.update(e, input, 'this')
     if (ok) {
-      store.say(`Moved “${e.title.slice(0, 40)}”`, async () => {
+      store.say(tr('Moved “{title}”', { title: e.title.slice(0, 40) }), async () => {
         const now = this.find(e.uid, start)
         if (now) await this.update(now, { ...input, start: e.start, end: e.end, all_day: e.all_day }, 'this')
       })
@@ -482,9 +483,9 @@ class CalendarStore {
       api.deleteEvent({ href: e.href, etag: e.etag, occurrence: e.occurrence, ...scopeOf(e, scope), title: e.title, start: e.start }),
     )
     // In someone else's calendar it goes in their bin, which only they can empty or undo from.
-    if (ok && e.owner) store.say(`Deleted “${e.title.slice(0, 40)}”. ${e.owner} can still get it back from the bin.`)
+    if (ok && e.owner) store.say(tr('Deleted “{title}”. {owner} can still get it back from the bin.', { title: e.title.slice(0, 40), owner: e.owner }))
     else if (ok)
-      store.say(`Deleted “${e.title.slice(0, 40)}”`, async () => {
+      store.say(tr('Deleted “{title}”', { title: e.title.slice(0, 40) }), async () => {
         const bin = await api.trash()
         const hit = bin.find((x) => x.title === e.title && x.calendar_url === e.calendar_url)
         if (hit) await this.after(() => api.restoreTrash(hit.id))

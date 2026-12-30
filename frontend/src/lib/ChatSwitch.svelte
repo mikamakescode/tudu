@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { chat } from './chat.svelte'
   import { forum } from './forum.svelte'
 
@@ -6,12 +7,12 @@
 </script>
 
 <!-- Chat has two sides: quick chat rooms, and message boards with topics and replies. -->
-<nav class="switch" aria-label="Chat rooms or boards">
+<nav class="switch" aria-label={tr('Chat rooms or boards')}>
   <a href="#/chat" aria-current={on === 'rooms' ? 'page' : undefined}>
-    Chat rooms{#if chat.unread}<span class="n" aria-label="{chat.unread} unread">{chat.unread}</span>{/if}
+    {tr('Chat rooms')}{#if chat.unread}<span class="n" aria-label={tr('{unread} unread', { unread: chat.unread })}>{chat.unread}</span>{/if}
   </a>
   <a href="#/boards" aria-current={on === 'boards' ? 'page' : undefined}>
-    Boards{#if forum.unread}<span class="n" aria-label="{forum.unread} with news">{forum.unread}</span>{/if}
+    {tr('Boards')}{#if forum.unread}<span class="n" aria-label={tr('{unread} with news', { unread: forum.unread })}>{forum.unread}</span>{/if}
   </a>
 </nav>
 

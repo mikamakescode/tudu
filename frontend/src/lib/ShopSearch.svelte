@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { onMount, untrack } from 'svelte'
   import { api } from './api'
   import { fromServer, plainText } from './myEmoji'
@@ -15,7 +16,7 @@
   let box: HTMLInputElement
   let asked = 0
 
-  let choices = $state<ShopChoices>({ places: [{ key: 'dk', name: 'Denmark (.dk)' }], place: 'dk', shops: [] })
+  let choices = $state<ShopChoices>({ places: [{ key: 'dk', name: tr('Denmark (.dk)') }], place: 'dk', shops: [] })
   /** A place, or "shop:12" for one saved shop. */
   let where = $state('dk')
   let managing = $state(false)
@@ -67,7 +68,7 @@
       const r = await api.findShops(q, where.startsWith('shop:') ? { shop_id: Number(where.slice(5)) } : { place: where })
       if (mine !== asked) return
       found = r
-      say = r.length ? "Pick the right one. Check that it's the same thing." : 'Nothing found. Try other words, the name in that country\'s language, or another place.'
+      say = r.length ? tr("Pick the right one. Check that it's the same thing.") : tr("Nothing found. Try other words, the name in that country's language, or another place.")
     } catch (e) {
       if (mine !== asked) return
       say = (e as Error).message
@@ -76,40 +77,40 @@
   }
 </script>
 
-<div class="search" role="group" aria-label="Find a shop">
+<div class="search" role="group" aria-label={tr('Find a shop')}>
   <div class="bar">
     <input
       bind:this={box}
       bind:value={words}
       type="search"
       maxlength="300"
-      aria-label="Search shops"
-      placeholder="What are you looking for?"
+      aria-label={tr('Search shops')}
+      placeholder={tr('What are you looking for?')}
       onkeydown={(e) => {
         if (e.key !== 'Enter') return
         e.preventDefault() // don't save the wish
         search()
       }}
     />
-    <button type="button" class="primary small" onclick={search} disabled={busy || !words.trim()}>Search</button>
-    <button type="button" class="ghost small" onclick={onclose}>Close</button>
+    <button type="button" class="primary small" onclick={search} disabled={busy || !words.trim()}>{tr('Search')}</button>
+    <button type="button" class="ghost small" onclick={onclose}>{tr('Close')}</button>
   </div>
   <div class="bar where">
     <label>
-      Where
+      {tr('Where')}
       <select bind:value={where} onchange={search}>
         {#if choices.shops.length}
-          <optgroup label="My shops">
-            {#if choices.shops.length > 1}<option value="mine">All my shops</option>{/if}
+          <optgroup label={tr('My shops')}>
+            {#if choices.shops.length > 1}<option value="mine">{tr('All my shops')}</option>{/if}
             {#each choices.shops as s (s.id)}<option value={`shop:${s.id}`}>{s.site}</option>{/each}
           </optgroup>
         {/if}
-        <optgroup label="Countries">
+        <optgroup label={tr('Countries')}>
           {#each choices.places as p (p.key)}<option value={p.key}>{p.name}</option>{/each}
         </optgroup>
       </select>
     </label>
-    <button type="button" class="ghost small" aria-expanded={managing} onclick={() => (managing = !managing)}>My shops</button>
+    <button type="button" class="ghost small" aria-expanded={managing} onclick={() => (managing = !managing)}>{tr('My shops')}</button>
   </div>
   {#if managing}
     <div class="mine">
@@ -121,25 +122,25 @@
           autocomplete="off"
           spellcheck="false"
           maxlength="2000"
-          aria-label="Shop to save"
-          placeholder="shop.dk, or a link to it"
+          aria-label={tr('Shop to save')}
+          placeholder={tr('shop.dk, or a link to it')}
           onkeydown={(e) => {
             if (e.key !== 'Enter') return
             e.preventDefault()
             add()
           }}
         />
-        <button type="button" class="ghost small" onclick={add} disabled={saving || !address.trim()}>Save shop</button>
+        <button type="button" class="ghost small" onclick={add} disabled={saving || !address.trim()}>{tr('Save shop')}</button>
       </div>
       {#each choices.shops as s (s.id)}
-        <span class="saved">{s.site}<button type="button" disabled={saving} aria-label={`Remove ${s.site}`} onclick={() => change(api.forgetShop(s.id))}>✕</button></span>
+        <span class="saved">{s.site}<button type="button" disabled={saving} aria-label={tr('Remove {site}', { site: s.site })} onclick={() => change(api.forgetShop(s.id))}>✕</button></span>
       {:else}
-        <p class="say">No shops saved yet. Add one here, or press Save shop next to one you find.</p>
+        <p class="say">{tr('No shops saved yet. Add one here, or press Save shop next to one you find.')}</p>
       {/each}
     </div>
   {/if}
   {#if shopSay}<p class="say" role="status">{shopSay}</p>{/if}
-  <p class="say" role="status">{busy ? 'Looking in the shops. This can take a little while.' : say}</p>
+  <p class="say" role="status">{busy ? tr('Looking in the shops. This can take a little while.') : say}</p>
   {#if found.length}
     <ul>
       {#each found as s (s.url)}
@@ -155,9 +156,9 @@
               <small>{[s.price != null ? priceText(s) : '', s.site].filter(Boolean).join(' · ')}</small>
             </span>
           </button>
-          {#if saved.has(s.site)}<small>Saved</small>
-          {:else}<button type="button" class="ghost small" disabled={saving} aria-label={`Save the shop ${s.site}`} onclick={() => change(api.saveShop(s.url))}>Save shop</button>{/if}
-          <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`Look at ${s.title} at ${s.site}`}>Look</a>
+          {#if saved.has(s.site)}<small>{tr('Saved')}</small>
+          {:else}<button type="button" class="ghost small" disabled={saving} aria-label={tr('Save the shop {site}', { site: s.site })} onclick={() => change(api.saveShop(s.url))}>{tr('Save shop')}</button>{/if}
+          <a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={tr('Look at {title} at {site}', { title: s.title, site: s.site })}>{tr('Look')}</a>
         </li>
       {/each}
     </ul>

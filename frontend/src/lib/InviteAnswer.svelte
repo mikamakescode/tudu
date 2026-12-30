@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   /** Going, maybe or not going: your answer to an appointment someone here invited you to. */
   import { calendar } from './calendar.svelte'
   import type { Answer, CalEvent } from './types'
@@ -6,9 +7,9 @@
   let { event, onleft }: { event: CalEvent; onleft?: () => void } = $props()
 
   const CHOICES: [Answer, string][] = [
-    ['yes', 'Going'],
-    ['maybe', 'Maybe'],
-    ['no', 'Not going'],
+    ['yes', tr('Going')],
+    ['maybe', tr('Maybe')],
+    ['no', tr('Not going')],
   ]
   let given = $state<Answer | null>(null)
   const answer = $derived(given ?? event.my_answer)
@@ -32,12 +33,12 @@
 </script>
 
 <div class="invite">
-  <div class="choices" role="group" aria-label="Are you coming?">
+  <div class="choices" role="group" aria-label={tr('Are you coming?')}>
     {#each CHOICES as [a, label] (a)}
       <button type="button" class="ghost small" class:on={answer === a} aria-pressed={answer === a} disabled={busy} onclick={() => pick(a)}>{label}</button>
     {/each}
     {#if onleft}
-      <button type="button" class="ghost small leave" disabled={busy} title="{event.owner} sees that you are not going" onclick={leave}>Take it off my calendar</button>
+      <button type="button" class="ghost small leave" disabled={busy} title={tr('{owner} sees that you are not going', { owner: event.owner })} onclick={leave}>{tr('Take it off my calendar')}</button>
     {/if}
   </div>
   {#if error}<p class="danger-text" role="alert">{error}</p>{/if}

@@ -1,6 +1,7 @@
 /** Dates are handled as local "YYYY-MM-DD" strings, matching the API. */
 
 import { planner } from './planner.svelte'
+import { locale, tr } from './i18n'
 
 export function iso(d: Date): string {
   const y = d.getFullYear()
@@ -39,36 +40,45 @@ export function weekStart(s: string): string {
 }
 
 export function weekdayName(s: string, style: 'short' | 'long' = 'short'): string {
-  return parse(s).toLocaleDateString(undefined, { weekday: style })
+  return parse(s).toLocaleDateString(locale(), { weekday: style })
 }
 
 export function shortDate(s: string): string {
-  return parse(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+  return parse(s).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
 }
 
 /** Human label for a due date relative to today. */
 export function relativeLabel(s: string): string {
   const t = today()
-  if (s === t) return 'Today'
-  if (s === addDays(t, 1)) return 'Tomorrow'
-  if (s === addDays(t, -1)) return 'Yesterday'
+  if (s === t) return tr('Today')
+  if (s === addDays(t, 1)) return tr('Tomorrow')
+  if (s === addDays(t, -1)) return tr('Yesterday')
   const diff = Math.round((parse(s).getTime() - parse(t).getTime()) / 86400000)
   if (diff > 1 && diff < 7) return weekdayName(s, 'long')
   return shortDate(s)
 }
 
+/** The same label inside a sentence: "Moved to tomorrow". */
+export function relativeInline(s: string): string {
+  const t = today()
+  if (s === t) return tr('today')
+  if (s === addDays(t, 1)) return tr('tomorrow')
+  if (s === addDays(t, -1)) return tr('yesterday')
+  return relativeLabel(s)
+}
+
 /** "14:30" as the device shows times (24h or 12h). */
 export function timeLabel(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number)
-  return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  return new Date(2000, 0, 1, h, m).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })
 }
 
 /** 90 -> "1 h 30 min" */
 export function durationLabel(min: number): string {
   const h = Math.floor(min / 60)
   const m = min % 60
-  if (h && m) return `${h} h ${m} min`
-  return h ? `${h} h` : `${m} min`
+  if (h && m) return tr('{h} h {n} min', { h, n: m })
+  return h ? tr('{h} h', { h }) : tr('{n} min', { n: m })
 }
 
 /** Seconds as a clock: 3725 -> "1:02:05", 95 -> "1:35". */
@@ -126,7 +136,7 @@ export function addMonths(s: string, n: number): string {
 }
 
 export function monthName(s: string, style: 'long' | 'short' = 'long', withYear = false): string {
-  return parse(s).toLocaleDateString(undefined, withYear ? { month: style, year: 'numeric' } : { month: style })
+  return parse(s).toLocaleDateString(locale(), withYear ? { month: style, year: 'numeric' } : { month: style })
 }
 
 /** A compact length for buttons: 45 -> "45m", 90 -> "1h 30m", 120 -> "2h". */

@@ -14,6 +14,7 @@ from sqlmodel import Session, select
 
 from .auth import require_auth
 from .db import get_session
+from .i18n import tr
 from .models import PlanTemplate, User, utcnow
 
 templates_api = APIRouter(prefix="/api/templates", dependencies=[Depends(require_auth)])
@@ -60,7 +61,7 @@ def _store(t: PlanTemplate, body: PlanBody) -> None:
         items.append(d)
     data = json.dumps(items)
     if len(data) > 200_000:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That plan is too big")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("That plan is too big"))
     t.name = body.name.strip()
     t.items_json = data
     t.updated_at = utcnow()
@@ -69,7 +70,7 @@ def _store(t: PlanTemplate, body: PlanBody) -> None:
 def _mine(session: Session, user: User, tid: int) -> PlanTemplate:
     t = session.get(PlanTemplate, tid)
     if t is None or t.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, tr("Not found"))
     return t
 
 
@@ -82,7 +83,7 @@ def list_templates(user: User = Depends(require_auth), session: Session = Depend
 @templates_api.post("", status_code=201)
 def add_template(body: PlanBody, user: User = Depends(require_auth), session: Session = Depends(get_session)):
     if len(session.exec(select(PlanTemplate).where(PlanTemplate.user_id == user.id)).all()) >= 200:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "You have 200 plans already")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, tr("You have 200 plans already"))
     t = PlanTemplate(user_id=user.id, name="")
     _store(t, body)
     session.add(t)

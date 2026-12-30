@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../i18n'
   import { shortDuration } from '../dates'
   import { enter } from '../gather.svelte'
   import { duration } from '../quickparse'
@@ -24,7 +25,7 @@
   }
 </script>
 
-<input class="plain length" value={value ? shortDuration(value) : ''} placeholder="How long" aria-label={label} title="How long it takes, such as 45m or 1h30m" maxlength="12" onkeydown={enter} onchange={change} />
+<input class="plain length" value={value ? shortDuration(value) : ''} placeholder={tr('How long')} aria-label={label} title={tr('How long it takes, such as 45m or 1h30m')} maxlength="12" onkeydown={enter} onchange={change} />
 
 <style>
   .length {

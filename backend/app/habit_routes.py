@@ -41,6 +41,7 @@ from .habit_models import (
     Trophy,
     TrophyRead,
 )
+from .i18n import N_, tr
 from .models import User
 from .routes import LocalDate, _local_today
 
@@ -149,7 +150,7 @@ class Context:
     def get(self, model, row_id: int, what: str):
         row = self.session.get(model, row_id)
         if row is None or row.user_id != self.user.id:
-            raise HTTPException(404, f"{what} not found")
+            raise HTTPException(404, tr("{what} not found", what=tr(what)))
         return row
 
     def saved(self) -> Family:
@@ -172,7 +173,7 @@ def add_person(body: PersonFields, c: Context = Depends()):
 
 @habits_api.patch("/family/{person_id}", response_model=Family)
 def update_person(person_id: int, body: PersonUpdate, c: Context = Depends()):
-    person = c.get(Person, person_id, "Person")
+    person = c.get(Person, person_id, N_("Person"))
     person.sqlmodel_update(body.model_dump(exclude_none=True))
     c.session.add(person)
     return c.saved()
@@ -181,9 +182,9 @@ def update_person(person_id: int, body: PersonUpdate, c: Context = Depends()):
 @habits_api.delete("/family/{person_id}", response_model=Family)
 def remove_person(person_id: int, c: Context = Depends()):
     """Removes someone with everything of theirs: habits, stars, rewards and trophies."""
-    person = c.get(Person, person_id, "Person")
+    person = c.get(Person, person_id, N_("Person"))
     if person.is_me:
-        raise HTTPException(409, "You can't remove yourself")
+        raise HTTPException(409, tr("You can't remove yourself"))
     habits = select(Habit.id).where(Habit.person_id == person.id)
     for model in (HabitDay, HabitBreak):
         c.session.exec(delete(model).where(col(model.habit_id).in_(habits)))
@@ -205,7 +206,7 @@ def add_habit(body: HabitCreate, c: Context = Depends()):
 
 @habits_api.patch("/habits/{habit_id}", response_model=Family)
 def update_habit(habit_id: int, body: HabitUpdate, c: Context = Depends()):
-    habit = c.get(Habit, habit_id, "Habit")
+    habit = c.get(Habit, habit_id, N_("Habit"))
     changes = body.model_dump(exclude_none=True)
     paused = changes.pop("paused", None)
     habit.sqlmodel_update(changes)
@@ -222,7 +223,7 @@ def update_habit(habit_id: int, body: HabitUpdate, c: Context = Depends()):
 @habits_api.delete("/habits/{habit_id}", response_model=Family)
 def delete_habit(habit_id: int, c: Context = Depends()):
     """Deletes the habit and its days. The stars it earned stay in the jar."""
-    habit = c.get(Habit, habit_id, "Habit")
+    habit = c.get(Habit, habit_id, N_("Habit"))
     c.session.exec(update(Star).where(col(Star.habit_id) == habit.id).values(habit_id=None))
     for model in (HabitDay, HabitBreak):
         c.session.exec(delete(model).where(col(model.habit_id) == habit.id))
@@ -233,11 +234,11 @@ def delete_habit(habit_id: int, c: Context = Depends()):
 @habits_api.put("/habits/{habit_id}/days/{day}", response_model=Family)
 def set_day(habit_id: int, day: date, body: HabitDaySet, c: Context = Depends()):
     """Tick a day for the target or the floor, or untick it. Sending the same again changes nothing."""
-    habit = c.get(Habit, habit_id, "Habit")
+    habit = c.get(Habit, habit_id, N_("Habit"))
     if day > c.today:
-        raise HTTPException(422, "That day hasn't come yet")
+        raise HTTPException(422, tr("That day hasn't come yet"))
     if day < c.today - timedelta(days=366):
-        raise HTTPException(422, "That's more than a year ago")
+        raise HTTPException(422, tr("That's more than a year ago"))
     row = c.session.exec(select(HabitDay).where(HabitDay.habit_id == habit.id, HabitDay.day == day)).first()
     if body.level is None:
         if row is not None:
@@ -257,7 +258,7 @@ def set_day(habit_id: int, day: date, body: HabitDaySet, c: Context = Depends())
 
 @habits_api.get("/habits/{habit_id}/stats", response_model=HabitStats)
 def habit_stats(habit_id: int, c: Context = Depends()):
-    habit = c.get(Habit, habit_id, "Habit")
+    habit = c.get(Habit, habit_id, N_("Habit"))
     counter = _counter(c.session, habit, c.today)
     months = []
     first = c.today.replace(day=1)
@@ -281,7 +282,7 @@ def habit_stats(habit_id: int, c: Context = Depends()):
 @habits_api.get("/family/{person_id}/stars", response_model=list[StarRead])
 def star_list(person_id: int, c: Context = Depends()):
     """What went in and out of the jar, newest first."""
-    person = c.get(Person, person_id, "Person")
+    person = c.get(Person, person_id, N_("Person"))
     rows = c.session.exec(
         select(Star).where(Star.person_id == person.id).order_by(col(Star.day).desc(), col(Star.id).desc()).limit(200)
     ).all()
@@ -297,7 +298,7 @@ def add_reward(body: RewardCreate, c: Context = Depends()):
 
 @habits_api.patch("/rewards/{reward_id}", response_model=Family)
 def update_reward(reward_id: int, body: RewardUpdate, c: Context = Depends()):
-    reward = c.get(Reward, reward_id, "Reward")
+    reward = c.get(Reward, reward_id, N_("Reward"))
     reward.sqlmodel_update(body.model_dump(exclude_none=True))
     c.session.add(reward)
     return c.saved()
@@ -305,18 +306,18 @@ def update_reward(reward_id: int, body: RewardUpdate, c: Context = Depends()):
 
 @habits_api.delete("/rewards/{reward_id}", response_model=Family)
 def delete_reward(reward_id: int, c: Context = Depends()):
-    c.session.delete(c.get(Reward, reward_id, "Reward"))
+    c.session.delete(c.get(Reward, reward_id, N_("Reward")))
     return c.saved()
 
 
 @habits_api.post("/rewards/{reward_id}/claim", response_model=Family, status_code=201)
 def claim_reward(reward_id: int, c: Context = Depends()):
     """Spend the stars on it. The trophy goes on the shelf, and the reward can be earned again."""
-    reward = c.get(Reward, reward_id, "Reward")
+    reward = c.get(Reward, reward_id, N_("Reward"))
     jar = c.session.exec(select(func.sum(Star.amount)).where(Star.person_id == reward.person_id)).one() or 0
     if jar < reward.price:
         short = reward.price - jar
-        raise HTTPException(409, f"{short} more star{'' if short == 1 else 's'} to go")
+        raise HTTPException(409, tr("1 more star to go") if short == 1 else tr("{n} more stars to go", n=short))
     trophy = Trophy(
         user_id=c.user.id, person_id=reward.person_id, title=reward.trophy or reward.title,
         icon=reward.icon, reward=reward.title, day=c.today,
@@ -332,7 +333,7 @@ def claim_reward(reward_id: int, c: Context = Depends()):
 @habits_api.post("/trophies/{trophy_id}/undo", response_model=Family)
 def undo_claim(trophy_id: int, c: Context = Depends()):
     """Hand the reward back: the stars return to the jar and the trophy goes."""
-    trophy = c.get(Trophy, trophy_id, "Trophy")
+    trophy = c.get(Trophy, trophy_id, N_("Trophy"))
     c.session.exec(delete(Star).where(col(Star.trophy_id) == trophy.id))
     c.session.delete(trophy)
     return c.saved()

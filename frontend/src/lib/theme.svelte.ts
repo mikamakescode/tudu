@@ -1,13 +1,14 @@
 import { borderOf } from './border'
+import { tr } from './i18n'
 
 /** Highlighter colours the person can pick in Settings. Stored on this device. */
 export const HIGHLIGHTERS = [
-  { name: 'Yellow', color: '#ffe36e' },
-  { name: 'Green', color: '#b9ec9c' },
-  { name: 'Pink', color: '#ffb8d2' },
-  { name: 'Blue', color: '#a9d6ff' },
-  { name: 'Orange', color: '#ffc58f' },
-  { name: 'Lilac', color: '#d6c6ff' },
+  { name: tr('Yellow'), color: '#ffe36e' },
+  { name: tr('Green'), color: '#b9ec9c' },
+  { name: tr('Pink'), color: '#ffb8d2' },
+  { name: tr('Blue'), color: '#a9d6ff' },
+  { name: tr('Orange'), color: '#ffc58f' },
+  { name: tr('Lilac'), color: '#d6c6ff' },
 ] as const
 
 const KEY = 'tudu-highlighter'
@@ -17,24 +18,24 @@ const TONE_KEY = 'tudu-tone'
 
 /** The themes, in the groups Settings shows them in. The ones that are always dark are also listed in index.html. */
 export const MODES = [
-  { id: 'auto', name: 'Auto', group: 'Classic', hint: 'Light or dark, like your device' },
-  { id: 'light', name: 'Light', group: 'Classic', hint: 'Dotted planner paper' },
-  { id: 'dark', name: 'Dark', group: 'Classic', dark: true, hint: 'The planner at night' },
-  { id: 'botanical', name: 'Botanical', group: 'Classic', hint: 'Ferns and wildflowers on parchment; dark leaves when your device is dark' },
-  { id: 'analogue', name: 'Analogue', group: 'Classic', hint: 'An old leather-bound diary' },
-  { id: 'black', name: 'Black', group: 'Classic', dark: true, hint: 'All black with grey, no pictures behind the page' },
-  { id: 'steampunk', name: 'Steampunk', group: 'Classic', dark: true, hint: 'All black with brass details and brass tab pictures' },
-  { id: 'moonstone', name: 'Moonstone', group: 'Classic', dark: true, hint: 'Midnight blue with silver details and moonstone tab pictures' },
-  { id: 'night', name: 'Stargazer', group: 'Classic', dark: true, hint: 'A full moon and stars, blossom with a wren on its nest, and a small mouse looking up' },
-  { id: 'goose', name: 'Goose', group: 'Animals', hint: 'A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark' },
-  { id: 'cat', name: 'Cat', group: 'Animals', hint: 'A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark' },
-  { id: 'spring', name: 'Spring', group: 'Seasons', dark: true, hint: 'Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog' },
-  { id: 'summer', name: 'Summer', group: 'Seasons', dark: true, hint: 'Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog' },
-  { id: 'beach', name: 'Beach', group: 'Seasons', dark: true, hint: 'A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish' },
-  { id: 'fall', name: 'Fall', group: 'Seasons', dark: true, hint: 'A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre' },
-  { id: 'snow', name: 'Snow', group: 'Seasons', dark: true, hint: 'A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow' },
-  { id: 'christmas', name: 'Christmas', group: 'Seasons', hint: 'Evergreen, dried orange, candles and snowmen, with small lights; firelight when your device is dark' },
-  { id: 'newyear', name: "New Year's Eve", group: 'Seasons', dark: true, hint: 'Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers' },
+  { id: 'auto', name: tr('Auto'), group: tr('Classic'), hint: tr('Light or dark, like your device') },
+  { id: 'light', name: tr('Light##theme'), group: tr('Classic'), hint: tr('Dotted planner paper') },
+  { id: 'dark', name: tr('Dark##theme'), group: tr('Classic'), dark: true, hint: tr('The planner at night') },
+  { id: 'botanical', name: tr('Botanical'), group: tr('Classic'), hint: tr('Ferns and wildflowers on parchment; dark leaves when your device is dark') },
+  { id: 'analogue', name: tr('Analogue'), group: tr('Classic'), hint: tr('An old leather-bound diary') },
+  { id: 'black', name: tr('Black'), group: tr('Classic'), dark: true, hint: tr('All black with grey, no pictures behind the page') },
+  { id: 'steampunk', name: tr('Steampunk'), group: tr('Classic'), dark: true, hint: tr('All black with brass details and brass tab pictures') },
+  { id: 'moonstone', name: tr('Moonstone'), group: tr('Classic'), dark: true, hint: tr('Midnight blue with silver details and moonstone tab pictures') },
+  { id: 'night', name: tr('Stargazer'), group: tr('Classic'), dark: true, hint: tr('A full moon and stars, blossom with a wren on its nest, and a small mouse looking up') },
+  { id: 'goose', name: tr('Goose'), group: tr('Animals'), hint: tr('A hand-sewn goose in the corner, under a felt garland; dark olive when your device is dark') },
+  { id: 'cat', name: tr('Cat'), group: tr('Animals'), hint: tr('A small adventurer with goggles, gems, dice and beetles; night violet when your device is dark') },
+  { id: 'spring', name: tr('Spring'), group: tr('Seasons'), dark: true, hint: tr('Embroidered spring flowers on black linen, with a blue tit, a bumblebee, a snail and a sleeping hedgehog') },
+  { id: 'summer', name: tr('Summer'), group: tr('Seasons'), dark: true, hint: tr('Poppies, daisies and wild strawberries in stained glass, with a swallow, a dragonfly and a frog') },
+  { id: 'beach', name: tr('Beach'), group: tr('Seasons'), dark: true, hint: tr('A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish') },
+  { id: 'fall', name: tr('Fall'), group: tr('Seasons'), dark: true, hint: tr('A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre') },
+  { id: 'snow', name: tr('Snow'), group: tr('Seasons'), dark: true, hint: tr('A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow') },
+  { id: 'christmas', name: tr('Christmas'), group: tr('Seasons'), hint: tr('Evergreen, dried orange, candles and snowmen, with small lights; firelight when your device is dark') },
+  { id: 'newyear', name: tr("New Year's Eve"), group: tr('Seasons'), dark: true, hint: tr('Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers') },
 ] as const satisfies readonly { id: string; name: string; group: string; hint: string; dark?: boolean }[]
 export type Mode = (typeof MODES)[number]['id']
 

@@ -9,6 +9,7 @@ import base64
 import json
 import logging
 import re
+from collections.abc import Callable
 from datetime import timedelta
 
 from cryptography.hazmat.primitives import serialization
@@ -18,6 +19,7 @@ from sqlmodel import Session, select
 
 from . import db
 from .config import settings
+from .i18n import tr, use
 from .models import PushSubscription, Task, User, as_utc, utcnow
 
 log = logging.getLogger("tudu")
@@ -83,10 +85,15 @@ def plain(text: str) -> str:
     return _OWN_EMOJI.sub("", text).strip() if isinstance(text, str) else text
 
 
-def send_to(session: Session, user_id: int | None, payload: dict) -> None:
-    """Send to every device of one person."""
+def send_to(session: Session, user_id: int | None, message: Callable[[], dict]) -> None:
+    """Send to every device of one person. The message is made here, so that it's in their language."""
+    user = session.get(User, user_id)
+    with use(user.language if user else None):
+        payload = message()
+        if payload.get("snooze"):
+            # The buttons on the notification, which the browser draws without the app.
+            payload |= {"snooze_label": tr("Snooze 10 min"), "dismiss_label": tr("Dismiss")}
     if str(payload.get("url", "")).startswith(("#/chat", "#/boards")):
-        user = session.get(User, user_id)
         if user is not None and user.hides("chat"):  # they switched the Pigeon Post tab off
             return
     payload = {k: plain(v) if k in ("title", "body") else v for k, v in payload.items()}
@@ -118,8 +125,11 @@ def check_once() -> None:
             session.commit()
             if t - as_utc(task.remind_at) > MAX_LATE:
                 continue
-            body = f"Due {task.due_time}" if task.due_time else "Reminder"
-            send_to(session, task.user_id, {"title": task.title, "body": body, "tag": f"task-{task.id}", "task": task.id})
+
+            def body() -> str:
+                return tr("Due {time}", time=task.due_time) if task.due_time else tr("Reminder")
+
+            send_to(session, task.user_id, lambda: {"title": task.title, "body": body(), "tag": f"task-{task.id}", "task": task.id})
 
         running = session.exec(
             select(Task).where(
@@ -137,9 +147,9 @@ def check_once() -> None:
                 send_to(
                     session,
                     task.user_id,
-                    {
-                        "title": f"Time's up: {task.title}",
-                        "body": f"You planned {_fmt(task.duration_min)}. The timer keeps counting.",
+                    lambda: {
+                        "title": tr("Time's up: {title}", title=task.title),
+                        "body": tr("You planned {time}. The timer keeps counting.", time=_fmt(task.duration_min)),
                         "tag": f"timer-{task.id}",
                         "task": task.id,
                     },

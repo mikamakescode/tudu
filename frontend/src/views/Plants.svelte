@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { go } from '../lib/router.svelte'
@@ -94,10 +95,10 @@
   const groups = $derived.by(() => {
     const by = new Map<string, Plant[]>()
     for (const p of plants.list) {
-      const key = p.room || 'Other'
+      const key = p.room || tr('Other')
       by.set(key, [...(by.get(key) ?? []), p])
     }
-    return [...by.entries()].sort(([a], [b]) => (a === 'Other' ? 1 : b === 'Other' ? -1 : a.localeCompare(b)))
+    return [...by.entries()].sort(([a], [b]) => (a === tr('Other') ? 1 : b === tr('Other') ? -1 : a.localeCompare(b)))
   })
   const shown = $derived(roomTab ? groups.filter(([r]) => r === roomTab) : groups)
   const thirsty = $derived(
@@ -130,7 +131,7 @@
 
   async function identify() {
     if (!photo) return
-    busy = 'Looking at the photo…'
+    busy = tr('Looking at the photo…')
     error = ''
     try {
       guess = await api.identifyPlant(photo)
@@ -152,7 +153,7 @@
     e.preventDefault()
     if (!name.trim()) return
     error = ''
-    busy = 'Saving…'
+    busy = tr('Saving…')
     try {
       let p = await api.createPlant({
         name: name.trim(),
@@ -165,8 +166,8 @@
       if (photo) p = await api.uploadPlantPhoto(p.id, photo)
       plants.put(p)
       busy = plants.ai?.configured
-        ? `Asking ${plants.ai.model} for care advice… this can take a minute.`
-        : 'Writing a care plan…'
+        ? tr('Asking {model} for care advice… this can take a minute.', { model: plants.ai.model })
+        : tr('Writing a care plan…')
       try {
         p = await api.makeCare(p.id)
         plants.put(p)
@@ -185,7 +186,7 @@
   async function watered(p: Plant) {
     try {
       plants.put(await api.logCare(p.id, 'water'))
-      store.say(`Watered ${p.name}`)
+      store.say(tr('Watered {name}', { name: p.name }))
       store.refresh()
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
@@ -195,30 +196,30 @@
   function waterLabel(p: Plant): { text: string; due: boolean } | null {
     const w = p.next.find((n) => n.kind === 'water')
     if (!w?.due_date) return null
-    if (w.due_date < t) return { text: `Water: ${relativeLabel(w.due_date).toLowerCase()}`, due: true }
-    if (w.due_date === t) return { text: 'Water today', due: true }
-    return { text: `Water ${relativeLabel(w.due_date).toLowerCase()}`, due: false }
+    if (w.due_date < t) return { text: tr('Water: {due_date}', { due_date: relativeLabel(w.due_date).toLowerCase() }), due: true }
+    if (w.due_date === t) return { text: tr('Water today'), due: true }
+    return { text: tr('Water {due_date}', { due_date: relativeLabel(w.due_date).toLowerCase() }), due: false }
   }
 </script>
 
 <Botanic>
 <header class="view-head panel head-panel">
-  <h1>Plants</h1>
+  <h1>{tr('Plants')}</h1>
   <p class="sub">
     {#if !plants.loaded}
-      Loading…
+      {tr('Loading…')}
     {:else if !plants.list.length}
-      Add a plant and Tudu plans its watering and care.
+      {tr('Add a plant and Tudu plans its watering and care.')}
     {:else if thirsty}
-      {thirsty} {thirsty === 1 ? 'plant needs' : 'plants need'} water today.
+      {thirsty === 1 ? tr('{thirsty} plant needs water today.', { thirsty }) : tr('{thirsty} plants need water today.', { thirsty })}
     {:else}
-      Everyone's watered.
+      {tr("Everyone's watered.")}
     {/if}
   </p>
-  {#if !adding}<button class="primary add-btn" onclick={() => (adding = true)}>+ Add a plant</button>{/if}
+  {#if !adding}<button class="primary add-btn" onclick={() => (adding = true)}>{tr('+ Add a plant')}</button>{/if}
   {#if groups.length > 1}
-    <nav class="tabs" aria-label="Rooms">
-      <button class:sel={roomTab === ''} onclick={() => (roomTab = '')}>All</button>
+    <nav class="tabs" aria-label={tr('Rooms')}>
+      <button class:sel={roomTab === ''} onclick={() => (roomTab = '')}>{tr('All')}</button>
       {#each groups as [r] (r)}
         <button class:sel={roomTab === r} onclick={() => (roomTab = r)}>{r}</button>
       {/each}
@@ -233,22 +234,22 @@
     <div class="photo-pick">
       <label class="drop" class:has={!!preview}>
         {#if preview}
-          <img src={preview} alt="The new plant" />
+          <img src={preview} alt={tr('The new plant')} />
         {:else}
-          <span class="big">📷</span><span>Add a photo</span>
+          <span class="big">📷</span><span>{tr('Add a photo')}</span>
         {/if}
         <input type="file" accept="image/*" capture="environment" onchange={pick} />
       </label>
       {#if photo && plants.ai?.configured}
-        <button type="button" class="ghost small" onclick={identify} disabled={!!busy}>Which plant is this?</button>
+        <button type="button" class="ghost small" onclick={identify} disabled={!!busy}>{tr('Which plant is this?')}</button>
       {/if}
     </div>
     <div class="fields">
       {#if guess}
         <div class="guess">
-          <span>Looks like <b>{guess.common_name || guess.species}</b>{#if guess.common_name}{' ('}<i>{guess.species}</i>){/if}, {guess.confidence} confidence.</span>
+          <span>{tr('Looks like')} <b>{guess.common_name || guess.species}</b>{#if guess.common_name}{' ('}<i>{guess.species}</i>){/if}{tr(', {confidence} confidence.', { confidence: guess.confidence })}</span>
           {#if guess.alternatives.length}
-            <span class="alts">Or:
+            <span class="alts">{tr('Or:')}
               {#each guess.alternatives as a (a)}
                 <button type="button" class="pill" onclick={() => useGuess(a)}>{a}</button>
               {/each}
@@ -257,35 +258,35 @@
         </div>
       {/if}
       <label>
-        <span>Name</span>
-        <input bind:value={name} placeholder="Monty the monstera" maxlength="100" required />
+        <span>{tr('Name')}</span>
+        <input bind:value={name} placeholder={tr('Monty the monstera')} maxlength="100" required />
       </label>
       <label>
-        <span>Species <small>(if you know it)</small></span>
-        <input bind:value={species} placeholder="Monstera deliciosa" maxlength="200" />
+        <span>{tr('Species')} <small>{tr('(if you know it)')}</small></span>
+        <input bind:value={species} placeholder={tr('Monstera deliciosa')} maxlength="200" />
       </label>
       {#if petWarning}
         <div class="poison" role="alert">
-          <b>{petWarning.level === 'deadly' ? '☠️ Deadly to cats' : '⚠️ Poisonous to cats'}</b>
-          <span>{petWarning.why}. Not one for a home with a cat.</span>
-          {#if petWarning.url}<a href={petWarning.url} target="_blank" rel="noopener">Source: {petWarning.source || 'ASPCA'} ↗</a>{/if}
+          <b>{petWarning.level === 'deadly' ? tr('☠️ Deadly to cats') : tr('⚠️ Poisonous to cats')}</b>
+          <span>{tr('{why}. Not one for a home with a cat.', { why: petWarning.why })}</span>
+          {#if petWarning.url}<a href={petWarning.url} target="_blank" rel="noopener">{tr('Source: {source} ↗', { source: petWarning.source || 'ASPCA' })}</a>{/if}
         </div>
       {/if}
       <div class="two">
         <label>
-          <span>Room</span>
-          <input bind:value={room} list="plant-rooms" placeholder="Living room" maxlength="100" onchange={roomPicked} />
+          <span>{tr('Room')}</span>
+          <input bind:value={room} list="plant-rooms" placeholder={tr('Living room')} maxlength="100" onchange={roomPicked} />
           <datalist id="plant-rooms">
             {#each rooms as r (r)}<option value={r}></option>{/each}
           </datalist>
         </label>
         <label>
-          <span>Pot width (cm)</span>
+          <span>{tr('Pot width (cm)')}</span>
           <input type="number" min="1" max="500" bind:value={pot} placeholder="15" />
         </label>
       </div>
       <div class="light">
-        <span>Light where it stands</span>
+        <span>{tr('Light where it stands')}</span>
         <div class="seg">
           {#each LIGHTS as l (l.value)}
             <button type="button" class:sel={light === l.value} title={l.hint} onclick={() => (light = light === l.value ? '' : l.value)}>
@@ -295,12 +296,12 @@
         </div>
       </div>
       <label>
-        <span>Notes</span>
-        <textarea bind:value={notes} rows="2" placeholder="From the garden centre. Drafty spot in winter." maxlength="2000"></textarea>
+        <span>{tr('Notes')}</span>
+        <textarea bind:value={notes} rows="2" placeholder={tr('From the garden centre. Drafty spot in winter.')} maxlength="2000"></textarea>
       </label>
       <div class="actions">
-        <button type="button" class="ghost" onclick={reset} disabled={!!busy}>Cancel</button>
-        <button class="primary" disabled={!name.trim() || !!busy}>Add plant</button>
+        <button type="button" class="ghost" onclick={reset} disabled={!!busy}>{tr('Cancel')}</button>
+        <button class="primary" disabled={!name.trim() || !!busy}>{tr('Add plant')}</button>
       </div>
       {#if busy}<p class="busy">{busy}</p>{/if}
     </div>
@@ -325,15 +326,15 @@
               <span class="next">
                 {#if p.pet_warning}
                   <span class="chip poison-chip" title={p.pet_warning.why}>
-                    {p.pet_warning.level === 'deadly' ? '☠️ Deadly to cats' : '⚠️ Poisonous to cats'}
+                    {p.pet_warning.level === 'deadly' ? tr('☠️ Deadly to cats') : tr('⚠️ Poisonous to cats')}
                   </span>
                 {/if}
                 {#if w}
                   <span class="chip" class:due={w.due}>💧 {w.text}</span>
                 {:else if !p.care}
-                  <span class="chip">No care plan yet</span>
+                  <span class="chip">{tr('No care plan yet')}</span>
                 {:else if !p.plan}
-                  <span class="chip">Not on the calendar</span>
+                  <span class="chip">{tr('Not on the calendar')}</span>
                 {/if}
                 {#each p.next.filter((n) => n.kind !== 'water' && n.due_date && n.due_date <= t) as n (n.kind)}
                   <span class="chip due">{kindIcon(n.kind)}</span>
@@ -342,7 +343,7 @@
             </span>
           </a>
           {#if p.plan}
-            <button class="water" title="Watered it just now" aria-label="Watered {p.name}" onclick={() => watered(p)}>💧</button>
+            <button class="water" title={tr('Watered it just now')} aria-label={tr('Watered {name}', { name: p.name })} onclick={() => watered(p)}>💧</button>
           {/if}
         </li>
       {/each}
@@ -353,9 +354,9 @@
 {#if home}
   <section class="block">
     <div class="block-head">
-      <h2>Your home</h2>
+      <h2>{tr('Your home')}</h2>
       {#if !editHome}
-        <button class="ghost small" onclick={() => (editHome = true)}>Edit</button>
+        <button class="ghost small" onclick={() => (editHome = true)}>{tr('Edit')}</button>
       {/if}
     </div>
     {#if editHome}
@@ -366,33 +367,33 @@
           <span class="room-chip">{r.name}{#if r.windows.length}{' · '}{r.windows.join('/')}{/if}</span>
         {/each}
         {#if home.pets}<span class="room-chip">🐾 {home.pets}</span>{/if}
-        {#if home.rounds}<span class="room-chip">Care rounds on</span>{/if}
+        {#if home.rounds}<span class="room-chip">{tr('Care rounds on')}</span>{/if}
       </p>
     {/if}
   </section>
 
   <section class="block">
-    <div class="block-head"><h2>Ideas for your home</h2></div>
+    <div class="block-head"><h2>{tr('Ideas for your home')}</h2></div>
     {#if !plants.ai?.configured}
-      <p class="sub">Suggestions need your AI server. See the Plants guide in the README.</p>
+      <p class="sub">{tr('Suggestions need your AI server. See the Plants guide in the README.')}</p>
     {:else}
       <div class="ask">
-        <select bind:value={suggestRoom} aria-label="Which room">
-          <option value="">Whole home</option>
+        <select bind:value={suggestRoom} aria-label={tr('Which room')}>
+          <option value="">{tr('Whole home')}</option>
           {#each home.rooms as r (r.name)}<option value={r.name}>{r.name}</option>{/each}
         </select>
-        <input bind:value={wish} placeholder="Anything you'd like? e.g. trailing plants, easy ones, big floor plant" maxlength="500" />
-        <button class="primary" onclick={suggest} disabled={suggesting}>{suggesting ? 'Thinking…' : 'Suggest plants'}</button>
+        <input bind:value={wish} placeholder={tr("Anything you'd like? e.g. trailing plants, easy ones, big floor plant")} maxlength="500" />
+        <button class="primary" onclick={suggest} disabled={suggesting}>{suggesting ? tr('Thinking…') : tr('Suggest plants')}</button>
       </div>
-      {#if suggesting}<p class="busy">Asking {plants.ai.model} for ideas… this can take a minute.</p>{/if}
+      {#if suggesting}<p class="busy">{tr('Asking {model} for ideas… this can take a minute.', { model: plants.ai.model })}</p>{/if}
       {#if !home.rooms.length && !suggesting}
-        <p class="sub">Tip: add your rooms above first, so the ideas fit each room's light.</p>
+        <p class="sub">{tr("Tip: add your rooms above first, so the ideas fit each room's light.")}</p>
       {/if}
       <ul class="ideas">
         {#each home.suggestions as sg, i (i)}
           <li class="idea" class:with-photo={!!sg.photo}>
             {#if sg.photo}
-              <a class="idea-photo" href={sg.photo.page} target="_blank" rel="noopener" title="Photo: {sg.photo.credit}">
+              <a class="idea-photo" href={sg.photo.page} target="_blank" rel="noopener" title={tr('Photo: {credit}', { credit: sg.photo.credit })}>
                 <img src={sg.photo.url} alt={sg.name} loading="lazy" />
                 <span class="credit">📷 {sg.photo.credit}</span>
               </a>
@@ -401,25 +402,25 @@
             <div class="idea-head">
               <span class="name">{sg.name}</span>
               {#if sg.cats?.verdict === 'safe'}
-                <a class="badge safe" href={sg.cats.url} target="_blank" rel="noopener" title={sg.cats.title}>🐈 Non-toxic to cats (ASPCA) ↗</a>
+                <a class="badge safe" href={sg.cats.url} target="_blank" rel="noopener" title={sg.cats.title}>{tr('🐈 Non-toxic to cats (ASPCA) ↗')}</a>
               {:else if sg.pet_safe}
-                <span class="badge safe" title="Not poisonous to cats or dogs">🐈 {catHome ? 'Cat-safe' : 'Pet-safe'}</span>
+                <span class="badge safe" title={tr('Not poisonous to cats or dogs')}>{catHome ? tr('🐈 Cat-safe') : tr('🐈 Pet-safe')}</span>
               {:else}
-                <span class="badge warn" title="Poisonous to cats and dogs">⚠️ Poisonous to pets</span>
+                <span class="badge warn" title={tr('Poisonous to cats and dogs')}>{tr('⚠️ Poisonous to pets')}</span>
               {/if}
               {#if sg.difficulty}<span class="badge">{sg.difficulty}</span>{/if}
             </div>
             {#if sg.species}<span class="species">{sg.species}</span>{/if}
             {#if sg.room || sg.spot}<p class="spot">📍 {sg.room}{sg.room && sg.spot ? ': ' : ''}{sg.spot}</p>{/if}
             {#if sg.why}<p>{sg.why}</p>{/if}
-            {#if sg.setup}<p class="setup"><b>Set-up:</b> {sg.setup}</p>{/if}
-            {#if sg.companions}<p class="setup"><b>Goes with:</b> {sg.companions}</p>{/if}
+            {#if sg.setup}<p class="setup"><b>{tr('Set-up:')}</b> {sg.setup}</p>{/if}
+            {#if sg.companions}<p class="setup"><b>{tr('Goes with:')}</b> {sg.companions}</p>{/if}
             {#if sg.sources?.length}
-              <p class="srcs">Sources:
+              <p class="srcs">{tr('Sources:')}
                 {#each sg.sources as src, j (j)}<a href={src.url} target="_blank" rel="noopener">{src.title}</a>{#if j < sg.sources.length - 1}{' · '}{/if}{/each}
               </p>
             {/if}
-            <button class="ghost small" onclick={() => fromSuggestion(sg)}>+ Add this plant</button>
+            <button class="ghost small" onclick={() => fromSuggestion(sg)}>{tr('+ Add this plant')}</button>
             </div>
           </li>
         {/each}

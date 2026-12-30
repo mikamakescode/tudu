@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './i18n'
   import { untrack } from 'svelte'
   import { api, wishPictureUrl } from './api'
   import PictureSearch from './PictureSearch.svelte'
@@ -83,9 +84,9 @@
         money = p.currency || money
       }
       if (p.image_url && !photo && !was?.image) found = p.image_url
-      if (!p.title && !p.image_url) hint = "That page doesn't say what it sells, so fill in the rest yourself."
+      if (!p.title && !p.image_url) hint = tr("That page doesn't say what it sells, so fill in the rest yourself.")
     } catch (e) {
-      hint = `${(e as Error).message}. You can still fill in the rest yourself.`
+      hint = tr('{message}. You can still fill in the rest yourself.', { message: (e as Error).message })
     }
     looking = false
   }
@@ -101,7 +102,7 @@
       money = s.currency || money
     }
     if (s.image_url && !photo && !was?.image) found = s.image_url
-    hint = s.price != null ? `Link and price are from ${s.site} now.` : `The link goes to ${s.site} now. Check the price there.`
+    hint = s.price != null ? tr('Link and price are from {site} now.', { site: s.site }) : tr('The link goes to {site} now. Check the price there.', { site: s.site })
   }
 
   let reading: Promise<void> = Promise.resolve()
@@ -113,7 +114,7 @@
       found = ''
       hint = ''
     } catch {
-      hint = "This browser can't read that picture. Try a JPEG or PNG."
+      hint = tr("This browser can't read that picture. Try a JPEG or PNG.")
     }
   }
 
@@ -144,9 +145,9 @@
         const type = item.types.find((t) => t.startsWith('image/'))
         if (type) return await use(await item.getType(type))
       }
-      hint = "There's no picture to paste. Copy one first."
+      hint = tr("There's no picture to paste. Copy one first.")
     } catch {
-      hint = "The browser didn't let Tudu read what you copied. Try Ctrl+V (⌘V on a Mac)."
+      hint = tr("The browser didn't let Tudu read what you copied. Try Ctrl+V (⌘V on a Mac).")
     }
   }
 
@@ -186,12 +187,12 @@
 <form bind:this={form} class="wish-form" onsubmit={save}>
   <label class="field">
     <!-- One line for all three, so the buttons below don't move just as someone presses them. -->
-    <span class="label" role="status">{looking ? 'Looking at the shop…' : hint || 'Link to a shop, if you have one. It fills in the name, price and picture.'}</span>
+    <span class="label" role="status">{looking ? tr('Looking at the shop…') : hint || tr('Link to a shop, if you have one. It fills in the name, price and picture.')}</span>
     <input bind:value={url} inputmode="url" placeholder="https://…" maxlength="2000" onchange={look} onpaste={() => setTimeout(look)} />
   </label>
   {#if canFindShops}
     <div class="row">
-      <button type="button" class="ghost small" aria-expanded={shopping} onclick={() => (shopping = !shopping)}>Find a shop</button>
+      <button type="button" class="ghost small" aria-expanded={shopping} onclick={() => (shopping = !shopping)}>{tr('Find a shop')}</button>
     </div>
     {#if shopping}<ShopSearch query={title} onpick={useShop} onclose={() => (shopping = false)} />{/if}
   {/if}
@@ -199,22 +200,22 @@
     <div class="picture">
       {#if showing}
         {#await showing then src}<span class="shown"><ZoomPicture {src} title={title.trim()} /></span>{/await}
-        <button type="button" class="ghost small" onclick={noPicture}>Remove</button>
+        <button type="button" class="ghost small" onclick={noPicture}>{tr('Remove')}</button>
       {:else}
-        <button type="button" class="pick" onclick={() => picker.click()}>+ Picture<small>or paste one here</small></button>
+        <button type="button" class="pick" onclick={() => picker.click()}>{tr('+ Picture')}<small>{tr('or paste one here')}</small></button>
       {/if}
-      <button type="button" class="ghost small" aria-expanded={finding} onclick={() => ((finding = !finding), (searched = true))}>{searched && !finding && showing ? 'Find another' : 'Find a picture'}</button>
-      {#if canPaste}<button type="button" class="ghost small" onclick={pasteButton}>Paste picture</button>{/if}
+      <button type="button" class="ghost small" aria-expanded={finding} onclick={() => ((finding = !finding), (searched = true))}>{searched && !finding && showing ? tr('Find another') : tr('Find a picture')}</button>
+      {#if canPaste}<button type="button" class="ghost small" onclick={pasteButton}>{tr('Paste picture')}</button>{/if}
       <input bind:this={picker} type="file" accept="image/*" hidden onchange={pick} />
     </div>
     <div class="fields">
-      <label class="field"><span class="label">What do you wish for?</span><input bind:value={title} maxlength="300" required /></label>
-      <label class="field"><span class="label">Size, colour or anything else they should know</span><textarea bind:value={note} rows="2" maxlength="2000"></textarea></label>
+      <label class="field"><span class="label">{tr('What do you wish for?')}</span><input bind:value={title} maxlength="300" required /></label>
+      <label class="field"><span class="label">{tr('Size, colour or anything else they should know')}</span><textarea bind:value={note} rows="2" maxlength="2000"></textarea></label>
       <div class="row">
-        <label class="field price"><span class="label">Price, about</span><input type="number" min="0" step="any" bind:value={price} /></label>
-        <label class="field cur"><span class="label">Currency</span><input bind:value={money} maxlength="10" placeholder="kr" /></label>
-        <label class="field cur"><span class="label">How many</span><input type="number" min="1" max="99" bind:value={quantity} /></label>
-        {#if !ranked}<label class="check"><input type="checkbox" bind:checked={favourite} /> Wished for the most</label>{/if}
+        <label class="field price"><span class="label">{tr('Price, about')}</span><input type="number" min="0" step="any" bind:value={price} /></label>
+        <label class="field cur"><span class="label">{tr('Currency')}</span><input bind:value={money} maxlength="10" placeholder={tr('kr')} /></label>
+        <label class="field cur"><span class="label">{tr('How many')}</span><input type="number" min="1" max="99" bind:value={quantity} /></label>
+        {#if !ranked}<label class="check"><input type="checkbox" bind:checked={favourite} /> {tr('Wished for the most')}</label>{/if}
       </div>
     </div>
   </div>
@@ -230,8 +231,8 @@
     /></div>
   {/if}
   <div class="row end">
-    <button type="button" class="ghost" onclick={ondone}>Cancel</button>
-    <button class="primary" disabled={saving || !title.trim()}>{saving ? 'Saving…' : was ? 'Save' : 'Add the wish'}</button>
+    <button type="button" class="ghost" onclick={ondone}>{tr('Cancel')}</button>
+    <button class="primary" disabled={saving || !title.trim()}>{saving ? tr('Saving…') : was ? tr('Save') : tr('Add the wish')}</button>
   </div>
 </form>
 

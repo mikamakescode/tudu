@@ -2,28 +2,29 @@ import { api, AuthError } from './api'
 import { store } from './store.svelte'
 import { clock, today } from './dates'
 import type { LastTime, Measure, Routine, RoutineExercise, RoutineFields, Workout, WorkoutFields, WorkoutKind, WorkoutLevel, WorkoutPlanItem, Workouts as Data, WorkoutSet } from './types'
+import { locale, tr } from './i18n'
 
 /** Each kind of workout, and what is worth writing down about it. */
 export const KINDS: Record<WorkoutKind, { label: string; icon: string; distance?: 'km' | 'm'; link?: boolean; exercises?: boolean }> = {
-  strength: { label: 'Strength', icon: '🏋️', exercises: true },
-  run: { label: 'Run', icon: '🏃', distance: 'km' },
-  rebounder: { label: 'Rebounder', icon: '🤸', link: true, exercises: true },
-  yoga: { label: 'Yoga', icon: '🧘', link: true },
-  video: { label: 'YouTube class', icon: '📺', link: true },
+  strength: { label: tr('Strength'), icon: '🏋️', exercises: true },
+  run: { label: tr('Run##workout'), icon: '🏃', distance: 'km' },
+  rebounder: { label: tr('Rebounder'), icon: '🤸', link: true, exercises: true },
+  yoga: { label: tr('Yoga'), icon: '🧘', link: true },
+  video: { label: tr('YouTube class'), icon: '📺', link: true },
   vr: { label: 'VR', icon: '🥽' },
-  swim: { label: 'Swim', icon: '🏊', distance: 'm' },
-  other: { label: 'Something else', icon: '⭐', link: true, exercises: true },
+  swim: { label: tr('Swim'), icon: '🏊', distance: 'm' },
+  other: { label: tr('Something else'), icon: '⭐', link: true, exercises: true },
 }
 export const KIND_LIST = Object.keys(KINDS) as WorkoutKind[]
-export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+export const DAY_NAMES = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')]
 
 // What a suggested plan can take into account; the same keys as in backend/app/workout_models.py.
-export const LEVELS: [WorkoutLevel, string][] = [['new', 'New to it'], ['some', 'Some experience'], ['experienced', 'Experienced']]
-export const GOALS = [['strength', 'Get stronger'], ['stamina', 'Better stamina'], ['flexibility', 'More flexible'], ['weight', 'Lose weight'], ['energy', 'More energy'], ['moving', 'Just get moving']]
-export const EFFORTS = [['gentle', 'Gentle'], ['moderate', 'Moderate'], ['hard', 'Hard']]
+export const LEVELS: [WorkoutLevel, string][] = [['new', tr('New to it')], ['some', tr('Some experience')], ['experienced', tr('Experienced')]]
+export const GOALS = [['strength', tr('Get stronger')], ['stamina', tr('Better stamina')], ['flexibility', tr('More flexible')], ['weight', tr('Lose weight')], ['energy', tr('More energy')], ['moving', tr('Just get moving')]]
+export const EFFORTS = [['gentle', tr('Gentle')], ['moderate', tr('Moderate')], ['hard', tr('Hard')]]
 export const NOTHING = 'none'
-export const EQUIPMENT = [['dumbbells', 'Dumbbells'], ['kettlebell', 'Kettlebell'], ['bands', 'Bands'], ['mat', 'Mat'], ['pullup', 'Pull-up bar'], ['gym', 'Gym'], [NOTHING, 'Nothing']]
-export const EASY_ON = [['knees', 'Knees'], ['back', 'Back'], ['shoulders', 'Shoulders'], ['wrists', 'Wrists'], ['impact', 'Low impact only']]
+export const EQUIPMENT = [['dumbbells', tr('Dumbbells')], ['kettlebell', tr('Kettlebell')], ['bands', tr('Bands')], ['mat', tr('Mat')], ['pullup', tr('Pull-up bar')], ['gym', tr('Gym')], [NOTHING, tr('Nothing##equipment')]]
+export const EASY_ON = [['knees', tr('Knees')], ['back', tr('Back##body')], ['shoulders', tr('Shoulders')], ['wrists', tr('Wrists')], ['impact', tr('Low impact only')]]
 
 const step = (name: string, seconds: number, note = '', sets = 1): RoutineExercise => ({ name, measure: 'time', sets, reps: 0, weight: 0, seconds, note })
 
@@ -33,15 +34,15 @@ export function blank(kind: WorkoutKind): RoutineFields {
   if (kind === 'rebounder')
     return {
       ...r,
-      name: 'First bounces',
+      name: tr('First bounces'),
       minutes: 10,
-      note: 'Keep the jumps low, just a few centimetres, and press down into the mat. Stop if you feel faint or something hurts. When this gets easy, add a minute or two at a time.',
+      note: tr('Keep the jumps low, just a few centimetres, and press down into the mat. Stop if you feel faint or something hurts. When this gets easy, add a minute or two at a time.'),
       exercises: [
-        step('Gentle bounce', 120, 'Feet stay on the mat. Soft knees.'),
-        step('March on the spot', 60),
-        step('Low jumps', 60, 'Then march until your breath is back.', 2),
-        step('Easy jog', 60, 'Back straight, knees only a little up.', 2),
-        step('Gentle bounce to finish', 120, 'Slow down bit by bit before stepping off.'),
+        step(tr('Gentle bounce'), 120, tr('Feet stay on the mat. Soft knees.')),
+        step(tr('March on the spot'), 60),
+        step(tr('Low jumps'), 60, tr('Then march until your breath is back.'), 2),
+        step(tr('Easy jog'), 60, tr('Back straight, knees only a little up.'), 2),
+        step(tr('Gentle bounce to finish'), 120, tr('Slow down bit by bit before stepping off.')),
       ],
     }
   return r
@@ -262,21 +263,21 @@ export function finished(w: WorkoutFields): WorkoutFields {
 
 // ---------- In words ----------
 
-const number = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
-export const kilos = (n: number) => `${number(n)} kg`
+const number = (n: number) => n.toLocaleString(locale(), { maximumFractionDigits: 2 })
+export const kilos = (n: number) => tr('{n} kg', { n: number(n) })
 /** 90 -> "1:30 min", 45 -> "45 s" */
-export const secondsText = (s: number) => (s < 60 ? `${s} s` : s % 60 ? `${clock(s)} min` : `${s / 60} min`)
-export const distanceText = (m: number, kind: WorkoutKind) => (KINDS[kind].distance === 'm' ? `${number(m)} m` : `${number(m / 1000)} km`)
+export const secondsText = (s: number) => (s < 60 ? tr('{n} s', { n: s }) : s % 60 ? tr('{n} min', { n: clock(s) }) : tr('{n} min', { n: s / 60 }))
+export const distanceText = (m: number, kind: WorkoutKind) => (KINDS[kind].distance === 'm' ? tr('{n} m', { n: number(m) }) : tr('{n} km', { n: number(m / 1000) }))
 
 export function setText(s: { reps: number; weight: number; seconds: number }, measure: Measure): string {
   if (measure === 'time') return secondsText(s.seconds)
-  return measure === 'weight' && s.weight ? `${s.reps} × ${kilos(s.weight)}` : `${s.reps} reps`
+  return measure === 'weight' && s.weight ? `${s.reps} × ${kilos(s.weight)}` : tr('{reps} reps', { reps: s.reps })
 }
 
 /** "3 sets of 8 × 20 kg" when they are all alike, otherwise each of them. */
 export function setsText(sets: WorkoutSet[], measure: Measure): string {
   const all = sets.map((s) => setText(s, measure))
-  return all.length > 1 && all.every((x) => x === all[0]) ? `${all.length} sets of ${all[0]}` : all.join(', ')
+  return all.length > 1 && all.every((x) => x === all[0]) ? tr('{count} sets of {all}', { count: all.length, all: all[0] }) : all.join(', ')
 }
 
 /** Time per kilometre, or per 100 metres in the water. */
@@ -284,7 +285,7 @@ export function pace(w: { seconds: number; metres: number; kind: WorkoutKind }):
   const unit = KINDS[w.kind].distance
   if (!unit || !w.seconds || !w.metres) return ''
   const per = unit === 'km' ? 1000 : 100
-  return `${clock(Math.round((w.seconds / w.metres) * per))} per ${unit === 'km' ? 'km' : '100 m'}`
+  return unit === 'km' ? tr('{seconds} per km', { seconds: clock(Math.round((w.seconds / w.metres) * per)) }) : tr('{seconds} per 100 m', { seconds: clock(Math.round((w.seconds / w.metres) * per)) })
 }
 
 export function doneText(w: { seconds: number; metres: number; kind: WorkoutKind }): string {
@@ -293,16 +294,16 @@ export function doneText(w: { seconds: number; metres: number; kind: WorkoutKind
 
 export function routineText(r: RoutineFields): string {
   return [
-    r.exercises.length ? `${r.exercises.length} ${r.exercises.length === 1 ? 'exercise' : 'exercises'}` : '',
+    r.exercises.length ? r.exercises.length === 1 ? tr('{count} exercise', { count: r.exercises.length }) : tr('{count} exercises', { count: r.exercises.length }) : '',
     r.metres ? distanceText(r.metres, r.kind) : '',
-    r.minutes ? `${r.minutes} min` : '',
+    r.minutes ? tr('{minutes} min', { minutes: r.minutes }) : '',
   ]
     .filter(Boolean)
     .join(' · ')
 }
 
 export function daysText(days: string): string {
-  if (!days) return 'No fixed day'
-  if (days === '0123456') return 'Every day'
+  if (!days) return tr('No fixed day')
+  if (days === '0123456') return tr('Every day')
   return [...days].map((d) => DAY_NAMES[Number(d)]).join(', ')
 }

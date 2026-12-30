@@ -23,6 +23,7 @@ from .auth import require_auth
 from .db import get_session
 from .gather_math import clashes, cooking_plan, settle, totals
 from .gather_plans import PACKING, PLANS
+from .i18n import everything, tr
 from .models import (
     CheckFields,
     ChecklistFields,
@@ -186,22 +187,22 @@ def can_plan(session: Session, gathering_id: int, user: User) -> Gathering | Non
 def _get(session: Session, user: User, gathering_id: int) -> Gathering:
     g = can_plan(session, gathering_id, user)
     if g is None:
-        raise HTTPException(404, "Gathering not found")
+        raise HTTPException(404, tr("Gathering not found"))
     return g
 
 
 def _own(session: Session, user: User, gathering_id: int) -> Gathering:
     g = _get(session, user, gathering_id)
     if g.user_id != user.id:
-        raise HTTPException(403, "Only the person who made this plan can do that")
+        raise HTTPException(403, tr("Only the person who made this plan can do that"))
     return g
 
 
 def _check_dates(g: Gathering) -> None:
     if g.end_date is not None and g.start_date is None:
-        raise HTTPException(422, "Pick the first day too")
+        raise HTTPException(422, tr("Pick the first day too"))
     if g.end_date is not None and g.end_date < g.start_date:
-        raise HTTPException(422, "The last day can't be before the first")
+        raise HTTPException(422, tr("The last day can't be before the first"))
 
 
 def _save(session: Session, g: Gathering, user: User) -> GatheringRead:
@@ -286,19 +287,19 @@ def _built_in(key: str, g: Gathering) -> dict:
     moments = []
     if g.start_time and "programme" in g.parts:
         start = datetime.strptime(g.start_time, "%H:%M")
-        moments = [{"title": title, "time": f"{start + timedelta(minutes=after):%H:%M}"} for title, _, after in p.get("moments", [])
+        moments = [{"title": tr(title), "time": f"{start + timedelta(minutes=after):%H:%M}"} for title, _, after in p.get("moments", [])
                    if (start + timedelta(minutes=after)).date() == start.date()]
     return {
         "moments": moments,
-        "costs": [{"title": c, "category": c} for c in p.get("costs", [])],
-        "packing": PACKING[p["packing"]]["items"] if "packing" in p else [],
+        "costs": [{"title": tr(c), "category": tr(c)} for c in p.get("costs", [])],
+        "packing": everything(PACKING[p["packing"]]["items"]) if "packing" in p else [],
     }
 
 
 def _template(session: Session, user: User, key: str, what: str) -> GatheringTemplate:
     row = session.get(GatheringTemplate, int(key)) if key.isdecimal() and len(key) < 16 else None
     if row is None or row.user_id != user.id or row.what != what:
-        raise HTTPException(404, "Template not found")
+        raise HTTPException(404, tr("Template not found"))
     return row
 
 
@@ -334,10 +335,10 @@ def list_templates(session: Session = Depends(get_session), user: User = Depends
             parts=d.get("parts", []), plan=d.get("plan", []), packing=d.get("packing", []),
         ))
     out += [
-        TemplateRead(key=k, name=p["name"], icon=p["icon"], kind=p["kind"], parts=p["parts"], plan=[PlanTask(title=t, days=d) for d, t in p["plan"]])
+        TemplateRead(key=k, name=tr(p["name"]), icon=p["icon"], kind=p["kind"], parts=p["parts"], plan=[PlanTask(title=tr(t), days=d) for d, t in p["plan"]])
         for k, p in PLANS.items()
     ]
-    out += [TemplateRead(key=k, what="packing", name=p["name"], icon=p["icon"], packing=p["items"]) for k, p in PACKING.items()]
+    out += [TemplateRead(key=k, what="packing", name=tr(p["name"]), icon=p["icon"], packing=everything(p["items"])) for k, p in PACKING.items()]
     return out
 
 
@@ -345,7 +346,7 @@ def list_templates(session: Session = Depends(get_session), user: User = Depends
 def delete_template(template_id: int, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     row = session.get(GatheringTemplate, template_id)
     if row is None or row.user_id != user.id:
-        raise HTTPException(404, "Template not found")
+        raise HTTPException(404, tr("Template not found"))
     session.delete(row)
     session.commit()
     return Response(status_code=204)
@@ -529,7 +530,7 @@ def set_members(gathering_id: int, body: MembersBody, session: Session = Depends
     wanted = set(body.user_ids) - {g.user_id}
     known = set(session.exec(select(User.id).where(col(User.id).in_(wanted))))
     if known != wanted:
-        raise HTTPException(404, "There's no such account")
+        raise HTTPException(404, tr("There's no such account"))
     now = set(session.exec(select(GatheringMember.user_id).where(GatheringMember.gathering_id == g.id)))
     for uid in now - wanted:
         _take_off(session, g, uid)
@@ -537,7 +538,7 @@ def set_members(gathering_id: int, body: MembersBody, session: Session = Depends
         session.add(GatheringMember(gathering_id=g.id, user_id=uid))
     out = _save(session, g, user)
     for uid in wanted - now:
-        push.send_to(session, uid, {"title": g.title, "body": f"{user.username} is planning this with you.", "tag": f"gather-{g.id}", "url": f"#/gather/{g.id}"})
+        push.send_to(session, uid, lambda: {"title": g.title, "body": tr("{username} is planning this with you.", username=user.username), "tag": f"gather-{g.id}", "url": f"#/gather/{g.id}"})
     return out
 
 
@@ -552,7 +553,7 @@ def leave(gathering_id: int, session: Session = Depends(get_session), user: User
     """Stop planning along on someone else's gathering."""
     g = _get(session, user, gathering_id)
     if g.user_id == user.id:
-        raise HTTPException(409, "It's your own plan. Delete it instead.")
+        raise HTTPException(409, tr("It's your own plan. Delete it instead."))
     _take_off(session, g, user.id)
     session.commit()
     return Response(status_code=204)
@@ -566,7 +567,7 @@ def update_others_task(
     g = _get(session, user, gathering_id)
     task = session.get(Task, task_id)
     if task is None or task.gathering_id != g.id or task.parent_id is not None:
-        raise HTTPException(404, "Task not found")
+        raise HTTPException(404, tr("Task not found"))
     if body.done is not None and body.done != task.done:
         task.done = body.done
         task.done_at = utcnow() if body.done else None
@@ -577,11 +578,11 @@ def update_others_task(
     given = body.user_id is not None and body.user_id != task.user_id
     if given:
         if body.user_id != g.user_id and not _is_member(session, g.id, body.user_id):
-            raise HTTPException(422, "That person isn't planning along")
+            raise HTTPException(422, tr("That person isn't planning along"))
         _hand_over(session, task, body.user_id)
     out = _save(session, g, user)
     if given and body.user_id != user.id:
-        push.send_to(session, body.user_id, {"title": task.title, "body": f"{user.username} gave you this for {g.title}.", "tag": f"task-{task.id}", "task": task.id})
+        push.send_to(session, body.user_id, lambda: {"title": task.title, "body": tr("{username} gave you this for {title}.", username=user.username, title=g.title), "tag": f"task-{task.id}", "task": task.id})
     return out
 
 
@@ -692,7 +693,7 @@ def shop_for_menu(gathering_id: int, dish_id: int | None = None, session: Sessio
 def use_packing(gathering_id: int, body: TemplateUse, session: Session = Depends(get_session), user: User = Depends(require_auth)):
     """Add a packing list to this one, leaving out what is there already."""
     g = _get(session, user, gathering_id)
-    items = PACKING[body.key]["items"] if body.key in PACKING else json.loads(_template(session, user, body.key, "packing").data)["packing"]
+    items = everything(PACKING[body.key]["items"]) if body.key in PACKING else json.loads(_template(session, user, body.key, "packing").data)["packing"]
     have = {p.title.casefold() for p in session.exec(select(GatheringPack).where(GatheringPack.gathering_id == g.id))}
     for title in items:
         if title.casefold() not in have:
@@ -706,7 +707,7 @@ def save_packing(gathering_id: int, body: TemplateSave, session: Session = Depen
     g = _get(session, user, gathering_id)
     titles = [p.title for p in session.exec(select(GatheringPack).where(GatheringPack.gathering_id == g.id).order_by(col(GatheringPack.id)))]
     if not titles:
-        raise HTTPException(422, "There's nothing on the list yet")
+        raise HTTPException(422, tr("There's nothing on the list yet"))
     _keep_template(session, user, "packing", body.name.strip() or g.title, "🎒", "trip", {"packing": list(dict.fromkeys(titles))})
     session.commit()
     return Response(status_code=204)
@@ -717,7 +718,7 @@ def save_packing(gathering_id: int, body: TemplateSave, session: Session = Depen
 def find_line(session: Session, g: Gathering, model: type, part_id: int):
     row = session.get(model, part_id)
     if row is None or row.gathering_id != g.id:
-        raise HTTPException(404, "Not found")
+        raise HTTPException(404, tr("Not found"))
     return row
 
 
@@ -765,7 +766,7 @@ def _changed(session: Session, g: Gathering, row, given: dict, length: int | Non
         _pay_task(session, g, row, given.get("remind_at"), "remind_at" in given)
     if isinstance(row, GatheringMoment):
         if row.end_day and row.day and row.end_day < row.day:
-            raise HTTPException(422, "It can't end before it starts")
+            raise HTTPException(422, tr("It can't end before it starts"))
         if given.keys() & {"time", "end_time", "minutes", "end_day", "day"}:
             _keep_length(row, given, length)
     if isinstance(row, GatheringCheck) and "list_id" in given:
@@ -780,7 +781,7 @@ def _store(body: SQLModel, unset: bool) -> dict:
 def add_line(session: Session, g: Gathering, path: str, body: SQLModel):
     model = LINES[path][0]
     if session.exec(select(func.count(col(model.id))).where(model.gathering_id == g.id)).one() >= MAX_LINES:
-        raise HTTPException(422, "That list is full")
+        raise HTTPException(422, tr("That list is full"))
     given = _store(body, unset=False)
     row = model(**{k: v for k, v in given.items() if k in model.model_fields}, gathering_id=g.id, user_id=g.user_id)
     if model is GatheringCheck:
@@ -877,14 +878,14 @@ def shift_programme(gathering_id: int, part_id: int, body: MomentShift, session:
     g = _get(session, user, gathering_id)
     start = find_line(session, g, GatheringMoment, part_id)
     if not start.time:
-        raise HTTPException(422, "Give it a time first")
+        raise HTTPException(422, tr("Give it a time first"))
     day, at = start.day or g.start_date, start.time
     late = [
         m for m in session.exec(select(GatheringMoment).where(GatheringMoment.gathering_id == g.id))
         if m.time and not m.idea and (m.day or g.start_date) == day and (m.id == start.id or m.time >= at and not m.done)
     ]
     if any(not 0 <= _minutes(m.time) + body.minutes < 24 * 60 for m in late):
-        raise HTTPException(422, "That would move something past midnight")
+        raise HTTPException(422, tr("That would move something past midnight"))
     for m in late:
         length = _length(m)
         m.time = _clock(_minutes(m.time) + body.minutes)
