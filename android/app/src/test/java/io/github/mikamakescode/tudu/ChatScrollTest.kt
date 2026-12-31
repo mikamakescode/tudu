@@ -2,6 +2,7 @@ package io.github.mikamakescode.tudu
 
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -21,6 +22,8 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -37,8 +40,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(application = Application::class, sdk = [35], qualifiers = "w400dp-h860dp-xhdpi")
+@OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class ChatScrollTest {
-    @get:Rule val compose = createComposeRule()
+    // Answers from the test server are taken up on the test's own thread, as in WorkoutShotTest. By default they carry
+    // on where they arrive, on a network thread, which now and then changed the page while it was being drawn.
+    @get:Rule val compose = createComposeRule(StandardTestDispatcher())
 
     private val server = MockWebServer()
     private val said = CopyOnWriteArrayList<ChatMessage>()
@@ -92,9 +98,15 @@ class ChatScrollTest {
 
     private fun arrived(text: String) = compose.waitUntil("“$text” arrives", 15_000) { Chat.cache[1]?.any { text in it.body } == true }
 
+    private fun drawn(text: String) {
+        compose.waitUntil("“$text” is drawn", 15_000) { below(text) != null }
+        compose.waitForIdle()
+    }
+
     private fun newestInSight(text: String) {
         arrived(text)
-        compose.waitForIdle()
+        // It is in the cache a moment before the page has it, and a page that hasn't heard yet is idle too.
+        drawn(text)
         val b = below(text)
         assertTrue("“$text” ends $b dp below the list", b != null && b <= 0f)
     }
@@ -138,7 +150,7 @@ class ChatScrollTest {
 
     @Test fun scrolledUpIsLeftAlone() {
         list().performScrollToIndex(3)
-        compose.waitForIdle()
+        drawn("Old message 3")
         val before = below("Old message 3")
         say("quiet one")
         arrived("quiet one")
@@ -146,7 +158,7 @@ class ChatScrollTest {
         assertTrue("moved from $before to ${below("Old message 3")}", before != null && before == below("Old message 3"))
         // Back at the bottom, it follows again.
         list().performScrollToIndex(30)
-        compose.waitForIdle()
+        drawn("quiet one")
         say("loud one")
         newestInSight("loud one")
     }
