@@ -1233,6 +1233,8 @@ export interface WishPreview {
   price: number | null
   currency: string
   image_url: string
+  /** What the person still has to fill in, when the shop didn't let Tudu read the page. */
+  hint?: string
 }
 
 /** A page in a shop that may sell the wish. */

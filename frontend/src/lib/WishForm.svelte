@@ -84,7 +84,8 @@
         money = p.currency || money
       }
       if (p.image_url && !photo && !was?.image) found = p.image_url
-      if (!p.title && !p.image_url) hint = tr("That page doesn't say what it sells, so fill in the rest yourself.")
+      if (p.hint) hint = p.hint
+      else if (!p.title && !p.image_url) hint = tr("That page doesn't say what it sells, so fill in the rest yourself.")
     } catch (e) {
       hint = tr('{message}. You can still fill in the rest yourself.', { message: (e as Error).message })
     }

@@ -4,7 +4,9 @@ The **Wishes** tab (web and Android, the present) is for wish lists: a birthday,
 home. You write the list, send its link, and people reserve what they want to give.
 
 - **Add a wish** by hand, or paste a link to a shop: Tudu reads the name, price and picture from
-  the shop's page. Some shops don't let it, and then you fill in the rest yourself. A wish can have
+  the shop's page. Some shops (Zalando, for one) don't let it. Then
+  Tudu takes the name from the search engines or the link itself, and a picture if the search
+  engines have one of that very page. Check the name and fill in the price yourself. A wish can have
   a note and a number ("3 pairs").
 - **Paste a picture** instead of saving it first: copy it on any web page or in another app, and
   press Ctrl+V (⌘V) while adding or changing a wish, or press **Paste picture**. Tudu keeps its own
@@ -70,7 +72,7 @@ bought it already.
 - `GET/POST /api/wishlists`, `GET/PATCH/DELETE /api/wishlists/{id}`, `POST/DELETE .../link`,
   `POST .../start-over`, `POST .../wishes`, `PUT .../order` with `{"ids": [...]}`; `PATCH/DELETE /api/wishes/{id}` and
   `GET/PUT/DELETE .../picture`. Changes answer with the whole list.
-- `POST /api/wish-preview` with `{"url": ...}` reads a shop's page. It won't fetch addresses on a
+- `POST /api/wish-preview` with `{"url": ...}` reads a shop's page. Its `hint` says what is left to fill in when the shop refused. It won't fetch addresses on a
   private network.
 - `POST /api/wish-pictures` with `{"query": ...}` finds pictures on the web, more with `"page": 2`;
   `POST /api/wish-pictures/fetch` with `{"url": ...}` answers with one of them.

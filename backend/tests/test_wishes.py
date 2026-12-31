@@ -117,7 +117,7 @@ def test_details_from_a_shop(client, shop):
     r = client.post("/api/wish-preview", json={"url": "shop.example/lamp"}).json()
     assert r == {
         "url": "https://shop.example/lamp", "title": "Desk & lamp", "price": 1299, "currency": "DKK",
-        "image_url": "https://shop.example/lamp.png",
+        "image_url": "https://shop.example/lamp.png", "hint": "",
     }
     w = _list(client)
     lamp = _wish(client, w["id"], image_url=r["image_url"])
@@ -125,6 +125,31 @@ def test_details_from_a_shop(client, shop):
     assert got.content == PNG and got.headers["content-type"] == "image/png"
     # Something that only claims to be a picture isn't kept, but the wish is.
     assert _wish(client, w["id"], "Trap", image_url="https://shop.example/script.png")["image"] == ""
+
+
+BOOTS = "https://www.zalando.dk/skechers-vinterstoevler-choco-sk111n07v-o11.html"
+
+
+def test_a_shop_that_keeps_tudu_out(client, shop, monkeypatch):
+    monkeypatch.setattr(shop_page, "transport", httpx.MockTransport(lambda r: httpx.Response(403)))
+
+    def look(url=BOOTS):
+        return client.post("/api/wish-preview", json={"url": url})
+
+    # Only the very same page counts, not another colour.
+    other = {"url": BOOTS.replace("o11", "q11"), "title": "Other", "img_src": "https://img.example/other.jpg"}
+    this = {"url": BOOTS.replace("www.", "") + "?size=38", "title": "Skechers Vinterstøvler", "img_src": "https://img.example/boots.jpg"}
+    _searxng(monkeypatch, {"results": [other, this]})
+    got = look().json()
+    assert (got["url"], got["title"], got["image_url"], got["price"]) == (BOOTS, "Skechers Vinterstøvler", "https://img.example/boots.jpg", None)
+    assert "price yourself" in got["hint"]
+    _searxng(monkeypatch, {"results": [other]})
+    got = look().json()
+    assert (got["title"], got["image_url"]) == ("Skechers vinterstoevler choco", "") and "picture yourself" in got["hint"]
+    # The address is enough when the search is down, but an address without a name isn't.
+    _searxng(monkeypatch, {}, 500)
+    assert look().json()["title"] == "Skechers vinterstoevler choco"
+    assert look("https://shop.example/p/12345678").status_code == 422
 
 
 @pytest.mark.parametrize("url", ["http://router.lan/", "https://shop.example/inside", "https://shop.example/gone", "file:///etc/passwd"])

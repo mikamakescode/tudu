@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func
 from sqlmodel import Session, col, select
 
-from . import picture_search, push, shop_page, shop_search
+from . import closed_shop, picture_search, push, shop_page, shop_search
 from .auth import require_auth
 from .config import settings
 from .db import get_session
@@ -25,7 +25,7 @@ from .wish_models import (
     PictureFetch,
     PictureFound,
     PictureSearch,
-    PreviewRead,
+    LinkRead,
     PreviewRequest,
     ShopAdd,
     ShopChoices,
@@ -254,11 +254,16 @@ def set_people(list_id: int, body: WishListPeople, session: Session = Depends(ge
 
 # ---------- Wishes ----------
 
-@wish_api.post("/wish-preview", response_model=PreviewRead)
+@wish_api.post("/wish-preview", response_model=LinkRead)
 async def preview_wish(body: PreviewRequest):
     """Name, price and picture from a shop's page, to fill in a new wish."""
     try:
-        return await shop_page.preview(body.url)
+        return LinkRead(**(await shop_page.preview(body.url)).model_dump())
+    except shop_page.PageClosed as e:
+        found = await closed_shop.look_up(body.url)
+        if found is None:
+            raise HTTPException(422, str(e)) from None
+        return found
     except shop_page.ShopError as e:
         raise HTTPException(422, str(e)) from None
 

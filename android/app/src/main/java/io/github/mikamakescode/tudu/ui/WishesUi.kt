@@ -707,7 +707,8 @@ private fun WishDialog(list: WishList, wish: Wish?, onDelete: (() -> Unit)? = nu
                 if (title.isBlank()) title = p.title
                 if (price.isBlank() && p.price != null) { price = num(p.price); currency = p.currency.ifEmpty { currency } }
                 if (p.image_url.isNotEmpty() && photo == null && wish?.image.isNullOrEmpty()) found = p.image_url
-                if (p.title.isEmpty() && p.image_url.isEmpty()) error = tr("That page doesn't say what it sells, so fill in the rest yourself.")
+                if (p.hint.isNotEmpty()) error = p.hint
+                else if (p.title.isEmpty() && p.image_url.isEmpty()) error = tr("That page doesn't say what it sells, so fill in the rest yourself.")
             } catch (e: Exception) {
                 error = said(e)
             }
