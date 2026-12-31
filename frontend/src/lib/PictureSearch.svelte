@@ -165,6 +165,8 @@
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    /* Without this Firefox squeezes the rows to fit max-height, and the pictures overlap. */
+    grid-auto-rows: max-content;
     gap: 8px;
     max-height: 330px;
     overflow-y: auto;
