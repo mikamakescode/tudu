@@ -56,6 +56,9 @@ object Sittings {
     fun init(context: Context) {
         val f = File(context.filesDir, "sitting.json").also { file = it }
         _now.value = if (f.exists()) runCatching { json.decodeFromString(Sitting.serializer(), f.readText()) }.getOrNull() else null
+        // Starting afresh, no page is open.
+        ending.value = null
+        open.value = null
     }
 
     private fun keep(s: Sitting?) {
