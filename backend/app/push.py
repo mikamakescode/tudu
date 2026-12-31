@@ -163,6 +163,11 @@ async def run_forever() -> None:
         except Exception:
             log.exception("Reminder check failed")
         try:
+            from . import habit_push
+            await asyncio.to_thread(habit_push.check)
+        except Exception:
+            log.exception("Habit reminder check failed")
+        try:
             from . import event_push
             await event_push.check()
         except Exception:

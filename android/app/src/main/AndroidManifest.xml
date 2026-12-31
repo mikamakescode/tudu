@@ -115,6 +115,14 @@
             android:exported="false" />
 
         <receiver
+            android:name=".reminders.SitReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".reminders.HabitReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".reminders.BootReceiver"
             android:exported="false">
             <intent-filter>

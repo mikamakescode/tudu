@@ -1,10 +1,14 @@
 """Tables and bodies for habits, stars, rewards and trophies (see habit_routes.py)."""
 
+import re
 from datetime import date, datetime
 
 from pydantic import field_validator
+from sqlalchemy import JSON, Column
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
+from .event_props import zone_ok
+from .i18n import tr
 from .models import utcnow
 
 LEVELS = ("target", "floor")
@@ -38,6 +42,30 @@ def _check_days(v: str | None) -> str | None:
     return "".join(sorted(set(v)))
 
 
+def _check_link(v: str | None) -> str | None:
+    if v and not v.startswith(("https://", "http://")):
+        raise ValueError(tr("The link must start with https://"))
+    return v
+
+
+def _check_time(v: str | None) -> str | None:
+    if v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+        raise ValueError(tr("The time must look like 07:30"))
+    return v
+
+
+def _check_zone(v: str | None) -> str | None:
+    if v and not zone_ok(v):
+        raise ValueError(tr("Unknown time zone"))
+    return v
+
+
+class HabitStep(SQLModel):
+    """A part of a timed habit, such as "Body scan", with a bell when it is over."""
+    name: str = Field(min_length=1, max_length=80)
+    minutes: int = Field(ge=1, le=240)
+
+
 class HabitFields(SQLModel):
     title: str = Field(min_length=1, max_length=120)
     icon: str = Field(default="", max_length=32)
@@ -48,17 +76,31 @@ class HabitFields(SQLModel):
     # Which weekdays, 0 = Monday. With per_week, any day will do, that many times a week.
     days: str = Field(default="0123456", max_length=7)
     per_week: int = Field(default=0, ge=0, le=7)
+    # Done with a Start button and a timer, such as meditation. 0: just ticked. With steps, this is
+    # their sum (see habit_routes.py). Stopping early after floor_minutes counts as a bad day.
+    minutes: int = Field(default=0, ge=0, le=1440)
+    floor_minutes: int = Field(default=0, ge=0, le=1440)
+    steps: list[HabitStep] = Field(default_factory=list, max_length=20)
+    # A guided recording or video. The timer rings no bells then.
+    link: str = Field(default="", max_length=500)
+    # "07:30" to be reminded on the days it is planned, by the clock of this time zone. "": not.
+    remind_at: str = Field(default="", max_length=5)
+    remind_tz: str = Field(default="", max_length=60)
 
-    @field_validator("days")
-    @classmethod
-    def _v_days(cls, v):
-        return _check_days(v)
+    _v_days = field_validator("days")(_check_days)
+    _v_link = field_validator("link")(_check_link)
+    _v_time = field_validator("remind_at")(_check_time)
+    _v_zone = field_validator("remind_tz")(_check_zone)
 
 
 class Habit(HabitFields, table=True):
     id: int | None = Field(default=None, primary_key=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     person_id: int = Field(index=True)
+    # The default is what habits from before there were steps get (see db.upgrade).
+    steps: list = Field(default_factory=list, sa_column=Column(JSON, nullable=False, default="[]"))
+    # The last day a reminder was sent to the browsers.
+    reminded_on: date | None = None
     started_on: date
     # Set while the habit is taking a break. Breaks don't count in the statistics.
     paused_on: date | None = None
@@ -77,12 +119,18 @@ class HabitUpdate(SQLModel):
     floor: str | None = Field(default=None, max_length=120)
     days: str | None = Field(default=None, max_length=7)
     per_week: int | None = Field(default=None, ge=0, le=7)
+    minutes: int | None = Field(default=None, ge=0, le=1440)
+    floor_minutes: int | None = Field(default=None, ge=0, le=1440)
+    steps: list[HabitStep] | None = Field(default=None, max_length=20)
+    link: str | None = Field(default=None, max_length=500)
+    remind_at: str | None = Field(default=None, max_length=5)
+    remind_tz: str | None = Field(default=None, max_length=60)
     paused: bool | None = None
 
-    @field_validator("days")
-    @classmethod
-    def _v_days(cls, v):
-        return _check_days(v)
+    _v_days = field_validator("days")(_check_days)
+    _v_link = field_validator("link")(_check_link)
+    _v_time = field_validator("remind_at")(_check_time)
+    _v_zone = field_validator("remind_tz")(_check_zone)
 
 
 class HabitBreak(SQLModel, table=True):

@@ -26,6 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -35,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,11 +72,14 @@ import io.github.mikamakescode.tudu.data.HabitStats
 import io.github.mikamakescode.tudu.data.Habits
 import io.github.mikamakescode.tudu.data.Person
 import io.github.mikamakescode.tudu.data.Reward
+import io.github.mikamakescode.tudu.data.Sittings
 import io.github.mikamakescode.tudu.data.StarLine
 import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.TARGET
 import io.github.mikamakescode.tudu.data.Trophy
 import io.github.mikamakescode.tudu.data.WEEKDAYS
+import io.github.mikamakescode.tudu.reminders.Reminders
+import io.github.mikamakescode.tudu.reminders.SitNotice
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -100,10 +107,32 @@ private fun HabitTicks(h: Habit, day: LocalDate, modifier: Modifier = Modifier) 
     val context = LocalContext.current
     val level = h.level(day)
     fun set(to: String) = Tudu.tickHabit(context, h.id, day, if (level == to) null else to)
+    val sitting by Sittings.now.collectAsState()
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (day == Dates.today()) sitting.let { s ->
+            if (s?.habit == h.id) {
+                val left = sitClock(s.left(sitNow(s)))
+                StartButton((if (s.pausedAt != null) "⏸ " else "▶ ") + left, tr("{title}: back to the timer", "title" to h.title)) { Sittings.open.value = h.id }
+            }
+            // One at a time: with another one running there is no Start here.
+            else if (s == null && h.minutes > 0 && level == null && !h.paused) StartButton("▶ " + tr("Start"), tr("Start {title}", "title" to h.title)) {
+                SitNotice.begin(context, h)
+                Sittings.open.value = h.id
+            }
+        }
         Tick(h.target.ifEmpty { tr("Done") }, level == TARGET, dashed = false, "${h.title}: ${h.target.ifEmpty { tr("done") }}") { set(TARGET) }
         if (h.floor.isNotEmpty()) Tick(h.floor, level == FLOOR, dashed = true, tr("{title}, bad day: {floor}", "title" to h.title, "floor" to h.floor)) { set(FLOOR) }
     }
+}
+
+@Composable
+private fun StartButton(text: String, about: String, onClick: () -> Unit) {
+    val paper = LocalPaper.current
+    Row(
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).background(paper.hl).border(1.5.dp, paper.onHl, RoundedCornerShape(20.dp))
+            .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = about }.padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { Text(text, style = Type.label, color = paper.onHl) }
 }
 
 @Composable
@@ -285,7 +314,7 @@ private fun HabitCard(h: Habit, open: Boolean, onToggle: () -> Unit, onEdit: () 
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 EmojiText(h.title, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = paper.text)
-                Text(if (h.paused) tr("Taking a break") else h.whenText, style = Type.small, color = paper.muted)
+                Text(if (h.paused) tr("Taking a break") else h.whenText + (Dates.time(h.remind_at.ifEmpty { null })?.let { " · ⏰ $it" } ?: ""), style = Type.small, color = paper.muted)
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.width(104.dp), horizontalAlignment = Alignment.End) {
@@ -500,17 +529,74 @@ private fun HabitDialog(person: Person, h: Habit?, onDismiss: () -> Unit) {
     var days by remember { mutableStateOf(h?.days ?: "0123456") }
     var weekly by remember { mutableStateOf((h?.per_week ?: 0) > 0) }
     var times by remember { mutableStateOf(h?.per_week?.takeIf { it > 0 } ?: 3) }
+    // Done with a Start button and a timer, such as meditation.
+    var timed by remember { mutableStateOf((h?.minutes ?: 0) > 0) }
+    var minutes by remember { mutableStateOf("${h?.minutes?.takeIf { it > 0 } ?: 10}") }
+    var floorMinutes by remember { mutableStateOf(h?.floor_minutes?.takeIf { it > 0 }?.toString() ?: "") }
+    val steps = remember { mutableStateListOf<Pair<String, String>>().apply { h?.steps?.forEach { add(it.name to "${it.minutes}") } } }
+    var link by remember { mutableStateOf(h?.link ?: "") }
+    var remindAt by remember { mutableStateOf(h?.remind_at ?: "") }
+    val whole = if (steps.isEmpty()) minutes.toIntOrNull() ?: 0 else steps.sumOf { it.second.toIntOrNull() ?: 0 }
+    val least = (floorMinutes.toIntOrNull() ?: 0).coerceAtMost((whole - 1).coerceAtLeast(0))
+    val timeOk = !timed || whole in 1..1440 && steps.all { (name, min) -> name.isNotBlank() && (min.toIntOrNull() ?: 0) in 1..240 } && (link.isBlank() || Regex("https?://.+").matches(link.trim()))
+    val context = LocalContext.current
+    val paper = LocalPaper.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val fields = body(
-        "title" to title.trim(), "icon" to icon, "target" to target.trim(), "floor" to floor.trim(),
+        "title" to title.trim(), "icon" to icon,
+        // With a timer, its times are also what the habit is ticked with.
+        "target" to if (timed) Dates.duration(whole) else target.trim(),
+        "floor" to if (timed) (if (least > 0) Dates.duration(least) else "") else floor.trim(),
         "days" to days, "per_week" to if (weekly) times else 0,
+        "minutes" to if (timed) whole else 0, "floor_minutes" to if (timed) least else 0,
+        "steps" to if (timed) steps.map { (name, min) -> body("name" to name.trim(), "minutes" to (min.toIntOrNull() ?: 0)) } else emptyList<String>(),
+        "link" to if (timed) link.trim() else "",
+        "remind_at" to remindAt, "remind_tz" to if (remindAt.isEmpty()) "" else java.time.ZoneId.systemDefault().id,
     )
     SaveDialog(
-        if (h == null) tr("New habit") else tr("Habit"), title.isNotBlank() && (weekly || days.isNotEmpty()), onDismiss,
+        if (h == null) tr("New habit") else tr("Habit"), title.isNotBlank() && (weekly || days.isNotEmpty()) && timeOk, onDismiss,
         save = { Tudu.api.saveInFamily("habits", h?.id, if (h == null) kotlinx.serialization.json.JsonObject(fields + body("person_id" to person.id)) else fields) },
     ) {
         IconAndName(icon, "🌱", { icon = it }, title, tr("Habit, such as Read")) { title = it }
+        if (h == null && title.isEmpty()) TextButton(onClick = {
+            title = tr("Meditate"); icon = "🧘"; timed = true; minutes = "10"; floorMinutes = "3"
+        }) { Text("🧘 " + tr("Fill in a meditation"), color = paper.text) }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 4.dp).clickable(role = Role.Checkbox) {
+                timed = !timed
+                // "15 minutes" is a good guess at how long.
+                if (timed && (h?.minutes ?: 0) == 0) {
+                    target.takeWhile(Char::isDigit).ifEmpty { null }?.let { minutes = it }
+                    floor.takeWhile(Char::isDigit).ifEmpty { null }?.let { floorMinutes = it }
+                }
+            },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(timed, onCheckedChange = null, Modifier.padding(12.dp))
+            Text(tr("With a Start button: a quiet timer that ticks it by itself"), style = Type.small, color = paper.text)
+        }
+        if (timed) {
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumberBox(if (steps.isEmpty()) minutes else "$whole", tr("Minutes"), Modifier.weight(1f), readOnly = steps.isNotEmpty()) { minutes = it }
+                NumberBox(floorMinutes, tr("On a bad day"), Modifier.weight(1f)) { floorMinutes = it }
+            }
+            Text(tr("Steps, with a bell between them"), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 10.dp))
+            steps.forEachIndexed { i, (name, min) ->
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EmojiOutlinedField(name, { steps[i] = it.take(80) to min }, Modifier.weight(1f), singleLine = true, label = { Text(tr("Step {n}", "n" to i + 1)) })
+                    NumberBox(min, tr("min"), Modifier.width(72.dp)) { steps[i] = name to it }
+                    TextButton(onClick = { steps.removeAt(i) }, Modifier.width(44.dp)) { Text("✕", color = paper.text, modifier = Modifier.semantics { contentDescription = tr("Remove step {n}", "n" to i + 1) }) }
+                }
+            }
+            if (steps.size < 20) TextButton(onClick = { steps.add("" to if (steps.isEmpty()) minutes.ifEmpty { "10" } else "5") }) { Text(tr("+ Step"), color = paper.text) }
+            OutlinedTextField(
+                link, { link = it.take(500) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Or a guided recording. No bells ring through it.")) }, placeholder = { Text("https://") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+        } else {
         EmojiOutlinedField(target, { target = it.take(120) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(tr("Target, such as 15 minutes")) })
         EmojiOutlinedField(floor, { floor = it.take(120) }, Modifier.fillMaxWidth().padding(top = 8.dp), singleLine = true, label = { Text(tr("Counts too on a bad day")) })
+        }
         Row(Modifier.padding(top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PaperButton(tr("On days"), selected = !weekly) { weekly = false }
             PaperButton(tr("Times a week"), selected = weekly) { weekly = true }
@@ -521,8 +607,24 @@ private fun HabitDialog(person: Person, h: Habit?, onDismiss: () -> Unit) {
                 PaperButton(name, selected = '0' + i in days) { days = (if ('0' + i in days) days.filter { it != '0' + i } else days + i).toList().sorted().joinToString("") }
             }
         }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr("Remind me at"), style = Type.body, color = paper.text)
+            PaperButton(Dates.time(remindAt.ifEmpty { null }) ?: tr("Never"), selected = remindAt.isNotEmpty()) {
+                pickTime(context, runCatching { java.time.LocalTime.parse(remindAt) }.getOrNull() ?: java.time.LocalTime.of(8, 0)) {
+                    remindAt = it.toString().take(5)
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && !Reminders.allowed(context)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            if (remindAt.isNotEmpty()) TextButton(onClick = { remindAt = "" }) { Text("✕", color = paper.text, modifier = Modifier.semantics { contentDescription = tr("No reminder") }) }
+        }
     }
 }
+
+@Composable
+private fun NumberBox(value: String, label: String, modifier: Modifier, readOnly: Boolean = false, onChange: (String) -> Unit) = OutlinedTextField(
+    value, { onChange(it.filter(Char::isDigit).take(3)) }, modifier, readOnly = readOnly, singleLine = true, label = { Text(label, maxLines = 1) },
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+)
 
 @Composable
 private fun RewardDialog(person: Person, r: Reward?, onDismiss: () -> Unit) {

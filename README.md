@@ -12,6 +12,7 @@ It runs as a self-hosted web app you can open in any browser, with a native Andr
 - Projects to group related tasks, each with its own emoji if you like, and a choice of where its tasks show up (Today, Week and Calendar; Someday too; or only in the project). A project page also holds its date and time, notes, ideas, a materials list to tick off, and pictures
 - Goals with steps or a number to reach, and a trophy shelf for the ones you've achieved ([how](docs/goals.md))
 - Habits for the whole family, with a target and a bad-day floor, stars, rewards and trophies ([how](docs/habits.md))
+- Meditation as a habit: a quiet timer with bells, steps and a reminder ([how](docs/habits.md#meditation-and-other-timed-habits))
 - Workouts: strength, running, yoga, classes and more on the days you pick, with last time's weights beside each set, progress, and plans suggested by your own AI ([how](docs/workouts.md))
 - Kitchen: tonight's dinner in Today and one shopping list, both from [PantryNanny](https://github.com/icewall905/pantrynanny); parties, projects and SHTF can put things on the list too ([how](docs/kitchen.md))
 - Cleaning: chores by room, each with its own rhythm counted from when you last did it, with ready-made chores to start from; due ones show up in Today and earn stars ([how](docs/cleaning.md))

@@ -54,6 +54,7 @@ object Tudu {
         prepare = io.github.mikamakescode.tudu.data.PrepareRepo(File(context.filesDir, "prepare.json"), api)
         io.github.mikamakescode.tudu.data.Goals.init(context)
         io.github.mikamakescode.tudu.data.Habits.init(context)
+        io.github.mikamakescode.tudu.data.Sittings.init(context)
         io.github.mikamakescode.tudu.data.Workouts.init(context)
         io.github.mikamakescode.tudu.data.Cleaning.init(context)
         io.github.mikamakescode.tudu.data.Evening.init(context)
@@ -183,6 +184,7 @@ class TuduApp : Application() {
         TimerNotice.createChannel(this)
         Morning.createChannel(this)
         EveningNotice.createChannel(this)
+        io.github.mikamakescode.tudu.reminders.SitNotice.createChannel(this)
         io.github.mikamakescode.tudu.reminders.ChatNotice.createChannel(this)
         io.github.mikamakescode.tudu.reminders.GuestNotice.createChannel(this)
         io.github.mikamakescode.tudu.reminders.InviteNotice.createChannel(this)
@@ -234,6 +236,13 @@ class TuduApp : Application() {
             kotlinx.coroutines.flow.combine(io.github.mikamakescode.tudu.data.Evening.state.map { it.evening_from }, Tudu.prefs.eveningNote, Tudu.prefs.tokenFlow) { from, on, t -> Triple(from, on, t.isNotEmpty()) }
                 .distinctUntilChanged()
                 .collect { EveningNotice.schedule(this@TuduApp) }
+        }
+
+        // And the reminders of habits: they follow what is planned, and what is ticked already.
+        Tudu.scope.launch {
+            kotlinx.coroutines.flow.combine(io.github.mikamakescode.tudu.data.Habits.family.map { it.habits }, Tudu.prefs.hiddenTabs, Tudu.prefs.tokenFlow) { h, tabs, t -> Triple(h, "goals" in tabs, t.isNotEmpty()) }
+                .distinctUntilChanged()
+                .collect { io.github.mikamakescode.tudu.reminders.HabitNotice.schedule(this@TuduApp) }
         }
 
         // Sync each time the app comes to the front.

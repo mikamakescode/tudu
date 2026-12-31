@@ -320,6 +320,8 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         HelperTalk.clear()
                         DayHelper.reset()
                         io.github.mikamakescode.tudu.data.Habits.clear()
+                        io.github.mikamakescode.tudu.data.Sittings.clear()
+                        io.github.mikamakescode.tudu.reminders.SitNotice.update(context)
                         io.github.mikamakescode.tudu.data.Workouts.clear()
                         io.github.mikamakescode.tudu.data.Cleaning.clear()
                         Evening.clear()

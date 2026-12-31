@@ -248,6 +248,8 @@ class BootReceiver : BroadcastReceiver() {
         TimerNotice.update(context, Tudu.store.data.value.tasks)
         Morning.schedule(context)
         EveningNotice.schedule(context)
+        HabitNotice.schedule(context)
+        SitNotice.update(context)
         if (Tudu.loggedIn) SyncWork.schedulePeriodic(context)
     }
 }
