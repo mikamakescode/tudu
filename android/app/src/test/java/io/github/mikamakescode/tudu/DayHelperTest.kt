@@ -1,6 +1,7 @@
 package io.github.mikamakescode.tudu
 
 import android.app.Application
+import android.os.Looper
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -35,6 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
@@ -86,6 +88,8 @@ class DayHelperTest {
     private fun shoot(name: String) = compose.onRoot().captureRoboImage("build/screenshots/day-helper/$name.png")
     private fun press(text: String) { compose.onNodeWithText(text).performClick(); compose.waitForIdle() }
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    /** Looking at the data doesn't let the app's main thread work on, as looking at the screen does, so an answer from the server would never arrive. */
+    private fun waitUntilData(ready: () -> Boolean) = compose.waitUntil(10_000) { shadowOf(Looper.getMainLooper()).idle(); ready() }
     private fun task(id: Long) = Tudu.store.data.value.tasks.first { it.id == id }
     private fun spot(d: Int, time: String?, minutes: Int?) = """{"day": "${day(d)}", "time": ${time?.let { "\"$it\"" }}, "minutes": $minutes}"""
 
@@ -118,7 +122,7 @@ class DayHelperTest {
         assertEquals(day(0), task(3).due_date)
         waitFor("2 changes made")
         press("Undo")
-        compose.waitUntil(10_000) { task(1).due_time == "14:30" }
+        waitUntilData { task(1).due_time == "14:30" }
         assertEquals("${day(0)}T12:00:00Z", task(1).remind_at)
         assertEquals(day(-1), task(2).due_date)
     }
@@ -141,7 +145,7 @@ class DayHelperTest {
         assertEquals(today.plusDays(1).atTime(9, 50).atZone(java.time.ZoneId.systemDefault()).toInstant(), java.time.Instant.parse(bank.remind_at))
         waitFor("3 changes made")
         press("Undo")
-        compose.waitUntil(10_000) { !task(3).done }
+        waitUntilData { !task(3).done }
         assertNull(Tudu.store.data.value.tasks.find { it.title == "Buy milk" || it.title == "Call the bank" })
     }
 
