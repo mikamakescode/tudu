@@ -646,8 +646,9 @@ internal fun copiedPicture(context: Context): Uri? {
     return (0 until clip.itemCount).firstNotNullOfOrNull { clip.getItemAt(it).uri?.takeIf { uri -> uri.scheme == "content" } }
 }
 
-internal suspend fun readPicture(context: Context, uri: Uri): ByteArray? = withContext(Dispatchers.IO) {
-    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { PlantsRepo.shrink(it, 1280) } }.getOrNull()
+/** A picture chosen on the phone, no side longer than [side]. */
+internal suspend fun readPicture(context: Context, uri: Uri, side: Int = 1280): ByteArray? = withContext(Dispatchers.IO) {
+    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { PlantsRepo.shrink(it, side) } }.getOrNull()
 }
 
 /** Add a wish, or change one. A link to a shop fills in the rest. */

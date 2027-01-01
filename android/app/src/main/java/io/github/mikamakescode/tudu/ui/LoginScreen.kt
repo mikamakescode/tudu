@@ -73,6 +73,7 @@ fun LoginScreen(onLoggedIn: () -> Unit) {
                 // A different server or a fresh start: begin with a clean copy.
                 Tudu.store.clear()
                 io.github.mikamakescode.tudu.data.ProjectPictures.clear(context)
+                io.github.mikamakescode.tudu.data.PlacePictures.clear(context)
                 Tudu.prepare.clear()
                 Tudu.calendar.clear()
                 Tudu.prefs.username = username.trim()

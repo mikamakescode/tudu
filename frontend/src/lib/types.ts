@@ -372,6 +372,93 @@ export interface RoomIdea {
   chores: { title: string; every_days: number; stars: number }[]
 }
 
+/** What matters about a place when choosing what to keep there. */
+export type Trait = 'damp' | 'cold' | 'hot' | 'far' | 'safe'
+/** Where a thing goes when it leaves the house. "" means it stays. */
+export type Leaving = '' | 'sell' | 'give' | 'toss'
+
+export interface PlaceInput {
+  name?: string
+  icon?: string
+  note?: string
+  width_cm?: number | null
+  height_cm?: number | null
+  depth_cm?: number | null
+  /** null makes it a room. */
+  parent_id?: number | null
+  traits?: Trait[]
+}
+
+/** A room, or a spot inside another place: a closet, a shelf, a box. */
+export interface StoragePlace {
+  id: number
+  parent_id: number | null
+  name: string
+  icon: string
+  note: string
+  width_cm: number | null
+  height_cm: number | null
+  depth_cm: number | null
+  traits: Trait[]
+  /** The day it was last gone through. */
+  tidied_on: string | null
+  /** The day it is planned for, and that task, while it isn't done. */
+  planned_on: string | null
+  task_id: number | null
+}
+
+export interface StoredThing {
+  id: number
+  /** null: no place yet. */
+  place_id: number | null
+  name: string
+  note: string
+  leaving: Leaving
+  lent_to: string
+  lent_on: string | null
+}
+
+export interface StorageIdeaText {
+  title: string
+  text: string
+  buy: string
+}
+
+export interface StorageIdea extends StorageIdeaText {
+  id: number
+  place_id: number
+  done: boolean
+}
+
+/** The whole home; every change answers with all of it again. */
+export interface HomeState {
+  places: StoragePlace[]
+  things: StoredThing[]
+  pictures: (Picture & { place_id: number })[]
+  ideas: StorageIdea[]
+  /** What left the house this year. */
+  gone: { year: number; sell: number; give: number; toss: number }
+  /** Whether an AI server is set up. */
+  ai: boolean
+}
+
+export interface NewPlace {
+  name: string
+  icon: string
+}
+
+/** Things the AI puts together, and where they go. */
+export interface SortBox {
+  name: string
+  icon: string
+  thing_ids: number[]
+  place_id: number | null
+  /** Straight into that place, without a new box. */
+  straight: boolean
+  why: string
+  tip: string
+}
+
 /** The nightly backups, newest first, and why the last try failed (empty when it went well). */
 export interface BackupStatus {
   backups: { name: string; made_at: string; size: number }[]

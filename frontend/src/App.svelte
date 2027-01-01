@@ -35,6 +35,9 @@
   import { kitchen } from './lib/kitchen.svelte'
   import CleaningView from './views/Cleaning.svelte'
   import { cleaning } from './lib/cleaning.svelte'
+  import OrganizerView from './views/Organizer.svelte'
+  import PlaceView from './views/Place.svelte'
+  import OverhaulView from './views/Overhaul.svelte'
   import Prepare from './views/Prepare.svelte'
   import Goals from './views/Goals.svelte'
   import Habits from './views/Habits.svelte'
@@ -282,6 +285,12 @@
         {#key router.route.id}<PlantView id={router.route.id} />{/key}
       {:else if router.route.name === 'cleaning'}
         <CleaningView />
+      {:else if router.route.name === 'organizer' && router.route.id}
+        {#key router.route.id}<PlaceView id={router.route.id} />{/key}
+      {:else if router.route.name === 'organizer' && router.route.overhaul}
+        <OverhaulView />
+      {:else if router.route.name === 'organizer'}
+        <OrganizerView />
       {:else if router.route.name === 'kitchen'}
         <KitchenView />
       {:else if router.route.name === 'prepare'}

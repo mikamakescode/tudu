@@ -60,6 +60,7 @@ import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.Note
 import io.github.mikamakescode.tudu.data.Notes
+import io.github.mikamakescode.tudu.data.PictureCache
 import io.github.mikamakescode.tudu.data.PlantsRepo
 import io.github.mikamakescode.tudu.data.Project
 import io.github.mikamakescode.tudu.data.ProjectImage
@@ -186,7 +187,16 @@ fun rememberProjectExtras(project: Project, data: Snapshot, actions: Actions): P
             onDismiss = { editing = null },
         )
     }
-    picture?.let { PictureSheet(it) { picture = null } }
+    picture?.let { img ->
+        PictureSheet(
+            ProjectPictures, img.id, img.caption,
+            save = { Tudu.store.putImage(Tudu.api.captionProjectImage(img.id, it)) },
+            delete = {
+                Tudu.api.deleteProjectImage(img.id)
+                Tudu.store.forgetImage(img.id)
+            },
+        ) { picture = null }
+    }
 
     val mine = data.items.filter { it.project_id == project.id }
     return ProjectExtrasUi(
@@ -221,9 +231,7 @@ fun splitAmount(text: String): Pair<String, String> {
 private suspend fun upload(context: Context, projectId: Long, uris: List<Uri>): String? {
     for (uri in uris) {
         try {
-            val jpeg = withContext(Dispatchers.IO) {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.let { PlantsRepo.shrink(it, 2000) }
-            } ?: return tr("Couldn't read the picture")
+            val jpeg = readPicture(context, uri, 2000) ?: return tr("Couldn't read the picture")
             val saved = Tudu.api.addProjectImage(projectId, jpeg)
             withContext(Dispatchers.IO) { ProjectPictures.save(context, saved.id, jpeg) }
             Tudu.store.putImage(saved)
@@ -267,14 +275,14 @@ fun LazyListScope.projectExtras(x: ProjectExtrasUi) {
     item("pic-head") { HeadWithButton(tr("Pictures"), if (x.adding) tr("Adding…") else tr("+ Picture")) { if (!x.adding) x.addPictures() } }
     items(x.images.chunked(3), key = { "pic${it.first().id}" }) { row ->
         Row(Modifier.padding(end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.forEach { img -> Thumb(img, Modifier.weight(1f)) { x.openPicture(img) } }
+            row.forEach { img -> Thumb(ProjectPictures, img.id, img.caption, Modifier.weight(1f)) { x.openPicture(img) } }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
 
 @Composable
-private fun HeadWithButton(title: String, button: String, onClick: () -> Unit) {
+internal fun HeadWithButton(title: String, button: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         SectionHead(title, Modifier.weight(1f))
         PaperButton(button, onClick = onClick)
@@ -326,7 +334,7 @@ private fun ItemSheet(item: ProjectItem, onSave: (ProjectItem) -> Unit, onDelete
 /** A sheet from the bottom of the screen, like the task editor's. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProjectSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ProjectSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -349,11 +357,11 @@ private sealed interface Loaded {
 
 /** The picture, read no larger than about [max] pixels so a page full of them stays light. */
 @Composable
-private fun rememberPicture(id: Long, max: Int): Loaded {
+private fun rememberPicture(from: PictureCache, id: Long, max: Int): Loaded {
     val context = LocalContext.current
     var state by remember(id) { mutableStateOf<Loaded>(Loaded.Waiting) }
     LaunchedEffect(id) {
-        val bytes = ProjectPictures.bytes(context, Tudu.api, id)
+        val bytes = from.bytes(context, Tudu.api, id)
         state = withContext(Dispatchers.Default) {
             bytes?.let {
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -368,20 +376,20 @@ private fun rememberPicture(id: Long, max: Int): Loaded {
 }
 
 @Composable
-private fun Thumb(img: ProjectImage, modifier: Modifier, onOpen: () -> Unit) {
+internal fun Thumb(from: PictureCache, id: Long, caption: String, modifier: Modifier, onOpen: () -> Unit) {
     val paper = LocalPaper.current
     Box(
         modifier.aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(paper.surface2)
             .border(1.dp, paper.border, RoundedCornerShape(10.dp)).clickable(onClickLabel = tr("Open picture"), onClick = onOpen),
         contentAlignment = Alignment.Center,
     ) {
-        when (val p = rememberPicture(img.id, 360)) {
-            is Loaded.Ready -> Image(p.bitmap, img.caption.ifEmpty { tr("Picture") }, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+        when (val p = rememberPicture(from, id, 360)) {
+            is Loaded.Ready -> Image(p.bitmap, caption.ifEmpty { tr("Picture") }, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
             Loaded.Failed -> Text(tr("Not loaded"), style = Type.small, color = paper.muted)
             Loaded.Waiting -> {}
         }
-        if (img.caption.isNotEmpty()) Text(
-            img.caption, style = Type.small, color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        if (caption.isNotEmpty()) Text(
+            caption, style = Type.small, color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().background(paper.surface.copy(alpha = 0.88f)).padding(horizontal = 6.dp, vertical = 3.dp),
         )
     }
@@ -389,12 +397,13 @@ private fun Thumb(img: ProjectImage, modifier: Modifier, onOpen: () -> Unit) {
 
 /** A picture up close, with its caption and a way to delete it. */
 @Composable
-private fun PictureSheet(img: ProjectImage, onDismiss: () -> Unit) {
+internal fun PictureSheet(
+    from: PictureCache, id: Long, captionNow: String, save: suspend (caption: String) -> Unit, delete: suspend () -> Unit, onDismiss: () -> Unit) {
     val paper = LocalPaper.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var caption by remember(img.id) { mutableStateOf(img.caption) }
-    var confirm by remember(img.id) { mutableStateOf(false) }
+    var caption by remember(id) { mutableStateOf(captionNow) }
+    var confirm by remember(id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
     fun send(block: suspend () -> Unit) {
@@ -417,9 +426,9 @@ private fun PictureSheet(img: ProjectImage, onDismiss: () -> Unit) {
     }
 
     ProjectSheet(onDismiss) {
-        when (val p = rememberPicture(img.id, 1200)) {
+        when (val p = rememberPicture(from, id, 1200)) {
             is Loaded.Ready -> Image(
-                p.bitmap, img.caption.ifEmpty { tr("Picture") }, contentScale = ContentScale.Fit,
+                p.bitmap, captionNow.ifEmpty { tr("Picture") }, contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(8.dp)),
             )
             Loaded.Failed -> Text(tr("This picture needs a connection the first time it's shown."), style = Type.body, color = paper.muted)
@@ -428,16 +437,15 @@ private fun PictureSheet(img: ProjectImage, onDismiss: () -> Unit) {
         EmojiOutlinedField(caption, { caption = it.take(300) }, label = { Text(tr("Caption")) }, modifier = Modifier.padding(top = 10.dp).fillMaxWidth())
         Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             PaperButton(tr("Done"), selected = true) {
-                if (caption.trim() == img.caption) onDismiss()
-                else send { Tudu.store.putImage(Tudu.api.captionProjectImage(img.id, caption.trim())) }
+                if (caption.trim() == captionNow) onDismiss()
+                else send { save(caption.trim()) }
             }
             Spacer(Modifier.weight(1f))
             TextButton(enabled = !busy, onClick = {
                 if (!confirm) confirm = true
                 else send {
-                    Tudu.api.deleteProjectImage(img.id)
-                    ProjectPictures.forget(context, img.id)
-                    Tudu.store.forgetImage(img.id)
+                    delete()
+                    from.forget(context, id)
                 }
             }) { Text(if (confirm) tr("Tap again to delete") else tr("Delete"), color = paper.danger) }
         }

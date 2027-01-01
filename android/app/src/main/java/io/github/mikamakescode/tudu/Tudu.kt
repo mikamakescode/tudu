@@ -57,6 +57,7 @@ object Tudu {
         io.github.mikamakescode.tudu.data.Sittings.init(context)
         io.github.mikamakescode.tudu.data.Workouts.init(context)
         io.github.mikamakescode.tudu.data.Cleaning.init(context)
+        io.github.mikamakescode.tudu.data.Organizer.init(context)
         io.github.mikamakescode.tudu.data.Evening.init(context)
         io.github.mikamakescode.tudu.data.Kitchen.init(context)
         io.github.mikamakescode.tudu.data.Gather.init(context)
@@ -135,6 +136,7 @@ object Tudu {
             if (prefs.showsTab("goals")) runCatching { io.github.mikamakescode.tudu.data.Habits.sync(api) }
             if (prefs.showsTab("workouts")) runCatching { io.github.mikamakescode.tudu.data.Workouts.sync(api) }
             if (prefs.showsTab("cleaning")) runCatching { io.github.mikamakescode.tudu.data.Cleaning.sync(api) }
+            if (prefs.showsTab("organizer")) runCatching { io.github.mikamakescode.tudu.data.Organizer.sync(api) }
             if (prefs.showsTab("kitchen")) runCatching { io.github.mikamakescode.tudu.data.Kitchen.sync(api) }
             // Gatherings, for the flags on their days in Today.
             runCatching { io.github.mikamakescode.tudu.data.Gather.refresh(api) }

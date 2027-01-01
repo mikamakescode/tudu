@@ -45,6 +45,12 @@ import type {
   PantryConnection,
   ShopLine,
   RoomIdea,
+  HomeState,
+  Leaving,
+  NewPlace,
+  PlaceInput,
+  SortBox,
+  StorageIdeaText,
   Family,
   HabitInput,
   HabitLevel,
@@ -212,6 +218,9 @@ export const noteFileUrl = (id: number) => fileUrl(`/note-files/${id}`)
 /** A picture on a project's page. */
 export const projectImageUrl = (id: number) => fileUrl(`/project-images/${id}`)
 
+/** A picture of a place at home. */
+export const placePictureUrl = (id: number) => fileUrl(`/organizer/pictures/${id}`)
+
 /** A wish's picture. Its name is in the address, so a new picture is fetched afresh. */
 export const wishPictureUrl = (w: Wish) => fileUrl(`/wishes/${w.id}/picture?v=${w.image}`)
 export const sharedWishPictureUrl = (listId: number, image: string) => fileUrl(`/shared-wishlists/${listId}/pictures/${image}`)
@@ -359,6 +368,33 @@ export const api = {
   connectPantry: (c: { url: string; username: string; password: string }) => request<PantryConnection>('POST', '/kitchen/connection', c),
   sharePantry: (user_ids: number[]) => request<PantryConnection>('PUT', '/kitchen/connection/people', { user_ids }),
   disconnectPantry: () => request<PantryConnection>('DELETE', '/kitchen/connection'),
+  organizer: () => request<HomeState>('GET', '/organizer'),
+  homeStarters: () => request<{ rooms: NewPlace[]; spots: NewPlace[] }>('GET', '/organizer/starters'),
+  addPlace: (p: PlaceInput & { name: string }) => request<HomeState>('POST', '/organizer/places', p),
+  updatePlace: (id: number, p: PlaceInput) => request<HomeState>('PATCH', `/organizer/places/${id}`, p),
+  deletePlace: (id: number) => request<HomeState>('DELETE', `/organizer/places/${id}`),
+  setTidied: (id: number, done: boolean) => request<HomeState>('PUT', `/organizer/places/${id}/tidied`, { done }),
+  planOverhaul: (place_ids: number[], start: string, every_days: number) => request<HomeState>('POST', '/organizer/plan', { place_ids, start, every_days }),
+  addThings: (names: string[], place_id: number | null, leaving: Leaving = '') => request<HomeState>('POST', '/organizer/things', { names, place_id, leaving }),
+  updateThing: (id: number, t: Partial<{ name: string; note: string; leaving: Leaving; lent_to: string; place_id: number | null }>) =>
+    request<HomeState>('PATCH', `/organizer/things/${id}`, t),
+  deleteThing: (id: number) => request<HomeState>('DELETE', `/organizer/things/${id}`),
+  thingsGone: (thing_ids: number[], gone: boolean) => request<HomeState>('POST', '/organizer/gone', { thing_ids, gone }),
+  /** Into a place that is there, or into a new box. */
+  pack: (p: { thing_ids: number[]; into: number } | { thing_ids: number[]; name: string; icon: string; note: string; parent_id: number | null }) =>
+    request<HomeState>('POST', '/organizer/pack', p),
+  sortThings: (thing_ids: number[], wish: string) => request<{ summary: string; boxes: SortBox[]; left: number[] }>('POST', '/organizer/sort', { thing_ids, wish }),
+  decideThings: (thing_ids: number[], wish: string) =>
+    request<{ verdicts: { thing_id: number; leaving: Leaving; why: string }[] }>('POST', '/organizer/decide', { thing_ids, wish }),
+  storageIdeas: (place_id: number, wish: string, budget: string, look: boolean) =>
+    request<{ summary: string; ideas: StorageIdeaText[] }>('POST', '/organizer/suggest', { place_id, wish, budget, look }),
+  keepStorageIdea: (place_id: number, i: StorageIdeaText) => request<HomeState>('POST', '/organizer/ideas', { place_id, ...i }),
+  tickStorageIdea: (id: number, done: boolean) => request<HomeState>('PATCH', `/organizer/ideas/${id}`, { done }),
+  deleteStorageIdea: (id: number) => request<HomeState>('DELETE', `/organizer/ideas/${id}`),
+  addPlacePicture: (id: number, picture: Blob) => request<HomeState>('POST', `/organizer/places/${id}/pictures`, picture),
+  captionPlacePicture: (id: number, caption: string) => request<HomeState>('PATCH', `/organizer/pictures/${id}`, { caption }),
+  deletePlacePicture: (id: number) => request<HomeState>('DELETE', `/organizer/pictures/${id}`),
+
   cleaning: () => request<Cleaning>('GET', '/cleaning'),
   roomIdeas: () => request<RoomIdea[]>('GET', '/cleaning/ideas'),
   addRoom: (r: Omit<RoomIdea, 'chores'> & { chores: ChoreInput[] }) => request<Cleaning>('POST', '/cleaning/rooms', r),

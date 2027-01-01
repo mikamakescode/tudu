@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
  * frontend/src/lib/tabs.svelte.ts), used to remember which ones are switched off in Settings.
  */
 enum class Tab(val key: String) {
-    Today("today"), Week("week"), Calendar("calendar"), Projects("projects"), Kitchen("kitchen"), Plants("plants"), Cleaning("cleaning"),
+    Today("today"), Week("week"), Calendar("calendar"), Projects("projects"), Kitchen("kitchen"), Plants("plants"), Cleaning("cleaning"), Organizer("organizer"),
     Goals("goals"), Workouts("workouts"), Journal("journal"), Notes("notes"), Gather("gather"), Wishes("wishes"), Prepared("prepare");
 
     val title: String get() = if (this == Prepared) "SHTF" else tr(name)
@@ -170,6 +170,7 @@ private fun usualIcon(t: Tab, dark: Boolean): Int = when (t) {
     Tab.Kitchen -> if (dark) R.drawable.nav_kitchen_dark else R.drawable.nav_kitchen_light
     Tab.Plants -> if (dark) R.drawable.nav_plants_dark else R.drawable.nav_plants_light
     Tab.Cleaning -> if (dark) R.drawable.nav_cleaning_dark else R.drawable.nav_cleaning_light
+    Tab.Organizer -> if (dark) R.drawable.nav_organizer_dark else R.drawable.nav_organizer_light
     Tab.Goals -> if (dark) R.drawable.nav_goals_dark else R.drawable.nav_goals_light
     Tab.Workouts -> if (dark) R.drawable.nav_workouts_dark else R.drawable.nav_workouts_light
     Tab.Journal -> if (dark) R.drawable.nav_journal_dark else R.drawable.nav_journal_light
@@ -188,11 +189,11 @@ fun TuduApp(openTask: Long, onOpened: () -> Unit) {
 
 /** For screenshots: start on [tab], optionally with a task open. */
 @Composable
-fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null, project: Long? = null, gathering: Long? = null, wishList: Long? = null, habits: Long? = null, workout: String? = null) =
-    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note, project, gathering, wishList, habits, workout)
+fun TuduAppForShots(tab: Tab, editTask: Long, plants: Boolean = false, plant: Long? = null, goal: Long? = null, chat: Long? = null, note: String? = null, project: Long? = null, gathering: Long? = null, wishList: Long? = null, habits: Long? = null, workout: String? = null, place: String? = null) =
+    MainScreen(if (plants) Tab.Plants else tab, editTask, {}, plant, goal, chat, note, project, gathering, wishList, habits, workout, place)
 
 @Composable
-fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null, startProject: Long? = null, startGathering: Long? = null, startWishList: Long? = null, startHabits: Long? = null, startWorkout: String? = null) {
+fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: Long? = null, startGoal: Long? = null, startChat: Long? = null, startNote: String? = null, startProject: Long? = null, startGathering: Long? = null, startWishList: Long? = null, startHabits: Long? = null, startWorkout: String? = null, startPlace: String? = null) {
     val context = LocalContext.current
     val paper = LocalPaper.current
     val data by Tudu.store.data.collectAsState()
@@ -245,6 +246,8 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
     var habitId by rememberSaveable { mutableStateOf(startHabits) }
     // Inside the Workouts tab: a workout, a routine being written, or a plan to suggest. See WorkoutPage.
     var workoutPage by rememberSaveable { mutableStateOf(startWorkout) }
+    // Inside the Organizer tab: a place, or the overhaul. See OrganizerPages.
+    var organizerPage by rememberSaveable { mutableStateOf(startPlace) }
     var goalId by rememberSaveable { mutableStateOf(startGoal) }
     var gatheringId by rememberSaveable { mutableStateOf(startGathering) }
     var wishListId by rememberSaveable { mutableStateOf(startWishList) }
@@ -311,7 +314,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         delete = ::delete,
     )
 
-    BackHandler(enabled = settings || chatOpen || projectId != null || plantId != null || goalId != null || gatheringId != null || (tab == Tab.Wishes && wishListId != null) || (tab == Tab.Notes && noteUid != null) || (tab == Tab.Workouts && workoutPage != null) || (tab == Tab.Today && evening)) {
+    BackHandler(enabled = settings || chatOpen || projectId != null || plantId != null || goalId != null || gatheringId != null || (tab == Tab.Wishes && wishListId != null) || (tab == Tab.Notes && noteUid != null) || (tab == Tab.Workouts && workoutPage != null) || (tab == Tab.Organizer && organizerPage != null) || (tab == Tab.Today && evening)) {
         when {
             settings -> settings = false
             chatRoom != null -> chatRoom = null
@@ -322,6 +325,9 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
             gatheringId != null -> gatheringId = null
             tab == Tab.Wishes && wishListId != null && projectId == null -> wishListId = null
             tab == Tab.Workouts && workoutPage != null && projectId == null -> workoutPage = null
+            // From a box to what it's in, and from there to the home.
+            tab == Tab.Organizer && organizerPage != null && projectId == null ->
+                organizerPage = organizerPage?.toLongOrNull()?.let { io.github.mikamakescode.tudu.data.Organizer.home.value.place(it)?.parent_id?.toString() }
             tab == Tab.Today && evening && projectId == null -> evening = false
             else -> projectId = null
         }
@@ -363,7 +369,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     current = tab.takeIf { projectId == null && (plantId == null || it == Tab.Plants) && (goalId == null || it == Tab.Goals) && (gatheringId == null || it == Tab.Gather) },
                     hidden = hiddenTabs,
                     badge = todayCount,
-                    onPick = { t -> if (tab == t && t == Tab.Notes) noteUid = null; wishListId = null; workoutPage = null; evening = false; journalDay = null; tab = t; projectId = null; plantId = null; goalId = null; gatheringId = null },
+                    onPick = { t -> if (tab == t && t == Tab.Notes) noteUid = null; wishListId = null; workoutPage = null; organizerPage = null; evening = false; journalDay = null; tab = t; projectId = null; plantId = null; goalId = null; gatheringId = null },
                     onChoose = { settings = true },
                 )
             }
@@ -400,6 +406,7 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
                     tab == Tab.Plants -> PlantsScreen(status, data.outbox.size, onOpen = { plantId = it }) { settings = true }
                     tab == Tab.Kitchen -> io.github.mikamakescode.tudu.ui.KitchenScreen(status, data.outbox.size) { settings = true }
                     tab == Tab.Cleaning -> io.github.mikamakescode.tudu.ui.CleaningScreen(status, data.outbox.size) { settings = true }
+                    tab == Tab.Organizer -> io.github.mikamakescode.tudu.ui.OrganizerPages(organizerPage, status, data.outbox.size, actions, ::sayUndo, onOpen = { organizerPage = it }) { settings = true }
                     tab == Tab.Goals && habitId != null -> io.github.mikamakescode.tudu.ui.HabitsScreen(habitId!!, status, data.outbox.size, onGoals = { habitId = null }) { settings = true }
                     tab == Tab.Goals -> GoalsScreen(data, status, onOpen = { goalId = it }, onHabits = { habitId = 0 }) { settings = true }
                     tab == Tab.Workouts -> io.github.mikamakescode.tudu.ui.WorkoutPages(workoutPage, status, data.outbox.size, onOpen = { workoutPage = it }) { settings = true }
