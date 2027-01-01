@@ -116,7 +116,7 @@ data class Wish(
 
 /** What a shop's page says about its product. */
 @Serializable
-data class WishPreview(val url: String, val title: String = "", val price: Double? = null, val currency: String = "", val image_url: String = "")
+data class WishPreview(val url: String, val title: String = "", val price: Double? = null, val currency: String = "", val image_url: String = "", val hint: String = "")
 
 /** A page in a shop that may sell the wish. */
 @Serializable

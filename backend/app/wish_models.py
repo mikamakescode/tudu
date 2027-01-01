@@ -174,6 +174,11 @@ class PreviewRead(SQLModel):
     image_url: str = ""
 
 
+class LinkRead(PreviewRead):
+    """A pasted link. The hint tells the person what they still have to fill in."""
+    hint: str = ""
+
+
 class PictureSearch(SQLModel):
     query: str = Field(min_length=1, max_length=300)
     # The next page has other pictures for the same words.

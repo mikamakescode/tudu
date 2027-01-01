@@ -34,7 +34,7 @@ def _address(v: Any) -> str:
     return v if v.startswith(("http://", "https://")) and len(v) <= 4000 else ""
 
 
-def _read(x: dict[str, Any]) -> PictureFound | None:
+def read(x: dict[str, Any]) -> PictureFound | None:
     image, small = _address(x.get("img_src")), _address(x.get("thumbnail_src"))
     # The app and a page on https can only show pictures that come over https.
     small = next((a for a in (small, image) if a.startswith("https://")), "")
@@ -69,7 +69,7 @@ async def search(query: str, page: int = 1) -> list[PictureFound]:
     general = [x for x in results if str(x.get("engine") or "").startswith(_GENERAL)]
     found: dict[str, PictureFound] = {}
     for x in general or results:
-        p = _read(x)
+        p = read(x)
         if p:
             found.setdefault(p.image_url, p)
     if not found and unanswered:

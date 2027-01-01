@@ -40,6 +40,10 @@ class PageGone(ShopError):
     """There is no page at that address (any more)."""
 
 
+class PageClosed(ShopError):
+    """The shop only lets people in, not programs. The link itself may be fine."""
+
+
 async def _addresses(host: str) -> list[str]:
     try:
         found = await asyncio.get_running_loop().getaddrinfo(host, None, type=socket.SOCK_STREAM)
@@ -70,7 +74,7 @@ async def _get(url: str, accept: str, limit: int) -> tuple[str, str, bytes, str]
                     if r.status_code in (404, 410):
                         raise PageGone(tr("The shop didn't let Tudu read that page"))
                     if r.status_code != 200:
-                        raise ShopError(tr("The shop didn't let Tudu read that page"))
+                        raise PageClosed(tr("The shop didn't let Tudu read that page"))
                     body = b""
                     async for chunk in r.aiter_bytes():
                         body += chunk
