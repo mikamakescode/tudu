@@ -11,6 +11,8 @@ from .models import utcnow
 # What matters about a place when choosing what to keep there.
 Trait = Literal["damp", "cold", "hot", "far", "safe"]
 TRAITS = get_args(Trait)
+# Where a room is in the house. Empty: not chosen, so its name decides (see organizer_routes.floor_of).
+Floor = Literal["", "attic", "upstairs", "ground", "basement", "outside"]
 # A thing on its way out of the house. Empty: it stays.
 Leaving = Literal["", "sell", "give", "toss"]
 MAX_PLAN = 200
@@ -35,6 +37,7 @@ class StoragePlace(PlaceFields, table=True):
     parent_id: int | None = Field(default=None, index=True)
     # Comma-separated.
     traits: str = Field(default="", max_length=60)
+    floor: str = Field(default="", max_length=10)
     # The overhaul: the day it was last gone through, and the task that plans it.
     tidied_on: date | None = None
     task_id: int | None = None
@@ -110,6 +113,7 @@ def _named(v):
 class PlaceCreate(PlaceFields):
     parent_id: int | None = None
     traits: list[Trait] = []
+    floor: Floor = ""
 
     _name = field_validator("name")(_named)
     _traits = field_validator("traits")(_each_once)
@@ -125,6 +129,7 @@ class PlaceUpdate(SQLModel):
     depth_cm: int | None = Field(default=None, ge=1, le=5000)
     parent_id: int | None = None
     traits: list[Trait] | None = None
+    floor: Floor | None = None
 
     _name = field_validator("name")(_named)
     _traits = field_validator("traits")(_each_once)
@@ -223,6 +228,8 @@ class PlaceRead(PlaceFields):
     id: int
     parent_id: int | None = None
     traits: list[str] = []
+    # Always known for a room; empty for what is inside one.
+    floor: str = ""
     # The day it was last gone through: marked here, or by ticking its task.
     tidied_on: date | None = None
     # The day it is planned for, and that task, while it isn't done.
@@ -270,6 +277,8 @@ class Organizer(SQLModel):
 class NewPlace(SQLModel):
     name: str
     icon: str
+    # For a room.
+    floor: str = ""
 
 
 class Starters(SQLModel):

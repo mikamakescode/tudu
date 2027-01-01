@@ -16,7 +16,7 @@ export const TABS = [
   { key: 'kitchen', href: '#/kitchen', label: tr('Kitchen') },
   { key: 'plants', href: '#/plants', label: tr('Plants') },
   { key: 'cleaning', href: '#/cleaning', label: tr('Cleaning') },
-  { key: 'organizer', href: '#/organizer', label: tr('Organizer') },
+  { key: 'organizer', href: '#/organizer', label: 'Marcellus' },
   { key: 'goals', href: '#/goals', label: tr('Goals') },
   { key: 'workouts', href: '#/workouts', label: tr('Workouts') },
   { key: 'journal', href: '#/journal', label: tr('Journal') },

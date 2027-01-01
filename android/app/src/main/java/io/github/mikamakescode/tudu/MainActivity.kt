@@ -153,7 +153,12 @@ enum class Tab(val key: String) {
     Today("today"), Week("week"), Calendar("calendar"), Projects("projects"), Kitchen("kitchen"), Plants("plants"), Cleaning("cleaning"), Organizer("organizer"),
     Goals("goals"), Workouts("workouts"), Journal("journal"), Notes("notes"), Gather("gather"), Wishes("wishes"), Prepared("prepare");
 
-    val title: String get() = if (this == Prepared) "SHTF" else tr(name)
+    val title: String get() = when (this) {
+        Prepared -> "SHTF"
+        // The home organizer is called after an octopus: it can hold eight things at once.
+        Organizer -> "Marcellus"
+        else -> tr(name)
+    }
 }
 
 /** Pigeon Post's picture. It is a button next to Settings, not a tab in the bar. */

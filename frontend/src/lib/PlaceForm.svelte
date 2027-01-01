@@ -4,8 +4,8 @@
   import Emoji from './Emoji.svelte'
   import EmojiPicker from './EmojiPicker.svelte'
   import PlacePick from './PlacePick.svelte'
-  import { home, TRAITS } from './organizer.svelte'
-  import type { NewPlace, StoragePlace, Trait } from './types'
+  import { FLOORS, home, TRAITS } from './organizer.svelte'
+  import type { Floor, NewPlace, StoragePlace, Trait } from './types'
 
   /** A new place inside `parent` (null: a room), or changing one. */
   let { place, parent = null, ideas = [], onclose }: { place?: StoragePlace; parent?: number | null; ideas?: NewPlace[]; onclose: () => void } = $props()
@@ -19,6 +19,7 @@
   let note = $state(from?.note ?? '')
   let size = $state<Record<'width_cm' | 'height_cm' | 'depth_cm', number | null>>({ width_cm: from?.width_cm ?? null, height_cm: from?.height_cm ?? null, depth_cm: from?.depth_cm ?? null })
   let traits = $state<Trait[]>([...(from?.traits ?? [])])
+  let floor = $state<Floor | ''>(from?.floor ?? '')
   let more = $state(!!from)
   let picking = $state(false)
   let saving = $state(false)
@@ -30,7 +31,7 @@
     saving = true
     const whole = (n: number | null) => (n && n > 0 ? Math.round(n) : null)
     const fields = {
-      name: name.trim(), icon, note: note.trim(), traits, parent_id: inside,
+      name: name.trim(), icon, note: note.trim(), traits, parent_id: inside, ...(inside === null && floor ? { floor } : {}),
       width_cm: whole(size.width_cm), height_cm: whole(size.height_cm), depth_cm: whole(size.depth_cm),
     }
     const ok = await home.run(() => (from ? api.updatePlace(from.id, fields) : api.addPlace(fields)))
@@ -43,7 +44,7 @@
   {#if ideas.length}
     <div class="row" role="group" aria-label={tr('Ideas')}>
       {#each ideas as i (i.name)}
-        <button type="button" class="ghost pill" aria-pressed={name === i.name} onclick={() => ((name = i.name), (icon = i.icon))}><Emoji icon={i.icon} size={15} /> {i.name}</button>
+        <button type="button" class="ghost pill" aria-pressed={name === i.name} onclick={() => ((name = i.name), (icon = i.icon), (floor = i.floor))}><Emoji icon={i.icon} size={15} /> {i.name}</button>
       {/each}
     </div>
   {/if}
@@ -51,6 +52,13 @@
     <button type="button" class="ghost icon" aria-label={tr('Choose an icon')} onclick={() => (picking = true)}><Emoji icon={icon || '📦'} size={22} /></button>
     <input bind:value={name} placeholder={inside === null ? tr('Name of the room') : tr('Closet, top shelf, blue box…')} aria-label={tr('Name')} maxlength="80" required />
   </div>
+  {#if inside === null}
+    <div class="row" role="group" aria-label={tr('Where in the house?')}>
+      {#each FLOORS as [key, label] (key)}
+        <button type="button" class="ghost small" aria-pressed={floor === key} onclick={() => (floor = key)}>{label}</button>
+      {/each}
+    </div>
+  {/if}
   {#if more}
     <div class="sizes">
       {#each SIZES as [key, label] (key)}

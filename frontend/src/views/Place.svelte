@@ -48,11 +48,11 @@
 </script>
 
 {#if !place}
-  <p class="sub">{home.loaded ? tr('This place is gone.') : tr('Loading…')} <a href="#/organizer">{tr('Organizer')}</a></p>
+  <p class="sub">{home.loaded ? tr('This place is gone.') : tr('Loading…')} <a href="#/organizer">Marcellus</a></p>
 {:else}
   <header class="view-head">
     <nav class="way" aria-label={tr('Where it is')}>
-      <a href="#/organizer">{tr('Organizer')}</a>{#each way as p (p.id)}{' › '}<a href="#/organizer/{p.id}"><EmojiText text={p.name} /></a>{/each}
+      <a href="#/organizer">Marcellus</a>{#each way as p (p.id)}{' › '}<a href="#/organizer/{p.id}"><EmojiText text={p.name} /></a>{/each}
     </nav>
     <h1><Emoji icon={place.icon || (place.parent_id === null ? '🚪' : '📦')} /> <EmojiText text={place.name} /></h1>
     {#if facts.length}<p class="sub">{facts.join(' · ')}</p>{/if}

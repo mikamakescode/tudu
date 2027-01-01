@@ -9,6 +9,7 @@ tossed. A place counts as done for the calendar year, so every year starts afres
 the place agree: ticking one ticks the other.
 """
 
+import re
 from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
@@ -71,6 +72,27 @@ SPOTS = [
 ]
 
 
+# What a room is called when it isn't on the ground floor, in Tudu's languages.
+FLOOR_WORDS = {
+    "attic": ("attic", "loft", "desván", "ático", "altillo", "soffitta", "mansarda", "屋根裏", "ロフト"),
+    "basement": ("basement", "cellar", "kælder", "sótano", "bodega", "cantina", "seminterrato", "地下"),
+    "upstairs": ("upstairs", "first floor", "1. sal", "1.sal", "ovenpå", "planta alta", "piso de arriba", "piano di sopra", "2階", "二階"),
+    "outside": ("garage", "carport", "shed", "balcony", "garden", "terrace", "udhus", "skur", "altan", "have", "garaje", "cobertizo", "balcón", "jardín",
+                "terraza", "capanno", "balcone", "giardino", "ガレージ", "物置", "ベランダ", "庭"),
+}
+
+
+def floor_of(name: str) -> str:
+    """The floor a room is on, going by its name."""
+    low = name.lower()
+    words = re.split(r"[^\w]+", low)
+    for floor, names in FLOOR_WORDS.items():
+        # Japanese and names of two words are looked for anywhere, other words only as a whole.
+        if any(n in low if not n.isascii() and len(n) < 5 or " " in n else n in words for n in names):
+            return floor
+    return "ground"
+
+
 def _all(session: Session, model, user: User) -> list:
     return list(session.exec(select(model).where(model.user_id == user.id).order_by(col(model.id))).all())
 
@@ -86,7 +108,8 @@ def _place_read(p: StoragePlace, task: Task | None) -> PlaceRead:
         tidied = max(tidied or date.min, task.done_at.date())
     planned = task if task is not None and not task.done else None
     return PlaceRead(
-        **p.model_dump(exclude={"traits", "tidied_on", "task_id"}), traits=[t for t in p.traits.split(",") if t], tidied_on=tidied,
+        **p.model_dump(exclude={"traits", "floor", "tidied_on", "task_id"}), traits=[t for t in p.traits.split(",") if t], tidied_on=tidied,
+        floor=(p.floor or floor_of(p.name)) if p.parent_id is None else "",
         planned_on=planned.due_date if planned else None, task_id=planned.id if planned else None,
     )
 
@@ -136,6 +159,8 @@ def starters(c: Context = Depends()):
     # A cleaning "room" such as Cats is no place to keep things.
     rooms += [NewPlace(name=tr(i.name), icon=i.icon) for i in IDEAS if i.kind not in {"cats", "outside", *(r.kind for r in own)}]
     rooms += [NewPlace(name=tr(name), icon=icon) for name, icon in MORE_ROOMS]
+    for room in rooms:
+        room.floor = floor_of(room.name)
     once = {r.name.strip().lower(): r for r in reversed(rooms)}
     return Starters(
         rooms=[r for r in rooms if once.get(r.name.strip().lower()) is r],
@@ -166,7 +191,7 @@ def update_place(place_id: int, body: PlaceUpdate, c: Context = Depends()):
             raise HTTPException(422, tr("A place can't go inside itself"))
         seen.add(parent)
         parent = c.place(parent).parent_id
-    for key in ("name", "icon", "note", "traits"):
+    for key in ("name", "icon", "note", "traits", "floor"):
         if key in changes and changes[key] is None:
             del changes[key]
     if "traits" in changes:

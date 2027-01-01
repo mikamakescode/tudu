@@ -390,6 +390,8 @@ export interface PlaceInput {
 }
 
 /** A room, or a spot inside another place: a closet, a shelf, a box. */
+export type Floor = 'attic' | 'upstairs' | 'ground' | 'basement' | 'outside'
+
 export interface StoragePlace {
   id: number
   parent_id: number | null
@@ -400,6 +402,8 @@ export interface StoragePlace {
   height_cm: number | null
   depth_cm: number | null
   traits: Trait[]
+  /** Where a room is in the house; empty for what is inside one. */
+  floor: Floor | ''
   /** The day it was last gone through. */
   tidied_on: string | null
   /** The day it is planned for, and that task, while it isn't done. */
@@ -445,6 +449,7 @@ export interface HomeState {
 export interface NewPlace {
   name: string
   icon: string
+  floor: Floor | ''
 }
 
 /** Things the AI puts together, and where they go. */
