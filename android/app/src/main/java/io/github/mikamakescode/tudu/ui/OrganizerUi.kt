@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.Tudu
 import io.github.mikamakescode.tudu.data.Dates
+import io.github.mikamakescode.tudu.data.FLOORS
 import io.github.mikamakescode.tudu.data.FoundIdeas
 import io.github.mikamakescode.tudu.data.HomeStarters
 import io.github.mikamakescode.tudu.data.HomeState
@@ -175,22 +176,7 @@ private fun HomePage(home: HomeState, ideas: List<NewPlace>, error: String?, sta
             items(places.take(30), key = { "fp${it.id}" }) { p -> PlaceRow(p, home.path(p.id), home.countText(p.id)) { onOpen("${p.id}") } }
             return@Page
         }
-        items(rooms, key = { "r${it.id}" }) { r ->
-            PaperCard {
-                Row(Modifier.fillMaxWidth().clickable { onOpen("${r.id}") }, verticalAlignment = Alignment.CenterVertically) {
-                    EmojiIcon(r.icon.ifEmpty { "🚪" }, 26.sp)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        EmojiText(r.name, style = Type.title.copy(fontSize = 21.sp, lineHeight = 26.sp), color = paper.text)
-                        Text(home.countText(r.id) + if (r.isTidied()) " · " + tr("gone through") else "", style = Type.small, color = paper.muted)
-                    }
-                }
-                val spots = home.inside(r.id)
-                if (spots.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    spots.forEach { s -> Pill(s.icon.ifEmpty { "📦" }, s.name) { onOpen("${s.id}") } }
-                }
-            }
-        }
+        if (rooms.isNotEmpty()) item("house") { House(home, rooms) { onOpen("${it.id}") } }
         item("room") {
             if (rooms.isNotEmpty() && !picking) PaperButton(tr("+ Room")) { picking = true }
             else Column(Modifier.padding(end = 8.dp)) {
@@ -958,16 +944,23 @@ private fun PlaceDialog(home: HomeState, place: StoragePlace?, parent: Long?, id
     var height by remember { mutableStateOf(place?.height_cm?.toString() ?: "") }
     var depth by remember { mutableStateOf(place?.depth_cm?.toString() ?: "") }
     var traits by remember { mutableStateOf(place?.traits.orEmpty()) }
+    var floor by remember { mutableStateOf(place?.floor ?: idea?.floor ?: "") }
     var more by remember { mutableStateOf(place != null) }
     fun size(s: String) = s.toIntOrNull()?.takeIf { it > 0 }
     HomeDialog(
         if (place != null) tr("Change") else if (parent == null) tr("New room") else tr("New spot or box"), name.isNotBlank(), onDismiss, label = if (place == null) tr("Add") else tr("Save"),
         save = {
-            val f = body("name" to name.trim(), "icon" to icon, "note" to note.trim(), "traits" to traits, "parent_id" to inside, "width_cm" to size(width), "height_cm" to size(height), "depth_cm" to size(depth))
+            val f = body("name" to name.trim(), "icon" to icon, "note" to note.trim(), "traits" to traits, "parent_id" to inside, "width_cm" to size(width), "height_cm" to size(height), "depth_cm" to size(depth), *(if (inside == null && floor.isNotEmpty()) arrayOf("floor" to floor) else emptyArray()))
             if (place == null) Tudu.api.organize("POST", "places", f) else Tudu.api.organize("PATCH", "places/${place.id}", f)
         },
     ) {
         IconAndName(icon, if (inside == null) "🚪" else "📦", { icon = it }, name, tr("Name")) { name = it.take(80) }
+        if (inside == null) {
+            Text(tr("Where in the house?"), style = Type.small, color = paper.muted, modifier = Modifier.padding(top = 10.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FLOORS.forEach { (key, label) -> PaperChip(tr(label), floor == key) { floor = key } }
+            }
+        }
         if (!more) TextButton(onClick = { more = true }) { Text(tr("Size and more"), color = paper.text) }
         else {
             listOf(Triple(tr("Width in cm"), width) { s: String -> width = s }, Triple(tr("Height in cm"), height) { s: String -> height = s }, Triple(tr("Depth in cm"), depth) { s: String -> depth = s }).forEach { (label, value, set) ->

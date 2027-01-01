@@ -1,11 +1,14 @@
-# Organizer
+# Marcellus, the home organizer
 
-The **Organizer** tab (web and Android, the shelf with boxes) knows where everything in the house is,
+The **Marcellus** tab (web and Android), named after a tidy octopus, knows where everything in the house is,
 helps you work out where it could go, and takes the whole house through a clean-out. It is private to
 your account. Switch the tab off in Settings if you don't need it.
 
 ## The home
 
+- **Your house, cut open.** The attic sits under the roof, the basement in the ground, and the garage and shed
+  stand outside. Tap a room to open it. Tudu goes by the room's name; choose another floor when adding
+  or changing the room.
 - **Places inside places.** Start with a room (hallway, attic, basement), put a closet in it, a shelf in
   the closet and a box on the shelf, as deep as you like. Each has an icon, a note and pictures.
 - **Write things down quickly.** *Drill, tape measure, picture hooks* becomes three things.
@@ -50,7 +53,7 @@ works without one.
 year and whether an `ai` is set up. Every change below answers with the same.
 
 - `POST /api/organizer/places`, `PATCH/DELETE /api/organizer/places/{id}` (`name`, `icon`, `note`,
-  `parent_id`, `width_cm`, `height_cm`, `depth_cm`, `traits`: `damp`, `cold`, `hot`, `far`, `safe`),
+  `parent_id`, `width_cm`, `height_cm`, `depth_cm`, `floor` of a room: `attic`, `upstairs`, `ground`, `basement`, `outside`, and `traits`: `damp`, `cold`, `hot`, `far`, `safe`),
   `PUT /api/organizer/places/{id}/tidied` with `{"done": true | false}`
 - `POST /api/organizer/things` (`names`, `place_id`, `leaving`), `PATCH/DELETE /api/organizer/things/{id}`
   (`name`, `note`, `place_id`, `lent_to`, `leaving`: `sell`, `give`, `toss` or empty)

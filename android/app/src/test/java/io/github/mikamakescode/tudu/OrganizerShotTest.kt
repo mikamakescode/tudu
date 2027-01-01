@@ -62,7 +62,7 @@ class OrganizerShotTest {
             StoragePlace(1, null, "Hallway", "🚪", tidied_on = today.toString()),
             StoragePlace(2, 1, "Closet", "🧥", "The top shelf is empty", 90, 200, 60, listOf("far"), planned_on = today.plusDays(2).toString()),
             StoragePlace(3, 2, "Blue box", "📦"),
-            StoragePlace(4, null, "Attic", "🏠", traits = listOf("cold", "hot")),
+            StoragePlace(4, null, "Attic", "🏠", traits = listOf("cold", "hot"), floor = "attic"),
             StoragePlace(5, null, "Kitchen", "🍳"),
             StoragePlace(6, 5, "Corner cupboard", "🗄️", planned_on = today.minusDays(1).toString()),
         ),
@@ -131,9 +131,24 @@ class OrganizerShotTest {
 
     @Test fun homePage() {
         show()
-        compose.onNodeWithText("2 spots, 3 things · gone through").assertExists()
+        compose.onNodeWithText("Hallway ✓").assertExists()
         compose.onNodeWithText("Lent to Anna on", substring = true).assertExists()
         shoot("home")
+    }
+
+    @Test fun aWholeHouse() {
+        val more = listOf("Living room" to "ground", "Bedroom" to "upstairs", "Children's room" to "upstairs", "Basement" to "basement", "Garage" to "outside", "Shed" to "outside")
+            .mapIndexed { i, (name, floor) -> StoragePlace(20L + i, null, name, listOf("🛋️", "🛏️", "🧸", "🔦", "🚗", "🛠️")[i], floor = floor) }
+        val big = home.copy(places = home.places + more + StoragePlace(30, 20, "Bookcase", "📚") + StoragePlace(31, 4, "Christmas", "🎄"))
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) =
+                MockResponse().setBody(if (request.path!!.endsWith("starters")) answers.getValue("/organizer/starters") else json.encodeToString(HomeState.serializer(), big))
+        }
+        Organizer.set(big)
+        show()
+        shoot("house")
+        compose.onNodeWithText("Garage").performClick()
+        compose.onNodeWithText("Spots and boxes in it").assertExists()
     }
 
     @Test fun homeDark() { show(mode = ThemeMode.Dark); shoot("home-dark") }
@@ -234,6 +249,7 @@ class OrganizerShotTest {
     }
 
     @Test fun finding() {
+        assertEquals("Marcellus", Tab.Organizer.title)
         assertEquals(listOf("Drill", "tape measure", "hooks"), splitNames("Drill, tape measure\nhooks, "))
         assertEquals("Hallway › Closet › Blue box", home.path(3))
         assertEquals(listOf(1L, 2L, 4L, 5L, 6L), home.turns().map { it.id })

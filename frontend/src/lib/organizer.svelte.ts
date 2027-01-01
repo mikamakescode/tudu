@@ -3,7 +3,7 @@ import { today } from './dates'
 import { tr } from './i18n'
 import { plainText } from './myEmoji'
 import { store } from './store.svelte'
-import type { HomeState, Leaving, StoragePlace, StoredThing, Trait } from './types'
+import type { Floor, HomeState, Leaving, StoragePlace, StoredThing, Trait } from './types'
 
 const EMPTY: HomeState = { places: [], things: [], pictures: [], ideas: [], gone: { year: 0, sell: 0, give: 0, toss: 0 }, ai: false }
 
@@ -113,6 +113,15 @@ export const TRAITS: Record<Trait, string> = {
   far: tr('Hard to reach'),
   safe: tr('Out of reach of children and pets'),
 }
+
+/** From the roof down. */
+export const FLOORS: [Floor, string][] = [
+  ['attic', tr('Attic')],
+  ['upstairs', tr('Upstairs')],
+  ['ground', tr('Ground floor')],
+  ['basement', tr('Basement')],
+  ['outside', tr('Outside')],
+]
 
 export const LEAVING: [Exclude<Leaving, ''>, string, string][] = [
   ['give', '💝', tr('Donate')],

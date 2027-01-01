@@ -26,6 +26,8 @@ data class StoragePlace(
     val depth_cm: Int? = null,
     /** Keys of [TRAITS]. */
     val traits: List<String> = emptyList(),
+    /** A key of [FLOORS] for a room; empty for what is inside one. */
+    val floor: String = "",
     /** The day it was last gone through. */
     val tidied_on: String? = null,
     /** The day it is planned for, and that task, while it isn't done. */
@@ -40,6 +42,9 @@ data class StoragePlace(
         *traits.mapNotNull { TRAITS[it]?.let { name -> tr(name) } }.toTypedArray(),
     ).joinToString(", ")
 }
+
+/** Where a room is in the house, from the roof down. */
+val FLOORS = mapOf("attic" to N_("Attic"), "upstairs" to N_("Upstairs"), "ground" to N_("Ground floor"), "basement" to N_("Basement"), "outside" to N_("Outside"))
 
 /** What matters about a place when choosing what to keep there. */
 val TRAITS = mapOf(
@@ -133,7 +138,7 @@ data class HomeState(
 }
 
 @Serializable
-data class NewPlace(val name: String, val icon: String = "")
+data class NewPlace(val name: String, val icon: String = "", val floor: String = "")
 
 @Serializable
 data class HomeStarters(val rooms: List<NewPlace> = emptyList(), val spots: List<NewPlace> = emptyList())

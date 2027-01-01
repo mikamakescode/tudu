@@ -249,3 +249,18 @@ def test_paths_survive_a_loop():
 
     a, b = StoragePlace(id=1, name="A", parent_id=2, user_id=1), StoragePlace(id=2, name="B", parent_id=1, user_id=1)
     assert organizer_ai.paths([a, b]) == {1: "B > A", 2: "A > B"}
+
+
+def test_a_room_knows_its_floor(c):
+    names = {"Attic": "attic", "Loftet": "ground", "Loft": "attic", "Kælder": "basement", "Garage": "outside", "屋根裏": "attic",
+             "Stue": "ground", "Upstairs bathroom": "upstairs", "Værelse 1. sal": "upstairs", "Havestue": "ground", "Balcón": "outside"}
+    for name in names:
+        place(c, name)
+    rooms = ok(c.get(URL))["places"]
+    assert {p["name"]: p["floor"] for p in rooms} == names
+    # The person knows better than the name, and a closet has no floor of its own.
+    assert ok(c.patch(f"{URL}/places/{rooms[1]['id']}", json={"floor": "attic"}))["places"][1]["floor"] == "attic"
+    closet = place(c, "Basement closet", rooms[0]["id"])
+    assert ok(c.get(URL))["places"][-1]["floor"] == ""
+    assert ok(c.patch(f"{URL}/places/{closet}", json={"parent_id": None}))["places"][-1]["floor"] == "basement"
+    assert {r["name"]: r["floor"] for r in ok(c.get(f"{URL}/starters"))["rooms"]}["Shed"] == "outside"
