@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Setting the time and length of a task with the buttons, when adding it and later. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
+@Config(application = android.app.Application::class, sdk = [35], qualifiers = "w411dp-h891dp-xhdpi")
 @OptIn(ExperimentalRoborazziApi::class)
 class WhenPicksTest {
     @get:Rule val compose = createComposeRule()

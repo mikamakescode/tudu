@@ -79,7 +79,7 @@ import io.github.mikamakescode.tudu.tr
 /** Opens the Cleaning tab. */
 val LocalOpenCleaning = compositionLocalOf<() -> Unit> { {} }
 
-private val FRESH = Color(0xFF4F9A5B)
+internal val FRESH = Color(0xFF4F9A5B)
 
 /** The same box as for a task. On the page of a day to come, a tick means it was done early: today. */
 @Composable

@@ -185,7 +185,7 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals(listOf(Tab.Today, Tab.Week, Tab.Calendar, Tab.Projects), bar)
         org.junit.Assert.assertEquals(Tab.entries.drop(4), more)
         // Five or fewer need no More, and Today can't go.
-        val few = io.github.mikamakescode.tudu.ui.splitTabs(setOf("today", "week", "projects", "kitchen", "plants", "cleaning", "workouts", "prepare", "gather", "wishes"))
+        val few = io.github.mikamakescode.tudu.ui.splitTabs(setOf("today", "week", "projects", "kitchen", "plants", "cleaning", "organizer", "workouts", "prepare", "gather", "wishes"))
         org.junit.Assert.assertEquals(listOf(Tab.Today, Tab.Calendar, Tab.Goals, Tab.Journal, Tab.Notes) to emptyList<Tab>(), few)
     }
 
@@ -202,11 +202,11 @@ class ScreenshotTest {
     @Test fun weekSteampunk() = shoot("week-steampunk", ThemeMode.Steampunk, tab = Tab.Week)
     @Test fun todayMoonstone() = shoot("today-moonstone", ThemeMode.Moonstone)
 
-    /** Looks with tab pictures of their own: every tab has one, and Pigeon Post too. */
+    /** Looks with tab pictures of their own: every tab has one, and Pigeon Post too. The Organizer shows the usual picture until the packs have one for it. */
     @Test fun iconPacks() {
         val keys = Tab.entries.map { it.key }.toSet()
         io.github.mikamakescode.tudu.ui.ICON_PACKS.forEach { (look, icons) ->
-            org.junit.Assert.assertEquals("$look", keys + "chat", icons.keys)
+            org.junit.Assert.assertEquals("$look", keys + "chat" - "organizer", icons.keys - "organizer")
         }
     }
 

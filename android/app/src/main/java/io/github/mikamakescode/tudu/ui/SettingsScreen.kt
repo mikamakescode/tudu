@@ -324,6 +324,8 @@ fun SettingsScreen(data: Snapshot, status: SyncStatus, onBack: () -> Unit, onLog
                         io.github.mikamakescode.tudu.reminders.SitNotice.update(context)
                         io.github.mikamakescode.tudu.data.Workouts.clear()
                         io.github.mikamakescode.tudu.data.Cleaning.clear()
+                        io.github.mikamakescode.tudu.data.Organizer.clear()
+                        io.github.mikamakescode.tudu.data.PlacePictures.clear(context)
                         Evening.clear()
                         io.github.mikamakescode.tudu.data.Kitchen.clear()
                         io.github.mikamakescode.tudu.data.Wishes.clear()

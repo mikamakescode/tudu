@@ -25,6 +25,7 @@
   import PantrySetup from '../lib/PantrySetup.svelte'
   import { dayHelper } from '../lib/dayHelper.svelte'
   import { kitchen } from '../lib/kitchen.svelte'
+  import { home } from '../lib/organizer.svelte'
   import { cleaning } from '../lib/cleaning.svelte'
   import { tabs } from '../lib/tabs.svelte'
   import { evening } from '../lib/evening.svelte'
@@ -64,6 +65,7 @@
     evening.reset()
     workouts.reset()
     cleaning.reset()
+    home.reset()
     kitchen.reset()
     dayHelper.reset()
     store.loggedIn = false

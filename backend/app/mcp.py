@@ -21,11 +21,12 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlmodel import Session, col, select
 
-from . import calendar_routes, invite_mail, journal_routes, note_routes, plant_routes, project_extras, routes
+from . import calendar_routes, invite_mail, journal_routes, note_routes, organizer_ai, organizer_routes, plant_routes, project_extras, routes
 from .auth import find_token
 from .calendar import CalendarError, EventInput
 from .dav import recording
 from .db import get_session
+from .organizer_models import StoragePlace
 from .models import JournalWrite, Label, Note, PlantLogCreate, Project, ProjectCreate, ProjectItemCreate, Task, TaskCreate, TaskUpdate, User, utcnow
 
 log = logging.getLogger("tudu")
@@ -41,7 +42,8 @@ subtasks and a repeat rule. Tasks with no date and no project are under "Someday
 Dates are YYYY-MM-DD and times HH:MM in the person's own time zone.
 Ticking off a repeating task makes its next copy automatically.
 If a calendar is connected, list_calendar_events and create_calendar_event reach it.
-Houseplants: list_plants, get_plant_care and log_plant_care (e.g. "I watered the monstera")."""
+Houseplants: list_plants, get_plant_care and log_plant_care (e.g. "I watered the monstera").
+Where things are kept at home: find_things ("where is the drill?") and put_thing ("the drill is in the blue box now")."""
 
 
 class ToolError(Exception):
@@ -615,6 +617,38 @@ def write_note(session: Session, user: User, args: dict[str, Any]):
         session=session, user=user,
     )
     return n.model_dump(mode="json", include=NOTE_FIELDS)
+
+
+@tool(
+    "find_things",
+    "Where things are kept at home, such as 'Hallway > Closet > Blue box' (null: no place written down). "
+    "`query` is words from the thing's name, note or place; empty lists everything.",
+    {"query": {"type": "string"}},
+    read_only=True,
+)
+def find_things(session: Session, user: User, args: dict[str, Any]):
+    return organizer_routes.find(session, user, str(args.get("query") or ""))
+
+
+@tool(
+    "put_thing",
+    "Write down where a thing is kept. Give `id` (from find_things) to move one that is there, or `name` for a new one. "
+    "`place` is a place that exists, as its name or whole path ('Hallway > Closet').",
+    {"id": {"type": "integer"}, "name": {"type": "string"}, "place": {"type": "string"}},
+    ["place"],
+)
+def put_thing(session: Session, user: User, args: dict[str, Any]):
+    place = organizer_routes.place_called(session, user, str(args["place"]))
+    if isinstance(place, list):
+        raise ToolError("Which place? There are: " + ", ".join(place) if place else "No places are written down yet")
+    c = organizer_routes.Context(session, user, None)
+    if args.get("id"):
+        organizer_routes.update_thing(int(args["id"]), organizer_routes.ThingUpdate(place_id=place.id), c)
+    elif str(args.get("name") or "").strip():
+        organizer_routes.add_things(organizer_routes.ThingsCreate(names=[str(args["name"])], place_id=place.id), c)
+    else:
+        raise ToolError("Say which thing: its id, or a name for a new one")
+    return {"where": organizer_ai.paths(session.exec(select(StoragePlace).where(StoragePlace.user_id == user.id)).all())[place.id]}
 
 
 def _calendar(user: User):

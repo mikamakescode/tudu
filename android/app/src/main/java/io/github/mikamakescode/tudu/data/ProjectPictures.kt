@@ -5,14 +5,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** The pictures on project pages, kept in the phone's cache after the first look so they show offline too. */
-object ProjectPictures {
-    private fun dir(context: Context) = File(context.cacheDir, "project-images")
+/** Pictures from the server, kept in the phone's cache after the first look so they show offline too. */
+open class PictureCache(private val folder: String, private val fetch: suspend Api.(Long) -> ByteArray?) {
+    private fun dir(context: Context) = File(context.cacheDir, folder)
 
     suspend fun bytes(context: Context, api: Api, id: Long): ByteArray? = withContext(Dispatchers.IO) {
         val f = File(dir(context), "$id")
         if (f.exists()) return@withContext f.readBytes()
-        runCatching { api.projectImage(id) }.getOrNull()?.also { save(context, id, it) }
+        runCatching { api.fetch(id) }.getOrNull()?.also { save(context, id, it) }
     }
 
     /** Written under another name first, so a half-written picture is never shown. */
@@ -33,3 +33,9 @@ object ProjectPictures {
         dir(context).deleteRecursively()
     }
 }
+
+/** The pictures on project pages. */
+object ProjectPictures : PictureCache("project-images", { projectImage(it) })
+
+/** The pictures of places in the Organizer. */
+object PlacePictures : PictureCache("place-pictures", { placePicture(it) })

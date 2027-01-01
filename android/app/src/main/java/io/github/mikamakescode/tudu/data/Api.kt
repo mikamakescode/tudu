@@ -317,9 +317,11 @@ class Api(private val server: () -> String, private val token: () -> String) {
     }
 
     /** A project's picture, or null. */
-    suspend fun projectImage(id: Long): ByteArray? = withContext(Dispatchers.IO) {
+    suspend fun projectImage(id: Long): ByteArray? = picture("/project-images/$id")
+
+    private suspend fun picture(path: String): ByteArray? = withContext(Dispatchers.IO) {
         val base = normalizeServer(server())
-        val req = Request.Builder().url("$base/api/project-images/$id").header("Authorization", "Bearer ${token()}").build()
+        val req = Request.Builder().url("$base/api$path").header("Authorization", "Bearer ${token()}").build()
         http.newCall(req).execute().use { res -> if (res.isSuccessful) res.body?.bytes() else null }
     }
 
@@ -428,6 +430,19 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun clearShopItems(): KitchenState = json.decodeFromString(call("POST", "/kitchen/items/clear-checked"))
     suspend fun addMissing(start: String, days: Int, mealId: String?): KitchenState =
         json.decodeFromString(call("POST", "/kitchen/missing", buildJsonObject { put("start", start); put("days", days); if (mealId != null) put("meal_id", mealId) }))
+
+    // ---------- Organizer ----------
+
+    suspend fun organizer(): HomeState = json.decodeFromString(call("GET", "/organizer"))
+    suspend fun homeStarters(): HomeStarters = json.decodeFromString(call("GET", "/organizer/starters"))
+    /** Any change in the home, at [path] under /organizer. */
+    suspend fun organize(method: String, path: String, fields: JsonObject? = null): HomeState = json.decodeFromString(call(method, "/organizer/$path", fields))
+    suspend fun sortThings(fields: JsonObject): SortPlan = json.decodeFromString(call("POST", "/organizer/sort", fields, slow = true))
+    suspend fun decideThings(fields: JsonObject): Verdicts = json.decodeFromString(call("POST", "/organizer/decide", fields, slow = true))
+    suspend fun storageIdeas(fields: JsonObject): FoundIdeas = json.decodeFromString(call("POST", "/organizer/suggest", fields, slow = true))
+    suspend fun addPlacePicture(placeId: Long, jpeg: ByteArray): HomeState =
+        json.decodeFromString(call("POST", "/organizer/places/$placeId/pictures", raw = jpeg to "image/jpeg"))
+    suspend fun placePicture(id: Long): ByteArray? = picture("/organizer/pictures/$id")
 
     // ---------- Cleaning ----------
 
