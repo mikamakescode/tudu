@@ -10,7 +10,8 @@ your account. Switch the tab off in Settings if you don't need it.
   stand outside. Tap a room to open it. Tudu goes by the room's name; choose another floor when adding
   or changing the room.
 - **Arrange rooms** makes the house look like yours. Hold a room and drag it to its place, also to another
-  floor, and drag its corner to change the size. The room on the other side of the wall gives the space.
+  floor, and drag its corner to change the size, or tap the room
+  and type its width (2 to 6) and height (1 to 3). The room on the other side of the wall gives the space.
   Nothing changes before you press Save. A new room goes where there is space, until you move it.
 - **Places inside places.** Start with a room (hallway, attic, basement), put a closet in it, a shelf in
   the closet and a box on the shelf, as deep as you like. Each has an icon, a note and pictures.

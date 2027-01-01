@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tr } from './i18n'
   import { api } from './api'
-  import { moveRoom, leftWall, resizeRoom, rowsOf, spotOf, COLUMNS, NARROWEST, TALLEST, type Spot } from './house'
+  import { moveRoom, leftWall, resizeRoom, rowsOf, sizeRoom, spotOf, COLUMNS, NARROWEST, TALLEST, type Spot } from './house'
   import { countText, FLOORS, home, isTidied } from './organizer.svelte'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
@@ -44,6 +44,13 @@
   }
 
   const resize = (s: Spot, wider: number, taller: number) => (draft = resizeRoom(draft, s.id, s.wide + wider, s.high + taller))
+  /** Written in the bar, as soon as it is a size that can be. */
+  function typed(s: Spot, e: Event & { currentTarget: HTMLInputElement }) {
+    const box = e.currentTarget
+    const n = box.valueAsNumber
+    if (!Number.isInteger(n) || n < Number(box.min) || n > Number(box.max)) return
+    draft = sizeRoom(draft, s.id, box.name === 'wide' ? n : s.wide, box.name === 'high' ? n : s.high)
+  }
   const toFloor = (s: Spot, floor: Floor) => s.floor !== floor && (draft = moveRoom(draft, s.id, floor, s.at_col, rowsOf(draft, floor)))
 
   /** With the keyboard: arrows move a room, with Shift they change its size. */
@@ -182,12 +189,14 @@
     </div>
     {#if picked}
       <div class="row">
-        <span class="step">{tr('Width')}
+        <span class="step"><small>{tr('Width')}</small>
           <button class="ghost" aria-label={tr('Narrower')} title={tr('Narrower')} disabled={picked.wide <= NARROWEST} onclick={() => resize(picked, -1, 0)}>−</button>
+          <input name="wide" type="number" inputmode="numeric" min={NARROWEST} max={COLUMNS} aria-label={tr('Width, {from} to {to}', { from: NARROWEST, to: COLUMNS })} title={tr('Width, {from} to {to}', { from: NARROWEST, to: COLUMNS })} value={picked.wide} oninput={(e) => typed(picked, e)} onfocus={(e) => e.currentTarget.select()} onblur={(e) => (e.currentTarget.value = String(picked.wide))} />
           <button class="ghost" aria-label={tr('Wider')} title={tr('Wider')} disabled={picked.wide >= COLUMNS} onclick={() => resize(picked, 1, 0)}>+</button>
         </span>
-        <span class="step">{tr('Height')}
+        <span class="step"><small>{tr('Height')}</small>
           <button class="ghost" aria-label={tr('Less tall')} title={tr('Less tall')} disabled={picked.high <= 1} onclick={() => resize(picked, 0, -1)}>−</button>
+          <input name="high" type="number" inputmode="numeric" min={1} max={TALLEST} aria-label={tr('Height, {from} to {to}', { from: 1, to: TALLEST })} title={tr('Height, {from} to {to}', { from: 1, to: TALLEST })} value={picked.high} oninput={(e) => typed(picked, e)} onfocus={(e) => e.currentTarget.select()} onblur={(e) => (e.currentTarget.value = String(picked.high))} />
           <button class="ghost" aria-label={tr('Taller')} title={tr('Taller')} disabled={picked.high >= TALLEST} onclick={() => resize(picked, 0, 1)}>+</button>
         </span>
         <select aria-label={tr('Where in the house?')} value={picked.floor} onchange={(e) => toFloor(picked, e.currentTarget.value as Floor)}>
@@ -195,7 +204,7 @@
         </select>
       </div>
     {:else}
-      <p class="sub">{tr('Hold a room and drag it to where it is. Drag its corner to change the size.')}</p>
+      <p class="sub">{tr('Hold a room and drag it to where it is. Drag its corner to change the size, or tap the room and type it.')}</p>
     {/if}
   </div>
 {/if}
@@ -479,7 +488,7 @@
     display: grid;
     gap: 8px;
     background: var(--surface);
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: 12px;
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
   }
@@ -498,15 +507,42 @@
   }
   .tools select {
     width: auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: auto;
+    align-self: end;
   }
   .step {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: 30px 36px 30px;
+    gap: 2px;
+  }
+  .step small {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--muted);
+  }
+  .step input {
+    width: 100%;
+    padding: 6px 2px;
+    text-align: center;
+    appearance: textfield;
+  }
+  .step input::-webkit-inner-spin-button {
+    display: none;
   }
   .step button {
-    width: 42px;
     padding: 0;
     font-size: 20px;
+  }
+  @media (max-width: 600px) {
+    .tools .row {
+      gap: 8px;
+    }
+    .tools select {
+      flex: 1 1 0;
+      padding-inline: 6px;
+      font-size: 13px;
+    }
   }
 </style>

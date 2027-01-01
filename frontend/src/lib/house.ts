@@ -79,3 +79,6 @@ export function resizeRoom(spots: Spot[], id: number, wide: number, high: number
     id,
   )
 }
+
+/** A size in numbers. What doesn't fit on one side of the room is taken on the other. */
+export const sizeRoom = (spots: Spot[], id: number, wide: number, high: number) => resizeRoom(resizeRoom(spots, id, wide, high), id, wide, high)

@@ -21,14 +21,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -54,12 +55,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -247,10 +252,10 @@ private fun ArrangeBar(a: Arranger, home: HomeState, onCancel: () -> Unit, onSav
             TextButton(onClick = onCancel) { Text(tr("Cancel"), color = paper.text) }
             TextButton(onClick = onSave) { Text(tr("Save"), color = paper.accent) }
         }
-        if (s == null) Text(tr("Hold a room and drag it to where it is. Drag its corner to change the size."), style = Type.small, color = paper.muted)
+        if (s == null) Text(tr("Hold a room and drag it to where it is. Drag its corner to change the size, or tap the room and type it."), style = Type.small, color = paper.muted)
         else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Step(tr("Width"), tr("Narrower"), s.wide > NARROWEST, { a.resize(s, -1, 0) }, tr("Wider"), s.wide < COLUMNS) { a.resize(s, 1, 0) }
-            Step(tr("Height"), tr("Less tall"), s.high > 1, { a.resize(s, 0, -1) }, tr("Taller"), s.high < TALLEST) { a.resize(s, 0, 1) }
+            Step(tr("Width"), tr("Width, {from} to {to}", "from" to NARROWEST, "to" to COLUMNS), tr("Narrower"), tr("Wider"), s.wide, NARROWEST..COLUMNS, { a.resize(s, it, 0) }) { a.size(s, it, s.high) }
+            Step(tr("Height"), tr("Height, {from} to {to}", "from" to 1, "to" to TALLEST), tr("Less tall"), tr("Taller"), s.high, 1..TALLEST, { a.resize(s, 0, it) }) { a.size(s, s.wide, it) }
             Spacer(Modifier.weight(1f))
             Box {
                 var open by remember { mutableStateOf(false) }
@@ -263,17 +268,28 @@ private fun ArrangeBar(a: Arranger, home: HomeState, onCancel: () -> Unit, onSav
     }
 }
 
-/** − and + under what they change. */
+/** A number to type, with − and + beside it. */
 @Composable
-private fun Step(label: String, less: String, canLess: Boolean, onLess: () -> Unit, more: String, canMore: Boolean, onMore: () -> Unit) {
+private fun Step(label: String, name: String, less: String, more: String, value: Int, sizes: IntRange, onStep: (Int) -> Unit, onType: (Int) -> Unit) {
     val paper = LocalPaper.current
     @Composable
     fun Sign(sign: String, name: String, can: Boolean, onClick: () -> Unit) = Box(
-        Modifier.size(40.dp, 36.dp).clip(RoundedCornerShape(8.dp)).clickable(can, onClick = onClick).semantics { contentDescription = name }, contentAlignment = Alignment.Center,
+        Modifier.size(34.dp, 36.dp).clip(RoundedCornerShape(8.dp)).clickable(can, onClick = onClick).semantics { contentDescription = name }, contentAlignment = Alignment.Center,
     ) { Text(sign, style = Type.title.copy(fontSize = 22.sp), color = if (can) paper.text else paper.muted.copy(alpha = 0.5f)) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = Type.small, color = paper.muted)
-        Row { Sign("−", less, canLess, onLess); Sign("+", more, canMore, onMore) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Sign("−", less, value > sizes.first) { onStep(-1) }
+            // One digit: what is typed takes the place of what was there.
+            BasicTextField(
+                TextFieldValue("$value", TextRange(1)),
+                { new -> new.text.filter(Char::isDigit).let { if (it.length > 1) it.replaceFirst("$value", "") else it }.toIntOrNull()?.takeIf { it in sizes && it != value }?.let(onType) },
+                singleLine = true, textStyle = Type.title.copy(fontSize = 17.sp, color = paper.text, textAlign = TextAlign.Center), cursorBrush = SolidColor(paper.accent),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(32.dp).border(1.dp, paper.borderStrong, RoundedCornerShape(6.dp)).padding(vertical = 5.dp).semantics { contentDescription = name },
+            )
+            Sign("+", more, value < sizes.last) { onStep(1) }
+        }
     }
 }
 

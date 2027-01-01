@@ -71,3 +71,6 @@ fun List<Spot>.resizeRoom(id: Long, wide: Int, high: Int): List<Spot> {
         }
     }.settled(id)
 }
+
+/** A size in numbers. What doesn't fit on one side of the room is taken on the other. */
+fun List<Spot>.sizeRoom(id: Long, wide: Int, high: Int): List<Spot> = resizeRoom(id, wide, high).resizeRoom(id, wide, high)

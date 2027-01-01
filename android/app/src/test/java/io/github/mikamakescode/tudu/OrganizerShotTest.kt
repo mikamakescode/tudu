@@ -21,6 +21,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.mikamakescode.tudu.data.sizeRoom
 import io.github.mikamakescode.tudu.data.spotsOf
 import io.github.mikamakescode.tudu.data.resizeRoom
 import io.github.mikamakescode.tudu.data.moveRoom
@@ -181,8 +182,12 @@ class OrganizerShotTest {
             repeat(10) { moveBy(Offset(5.5.dp.toPx(), 11.dp.toPx())) }
             up()
         }
+        // The same in writing.
         compose.onNodeWithContentDescription("Narrower").performClick()
-        compose.onNodeWithContentDescription("Wider").performClick()
+        compose.onNodeWithContentDescription("Width, 2 to 6").performTextInput("4")
+        compose.onNodeWithContentDescription("Height, 1 to 3").performTextInput("3")
+        compose.onNodeWithContentDescription("Height, 1 to 3").performTextInput("9")
+        compose.onNodeWithContentDescription("Less tall").performClick()
         compose.onNodeWithText("Hallway ✓").performClick()
         compose.onNodeWithText("Ground floor ▾").performClick()
         compose.onAllNodesWithText("Upstairs").onLast().performClick()
@@ -208,6 +213,9 @@ class OrganizerShotTest {
         // The neighbour gives the space, until it would get too small: then it goes below.
         assertEquals("1:g0,0 4x1 2:g4,0 2x1 3:g0,1 6x1", rooms.resizeRoom(1, 4, 1).text())
         assertEquals("1:g0,0 5x1 2:g3,1 3x1 3:g0,2 6x1", rooms.resizeRoom(1, 5, 1).text())
+        // In writing it gets what it asks for, on both sides if need be.
+        assertEquals("1:g0,1 3x1 2:g0,0 6x1 3:g0,2 6x1", rooms.sizeRoom(2, 6, 1).text())
+        assertEquals("1:g0,1 3x1 2:g0,0 6x1 3:g0,2 6x1", rooms.moveRoom(1, "attic", 0, 0).moveRoom(2, "ground", 1, 0).moveRoom(1, "ground", 0, 1).sizeRoom(2, 6, 1).text())
         // At the end of the house the left wall moves.
         assertEquals("1:g0,0 4x1 2:g4,0 2x1 3:g0,1 6x1", rooms.resizeRoom(2, 2, 1).text())
         assertEquals("1:g0,0 3x2 2:g3,0 3x1 3:g0,2 6x1", rooms.resizeRoom(1, 3, 2).text())

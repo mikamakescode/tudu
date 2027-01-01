@@ -73,6 +73,7 @@ import io.github.mikamakescode.tudu.data.StoragePlace
 import io.github.mikamakescode.tudu.data.moveRoom
 import io.github.mikamakescode.tudu.data.resizeRoom
 import io.github.mikamakescode.tudu.data.rowsOf
+import io.github.mikamakescode.tudu.data.sizeRoom
 import io.github.mikamakescode.tudu.data.spotsOf
 import io.github.mikamakescode.tudu.tr
 import kotlinx.coroutines.flow.collectLatest
@@ -117,6 +118,7 @@ class Arranger(rooms: List<StoragePlace>) {
     val picked get() = spots.find { it.id == chosen }
     fun rows(floor: String) = maxOf(1, spots.rowsOf(floor), if (held != null) rows[floor] ?: 0 else 0)
     fun resize(s: Spot, wider: Int, taller: Int) { spots = spots.resizeRoom(s.id, s.wide + wider, s.high + taller) }
+    fun size(s: Spot, wide: Int, high: Int) { spots = spots.sizeRoom(s.id, wide, high) }
     fun toFloor(s: Spot, floor: String) { if (floor != s.floor) spots = spots.moveRoom(s.id, floor, s.at_col, spots.rowsOf(floor)) }
 
     private fun bounds(): Map<String, Rect> = house?.takeIf { it.isAttached }?.let { h -> floors.filterValues { it.isAttached }.mapValues { h.localBoundingBoxOf(it.value, clipBounds = false) } }.orEmpty()
