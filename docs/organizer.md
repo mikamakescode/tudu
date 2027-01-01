@@ -9,6 +9,9 @@ your account. Switch the tab off in Settings if you don't need it.
 - **Your house, cut open.** The attic sits under the roof, the basement in the ground, and the garage and shed
   stand outside. Tap a room to open it. Tudu goes by the room's name; choose another floor when adding
   or changing the room.
+- **Arrange rooms** makes the house look like yours. Hold a room and drag it to its place, also to another
+  floor, and drag its corner to change the size. The room on the other side of the wall gives the space.
+  Nothing changes before you press Save. A new room goes where there is space, until you move it.
 - **Places inside places.** Start with a room (hallway, attic, basement), put a closet in it, a shelf in
   the closet and a box on the shelf, as deep as you like. Each has an icon, a note and pictures.
 - **Write things down quickly.** *Drill, tape measure, picture hooks* becomes three things.
@@ -55,6 +58,8 @@ year and whether an `ai` is set up. Every change below answers with the same.
 - `POST /api/organizer/places`, `PATCH/DELETE /api/organizer/places/{id}` (`name`, `icon`, `note`,
   `parent_id`, `width_cm`, `height_cm`, `depth_cm`, `floor` of a room: `attic`, `upstairs`, `ground`, `basement`, `outside`, and `traits`: `damp`, `cold`, `hot`, `far`, `safe`),
   `PUT /api/organizer/places/{id}/tidied` with `{"done": true | false}`
+- `PUT /api/organizer/house` with `rooms`, each with `id`, `floor`, `at_col`, `at_row`, `wide` and `high`: where
+  rooms are in the drawing, on floors that are 6 columns wide (a room is 2 to 6 wide and 1 to 3 rows high)
 - `POST /api/organizer/things` (`names`, `place_id`, `leaving`), `PATCH/DELETE /api/organizer/things/{id}`
   (`name`, `note`, `place_id`, `lent_to`, `leaving`: `sell`, `give`, `toss` or empty)
 - `POST /api/organizer/pack` with `thing_ids` and either `into` (a place) or a new box's `name`, `icon`,

@@ -27,11 +27,13 @@ from .habit_routes import Context as HabitContext
 from .i18n import N_, tr
 from .models import Task, TaskCreate, TaskUpdate, User
 from .organizer_models import (
+    COLUMNS,
     BoxPlan,
     CaptionUpdate,
     DecideAsk,
     Gone,
     GoneUpdate,
+    HouseUpdate,
     IdeaCreate,
     IdeaRead,
     Ideas,
@@ -93,6 +95,28 @@ def floor_of(name: str) -> str:
     return "ground"
 
 
+def lay_out(rooms: list[PlaceRead]) -> None:
+    """Give every room a spot on its floor. Arranged rooms keep theirs, and move up when nothing is above
+    them; the others fill the first free half row, and a last one on its own gets the whole row (a shed doesn't)."""
+    for floor in {r.floor for r in rooms}:
+        taken: set[tuple[int, int]] = set()
+
+        def cells(col: int, row: int, wide: int, high: int) -> set[tuple[int, int]]:
+            return {(x, y) for x in range(col, col + wide) for y in range(row, row + high)}
+
+        here = [r for r in rooms if r.floor == floor]
+        for r in sorted((r for r in here if r.wide), key=lambda r: (r.at_row, r.at_col)):
+            r.at_row = next(y for y in range(10_000) if not taken & cells(r.at_col, y, r.wide, r.high))
+            taken |= cells(r.at_col, r.at_row, r.wide, r.high)
+        loose = [r for r in here if not r.wide]
+        for r in loose:
+            r.wide, r.high = COLUMNS // 2, 1
+            r.at_row, r.at_col = next((y, x) for y in range(10_000) for x in range(COLUMNS - r.wide + 1) if not taken & cells(x, y, r.wide, 1))
+            if r is loose[-1] and floor != "outside" and r.at_col == 0 and not taken & cells(r.wide, r.at_row, COLUMNS - r.wide, 1):
+                r.wide = COLUMNS
+            taken |= cells(r.at_col, r.at_row, r.wide, 1)
+
+
 def _all(session: Session, model, user: User) -> list:
     return list(session.exec(select(model).where(model.user_id == user.id).order_by(col(model.id))).all())
 
@@ -107,8 +131,9 @@ def _place_read(p: StoragePlace, task: Task | None) -> PlaceRead:
     if task is not None and task.done and task.done_at is not None:
         tidied = max(tidied or date.min, task.done_at.date())
     planned = task if task is not None and not task.done else None
+    inside = {"at_col", "at_row", "wide", "high"} if p.parent_id is not None else set()
     return PlaceRead(
-        **p.model_dump(exclude={"traits", "floor", "tidied_on", "task_id"}), traits=[t for t in p.traits.split(",") if t], tidied_on=tidied,
+        **p.model_dump(exclude={"traits", "floor", "tidied_on", "task_id", *inside}), traits=[t for t in p.traits.split(",") if t], tidied_on=tidied,
         floor=(p.floor or floor_of(p.name)) if p.parent_id is None else "",
         planned_on=planned.due_date if planned else None, task_id=planned.id if planned else None,
     )
@@ -120,8 +145,10 @@ def _organizer(session: Session, user: User, today: date) -> Organizer:
     tasks = {t.id: t for t in session.exec(select(Task).where(Task.user_id == user.id, col(Task.id).in_(planned)))} if planned else {}
     things = _all(session, StoredThing, user)
     left = Counter(t.leaving for t in things if t.gone_on is not None and t.gone_on.year == today.year)
+    read = [_place_read(p, tasks.get(p.task_id)) for p in places]
+    lay_out([p for p in read if p.parent_id is None])
     return Organizer(
-        places=[_place_read(p, tasks.get(p.task_id)) for p in places],
+        places=read,
         things=[ThingRead(**t.model_dump()) for t in things if t.gone_on is None],
         gone=Gone(year=today.year, sell=left["sell"], give=left["give"], toss=left["toss"]),
         pictures=[PictureRead(**p.model_dump()) for p in _all(session, StoragePicture, user)],
@@ -196,8 +223,24 @@ def update_place(place_id: int, body: PlaceUpdate, c: Context = Depends()):
             del changes[key]
     if "traits" in changes:
         changes["traits"] = ",".join(changes["traits"])
+    before = (place.parent_id, place.floor or floor_of(place.name))
     place.sqlmodel_update(changes)
+    if before != (place.parent_id, place.floor or floor_of(place.name)):
+        # On another floor its old spot means nothing.
+        place.wide = 0
     c.session.add(place)
+    return c.saved()
+
+
+@organizer_api.put("/house", response_model=Organizer)
+def arrange_house(body: HouseUpdate, c: Context = Depends()):
+    """Where the rooms are in the drawing of the house, and how big. Rooms left out stay as they are."""
+    for spot in body.rooms:
+        room = c.place(spot.id)
+        if room.parent_id is not None:
+            raise HTTPException(422, tr("Only rooms have a spot in the house"))
+        room.sqlmodel_update(spot.model_dump(exclude={"id"}))
+        c.session.add(room)
     return c.saved()
 
 

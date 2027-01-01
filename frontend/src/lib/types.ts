@@ -404,6 +404,11 @@ export interface StoragePlace {
   traits: Trait[]
   /** Where a room is in the house; empty for what is inside one. */
   floor: Floor | ''
+  /** A room's spot in the drawing of the house: see house.ts. */
+  at_col: number
+  at_row: number
+  wide: number
+  high: number
   /** The day it was last gone through. */
   tidied_on: string | null
   /** The day it is planned for, and that task, while it isn't done. */

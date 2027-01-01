@@ -1,3 +1,4 @@
+import type { Spot } from './house'
 import type {
   PetWarning,
   Account,
@@ -372,6 +373,7 @@ export const api = {
   homeStarters: () => request<{ rooms: NewPlace[]; spots: NewPlace[] }>('GET', '/organizer/starters'),
   addPlace: (p: PlaceInput & { name: string }) => request<HomeState>('POST', '/organizer/places', p),
   updatePlace: (id: number, p: PlaceInput) => request<HomeState>('PATCH', `/organizer/places/${id}`, p),
+  arrangeHouse: (rooms: Spot[]) => request<HomeState>('PUT', '/organizer/house', { rooms }),
   deletePlace: (id: number) => request<HomeState>('DELETE', `/organizer/places/${id}`),
   setTidied: (id: number, done: boolean) => request<HomeState>('PUT', `/organizer/places/${id}/tidied`, { done }),
   planOverhaul: (place_ids: number[], start: string, every_days: number) => request<HomeState>('POST', '/organizer/plan', { place_ids, start, every_days }),

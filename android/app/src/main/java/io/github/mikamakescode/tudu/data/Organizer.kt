@@ -28,6 +28,11 @@ data class StoragePlace(
     val traits: List<String> = emptyList(),
     /** A key of [FLOORS] for a room; empty for what is inside one. */
     val floor: String = "",
+    /** A room's spot in the drawing of the house, see [Spot]; 0 for what is inside one. */
+    val at_col: Int = 0,
+    val at_row: Int = 0,
+    val wide: Int = 0,
+    val high: Int = 0,
     /** The day it was last gone through. */
     val tidied_on: String? = null,
     /** The day it is planned for, and that task, while it isn't done. */

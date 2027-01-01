@@ -2,6 +2,9 @@ package io.github.mikamakescode.tudu
 
 import android.app.Application
 import android.os.Looper
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -13,10 +16,15 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.mikamakescode.tudu.data.spotsOf
+import io.github.mikamakescode.tudu.data.resizeRoom
+import io.github.mikamakescode.tudu.data.moveRoom
+import io.github.mikamakescode.tudu.data.Spot
 import io.github.mikamakescode.tudu.data.GoneCount
 import io.github.mikamakescode.tudu.data.HomeState
 import io.github.mikamakescode.tudu.data.Organizer
@@ -149,6 +157,60 @@ class OrganizerShotTest {
         shoot("house")
         compose.onNodeWithText("Garage").performClick()
         compose.onNodeWithText("Spots and boxes in it").assertExists()
+    }
+
+    @Test fun arrangeRooms() {
+        show()
+        compose.onNodeWithText("Arrange rooms").performClick()
+        shoot("arrange")
+        // Hold the kitchen and drag it up to the hallway's side.
+        val to = compose.onNodeWithText("Hallway ✓").fetchSemanticsNode().positionInRoot
+        val from = compose.onNodeWithText("Kitchen").fetchSemanticsNode().positionInRoot
+        compose.onRoot().performTouchInput {
+            down(from + Offset(60f, 60f))
+            advanceEventTime(800)
+            repeat(10) { moveBy((to - from) / 10f) }
+        }
+        compose.waitForIdle()
+        shoot("arrange-drag")
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        // Its corner makes it a column wider and a row taller at once; the hallway gives the space.
+        compose.onRoot().performTouchInput {
+            down(Offset(187.dp.toPx(), 555.dp.toPx()))
+            repeat(10) { moveBy(Offset(5.5.dp.toPx(), 11.dp.toPx())) }
+            up()
+        }
+        compose.onNodeWithContentDescription("Narrower").performClick()
+        compose.onNodeWithContentDescription("Wider").performClick()
+        compose.onNodeWithText("Hallway ✓").performClick()
+        compose.onNodeWithText("Ground floor ▾").performClick()
+        compose.onAllNodesWithText("Upstairs").onLast().performClick()
+        compose.waitForIdle()
+        shoot("arranged")
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(
+            """PUT /organizer/house {"rooms":[{"id":1,"floor":"upstairs","at_col":4,"at_row":0,"wide":2,"high":1},""" +
+                """{"id":5,"floor":"ground","at_col":0,"at_row":0,"wide":4,"high":2},{"id":4,"floor":"attic","at_col":0,"at_row":0,"wide":6,"high":1}]}""",
+            request(),
+        )
+        await("+ Room")
+    }
+
+    @Test fun houseLayout() {
+        fun List<Spot>.text() = joinToString(" ") { "${it.id}:${it.floor.first()}${it.at_col},${it.at_row} ${it.wide}x${it.high}" }
+        // From a server that doesn't know about spots yet.
+        val rooms = spotsOf(listOf(StoragePlace(1, name = "A"), StoragePlace(2, name = "B"), StoragePlace(3, name = "C")))
+        assertEquals("1:g0,0 3x1 2:g3,0 3x1 3:g0,1 6x1", rooms.text())
+        assertEquals("1:g3,0 3x1 2:g0,0 3x1 3:g0,1 6x1", rooms.moveRoom(2, "ground", 0, 0).text())
+        assertEquals("1:g0,1 3x1 2:g3,1 3x1 3:g0,0 6x1", rooms.moveRoom(3, "ground", 0, 0).text())
+        assertEquals("1:a0,0 3x1 2:g3,0 3x1 3:g0,1 6x1", rooms.moveRoom(1, "attic", 0, 0).text())
+        // The neighbour gives the space, until it would get too small: then it goes below.
+        assertEquals("1:g0,0 4x1 2:g4,0 2x1 3:g0,1 6x1", rooms.resizeRoom(1, 4, 1).text())
+        assertEquals("1:g0,0 5x1 2:g3,1 3x1 3:g0,2 6x1", rooms.resizeRoom(1, 5, 1).text())
+        // At the end of the house the left wall moves.
+        assertEquals("1:g0,0 4x1 2:g4,0 2x1 3:g0,1 6x1", rooms.resizeRoom(2, 2, 1).text())
+        assertEquals("1:g0,0 3x2 2:g3,0 3x1 3:g0,2 6x1", rooms.resizeRoom(1, 3, 2).text())
     }
 
     @Test fun homeDark() { show(mode = ThemeMode.Dark); shoot("home-dark") }

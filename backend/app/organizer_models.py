@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal, get_args
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from sqlmodel import Field, SQLModel
 
 from .models import utcnow
@@ -38,6 +38,11 @@ class StoragePlace(PlaceFields, table=True):
     # Comma-separated.
     traits: str = Field(default="", max_length=60)
     floor: str = Field(default="", max_length=10)
+    # A room's spot on its floor, see RoomSpot. wide 0: not arranged, so it goes where there is space.
+    at_col: int = 0
+    at_row: int = 0
+    wide: int = 0
+    high: int = 0
     # The overhaul: the day it was last gone through, and the task that plans it.
     tidied_on: date | None = None
     task_id: int | None = None
@@ -135,6 +140,30 @@ class PlaceUpdate(SQLModel):
     _traits = field_validator("traits")(_each_once)
 
 
+# A floor is this many columns wide; a room takes at least two.
+COLUMNS = 6
+
+
+class RoomSpot(SQLModel):
+    """Where a room is drawn in the house, and how big: columns from the left, rows from the top."""
+    id: int
+    floor: Literal["attic", "upstairs", "ground", "basement", "outside"]
+    at_col: int = Field(ge=0, le=COLUMNS - 2)
+    at_row: int = Field(ge=0, le=500)
+    wide: int = Field(ge=2, le=COLUMNS)
+    high: int = Field(ge=1, le=3)
+
+    @model_validator(mode="after")
+    def _fits(self):
+        if self.at_col + self.wide > COLUMNS:
+            raise ValueError("it sticks out of the house")
+        return self
+
+
+class HouseUpdate(SQLModel):
+    rooms: list[RoomSpot] = Field(min_length=1, max_length=300)
+
+
 class ThingsCreate(SQLModel):
     """One thing or several at once."""
     names: list[str] = Field(min_length=1, max_length=100)
@@ -230,6 +259,11 @@ class PlaceRead(PlaceFields):
     traits: list[str] = []
     # Always known for a room; empty for what is inside one.
     floor: str = ""
+    # A room's place in the drawing of the house, always without overlaps; all 0 for what is inside one.
+    at_col: int = 0
+    at_row: int = 0
+    wide: int = 0
+    high: int = 0
     # The day it was last gone through: marked here, or by ticking its task.
     tidied_on: date | None = None
     # The day it is planned for, and that task, while it isn't done.

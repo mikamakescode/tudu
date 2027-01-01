@@ -1,35 +1,207 @@
 <script lang="ts">
   import { tr } from './i18n'
-  import { countText, home, isTidied } from './organizer.svelte'
+  import { api } from './api'
+  import { moveRoom, leftWall, resizeRoom, rowsOf, spotOf, COLUMNS, NARROWEST, TALLEST, type Spot } from './house'
+  import { countText, FLOORS, home, isTidied } from './organizer.svelte'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
   import type { Floor, StoragePlace } from './types'
 
   /** The house, cut open: the attic under the roof, the basement in the ground, and what stands outside beside it. */
-  let { rooms }: { rooms: StoragePlace[] } = $props()
+  let { rooms, arranging = $bindable(false) }: { rooms: StoragePlace[]; arranging?: boolean } = $props()
 
-  const on = (...floors: Floor[]) => rooms.filter((r) => floors.includes(r.floor as Floor))
-  const attic = $derived(on('attic'))
-  const basement = $derived(on('basement'))
-  const outside = $derived(on('outside'))
-  const living = $derived([on('upstairs'), on('ground')].filter((f) => f.length))
+  /** The rooms as they are being arranged; nothing is kept before Save. */
+  let draft = $state.raw<Spot[]>([])
+  let chosen = $state<number | null>(null)
+  let saving = $state(false)
+  /** The room under the finger, and how many rows each floor had then: a floor that shrinks would move everything away from the finger. */
+  let held = $state.raw<{ id: number; rows: Record<string, number> } | null>(null)
+  let plot: HTMLElement
+
+  const byId = $derived(new Map(rooms.map((r) => [r.id, r])))
+  // A room that was added or deleted meanwhile, on another device, is left as it is.
+  const spots = $derived(arranging ? draft.filter((s) => byId.has(s.id)) : rooms.map(spotOf))
+  const on = (floor: Floor) => spots.filter((s) => s.floor === floor)
   // Under the slope there is only space for one.
-  const gable = $derived(attic.length === 1 ? attic[0] : null)
+  const gable = $derived(!arranging && on('attic').length === 1 ? byId.get(on('attic')[0].id) : undefined)
+  const living = $derived((['attic', 'upstairs', 'ground'] as const).filter((f) => arranging || (on(f).length && !(f === 'attic' && gable))))
+  const picked = $derived(spots.find((s) => s.id === chosen))
+  const floorName = (floor: Floor) => FLOORS.find(([key]) => key === floor)![1]
   /** The room itself and the spots in it, each picture once. */
   const pictures = (r: StoragePlace) => [...new Set([r.icon || '🚪', ...home.inside(r.id).map((s) => s.icon || '📦')])].slice(0, 6)
   const lent = (r: StoragePlace) => home.data.things.filter((t) => t.lent_to && home.way(t.place_id)[0]?.id === r.id).length
+
+  export function arrange() {
+    draft = rooms.map(spotOf)
+    chosen = null
+    arranging = true
+  }
+
+  async function save() {
+    saving = true
+    if (await home.run(() => api.arrangeHouse($state.snapshot(spots)))) arranging = false
+    saving = false
+  }
+
+  const resize = (s: Spot, wider: number, taller: number) => (draft = resizeRoom(draft, s.id, s.wide + wider, s.high + taller))
+  const toFloor = (s: Spot, floor: Floor) => s.floor !== floor && (draft = moveRoom(draft, s.id, floor, s.at_col, rowsOf(draft, floor)))
+
+  /** With the keyboard: arrows move a room, with Shift they change its size. */
+  function onKey(e: KeyboardEvent, s: Spot) {
+    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+    if (!way) return
+    e.preventDefault()
+    chosen = s.id
+    if (e.shiftKey) resize(s, way[0], way[1])
+    else draft = moveRoom(draft, s.id, s.floor, s.at_col + way[0], s.at_row + way[1])
+  }
+
+  // ---------- Dragging ----------
+
+  /** A row while arranging, with the wall under it. */
+  const ROW = 112
+  const HOLD_MS = 300
+  let drag: { s: Spot; from: Spot[]; size: boolean; x: number; y: number; dx: number; dy: number; touch: boolean; on: boolean } | null = null
+  let at = { x: 0, y: 0 }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let scrolling = 0
+
+  function onDown(e: PointerEvent) {
+    const box = (e.target as HTMLElement).closest<HTMLElement>('[data-room]')
+    const s = draft.find((d) => d.id === Number(box?.dataset.room))
+    if (!arranging || !box || !s || !e.isPrimary || e.button !== 0) return
+    const b = box.getBoundingClientRect()
+    const size = !!(e.target as HTMLElement).closest('.handle')
+    at = { x: e.clientX, y: e.clientY }
+    drag = { s, from: draft, size, ...at, dx: e.clientX - b.left, dy: e.clientY - b.top, touch: e.pointerType !== 'mouse', on: false }
+    // A finger on a room may also be scrolling the page, so it has to hold.
+    if (size) begin()
+    else if (drag.touch) timer = setTimeout(begin, HOLD_MS)
+  }
+
+  function begin() {
+    if (!drag) return
+    drag.on = true
+    chosen = drag.s.id
+    held = { id: drag.s.id, rows: Object.fromEntries(FLOORS.map(([f]) => [f, rowsOf(draft, f)])) }
+    if (drag.touch) navigator.vibrate?.(15)
+    getSelection()?.removeAllRanges()
+    const step = () => {
+      const edge = 70
+      const low = innerHeight - (drag?.touch ? 120 : 0)
+      const speed = at.y < edge ? (at.y - edge) / 5 : at.y > low - edge ? (at.y - low + edge) / 5 : 0
+      if (speed && !drag?.size) {
+        scrollBy(0, speed)
+        follow()
+      }
+      scrolling = requestAnimationFrame(step)
+    }
+    scrolling = requestAnimationFrame(step)
+  }
+
+  function onMove(e: PointerEvent) {
+    if (!drag) return
+    at = { x: e.clientX, y: e.clientY }
+    if (!drag.on) {
+      if (Math.hypot(at.x - drag.x, at.y - drag.y) < (drag.touch ? 10 : 6)) return
+      if (drag.touch) return stop()
+      begin()
+    }
+    follow()
+  }
+
+  function follow() {
+    if (!drag) return
+    const { s, from, size } = drag
+    const floors = [...plot.querySelectorAll<HTMLElement>('[data-floor]')].map((el) => ({ floor: el.dataset.floor as Floor, box: el.getBoundingClientRect() }))
+    const column = floors[0].box.width / COLUMNS
+    if (size) {
+      const wider = Math.round((at.x - drag.x) / column)
+      draft = resizeRoom(from, s.id, s.wide + (leftWall(s) ? -wider : wider), s.high + Math.round((at.y - drag.y) / ROW))
+      return
+    }
+    const away = (b: DOMRect) => Math.max(b.top - at.y, at.y - b.bottom, 0)
+    const { floor, box } = floors.reduce((a, b) => (away(b.box) < away(a.box) ? b : a))
+    // Held over the lower half of a room, it goes below it.
+    draft = moveRoom(from, s.id, floor, Math.round((at.x - drag.dx - box.left) / column), Math.ceil((at.y - drag.dy - box.top) / ROW - 0.4))
+  }
+
+  function stop() {
+    clearTimeout(timer)
+    cancelAnimationFrame(scrolling)
+    drag = held = null
+  }
+
+  /** Once a room is held, the page must not scroll under the finger. */
+  function still(node: HTMLElement) {
+    const onTouch = (e: TouchEvent) => drag?.on && e.preventDefault()
+    const onMenu = (e: Event) => drag && e.preventDefault()
+    node.addEventListener('touchmove', onTouch, { passive: false })
+    node.addEventListener('contextmenu', onMenu)
+    return { destroy: stop }
+  }
 </script>
 
-{#snippet room(r: StoragePlace)}
-  {@const out = r === gable ? 0 : lent(r)}
-  <a class="room" href="#/organizer/{r.id}" style:--tint="var(--t{rooms.indexOf(r) % 6})">
+<svelte:window onpointermove={onMove} onpointerup={stop} onpointercancel={stop} />
+
+{#snippet room(r: StoragePlace, s?: Spot)}
+  {@const out = s ? lent(r) : 0}
+  {@const tint = `var(--t${rooms.indexOf(r) % 6})`}
+  {#snippet inside()}
     <strong><EmojiText text={r.name} />{#if isTidied(r)}<span class="done" title={tr('gone through')}>✓</span>{/if}</strong>
     <small>{countText(home.count(r.id))}{out ? ` · ${tr('{n} lent out', { n: out })}` : ''}</small>
     <span class="things">{#each pictures(r) as icon (icon)}<Emoji {icon} size={30} />{/each}</span>
-  </a>
+  {/snippet}
+  {#if s && arranging}
+    <button
+      type="button" class="room" class:narrow={s.wide === NARROWEST} class:held={held?.id === r.id} style:--tint={tint} style:grid-area="{s.at_row + 1} / {s.at_col + 1} / span {s.high} / span {s.wide}"
+      data-room={r.id} aria-pressed={chosen === r.id} onclick={() => (chosen = r.id)} onkeydown={(e) => onKey(e, s)}
+    >
+      {@render inside()}
+      <span class="handle" class:left={leftWall(s)}></span>
+    </button>
+  {:else}
+    <a class="room" class:narrow={s?.wide === NARROWEST} href="#/organizer/{r.id}" style:--tint={tint} style:grid-area={s && `${s.at_row + 1} / ${s.at_col + 1} / span ${s.high} / span ${s.wide}`}>{@render inside()}</a>
+  {/if}
 {/snippet}
 
-<div class="plot">
+{#snippet level(floor: Floor)}
+  {@const here = on(floor)}
+  <div class="floor" data-floor={floor} style:--rows={arranging ? Math.max(1, rowsOf(here, floor), held?.rows[floor] ?? 0) : undefined}>
+    {#if arranging && !here.length}<span class="empty">{floorName(floor)}</span>{/if}
+    {#each here as s (s.id)}{@render room(byId.get(s.id)!, s)}{/each}
+  </div>
+{/snippet}
+
+{#if arranging}
+  <div class="tools">
+    <div class="row">
+      {#if picked}<strong class="grow"><EmojiText text={byId.get(picked.id)!.name} /></strong>{:else}<strong class="grow">{tr('Arrange rooms')}</strong>{/if}
+      <button class="ghost" onclick={() => (arranging = false)}>{tr('Cancel')}</button>
+      <button class="primary" disabled={saving} onclick={save}>{tr('Save')}</button>
+    </div>
+    {#if picked}
+      <div class="row">
+        <span class="step">{tr('Width')}
+          <button class="ghost" aria-label={tr('Narrower')} title={tr('Narrower')} disabled={picked.wide <= NARROWEST} onclick={() => resize(picked, -1, 0)}>−</button>
+          <button class="ghost" aria-label={tr('Wider')} title={tr('Wider')} disabled={picked.wide >= COLUMNS} onclick={() => resize(picked, 1, 0)}>+</button>
+        </span>
+        <span class="step">{tr('Height')}
+          <button class="ghost" aria-label={tr('Less tall')} title={tr('Less tall')} disabled={picked.high <= 1} onclick={() => resize(picked, 0, -1)}>−</button>
+          <button class="ghost" aria-label={tr('Taller')} title={tr('Taller')} disabled={picked.high >= TALLEST} onclick={() => resize(picked, 0, 1)}>+</button>
+        </span>
+        <select aria-label={tr('Where in the house?')} value={picked.floor} onchange={(e) => toFloor(picked, e.currentTarget.value as Floor)}>
+          {#each FLOORS as [key, label] (key)}<option value={key}>{label}</option>{/each}
+        </select>
+      </div>
+    {:else}
+      <p class="sub">{tr('Hold a room and drag it to where it is. Drag its corner to change the size.')}</p>
+    {/if}
+  </div>
+{/if}
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="plot" class:arranging bind:this={plot} onpointerdown={onDown} use:still>
   <div class="roof" class:low={!gable}>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <path class="inside" d="M50 4 L97 100 H3Z" />
@@ -39,14 +211,13 @@
     {#if gable}{@render room(gable)}{:else}<span class="window"></span>{/if}
   </div>
   <div class="walls">
-    {#if attic.length > 1}<div class="floor">{#each attic as r (r.id)}{@render room(r)}{/each}</div>{/if}
-    {#each living as rooms, i (i)}<div class="floor">{#each rooms as r (r.id)}{@render room(r)}{/each}</div>{/each}
+    {#each living as floor (floor)}{@render level(floor)}{/each}
   </div>
   <div class="ground">
-    {#if basement.length}<div class="walls below"><div class="floor">{#each basement as r (r.id)}{@render room(r)}{/each}</div></div>{/if}
+    {#if arranging || on('basement').length}<div class="walls below">{@render level('basement')}</div>{/if}
   </div>
-  {#if outside.length}
-    <div class="outside">{#each outside as r (r.id)}<div class="shed">{@render room(r)}</div>{/each}</div>
+  {#if arranging || on('outside').length}
+    <div class="outside">{@render level('outside')}</div>
   {/if}
 </div>
 
@@ -102,8 +273,8 @@
     position: relative;
     z-index: 1;
     width: 54%;
-    min-height: 0;
     padding: 0 0 12px;
+    box-shadow: none;
     text-align: center;
     align-items: center;
     background: none;
@@ -132,20 +303,26 @@
     gap: 4px;
   }
   .floor {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: minmax(122px, auto);
     gap: 4px;
+    /* Where there is no room: plain wall. */
+    background: #e6dac2;
+  }
+  .below .floor {
+    grid-auto-rows: minmax(96px, auto);
+    background: #b3a58a;
   }
   .room {
-    flex: 1 1 140px;
     min-width: 0;
-    min-height: 122px;
     padding: 9px 12px;
     display: flex;
     flex-direction: column;
     color: inherit;
     text-decoration: none;
     background: var(--tint);
+    box-shadow: 0 0 0 4px var(--wood);
     overflow-wrap: anywhere;
   }
   .room:hover strong,
@@ -160,6 +337,14 @@
     font-family: var(--font-head);
     font-size: 18px;
     line-height: 1.2;
+  }
+  @media (max-width: 600px) {
+    .narrow {
+      padding: 8px 7px;
+    }
+    .narrow strong {
+      font-size: 15px;
+    }
   }
   .done {
     margin-left: 6px;
@@ -186,28 +371,142 @@
     border-width: 0 4px 4px;
   }
   .below .room {
-    min-height: 92px;
     /* A bit darker than upstairs. */
     background: color-mix(in srgb, var(--tint) 62%, #a9a390);
   }
   .outside {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
     padding: 18px 10px 0;
+  }
+  .outside .floor {
+    grid-auto-rows: minmax(112px, auto);
+    column-gap: 14px;
+    background: none;
     border-bottom: 6px solid #5e7d3c;
   }
-  .shed {
-    flex: 1 1 130px;
-    max-width: 220px;
-    display: flex;
-    border: 4px solid var(--wood);
+  .outside .room {
+    margin: 0 4px;
     border-top: 12px solid #7c8b6a;
-    border-bottom: 0;
     border-radius: 7px 7px 0 0;
-    outline: 0;
   }
-  .shed .room {
-    min-height: 96px;
+
+  /* While arranging every floor is there, with rows of one height. */
+  .arranging .floor {
+    position: relative;
+    grid-template-rows: repeat(var(--rows), 108px);
+    grid-auto-rows: 108px;
+  }
+  .arranging .room {
+    position: relative;
+    border-width: 0;
+    border-radius: 0;
+    font: inherit;
+    text-align: left;
+    justify-content: flex-start;
+    align-items: stretch;
+    overflow: hidden;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .arranging .outside .room {
+    border-top-width: 12px;
+  }
+  .arranging .things {
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .room[aria-pressed='true'] {
+    outline: 3px solid #23324a;
+    outline-offset: -4px;
+  }
+  .room.held {
+    cursor: grabbing;
+    z-index: 2;
+    box-shadow: 0 0 0 4px var(--wood), 0 8px 18px 4px rgb(0 0 0 / 0.45);
+  }
+  .empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #3d3526;
+  }
+  .outside .empty {
+    color: var(--muted);
+  }
+  .handle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 44px;
+    height: 44px;
+    touch-action: none;
+    cursor: nwse-resize;
+  }
+  .handle::after {
+    content: '';
+    position: absolute;
+    right: 9px;
+    bottom: 9px;
+    width: 14px;
+    height: 14px;
+    border: solid #23324a;
+    border-width: 0 4px 4px 0;
+    border-radius: 0 0 4px;
+  }
+  .handle.left {
+    right: auto;
+    left: 0;
+    cursor: nesw-resize;
+  }
+  .handle.left::after {
+    right: auto;
+    left: 9px;
+    border-width: 0 0 4px 4px;
+    border-radius: 0 0 0 4px;
+  }
+  .arranging .room:has(.handle.left) .things {
+    margin-left: 26px;
+  }
+  .tools {
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    max-width: 680px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    display: grid;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+  }
+  .grow {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .tools .sub {
+    margin: 0;
+  }
+  .tools select {
+    width: auto;
+  }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .step button {
+    width: 42px;
+    padding: 0;
+    font-size: 20px;
   }
 </style>
