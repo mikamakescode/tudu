@@ -101,11 +101,12 @@ class CleaningPlan {
     this.loaded = false
   }
 
-  /** Not today: tomorrow it is back. */
-  async putOff(c: Chore) {
+  /** Move the coming time to another day. After that it follows its rhythm again. */
+  async move(c: Chore, day: string) {
     const { id, due } = c
-    if (await this.run(() => api.updateChore(id, { due: addDays(today(), 1) })))
-      store.say(tr('Moved to tomorrow'), () => this.run(() => api.updateChore(id, { due })))
+    if (day === due) return
+    if (await this.run(() => api.updateChore(id, { due: day })))
+      store.say(tr('Moved to {day}', { day: relativeInline(day) }), () => this.run(() => api.updateChore(id, { due })))
   }
 }
 

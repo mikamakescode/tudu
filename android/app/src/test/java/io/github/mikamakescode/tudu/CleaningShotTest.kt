@@ -149,6 +149,36 @@ class CleaningShotTest {
         }
     }
 
+    @Test fun moveFromAnywhere() {
+        MockWebServer().use { server ->
+            val sent = java.util.concurrent.LinkedBlockingQueue<String>()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    if (request.method != "GET") sent.add("${request.method} ${request.path} ${request.body.readUtf8()}")
+                    return MockResponse().setBody(if (request.path!!.endsWith("ideas")) "[]" else json.encodeToString(CleaningPlan.serializer(), plan))
+                }
+            }
+            server.start()
+            Tudu.prefs.server = server.url("/").toString()
+            // In the tab, one that isn't due for months.
+            show(Tab.Cleaning)
+            compose.onNodeWithContentDescription("Clean the windows: move to another day").performClick()
+            compose.waitForIdle()
+            captureScreenRoboImage("build/screenshots/cleaning/move.png")
+            compose.onNodeWithText("Next week").performClick()
+            val monday = io.github.mikamakescode.tudu.data.Dates.nextMonday(today)
+            assertEquals("""PATCH /api/cleaning/chores/5 {"due":"$monday"}""", sent.poll(10, java.util.concurrent.TimeUnit.SECONDS))
+        }
+    }
+
+    @Test fun moveFromADayToCome() {
+        show(Tab.Today)
+        repeat(5) { compose.onNodeWithContentDescription("Next day").performClick() }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Vacuum: move to another day").performClick()
+        compose.onNodeWithText("One day later").assertExists()
+    }
+
     @Test fun doneEarlyFromADayToCome() {
         show(Tab.Today)
         repeat(5) { compose.onNodeWithContentDescription("Next day").performClick() }

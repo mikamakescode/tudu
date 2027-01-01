@@ -12,8 +12,10 @@ unless you share a room or a chore. Switch the tab off in Settings and it leaves
   their own rhythm, so they don't all land on today.
 - **How fresh a room is.** The bar is full just after cleaning and runs down as the chores come due.
   Green is fresh, gold has something to do today, red has something late.
-- **Not today** (on Today) moves a chore to tomorrow. Open a chore in the tab to pick another day.
-  After that it follows its rhythm again.
+- **Move it to any day.** The little calendar beside a chore, in the tab and on the page of any day,
+  moves its coming time: tomorrow, the weekend, next week or a day you pick, whether it's late, due
+  today or not due for weeks. **Not today** (on Today) is the short way to tomorrow. After that it
+  follows its rhythm again.
 - **A time, just this once.** The clock button beside a chore in Today (or the chore itself in the tab)
   sets a time of day and how long it takes, for the coming time only. *Not today* takes them along to
   tomorrow. Once the chore is done they're gone, and the rhythm never changes. The length counts in
@@ -38,7 +40,7 @@ Nothing is shared until you choose to, and only with people who have an account 
 - Either side can stop. Stars already earned stay.
 
 On Android, chores can be ticked without a connection; the ticks are sent when there is one.
-Adding, changing and *Not today* need the server.
+Adding, changing and moving need the server.
 
 ## API
 

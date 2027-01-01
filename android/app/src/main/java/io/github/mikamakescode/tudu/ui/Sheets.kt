@@ -72,9 +72,14 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import io.github.mikamakescode.tudu.tr
 
-fun pickDate(context: Context, start: LocalDate?, onPick: (LocalDate) -> Unit) {
+fun pickDate(context: Context, start: LocalDate?, onPick: (LocalDate) -> Unit) = pickDate(context, start, null, onPick)
+
+/** [from]: the first day that can be picked. */
+fun pickDate(context: Context, start: LocalDate?, from: LocalDate?, onPick: (LocalDate) -> Unit) {
     val d = start ?: Dates.today()
-    DatePickerDialog(context, { _, y, m, day -> onPick(LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+    DatePickerDialog(context, { _, y, m, day -> onPick(LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth).apply {
+        if (from != null) datePicker.minDate = from.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }.show()
 }
 
 fun pickTime(context: Context, start: LocalTime?, onPick: (LocalTime) -> Unit) {
@@ -96,6 +101,33 @@ private fun MenuLine(icon: ImageVector, text: String, hint: String? = null, onCl
     }
 }
 
+/** The days to move something to with one tap. [after]: the day it has now, for "One day later". */
+@Composable
+private fun DayLines(after: LocalDate?, go: (LocalDate) -> Unit) {
+    val today = Dates.today()
+    MenuLine(Icons.Outlined.Today, tr("Today"), Dates.shortDay(today)) { go(today) }
+    MenuLine(Icons.Outlined.WbSunny, tr("Tomorrow"), Dates.shortDay(today.plusDays(1))) { go(today.plusDays(1)) }
+    MenuLine(Icons.Outlined.Weekend, tr("This weekend"), Dates.shortMonthDay(Dates.nextSaturday(today))) { go(Dates.nextSaturday(today)) }
+    MenuLine(Icons.Outlined.NextPlan, tr("Next week"), Dates.shortMonthDay(Dates.nextMonday(today))) { go(Dates.nextMonday(today)) }
+    if (after != null) MenuLine(Icons.Outlined.Redo, tr("One day later"), Dates.shortMonthDay(after.plusDays(1))) { go(after.plusDays(1)) }
+}
+
+/** Another day for a chore's coming time. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChoreDaySheet(title: String, due: LocalDate?, onMove: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val today = Dates.today()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalPaper.current.surface) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
+            EmojiText(title, style = Type.heading, color = LocalPaper.current.text, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), maxLines = 2)
+            fun go(d: LocalDate) { onMove(d); onDismiss() }
+            DayLines(due?.takeIf { it >= today }, ::go)
+            MenuLine(Icons.Outlined.CalendarMonth, tr("Pick a date…")) { pickDate(context, due?.takeIf { it >= today } ?: today, today) { go(it) } }
+        }
+    }
+}
+
 /** Quick date changes: today, tomorrow, the weekend, next week, a day later, someday. */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -111,17 +143,12 @@ fun DateSheet(
     onSnoozeOne: ((Task) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val today = Dates.today()
     val due = Dates.parse(task.due_date)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalPaper.current.surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
             EmojiText(task.title, style = Type.heading, color = LocalPaper.current.text, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), maxLines = 2)
             fun go(d: LocalDate?) { onMove(d); onDismiss() }
-            MenuLine(Icons.Outlined.Today, tr("Today"), Dates.shortDay(today)) { go(today) }
-            MenuLine(Icons.Outlined.WbSunny, tr("Tomorrow"), Dates.shortDay(today.plusDays(1))) { go(today.plusDays(1)) }
-            MenuLine(Icons.Outlined.Weekend, tr("This weekend"), Dates.shortMonthDay(Dates.nextSaturday(today))) { go(Dates.nextSaturday(today)) }
-            MenuLine(Icons.Outlined.NextPlan, tr("Next week"), Dates.shortMonthDay(Dates.nextMonday(today))) { go(Dates.nextMonday(today)) }
-            if (due != null) MenuLine(Icons.Outlined.Redo, tr("One day later"), Dates.shortMonthDay(due.plusDays(1))) { go(due.plusDays(1)) }
+            DayLines(due, ::go)
             MenuLine(Icons.Outlined.Inbox, tr("Someday"), tr("No date")) { go(null) }
             MenuLine(Icons.Outlined.CalendarMonth, tr("Pick a date…")) { pickDate(context, due) { go(it) } }
             Column(Modifier.padding(horizontal = 24.dp, vertical = 6.dp)) {

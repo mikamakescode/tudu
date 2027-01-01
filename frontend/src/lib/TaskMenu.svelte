@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { locale, tr } from './i18n'
+  import { tr } from './i18n'
   import EmojiText from './EmojiText.svelte'
   import { store } from './store.svelte'
   import { calendar } from './calendar.svelte'
   import { go } from './router.svelte'
-  import { addDays, relativeLabel, today, mondayOf, parse, shortDuration } from './dates'
+  import { quickDays, shortDuration, today } from './dates'
 
   const task = $derived(store.menu ? store.tasks.find((t) => t.id === store.menu!.id) : undefined)
 
@@ -62,25 +62,10 @@
     store.menu = null
   }
 
-  const t = $derived(today())
-  const options = $derived.by(() => {
-    const sat = addDays(mondayOf(t), 5)
-    const list: { label: string; hint: string; date: string | null }[] = [
-      { label: tr('Today'), hint: weekday(t), date: t },
-      { label: tr('Tomorrow'), hint: weekday(addDays(t, 1)), date: addDays(t, 1) },
-    ]
-    if (sat > addDays(t, 1)) list.push({ label: tr('This weekend'), hint: weekday(sat), date: sat })
-    const mon = addDays(mondayOf(t), 7)
-    list.push({ label: tr('Next week'), hint: weekday(mon), date: mon })
-    if (task?.due_date && task.due_date >= t)
-      list.push({ label: tr('One day later'), hint: relativeLabel(addDays(task.due_date, 1)), date: addDays(task.due_date, 1) })
-    list.push({ label: tr('Someday'), hint: tr('no date'), date: null })
-    return list
-  })
-
-  function weekday(d: string) {
-    return parse(d).toLocaleDateString(locale(), { weekday: 'short' })
-  }
+  const options = $derived<{ label: string; hint: string; date: string | null }[]>([
+    ...quickDays(task?.due_date),
+    { label: tr('Someday'), hint: tr('no date'), date: null },
+  ])
 
   function move(date: string | null) {
     if (!task) return
