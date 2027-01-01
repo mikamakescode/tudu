@@ -21,7 +21,7 @@ const PLACES = [
   [join(root, 'android/app/src/main/java'), /\.kt$/],
 ]
 /** Names that stay the same everywhere. */
-const NAMES = /^(TUDU|Tudu|PantryNanny|ASPCA|SHTF|Aa|Enter|px|kr|GitHub|iNaturalist|Wikipedia|Obsidian|Nextcloud|https?:\S+|[\w.-]+@[\w.]+)$/
+const NAMES = /^(TUDU|Tudu|PantryNanny|ASPCA|SHTF|Marcellus|Aa|Enter|px|kr|GitHub|iNaturalist|Wikipedia|Obsidian|Nextcloud|https?:\S+|[\w.-]+@[\w.]+)$/
 
 function* walk(dir, match) {
   if (!existsSync(dir)) return
