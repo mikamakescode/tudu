@@ -23,6 +23,7 @@ val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
         "gather" to R.drawable.nav_steampunk_gather,
         "wishes" to R.drawable.nav_steampunk_wishes,
         "prepare" to R.drawable.nav_steampunk_prepare,
+        "organizer" to R.drawable.nav_steampunk_organizer,
         "chat" to R.drawable.nav_steampunk_chat,
     ),
     ThemeMode.Cat to mapOf(
@@ -164,6 +165,7 @@ val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
         "gather" to R.drawable.nav_snow_gather,
         "wishes" to R.drawable.nav_snow_wishes,
         "prepare" to R.drawable.nav_snow_prepare,
+        "organizer" to R.drawable.nav_snow_organizer,
         "chat" to R.drawable.nav_snow_chat,
     ),
     ThemeMode.Christmas to mapOf(

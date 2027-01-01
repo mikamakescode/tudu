@@ -206,7 +206,7 @@ class ScreenshotTest {
     @Test fun iconPacks() {
         val keys = Tab.entries.map { it.key }.toSet()
         io.github.mikamakescode.tudu.ui.ICON_PACKS.forEach { (look, icons) ->
-            val waiting = if ("$look" in setOf("Steampunk", "Goose", "Beach", "Snow", "Black")) setOf("organizer") else emptySet()
+            val waiting = if ("$look" in setOf("Goose", "Beach", "Black")) setOf("organizer") else emptySet()
             org.junit.Assert.assertEquals("$look", keys + "chat" - waiting, icons.keys)
         }
     }
