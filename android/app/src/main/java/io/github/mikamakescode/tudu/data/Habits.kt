@@ -26,6 +26,10 @@ data class HabitRate(val shown: Int = 0, val due: Int = 0) {
 const val TARGET = "target"
 const val FLOOR = "floor"
 
+/** A part of a timed habit, with a bell when it is over. */
+@Serializable
+data class HabitStep(val name: String, val minutes: Int)
+
 @Serializable
 data class Habit(
     val id: Long,
@@ -38,6 +42,15 @@ data class Habit(
     /** Weekdays, 0 = Monday, as in "024". With per_week, any day, that many times a week. */
     val days: String = "0123456",
     val per_week: Int = 0,
+    /** Done with a Start button and a timer, such as meditation; 0 is just ticked. The sum of the steps, if any. */
+    val minutes: Int = 0,
+    /** Stopping early after this long counts as a bad day. 0: it doesn't. */
+    val floor_minutes: Int = 0,
+    val steps: List<HabitStep> = emptyList(),
+    /** A guided recording or video, instead of bells. */
+    val link: String = "",
+    /** "07:30", or "" for no reminder. */
+    val remind_at: String = "",
     val started_on: String = "",
     val paused: Boolean = false,
     val rate: HabitRate = HabitRate(),

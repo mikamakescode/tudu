@@ -83,6 +83,15 @@ class Counter:
             due = max(due, shown)  # extra days are welcome, but it never says "8 of 7"
         return Rate(shown=shown, due=due)
 
+    def wanted(self) -> bool:
+        """Planned for today, and not done yet. "3 times a week" is over once it was done three times."""
+        if self.today in self.done or not self._open(self.today):
+            return False
+        if not self.habit.per_week:
+            return str(self.today.weekday()) in self.habit.days
+        monday = self.today - ONE * self.today.weekday()
+        return sum(monday <= d <= self.today for d in self.done) < self.habit.per_week
+
 
 def _done(session: Session, habit: Habit) -> dict[date, str]:
     return dict(session.exec(select(HabitDay.day, HabitDay.level).where(HabitDay.habit_id == habit.id)).all())
@@ -200,11 +209,19 @@ def remove_person(person_id: int, c: Context = Depends()):
 
 # ---------- Habits ----------
 
+def _sum_steps(habit: Habit) -> None:
+    """A habit with steps takes as long as they do together."""
+    if habit.steps:
+        habit.minutes = sum(step["minutes"] for step in habit.steps)
+
+
 @habits_api.post("/habits", response_model=Family, status_code=201)
 def add_habit(body: HabitCreate, c: Context = Depends()):
     c.get(Person, body.person_id, "Person")
     last = c.session.exec(select(func.max(Habit.sort_order)).where(Habit.user_id == c.user.id)).one()
-    c.session.add(Habit(**body.model_dump(), user_id=c.user.id, started_on=c.today, sort_order=(last or 0) + 1))
+    habit = Habit(**body.model_dump(), user_id=c.user.id, started_on=c.today, sort_order=(last or 0) + 1)
+    _sum_steps(habit)
+    c.session.add(habit)
     return c.saved()
 
 
@@ -213,7 +230,10 @@ def update_habit(habit_id: int, body: HabitUpdate, c: Context = Depends()):
     habit = c.get(Habit, habit_id, N_("Habit"))
     changes = body.model_dump(exclude_none=True)
     paused = changes.pop("paused", None)
+    if changes.get("remind_at", habit.remind_at) != habit.remind_at:
+        habit.reminded_on = None
     habit.sqlmodel_update(changes)
+    _sum_steps(habit)
     if paused and habit.paused_on is None:
         habit.paused_on = c.today
     elif paused is False and habit.paused_on is not None:

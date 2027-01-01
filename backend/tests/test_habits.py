@@ -171,3 +171,72 @@ def test_removing_someone_removes_what_is_theirs(c):
     f = c.delete(f"/api/family/{p}").json()
     assert [x["name"] for x in f["people"]] == ["Me", "Other"]
     assert [x["id"] for x in f["habits"]] == [keep] and f["people"][1]["stars"] == 1
+
+
+# ---------- Timed habits, such as meditation ----------
+
+def test_steps_add_up_and_can_be_cleared(c):
+    p = person(c)
+    steps = [{"name": "Breathing", "minutes": 2}, {"name": "Silence", "minutes": 8}]
+    h = habit(c, p, minutes=1, floor_minutes=3, steps=steps, link="https://example.org/a")
+    got = c.get("/api/habits").json()["habits"][0]
+    assert (got["minutes"], got["floor_minutes"], got["steps"], got["link"]) == (10, 3, steps, "https://example.org/a")
+    f = c.patch(f"/api/habits/{h}", json={"steps": steps[:1]}).json()
+    assert f["habits"][0]["minutes"] == 2
+    f = c.patch(f"/api/habits/{h}", json={"steps": [], "minutes": 0, "link": ""}).json()["habits"][0]
+    assert (f["minutes"], f["steps"], f["link"]) == (0, [], "")
+    for bad in ({"link": "javascript:alert(1)"}, {"remind_at": "7:5"}, {"remind_tz": "Mars/Base"}, {"steps": [{"name": "", "minutes": 1}]}):
+        assert c.patch(f"/api/habits/{h}", json=bad).status_code == 422
+
+
+def test_reminds_once_on_planned_days_until_done(c, monkeypatch):
+    from datetime import datetime, timezone
+
+    from app import habit_push, push
+
+    sent = []
+    monkeypatch.setattr(push, "send_to", lambda session, user_id, message: sent.append(message()))
+
+    def at(day, hour, minute=0):
+        monkeypatch.setattr(habit_push, "utcnow", lambda: datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc))
+        habit_push.check()
+        n = len(sent)
+        sent.clear()
+        return n
+
+    p = person(c)
+    # Mondays, Wednesdays and Fridays at eight in Copenhagen, which is seven in UTC.
+    h = habit(c, p, minutes=10, days="024", remind_at="08:00", remind_tz="Europe/Copenhagen")
+    assert at(23, 6, 59) == 0
+    assert at(23, 7, 1) == 1
+    assert at(23, 7, 2) == 0
+    assert at(24, 7) == 0  # Thursday
+    assert at(25, 8) == 0  # too late
+    assert at(25, 7) == 1
+    on(c, date(2026, 12, 28))
+    tick(c, h, "2026-12-28")
+    assert at(28, 7) == 0  # done already
+    c.patch(f"/api/habits/{h}", json={"paused": True})
+    assert at(30, 7) == 0
+    c.patch(f"/api/habits/{h}", json={"paused": False, "remind_at": ""})
+    assert at(30, 7) == 0
+
+
+def test_an_older_database_gains_the_new_columns(tmp_path):
+    from sqlalchemy import text
+    from sqlmodel import Session, create_engine, select
+
+    from app import db
+    from app.habit_models import Habit
+
+    engine = create_engine(f"sqlite:///{tmp_path}/old.db")
+    with engine.begin() as conn:
+        conn.execute(text(
+            "CREATE TABLE habit (id INTEGER PRIMARY KEY, user_id INTEGER, person_id INTEGER, title VARCHAR, icon VARCHAR, "
+            "target VARCHAR, floor VARCHAR, days VARCHAR, per_week INTEGER, started_on DATE, paused_on DATE, sort_order INTEGER, created_at DATETIME)"
+        ))
+        conn.execute(text("INSERT INTO habit VALUES (1, 1, 1, 'Read', '', '', '', '0123456', 0, '2026-12-01', NULL, 0, '2026-12-01 00:00:00')"))
+    db.upgrade(engine)
+    with Session(engine) as session:
+        h = session.exec(select(Habit)).one()
+        assert (h.minutes, h.steps, h.link, h.remind_at, h.reminded_on) == (0, [], "", "", None)

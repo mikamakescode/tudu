@@ -181,6 +181,12 @@ export interface HabitRate {
 
 export type HabitLevel = 'target' | 'floor'
 
+/** A part of a timed habit, with a bell when it is over. */
+export interface HabitStep {
+  name: string
+  minutes: number
+}
+
 export interface HabitInput {
   title?: string
   icon?: string
@@ -190,6 +196,16 @@ export interface HabitInput {
   /** Weekdays, 0 = Monday, as in "024". With per_week, any day, that many times a week. */
   days?: string
   per_week?: number
+  /** Done with a Start button and a timer, such as meditation. 0: just ticked. The sum of the steps, if any. */
+  minutes?: number
+  /** Stopping early after this long counts as a bad day. 0: it doesn't. */
+  floor_minutes?: number
+  steps?: HabitStep[]
+  /** A guided recording or video, instead of bells. */
+  link?: string
+  /** "07:30", by the clock of this time zone. "": no reminder. */
+  remind_at?: string
+  remind_tz?: string
 }
 
 export interface Habit extends Required<HabitInput> {

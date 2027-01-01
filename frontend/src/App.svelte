@@ -3,7 +3,7 @@
   import { api } from './lib/api'
   import OopsBar from './lib/OopsBar.svelte'
   import EmojiText from './lib/EmojiText.svelte'
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { store } from './lib/store.svelte'
   import { calendar } from './lib/calendar.svelte'
   import { router } from './lib/router.svelte'
@@ -11,6 +11,8 @@
   import Login from './lib/Login.svelte'
   import TaskEditor from './lib/TaskEditor.svelte'
   import TaskMenu from './lib/TaskMenu.svelte'
+  import SitScreen from './lib/SitScreen.svelte'
+  import { sittings } from './lib/sitting.svelte'
   import TimerBar from './lib/TimerBar.svelte'
   import Toast from './lib/Toast.svelte'
   import EmojiSuggest from './lib/EmojiSuggest.svelte'
@@ -114,6 +116,16 @@
   // The account keeps the language too; without a connection it's told next time.
   $effect(() => {
     if (store.loggedIn) api.me().then((me) => matchAccount(me.language, api.setLanguage)).catch(() => {})
+  })
+  // From the reminder of a timed habit: its Start page.
+  $effect(() => {
+    const r = router.route
+    if (r.name === 'habits' && r.sit && r.id && habits.loaded) {
+      const id = r.id
+      untrack(() => sittings.offer(id))
+      history.replaceState(null, '', `#/habits/${id}`)
+      router.route = { name: 'habits', id }
+    }
   })
   // Find out whether a calendar is connected, once logged in.
   $effect(() => {
@@ -318,6 +330,7 @@
   <TaskEditor />
   <TaskMenu />
   <TimerBar />
+  <SitScreen />
   <NotifyOffer />
   <Toast />
   <EmojiSuggest />

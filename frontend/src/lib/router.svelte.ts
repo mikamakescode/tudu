@@ -14,7 +14,7 @@ export type Route =
   | { name: 'kitchen' }
   | { name: 'goals' }
   | { name: 'goal'; id: number }
-  | { name: 'habits'; id?: number }
+  | { name: 'habits'; id?: number; sit?: boolean }
   | { name: 'workouts'; uid?: string }
   | { name: 'gather' }
   | { name: 'gathering'; id: number }
@@ -53,6 +53,9 @@ function parseHash(): Route {
       return parts[1] ? { name: 'goal', id: Number(parts[1]) } : { name: 'goals' }
     case 'habits':
       return { name: 'habits', id: Number(parts[1]) || undefined }
+    // From a reminder: the Start page of a timed habit, over its page.
+    case 'sit':
+      return { name: 'habits', id: Number(parts[1]) || undefined, sit: true }
     case 'workouts':
       return { name: 'workouts', uid: parts[1] || undefined }
     case 'gather':

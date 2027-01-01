@@ -85,6 +85,11 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_GATHERING = "gathering"
         /** Open the evening close, from its note. */
         const val EXTRA_EVENING = "evening"
+        /** Open the quiet page of a timed habit, from its reminder or its bell. */
+        const val EXTRA_SIT = "sit"
+        /** Open the Habits page on this habit, from its reminder. */
+        const val EXTRA_HABIT = "habit"
+        val requestedHabit = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
         val requestedEvening = kotlinx.coroutines.flow.MutableStateFlow(false)
         val requestedTab = kotlinx.coroutines.flow.MutableStateFlow<Tab?>(null)
     }
@@ -123,6 +128,13 @@ class MainActivity : ComponentActivity() {
         }
         intent.getLongExtra(EXTRA_GATHERING, 0L).takeIf { it != 0L }?.let { io.github.mikamakescode.tudu.data.requestedGathering.value = it }
         if (intent.getBooleanExtra(EXTRA_EVENING, false)) requestedEvening.value = true
+        intent.getLongExtra(EXTRA_SIT, 0L).takeIf { it != 0L }?.let { id ->
+            val sit = io.github.mikamakescode.tudu.data.Sittings
+            // How an earlier one ended is old news by now.
+            if (sit.ending.value?.let { it.habit != id || it.day != java.time.LocalDate.now().toString() } == true) sit.ending.value = null
+            sit.open.value = id
+        }
+        intent.getLongExtra(EXTRA_HABIT, 0L).takeIf { it != 0L }?.let { requestedHabit.value = it }
         intent.getStringExtra(EXTRA_TAB)?.let { name -> Tab.entries.find { it.name == name } }?.let { requestedTab.value = it }
         // Text shared from another app: each line becomes a task under Someday.
         if (intent.action == Intent.ACTION_SEND && Tudu.loggedIn) {
@@ -267,6 +279,14 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         if (askedEvening) { openEvening(); MainActivity.requestedEvening.value = false }
     }
 
+    val askedHabit by MainActivity.requestedHabit.collectAsState()
+    LaunchedEffect(askedHabit) {
+        askedHabit?.let {
+            tab = Tab.Goals; habitId = it; projectId = null; plantId = null; goalId = null; gatheringId = null; settings = false; chatOpen = false
+            MainActivity.requestedHabit.value = null
+        }
+    }
+
     fun delete(t: Task) {
         val gone = actions.delete(t.id)
         scope.launch {
@@ -394,6 +414,10 @@ fun MainScreen(startTab: Tab, openTask: Long, onOpened: () -> Unit, startPlant: 
         }
     }
     }
+
+    // A timed habit, over everything else.
+    val sitting by io.github.mikamakescode.tudu.data.Sittings.open.collectAsState()
+    sitting?.let { io.github.mikamakescode.tudu.ui.SitScreen(it) }
 
     editing?.let { id ->
         val t = data.tasks.find { it.id == id }

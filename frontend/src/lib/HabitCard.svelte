@@ -68,7 +68,7 @@
         <span class="big" aria-hidden="true"><Emoji icon={h.icon || '🌱'} /></span>
         <span>
           <strong><EmojiText text={h.title} /></strong>
-          <small>{h.paused ? tr('Taking a break') : whenText(h)}</small>
+          <small>{h.paused ? tr('Taking a break') : h.remind_at ? `${whenText(h)} · ⏰ ${h.remind_at}` : whenText(h)}</small>
         </span>
       </button>
       <span class="rate" title={tr('The last 30 days')}>
