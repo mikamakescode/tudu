@@ -320,6 +320,13 @@ class ScreenshotTest {
     @Test fun weekHummingbird() = shoot("hummingbird-week", ThemeMode.Hummingbird, tab = Tab.Week)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletHummingbird() = end("tablet-hummingbird", ThemeMode.Hummingbird)
+    /** Painted porcelain, made the same way. On a dark phone, because it stays light there. */
+    @Test @Config(qualifiers = "+night") fun todayPorcelain() = shoot("porcelain-today", ThemeMode.Porcelain)
+    @Test fun endPorcelain() = end("porcelain-end", ThemeMode.Porcelain)
+    @Test fun calendarPorcelain() = shoot("porcelain-calendar", ThemeMode.Porcelain, tab = Tab.Calendar)
+    @Test fun weekPorcelain() = shoot("porcelain-week", ThemeMode.Porcelain, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletPorcelain() = end("tablet-porcelain", ThemeMode.Porcelain)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
         shoot("tablet-goose", ThemeMode.Goose)

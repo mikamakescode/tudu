@@ -7,7 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -123,8 +125,9 @@ private fun Modifier.glassPage(glass: Glass, state: LazyListState): Modifier {
                 if (end < size.height) {
                     // The strips end wherever they are by now, so what is left of them under the bottom goes, and lead covers the cut in glass.
                     val lead = glass.lead * u
-                    drawRect(ground, Offset(0f, end - lead), Size(stripWidth.toFloat(), size.height))
-                    drawRect(ground, Offset(size.width - stripWidth, end - lead), Size(stripWidth.toFloat(), size.height))
+                    val cover = if (glass.blend == 0) SolidColor(ground) else Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), end.toFloat(), end + glass.blend * u)
+                    drawRect(cover, Offset(0f, end - lead), Size(stripWidth.toFloat(), size.height))
+                    drawRect(cover, Offset(size.width - stripWidth, end - lead), Size(stripWidth.toFloat(), size.height))
                     drawImage(bottom, dstOffset = IntOffset(0, end), dstSize = IntSize(width, bottomHeight))
                 }
             }
