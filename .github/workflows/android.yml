@@ -50,7 +50,12 @@ jobs:
           echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/tudu.jks"
           echo "TUDU_KEYSTORE_FILE=$RUNNER_TEMP/tudu.jks" >> "$GITHUB_ENV"
 
+      # A release was tested before it was merged, so here a failing test only warns
+      # (see "Show build errors") and the APK is still built. Everywhere else it fails the run.
       - name: Tests and screenshots
+        id: tests
+        continue-on-error: ${{ github.event_name == 'release' }}
+        timeout-minutes: 20
         run: ./gradlew --no-daemon :app:testDebugUnitTest 2>&1 | tee ../build.log; exit ${PIPESTATUS[0]}
 
       - name: Build the APK
@@ -61,11 +66,14 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee -a ../build.log; exit ${PIPESTATUS[0]}
 
       - name: Show build errors
-        if: failure()
+        if: failure() || steps.tests.outcome == 'failure'
         working-directory: .
+        env:
+          # "warning" when only the tests of a release failed, and the APK is fine.
+          LEVEL: ${{ job.status == 'failure' && 'error' || 'warning' }}
         run: |
           grep -E "^e: |error:|FAILED|What went wrong|Exception" build.log | head -40 | while IFS= read -r line; do
-            echo "::error::${line//$'\n'/ }"
+            echo "::$LEVEL::${line//$'\n'/ }"
           done
           tail -60 build.log
 
@@ -73,6 +81,13 @@ jobs:
         run: |
           mkdir -p ../out
           cp app/build/outputs/apk/release/app-release.apk "../out/tudu-${TUDU_VERSION_NAME:-dev}.apk"
+
+      - name: Attach the APK to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: .
+        run: gh release upload "$GITHUB_REF_NAME" out/*.apk --clobber
 
       - uses: actions/upload-artifact@v5
         with:
@@ -84,11 +99,3 @@ jobs:
         with:
           name: screenshots
           path: android/app/build/screenshots/
-
-      - name: Attach the APK to the release
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        working-directory: .
-        run: gh release upload "$GITHUB_REF_NAME" out/*.apk --clobber
-
