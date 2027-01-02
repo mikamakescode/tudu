@@ -320,6 +320,30 @@
   accent-color: #ffb38f;
 }
 
+/* Winter Greenhouse: an old glasshouse on a winter evening, in very dark green with the gold of string lights, oranges and lemons. Always dark. */
+:is(:root, .mini)[data-look='greenhouse'] {
+  --bg: #03200f;
+  --surface: #082b18;
+  --surface-2: #0e3721;
+  --border: #24513a;
+  --border-strong: #7d9c86;
+  --rule: #1b4430;
+  --dots: transparent;
+  --text: #f5f0e0;
+  --muted: #b3c4af;
+  --accent: #f2b04c;
+  --accent-strong: #ffd083;
+  --on-accent: #2a1804;
+  --side: #021709;
+  --side-text: #f3eedd;
+  --side-muted: #9db39f;
+  --pen: #b9cf7e;
+  --on-pen: #1a2606;
+  --leaf: #b9cf7e;
+  --plum: #ffcf86;
+  accent-color: #f2b04c;
+}
+
 /* ---------- a mascot in the corner ---------- */
 :root[data-mascot] {
   background-image: none;
@@ -695,37 +719,37 @@
 }
 /* On a phone the vine and the garland take a little more room than glass or stones. */
 @media (max-width: 480px) {
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .main {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='greenhouse'])[data-border] .main {
     padding-left: 26px;
     padding-right: 26px;
   }
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-settings {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='greenhouse'])[data-border] .phone-settings {
     right: 24px;
   }
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-chat {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='greenhouse'])[data-border] .phone-chat {
     right: 62px;
   }
   /* Today starts with a row of buttons, so these two go beside the name of the day. */
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='greenhouse'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 48px);
   }
 }
 /* On the smallest phones a long day name needs its whole line, so they go beside the date. */
 @media (max-width: 359px) {
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='greenhouse'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 102px);
   }
 }
 /* A narrow window that is wider than a phone: the border grows with it, so the text steps aside. */
 @media (min-width: 481px) and (max-width: 720px) {
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .main {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='greenhouse'])[data-border] .main {
     padding-left: calc(100 * var(--b));
     padding-right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-settings {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='greenhouse'])[data-border] .phone-settings {
     right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-chat {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='greenhouse'])[data-border] .phone-chat {
     right: calc(80 * var(--b) + 36px);
   }
   :root[data-look='snow'][data-border] .main {
