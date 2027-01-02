@@ -388,6 +388,19 @@ private fun villagePaper(hl: Color) = Paper(
     hl = hl, onPen = Color(0xFF1A1440), titleInk = Color(0xFFFFD58A), headInk = Color(0xFFC6B9F2),
 )
 
+/** Cozy Winter: wool, cocoa and candlelight on the darkest brown (data-look="cozy"). */
+private fun cozyPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF160B05), surface = Color(0xFF24150C), surface2 = Color(0xFF321F14),
+    border = Color(0xFF4A3122), borderStrong = Color(0xFF8D6C50), rule = Color(0xFF38241A),
+    dots = Color.Transparent, text = Color(0xFFF7EAD6), muted = Color(0xFFCBB195),
+    accent = Color(0xFFF0A94E), onAccent = Color(0xFF2A1405),
+    side = Color(0xFF1F120A), sideText = Color(0xFFF5E8D3), sideMuted = Color(0xFFBFA588),
+    pen = Color(0xFFA9C98D), danger = Color(0xFFFF9D8C),
+    prio = listOf(Color.Transparent, Color(0xFF8CC6F5), Color(0xFFF7C25C), Color(0xFFFF8F7C)),
+    hl = hl, onPen = Color(0xFF14240B), titleInk = Color(0xFFFFD591), headInk = Color(0xFFE58A8A),
+)
+
 /** The colours of a theme, without its pictures: also what the small previews in Settings are drawn with. */
 fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Auto, ThemeMode.Light, ThemeMode.Dark -> if (dark) darkPaper(hl) else lightPaper(hl)
@@ -408,6 +421,7 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Hummingbird -> hummingbirdPaper(hl)
     ThemeMode.Snow -> snowPaper(hl)
     ThemeMode.Village -> villagePaper(hl)
+    ThemeMode.Cozy -> cozyPaper(hl)
 }
 
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }

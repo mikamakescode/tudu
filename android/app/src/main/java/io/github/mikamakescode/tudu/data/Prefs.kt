@@ -28,6 +28,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Fall(tr("Fall"), tr("Seasons"), tr("A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre"), dark = true),
     Snow(tr("Snow"), tr("Seasons"), tr("A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow"), dark = true),
     Village(tr("Winter Village"), tr("Seasons"), tr("A snowy village in cut paper at dusk, with lit windows, birches, a crescent moon and a small bird by the feeder"), dark = true),
+    Cozy(tr("Cozy Winter"), tr("Seasons"), tr("A knitted border with mittens, stars and a little snow, with cocoa, old books and candles on a crocheted blanket"), dark = true),
     Christmas(tr("Christmas"), tr("Seasons"), tr("Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone")),
     NewYear(tr("New Year's Eve"), tr("Seasons"), tr("Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers"), dark = true),
     ;
@@ -213,6 +214,18 @@ enum class Border(
                 GlassEnds(2400, R.drawable.hummingbird_top_2400, R.drawable.hummingbird_bottom_2400),
             ),
             R.drawable.hummingbird_left, R.drawable.hummingbird_right, strip = 84, above = 400, below = 560, scale = 0.5f, beside = 12, lead = 0f,
+        ),
+    ),
+    /** Wool, cocoa and candles on dark brown, made the same way. */
+    Cozy(
+        ThemeMode.Cozy, R.drawable.cozy_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1000, R.drawable.cozy_top_1000, R.drawable.cozy_bottom_1000),
+                GlassEnds(1800, R.drawable.cozy_top_1800, R.drawable.cozy_bottom_1800),
+                GlassEnds(2400, R.drawable.cozy_top_2400, R.drawable.cozy_bottom_2400),
+            ),
+            R.drawable.cozy_left, R.drawable.cozy_right, strip = 64, above = 425, below = 540, scale = 0.5f, beside = 12, lead = 0f,
         ),
     ),
     ;

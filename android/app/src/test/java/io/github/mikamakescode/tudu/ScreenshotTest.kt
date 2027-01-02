@@ -327,6 +327,13 @@ class ScreenshotTest {
     @Test fun weekVillage() = shoot("village-week", ThemeMode.Village, tab = Tab.Week)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletVillage() = end("tablet-village", ThemeMode.Village)
+    /** Wool on dark brown, made the same way. */
+    @Test fun todayCozy() = shoot("cozy-today", ThemeMode.Cozy)
+    @Test fun endCozy() = end("cozy-end", ThemeMode.Cozy)
+    @Test fun calendarCozy() = shoot("cozy-calendar", ThemeMode.Cozy, tab = Tab.Calendar)
+    @Test fun weekCozy() = shoot("cozy-week", ThemeMode.Cozy, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletCozy() = end("tablet-cozy", ThemeMode.Cozy)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
         shoot("tablet-goose", ThemeMode.Goose)
@@ -347,7 +354,7 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals(
             setOf(
                 ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer, ThemeMode.Beach, ThemeMode.Fall, ThemeMode.Snow,
-                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas, ThemeMode.NewYear, ThemeMode.Hummingbird, ThemeMode.Village,
+                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas, ThemeMode.NewYear, ThemeMode.Hummingbird, ThemeMode.Village, ThemeMode.Cozy,
             ),
             dark.filterValues { it }.keys,
         )
