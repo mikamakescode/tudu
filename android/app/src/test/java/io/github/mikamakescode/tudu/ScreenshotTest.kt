@@ -202,12 +202,11 @@ class ScreenshotTest {
     @Test fun weekSteampunk() = shoot("week-steampunk", ThemeMode.Steampunk, tab = Tab.Week)
     @Test fun todayMoonstone() = shoot("today-moonstone", ThemeMode.Moonstone)
 
-    /** Looks with tab pictures of their own: every tab has one, and Pigeon Post too. Marcellus is still to come in some; until then they show the usual one. */
+    /** Looks with tab pictures of their own: every tab has one, and Pigeon Post too. */
     @Test fun iconPacks() {
         val keys = Tab.entries.map { it.key }.toSet()
         io.github.mikamakescode.tudu.ui.ICON_PACKS.forEach { (look, icons) ->
-            val waiting = if ("$look" in setOf("Goose", "Beach", "Black")) setOf("organizer") else emptySet()
-            org.junit.Assert.assertEquals("$look", keys + "chat" - waiting, icons.keys)
+            org.junit.Assert.assertEquals("$look", keys + "chat", icons.keys)
         }
     }
 

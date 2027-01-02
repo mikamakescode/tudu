@@ -59,6 +59,7 @@ val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
         "gather" to R.drawable.nav_goose_gather,
         "wishes" to R.drawable.nav_goose_wishes,
         "prepare" to R.drawable.nav_goose_prepare,
+        "organizer" to R.drawable.nav_goose_organizer,
         "chat" to R.drawable.nav_goose_chat,
     ),
     ThemeMode.Summer to mapOf(
@@ -94,6 +95,7 @@ val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
         "gather" to R.drawable.nav_beach_gather,
         "wishes" to R.drawable.nav_beach_wishes,
         "prepare" to R.drawable.nav_beach_prepare,
+        "organizer" to R.drawable.nav_beach_organizer,
         "chat" to R.drawable.nav_beach_chat,
     ),
     ThemeMode.Spring to mapOf(
@@ -201,6 +203,7 @@ val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
         "gather" to R.drawable.nav_black_gather,
         "wishes" to R.drawable.nav_black_wishes,
         "prepare" to R.drawable.nav_black_prepare,
+        "organizer" to R.drawable.nav_black_organizer,
         "chat" to R.drawable.nav_black_chat,
     ),
     ThemeMode.Moonstone to mapOf(
