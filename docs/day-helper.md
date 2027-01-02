@@ -17,6 +17,7 @@ Android app, *Help me with today* opens it. It only suggests: you see each chang
 
 - "Milk, call the bank tomorrow at 10 and remind me 10 minutes before, gym on Friday"
 - "The meeting ran over, push everything after three by 45 minutes"
+- "Plan the cleaning. Nothing before 9, but laundry at 8:50, then the dishes at 9, then the rest. What doesn't fit goes to tomorrow"
 - "I only have an hour left. What can wait?"
 - "The laundry is done, and the bike can wait until someday"
 
