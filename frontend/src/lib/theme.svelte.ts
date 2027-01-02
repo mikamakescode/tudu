@@ -89,7 +89,7 @@ function load(): string {
 }
 
 /** The playful themes, whose tab pictures are shown larger than the usual ones (see `data-tabs` in app.css). The plainer themes keep them small. */
-const BIG_TABS: Mode[] = ['moonstone', 'night', 'goose', 'cat', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas', 'newyear']
+const BIG_TABS: Mode[] = ['botanical', 'moonstone', 'night', 'goose', 'cat', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas', 'newyear']
 
 /** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey, Steampunk in brass, Moonstone in pale blue and Stargazer in violet. */
 const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2', night: '#a99bf0' }

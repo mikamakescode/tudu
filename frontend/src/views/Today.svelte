@@ -194,6 +194,15 @@
     line-height: 1;
     padding: 3px 12px 6px;
   }
+  /* Small phones: closer together, so the row stays clear of the pigeon in the corner. */
+  @media (max-width: 420px) {
+    .days {
+      gap: 3px;
+    }
+    .days .arrow {
+      padding-inline: 9px;
+    }
+  }
   .days .here {
     background: var(--accent-soft);
     border-color: var(--accent);
