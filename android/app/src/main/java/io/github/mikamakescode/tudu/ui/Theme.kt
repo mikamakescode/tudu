@@ -414,6 +414,19 @@ private fun greenhousePaper(hl: Color) = Paper(
     hl = hl, onPen = Color(0xFF1A2606), titleInk = Color(0xFFFFCF86), headInk = Color(0xFFB9CF7E),
 )
 
+/** Gingerbread: icing white, the gold of sugar windows, pink and pistachio on the darkest berry red (data-look="gingerbread"). */
+private fun gingerbreadPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF22060B), surface = Color(0xFF311016), surface2 = Color(0xFF3E1820),
+    border = Color(0xFF5F2F35), borderStrong = Color(0xFFA8747A), rule = Color(0xFF4C232A),
+    dots = Color.Transparent, text = Color(0xFFFDF3EC), muted = Color(0xFFDCB9B2),
+    accent = Color(0xFFFFC36A), onAccent = Color(0xFF2C1503),
+    side = Color(0xFF1A0408), sideText = Color(0xFFFBEEE6), sideMuted = Color(0xFFCFA9A3),
+    pen = Color(0xFFF3A9BD), danger = Color(0xFFFF9D8C),
+    prio = listOf(Color.Transparent, Color(0xFF8CC6F5), Color(0xFFF7C25C), Color(0xFFFF8F7C)),
+    hl = hl, onPen = Color(0xFF3B0C1A), titleInk = Color(0xFFFFD08A), headInk = Color(0xFFC3D68A),
+)
+
 /** The colours of a theme, without its pictures: also what the small previews in Settings are drawn with. */
 fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Auto, ThemeMode.Light, ThemeMode.Dark -> if (dark) darkPaper(hl) else lightPaper(hl)
@@ -436,6 +449,7 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Village -> villagePaper(hl)
     ThemeMode.Cozy -> cozyPaper(hl)
     ThemeMode.Greenhouse -> greenhousePaper(hl)
+    ThemeMode.Gingerbread -> gingerbreadPaper(hl)
 }
 
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }

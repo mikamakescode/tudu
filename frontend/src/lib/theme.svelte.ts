@@ -38,6 +38,7 @@ export const MODES = [
   { id: 'village', name: tr('Winter Village'), group: tr('Seasons'), dark: true, hint: tr('A snowy village in cut paper at dusk, with lit windows, birches, a crescent moon and a small bird by the feeder') },
   { id: 'cozy', name: tr('Cozy Winter'), group: tr('Seasons'), dark: true, hint: tr('A knitted border with mittens, stars and a little snow, with cocoa, old books and candles on a crocheted blanket') },
   { id: 'greenhouse', name: tr('Winter Greenhouse'), group: tr('Seasons'), dark: true, hint: tr('An old greenhouse on a winter evening, with snow on the glass, string lights, an orange tree and an armchair with a cup of something warm') },
+  { id: 'gingerbread', name: tr('Gingerbread'), group: tr('Seasons'), dark: true, hint: tr('A gingerbread town with icing and glowing sugar windows, under a garland of hearts, a star and a small bird') },
   { id: 'christmas', name: tr('Christmas'), group: tr('Seasons'), hint: tr('Evergreen, dried orange, candles and snowmen, with small lights; firelight when your device is dark') },
   { id: 'newyear', name: tr("New Year's Eve"), group: tr('Seasons'), dark: true, hint: tr('Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers') },
 ] as const satisfies readonly { id: string; name: string; group: string; hint: string; dark?: boolean }[]
@@ -92,7 +93,7 @@ function load(): string {
 }
 
 /** The playful themes, whose tab pictures are shown larger than the usual ones (see `data-tabs` in app.css). The plainer themes keep them small. */
-const BIG_TABS: Mode[] = ['botanical', 'moonstone', 'night', 'goose', 'cat', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'village', 'cozy', 'greenhouse', 'christmas', 'newyear']
+const BIG_TABS: Mode[] = ['botanical', 'moonstone', 'night', 'goose', 'cat', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'village', 'cozy', 'greenhouse', 'gingerbread', 'christmas', 'newyear']
 
 /** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey, Steampunk in brass, Moonstone in pale blue and Stargazer in violet. */
 const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2', night: '#a99bf0' }

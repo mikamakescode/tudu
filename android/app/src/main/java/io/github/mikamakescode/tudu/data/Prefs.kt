@@ -30,6 +30,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Village(tr("Winter Village"), tr("Seasons"), tr("A snowy village in cut paper at dusk, with lit windows, birches, a crescent moon and a small bird by the feeder"), dark = true),
     Cozy(tr("Cozy Winter"), tr("Seasons"), tr("A knitted border with mittens, stars and a little snow, with cocoa, old books and candles on a crocheted blanket"), dark = true),
     Greenhouse(tr("Winter Greenhouse"), tr("Seasons"), tr("An old greenhouse on a winter evening, with snow on the glass, string lights, an orange tree and an armchair with a cup of something warm"), dark = true),
+    Gingerbread(tr("Gingerbread"), tr("Seasons"), tr("A gingerbread town with icing and glowing sugar windows, under a garland of hearts, a star and a small bird"), dark = true),
     Christmas(tr("Christmas"), tr("Seasons"), tr("Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone")),
     NewYear(tr("New Year's Eve"), tr("Seasons"), tr("Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers"), dark = true),
     ;
@@ -215,6 +216,18 @@ enum class Border(
                 GlassEnds(2400, R.drawable.greenhouse_top_2400, R.drawable.greenhouse_bottom_2400),
             ),
             R.drawable.greenhouse_left, R.drawable.greenhouse_right, strip = 79, above = 465, below = 600, scale = 0.5f, beside = 12, lead = -70f,
+        ),
+    ),
+    /** A gingerbread town with icing, made the same way. */
+    Gingerbread(
+        ThemeMode.Gingerbread, R.drawable.gingerbread_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1082, R.drawable.gingerbread_top_1082, R.drawable.gingerbread_bottom_1082),
+                GlassEnds(1803, R.drawable.gingerbread_top_1803, R.drawable.gingerbread_bottom_1803),
+                GlassEnds(2403, R.drawable.gingerbread_top_2403, R.drawable.gingerbread_bottom_2403),
+            ),
+            R.drawable.gingerbread_left, R.drawable.gingerbread_right, strip = 64, above = 285, below = 510, scale = 0.5f, beside = 12, lead = -50f,
         ),
     ),
     /** Summer flowers on teal, made the same way. */
