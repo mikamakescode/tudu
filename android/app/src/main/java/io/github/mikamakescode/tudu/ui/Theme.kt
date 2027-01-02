@@ -375,6 +375,84 @@ private fun hummingbirdPaper(hl: Color) = Paper(
     hl = hl, onPen = Color(0xFF0A2A14), titleInk = Color(0xFFFFD35C), headInk = Color(0xFFFFA9C8),
 )
 
+/** Winter Village: snow white, lilac and the yellow of lit windows on dusky blue (data-look="village"). */
+private fun villagePaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF132743), surface = Color(0xFF1A3152), surface2 = Color(0xFF223B60),
+    border = Color(0xFF37527A), borderStrong = Color(0xFF8297B8), rule = Color(0xFF2C466C),
+    dots = Color.Transparent, text = Color(0xFFF4F2F8), muted = Color(0xFFB4C0D6),
+    accent = Color(0xFFF6C878), onAccent = Color(0xFF2A1A05),
+    side = Color(0xFF0D1C33), sideText = Color(0xFFEEF0F8), sideMuted = Color(0xFFA3B0C8),
+    pen = Color(0xFFB9AEF0), danger = Color(0xFFFF9D8C),
+    prio = listOf(Color.Transparent, Color(0xFF8CC6F5), Color(0xFFF7C25C), Color(0xFFFF8F7C)),
+    hl = hl, onPen = Color(0xFF1A1440), titleInk = Color(0xFFFFD58A), headInk = Color(0xFFC6B9F2),
+)
+
+/** Cozy Winter: wool, cocoa and candlelight on the darkest brown (data-look="cozy"). */
+private fun cozyPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF160B05), surface = Color(0xFF24150C), surface2 = Color(0xFF321F14),
+    border = Color(0xFF4A3122), borderStrong = Color(0xFF8D6C50), rule = Color(0xFF38241A),
+    dots = Color.Transparent, text = Color(0xFFF7EAD6), muted = Color(0xFFCBB195),
+    accent = Color(0xFFF0A94E), onAccent = Color(0xFF2A1405),
+    side = Color(0xFF1F120A), sideText = Color(0xFFF5E8D3), sideMuted = Color(0xFFBFA588),
+    pen = Color(0xFFA9C98D), danger = Color(0xFFFF9D8C),
+    prio = listOf(Color.Transparent, Color(0xFF8CC6F5), Color(0xFFF7C25C), Color(0xFFFF8F7C)),
+    hl = hl, onPen = Color(0xFF14240B), titleInk = Color(0xFFFFD591), headInk = Color(0xFFE58A8A),
+)
+
+/** Winter Greenhouse: very dark green with the gold of string lights and the green of new leaves (data-look="greenhouse"). */
+private fun greenhousePaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF03200F), surface = Color(0xFF082B18), surface2 = Color(0xFF0E3721),
+    border = Color(0xFF24513A), borderStrong = Color(0xFF7D9C86), rule = Color(0xFF1B4430),
+    dots = Color.Transparent, text = Color(0xFFF5F0E0), muted = Color(0xFFB3C4AF),
+    accent = Color(0xFFF2B04C), onAccent = Color(0xFF2A1804),
+    side = Color(0xFF021709), sideText = Color(0xFFF3EEDD), sideMuted = Color(0xFF9DB39F),
+    pen = Color(0xFFB9CF7E), danger = Color(0xFFFF9D8C),
+    prio = listOf(Color.Transparent, Color(0xFF8CC6F5), Color(0xFFF7C25C), Color(0xFFFF8F7C)),
+    hl = hl, onPen = Color(0xFF1A2606), titleInk = Color(0xFFFFCF86), headInk = Color(0xFFB9CF7E),
+)
+
+/** Gingerbread: icing white, the gold of sugar windows, pink and pistachio on the darkest berry red (data-look="gingerbread"). */
+private fun gingerbreadPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF22060B), surface = Color(0xFF311016), surface2 = Color(0xFF3E1820),
+    border = Color(0xFF5F2F35), borderStrong = Color(0xFFA8747A), rule = Color(0xFF4C232A),
+    dots = Color.Transparent, text = Color(0xFFFDF3EC), muted = Color(0xFFDCB9B2),
+    accent = Color(0xFFFFC36A), onAccent = Color(0xFF2C1503),
+    side = Color(0xFF1A0408), sideText = Color(0xFFFBEEE6), sideMuted = Color(0xFFCFA9A3),
+    pen = Color(0xFFF3A9BD), danger = Color(0xFFFF9D8C),
+    prio = listOf(Color.Transparent, Color(0xFF8CC6F5), Color(0xFFF7C25C), Color(0xFFFF8F7C)),
+    hl = hl, onPen = Color(0xFF3B0C1A), titleInk = Color(0xFFFFD08A), headInk = Color(0xFFC3D68A),
+)
+
+/** Under the Snow: dark earth and moss with candlelight and cream wool (data-look="burrow"). */
+private fun burrowPaper(hl: Color) = Paper(
+    dark = true,
+    bg = Color(0xFF101306), surface = Color(0xFF1C1E10), surface2 = Color(0xFF28281A),
+    border = Color(0xFF46422C), borderStrong = Color(0xFF8C8263), rule = Color(0xFF34321F),
+    dots = Color.Transparent, text = Color(0xFFF4ECD9), muted = Color(0xFFBCB093),
+    accent = Color(0xFFF0B65A), onAccent = Color(0xFF271803),
+    side = Color(0xFF0B0D04), sideText = Color(0xFFF0E8D5), sideMuted = Color(0xFFACA187),
+    pen = Color(0xFFA9BD6C), danger = Color(0xFFFF9D8C),
+    prio = listOf(Color.Transparent, Color(0xFF8CC6F5), Color(0xFFF7C25C), Color(0xFFFF8F7C)),
+    hl = hl, onPen = Color(0xFF182005), titleInk = Color(0xFFF6C978), headInk = Color(0xFFB5C87C),
+)
+
+/** Blue Porcelain: cobalt and a little gold on white porcelain. Always light (data-look="porcelain"). */
+private fun porcelainPaper(hl: Color) = Paper(
+    dark = false,
+    bg = Color(0xFFFBFAF8), surface = Color(0xFFFFFFFF), surface2 = Color(0xFFEEF2FB),
+    border = Color(0xFFCFD9EF), borderStrong = Color(0xFF7F95C8), rule = Color(0xFFDBE3F3),
+    dots = Color.Transparent, text = Color(0xFF14264F), muted = Color(0xFF53648F),
+    accent = Color(0xFF1F419E), onAccent = Color(0xFFFFFFFF),
+    side = Color(0xFF1B3A7A), sideText = Color(0xFFF5F7FD), sideMuted = Color(0xFFB9C7E6),
+    pen = Color(0xFF86600F), danger = Color(0xFFB4352A),
+    prio = listOf(Color.Transparent, Color(0xFF3B7FC4), Color(0xFFD08A12), Color(0xFFC0392B)),
+    hl = hl, onPen = Color(0xFFFFFFFF), titleInk = Color(0xFF1B3A86), headInk = Color(0xFF2A51B4),
+)
+
 /** The colours of a theme, without its pictures: also what the small previews in Settings are drawn with. */
 fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.Auto, ThemeMode.Light, ThemeMode.Dark -> if (dark) darkPaper(hl) else lightPaper(hl)
@@ -394,6 +472,12 @@ fun paperOf(mode: ThemeMode, dark: Boolean, hl: Color): Paper = when (mode) {
     ThemeMode.NewYear -> newYearPaper(hl)
     ThemeMode.Hummingbird -> hummingbirdPaper(hl)
     ThemeMode.Snow -> snowPaper(hl)
+    ThemeMode.Village -> villagePaper(hl)
+    ThemeMode.Cozy -> cozyPaper(hl)
+    ThemeMode.Greenhouse -> greenhousePaper(hl)
+    ThemeMode.Gingerbread -> gingerbreadPaper(hl)
+    ThemeMode.Burrow -> burrowPaper(hl)
+    ThemeMode.Porcelain -> porcelainPaper(hl)
 }
 
 val LocalPaper = staticCompositionLocalOf { lightPaper(Color(0xFFFFE36E)) }

@@ -320,6 +320,48 @@ class ScreenshotTest {
     @Test fun weekHummingbird() = shoot("hummingbird-week", ThemeMode.Hummingbird, tab = Tab.Week)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletHummingbird() = end("tablet-hummingbird", ThemeMode.Hummingbird)
+    /** A village in cut paper, made the same way. */
+    @Test fun todayVillage() = shoot("village-today", ThemeMode.Village)
+    @Test fun endVillage() = end("village-end", ThemeMode.Village)
+    @Test fun calendarVillage() = shoot("village-calendar", ThemeMode.Village, tab = Tab.Calendar)
+    @Test fun weekVillage() = shoot("village-week", ThemeMode.Village, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletVillage() = end("tablet-village", ThemeMode.Village)
+    /** Wool on dark brown, made the same way. */
+    @Test fun todayCozy() = shoot("cozy-today", ThemeMode.Cozy)
+    @Test fun endCozy() = end("cozy-end", ThemeMode.Cozy)
+    @Test fun calendarCozy() = shoot("cozy-calendar", ThemeMode.Cozy, tab = Tab.Calendar)
+    @Test fun weekCozy() = shoot("cozy-week", ThemeMode.Cozy, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletCozy() = end("tablet-cozy", ThemeMode.Cozy)
+    /** An old greenhouse with string lights, made the same way. */
+    @Test fun todayGreenhouse() = shoot("greenhouse-today", ThemeMode.Greenhouse)
+    @Test fun endGreenhouse() = end("greenhouse-end", ThemeMode.Greenhouse)
+    @Test fun calendarGreenhouse() = shoot("greenhouse-calendar", ThemeMode.Greenhouse, tab = Tab.Calendar)
+    @Test fun weekGreenhouse() = shoot("greenhouse-week", ThemeMode.Greenhouse, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletGreenhouse() = end("tablet-greenhouse", ThemeMode.Greenhouse)
+    /** A gingerbread town, made the same way. */
+    @Test fun todayGingerbread() = shoot("gingerbread-today", ThemeMode.Gingerbread)
+    @Test fun endGingerbread() = end("gingerbread-end", ThemeMode.Gingerbread)
+    @Test fun calendarGingerbread() = shoot("gingerbread-calendar", ThemeMode.Gingerbread, tab = Tab.Calendar)
+    @Test fun weekGingerbread() = shoot("gingerbread-week", ThemeMode.Gingerbread, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletGingerbread() = end("tablet-gingerbread", ThemeMode.Gingerbread)
+    /** Burrows under the snow, made the same way. */
+    @Test fun todayBurrow() = shoot("burrow-today", ThemeMode.Burrow)
+    @Test fun endBurrow() = end("burrow-end", ThemeMode.Burrow)
+    @Test fun calendarBurrow() = shoot("burrow-calendar", ThemeMode.Burrow, tab = Tab.Calendar)
+    @Test fun weekBurrow() = shoot("burrow-week", ThemeMode.Burrow, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletBurrow() = end("tablet-burrow", ThemeMode.Burrow)
+    /** Painted porcelain, made the same way. On a dark phone, because it stays light there. */
+    @Test @Config(qualifiers = "+night") fun todayPorcelain() = shoot("porcelain-today", ThemeMode.Porcelain)
+    @Test fun endPorcelain() = end("porcelain-end", ThemeMode.Porcelain)
+    @Test fun calendarPorcelain() = shoot("porcelain-calendar", ThemeMode.Porcelain, tab = Tab.Calendar)
+    @Test fun weekPorcelain() = shoot("porcelain-week", ThemeMode.Porcelain, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletPorcelain() = end("tablet-porcelain", ThemeMode.Porcelain)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
         shoot("tablet-goose", ThemeMode.Goose)
@@ -340,7 +382,7 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals(
             setOf(
                 ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer, ThemeMode.Beach, ThemeMode.Fall, ThemeMode.Snow,
-                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas, ThemeMode.NewYear, ThemeMode.Hummingbird,
+                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas, ThemeMode.NewYear, ThemeMode.Hummingbird, ThemeMode.Village, ThemeMode.Cozy, ThemeMode.Greenhouse, ThemeMode.Gingerbread, ThemeMode.Burrow,
             ),
             dark.filterValues { it }.keys,
         )

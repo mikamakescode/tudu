@@ -320,6 +320,150 @@
   accent-color: #ffb38f;
 }
 
+/* Winter Village: cut paper at dusk, in dusky blue with snow white, lilac and the yellow of lit windows. Always dark. */
+:is(:root, .mini)[data-look='village'] {
+  --bg: #132743;
+  --surface: #1a3152;
+  --surface-2: #223b60;
+  --border: #37527a;
+  --border-strong: #8297b8;
+  --rule: #2c466c;
+  --dots: transparent;
+  --text: #f4f2f8;
+  --muted: #b4c0d6;
+  --accent: #f6c878;
+  --accent-strong: #ffdfa6;
+  --on-accent: #2a1a05;
+  --side: #0d1c33;
+  --side-text: #eef0f8;
+  --side-muted: #a3b0c8;
+  --pen: #b9aef0;
+  --on-pen: #1a1440;
+  --leaf: #c6b9f2;
+  --plum: #ffd58a;
+  accent-color: #f6c878;
+}
+
+/* Cozy Winter: wool, cocoa and candlelight on the darkest brown. Always dark. */
+:is(:root, .mini)[data-look='cozy'] {
+  --bg: #160b05;
+  --surface: #24150c;
+  --surface-2: #321f14;
+  --border: #4a3122;
+  --border-strong: #8d6c50;
+  --rule: #38241a;
+  --dots: transparent;
+  --text: #f7ead6;
+  --muted: #cbb195;
+  --accent: #f0a94e;
+  --accent-strong: #ffc983;
+  --on-accent: #2a1405;
+  --side: #1f120a;
+  --side-text: #f5e8d3;
+  --side-muted: #bfa588;
+  --pen: #a9c98d;
+  --on-pen: #14240b;
+  --leaf: #e58a8a;
+  --plum: #ffd591;
+  accent-color: #f0a94e;
+}
+
+/* Winter Greenhouse: an old glasshouse on a winter evening, in very dark green with the gold of string lights, oranges and lemons. Always dark. */
+:is(:root, .mini)[data-look='greenhouse'] {
+  --bg: #03200f;
+  --surface: #082b18;
+  --surface-2: #0e3721;
+  --border: #24513a;
+  --border-strong: #7d9c86;
+  --rule: #1b4430;
+  --dots: transparent;
+  --text: #f5f0e0;
+  --muted: #b3c4af;
+  --accent: #f2b04c;
+  --accent-strong: #ffd083;
+  --on-accent: #2a1804;
+  --side: #021709;
+  --side-text: #f3eedd;
+  --side-muted: #9db39f;
+  --pen: #b9cf7e;
+  --on-pen: #1a2606;
+  --leaf: #b9cf7e;
+  --plum: #ffcf86;
+  accent-color: #f2b04c;
+}
+
+/* Gingerbread: berry red so dark that it is almost black, with icing white, the gold of sugar windows, pink and pistachio. Always dark. */
+:is(:root, .mini)[data-look='gingerbread'] {
+  --bg: #22060b;
+  --surface: #311016;
+  --surface-2: #3e1820;
+  --border: #5f2f35;
+  --border-strong: #a8747a;
+  --rule: #4c232a;
+  --dots: transparent;
+  --text: #fdf3ec;
+  --muted: #dcb9b2;
+  --accent: #ffc36a;
+  --accent-strong: #ffdca0;
+  --on-accent: #2c1503;
+  --side: #1a0408;
+  --side-text: #fbeee6;
+  --side-muted: #cfa9a3;
+  --pen: #f3a9bd;
+  --on-pen: #3b0c1a;
+  --leaf: #c3d68a;
+  --plum: #ffd08a;
+  accent-color: #ffc36a;
+}
+
+/* Under the Snow: a burrow in the winter forest, in dark earth and moss with candlelight and cream wool. Always dark. */
+:is(:root, .mini)[data-look='burrow'] {
+  --bg: #101306;
+  --surface: #1c1e10;
+  --surface-2: #28281a;
+  --border: #46422c;
+  --border-strong: #8c8263;
+  --rule: #34321f;
+  --dots: transparent;
+  --text: #f4ecd9;
+  --muted: #bcb093;
+  --accent: #f0b65a;
+  --accent-strong: #ffd390;
+  --on-accent: #271803;
+  --side: #0b0d04;
+  --side-text: #f0e8d5;
+  --side-muted: #aca187;
+  --pen: #a9bd6c;
+  --on-pen: #182005;
+  --leaf: #b5c87c;
+  --plum: #f6c978;
+  accent-color: #f0b65a;
+}
+
+/* Blue Porcelain: cobalt and a little gold on white porcelain, with a cobalt menu for the white tab pictures. Always light. */
+:is(:root, .mini)[data-look='porcelain'] {
+  --bg: #fbfaf8;
+  --surface: #ffffff;
+  --surface-2: #eef2fb;
+  --border: #cfd9ef;
+  --border-strong: #7f95c8;
+  --rule: #dbe3f3;
+  --dots: transparent;
+  --text: #14264f;
+  --muted: #53648f;
+  --accent: #1f419e;
+  --accent-strong: #15307c;
+  --on-accent: #ffffff;
+  --side: #1b3a7a;
+  --side-text: #f5f7fd;
+  --side-muted: #b9c7e6;
+  --pen: #86600f;
+  --on-pen: #ffffff;
+  --leaf: #2a51b4;
+  --plum: #1b3a86;
+  accent-color: #1f419e;
+}
+
 /* ---------- a mascot in the corner ---------- */
 :root[data-mascot] {
   background-image: none;
@@ -695,41 +839,85 @@
 }
 /* On a phone the vine and the garland take a little more room than glass or stones. */
 @media (max-width: 480px) {
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .main {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='village'], [data-look='cozy'], [data-look='greenhouse'], [data-look='gingerbread'], [data-look='burrow'])[data-border] .main {
     padding-left: 26px;
     padding-right: 26px;
   }
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-settings {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='village'], [data-look='cozy'], [data-look='greenhouse'], [data-look='gingerbread'], [data-look='burrow'])[data-border] .phone-settings {
     right: 24px;
   }
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-chat {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='village'], [data-look='cozy'], [data-look='greenhouse'], [data-look='gingerbread'], [data-look='burrow'])[data-border] .phone-chat {
     right: 62px;
   }
   /* Today starts with a row of buttons, so these two go beside the name of the day. */
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='village'], [data-look='cozy'], [data-look='greenhouse'], [data-look='gingerbread'], [data-look='burrow'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 48px);
   }
 }
 /* On the smallest phones a long day name needs its whole line, so they go beside the date. */
 @media (max-width: 359px) {
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='village'], [data-look='cozy'], [data-look='greenhouse'], [data-look='gingerbread'], [data-look='burrow'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 102px);
   }
 }
 /* A narrow window that is wider than a phone: the border grows with it, so the text steps aside. */
 @media (min-width: 481px) and (max-width: 720px) {
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .main {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='village'], [data-look='cozy'], [data-look='greenhouse'], [data-look='gingerbread'], [data-look='burrow'])[data-border] .main {
     padding-left: calc(100 * var(--b));
     padding-right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-settings {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='village'], [data-look='cozy'], [data-look='greenhouse'], [data-look='gingerbread'], [data-look='burrow'])[data-border] .phone-settings {
     right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-chat {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='village'], [data-look='cozy'], [data-look='greenhouse'], [data-look='gingerbread'], [data-look='burrow'])[data-border] .phone-chat {
     right: calc(80 * var(--b) + 36px);
   }
   :root[data-look='snow'][data-border] .main {
     padding-left: calc(118 * var(--b));
     padding-right: calc(118 * var(--b));
+  }
+}
+/* Blue Porcelain's open page in the sidebar: lighter cobalt with a gold edge, so its white picture stands out. (On phones it's a ring.) */
+@media (min-width: 721px) {
+  :root[data-look='porcelain'] #app .side a.active {
+    background: #2f55a8;
+    box-shadow: inset 3px 0 #e0b65c;
+    color: #ffffff;
+  }
+  :root[data-look='porcelain'] #app .side a.active :is(.badge:not(.unread), .hash) {
+    color: var(--side-text) !important;
+  }
+}
+/* On phones its rim takes the same room as the vine and the garland above. */
+@media (max-width: 480px) {
+  :root[data-look='porcelain'][data-border] .main {
+    padding-left: 26px;
+    padding-right: 26px;
+  }
+  :root[data-look='porcelain'][data-border] .phone-settings {
+    right: 24px;
+  }
+  :root[data-look='porcelain'][data-border] .phone-chat {
+    right: 62px;
+  }
+  :root[data-look='porcelain'][data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+    top: calc(var(--b-over-room) + 48px);
+  }
+}
+@media (max-width: 359px) {
+  :root[data-look='porcelain'][data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+    top: calc(var(--b-over-room) + 102px);
+  }
+}
+@media (min-width: 481px) and (max-width: 720px) {
+  :root[data-look='porcelain'][data-border] .main {
+    padding-left: calc(100 * var(--b));
+    padding-right: calc(100 * var(--b));
+  }
+  :root[data-look='porcelain'][data-border] .phone-settings {
+    right: calc(100 * var(--b));
+  }
+  :root[data-look='porcelain'][data-border] .phone-chat {
+    right: calc(100 * var(--b) + 36px);
   }
 }

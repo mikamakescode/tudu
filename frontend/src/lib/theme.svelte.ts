@@ -16,7 +16,7 @@ const MODE_KEY = 'tudu-theme'
 /** For a while, light or dark was a choice next to the theme, kept here. Only read to carry it over. */
 const TONE_KEY = 'tudu-tone'
 
-/** The themes, in the groups Settings shows them in. The ones that are always dark are also listed in index.html. */
+/** The themes, in the groups Settings shows them in. The ones that are always dark, or always light with a border, are also listed in index.html. */
 export const MODES = [
   { id: 'auto', name: tr('Auto'), group: tr('Classic'), hint: tr('Light or dark, like your device') },
   { id: 'light', name: tr('Light##theme'), group: tr('Classic'), hint: tr('Dotted planner paper') },
@@ -35,9 +35,15 @@ export const MODES = [
   { id: 'beach', name: tr('Beach'), group: tr('Seasons'), dark: true, hint: tr('A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish') },
   { id: 'fall', name: tr('Fall'), group: tr('Seasons'), dark: true, hint: tr('A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre') },
   { id: 'snow', name: tr('Snow'), group: tr('Seasons'), dark: true, hint: tr('A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow') },
+  { id: 'village', name: tr('Winter Village'), group: tr('Seasons'), dark: true, hint: tr('A snowy village in cut paper at dusk, with lit windows, birches, a crescent moon and a small bird by the feeder') },
+  { id: 'cozy', name: tr('Cozy Winter'), group: tr('Seasons'), dark: true, hint: tr('A knitted border with mittens, stars and a little snow, with cocoa, old books and candles on a crocheted blanket') },
+  { id: 'greenhouse', name: tr('Winter Greenhouse'), group: tr('Seasons'), dark: true, hint: tr('An old greenhouse on a winter evening, with snow on the glass, string lights, an orange tree and an armchair with a cup of something warm') },
+  { id: 'gingerbread', name: tr('Gingerbread'), group: tr('Seasons'), dark: true, hint: tr('A gingerbread town with icing and glowing sugar windows, under a garland of hearts, a star and a small bird') },
+  { id: 'burrow', name: tr('Under the Snow'), group: tr('Seasons'), dark: true, hint: tr('Under a snowy forest floor: a mouse reads by candlelight and a hedgehog sleeps in its bed, with roots, moss and acorns') },
+  { id: 'porcelain', name: tr('Blue Porcelain'), group: tr('Seasons'), light: true, hint: tr('White porcelain painted in cobalt blue and gold, with two small birds, a teapot, a candle and farms in the snow') },
   { id: 'christmas', name: tr('Christmas'), group: tr('Seasons'), hint: tr('Evergreen, dried orange, candles and snowmen, with small lights; firelight when your device is dark') },
   { id: 'newyear', name: tr("New Year's Eve"), group: tr('Seasons'), dark: true, hint: tr('Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers') },
-] as const satisfies readonly { id: string; name: string; group: string; hint: string; dark?: boolean }[]
+] as const satisfies readonly { id: string; name: string; group: string; hint: string; dark?: boolean; light?: boolean }[]
 export type Mode = (typeof MODES)[number]['id']
 
 /**
@@ -89,7 +95,7 @@ function load(): string {
 }
 
 /** The playful themes, whose tab pictures are shown larger than the usual ones (see `data-tabs` in app.css). The plainer themes keep them small. */
-const BIG_TABS: Mode[] = ['botanical', 'moonstone', 'night', 'goose', 'cat', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'christmas', 'newyear']
+const BIG_TABS: Mode[] = ['botanical', 'moonstone', 'night', 'goose', 'cat', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'village', 'cozy', 'greenhouse', 'gingerbread', 'burrow', 'porcelain', 'christmas', 'newyear']
 
 /** Themes with marks of their own: an old diary has no highlighter pens, Black marks in grey, Steampunk in brass, Moonstone in pale blue and Stargazer in violet. */
 const OWN_MARKS: Partial<Record<Mode, string>> = { analogue: 'transparent', black: '#a6a6a6', steampunk: '#d4a24a', moonstone: '#a9c0f2', night: '#a99bf0' }
@@ -106,9 +112,10 @@ class Theme {
     })
   }
 
-  /** What a theme builds on right now. Auto, Botanical and themes with a mascot or a border are light or dark like the device, unless MODES says they are always dark. */
+  /** What a theme builds on right now. Auto, Botanical and themes with a mascot or a border are light or dark like the device, unless MODES says they are always dark or always light. */
   baseOf(mode: Mode): 'light' | 'dark' | 'analogue' {
     if (mode === 'analogue') return mode
+    if (MODES.some((m) => m.id === mode && 'light' in m)) return 'light'
     if (mode === 'auto' || mode === 'botanical' || ((mascotOf(mode) || borderOf(mode)) && !MODES.some((m) => m.id === mode && 'dark' in m))) return this.deviceDark ? 'dark' : 'light'
     return MODES.some((m) => m.id === mode && 'dark' in m) ? 'dark' : 'light'
   }

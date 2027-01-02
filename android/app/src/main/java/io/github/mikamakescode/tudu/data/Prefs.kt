@@ -27,6 +27,12 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Beach(tr("Beach"), tr("Seasons"), tr("A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish"), dark = true),
     Fall(tr("Fall"), tr("Seasons"), tr("A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre"), dark = true),
     Snow(tr("Snow"), tr("Seasons"), tr("A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow"), dark = true),
+    Village(tr("Winter Village"), tr("Seasons"), tr("A snowy village in cut paper at dusk, with lit windows, birches, a crescent moon and a small bird by the feeder"), dark = true),
+    Cozy(tr("Cozy Winter"), tr("Seasons"), tr("A knitted border with mittens, stars and a little snow, with cocoa, old books and candles on a crocheted blanket"), dark = true),
+    Greenhouse(tr("Winter Greenhouse"), tr("Seasons"), tr("An old greenhouse on a winter evening, with snow on the glass, string lights, an orange tree and an armchair with a cup of something warm"), dark = true),
+    Gingerbread(tr("Gingerbread"), tr("Seasons"), tr("A gingerbread town with icing and glowing sugar windows, under a garland of hearts, a star and a small bird"), dark = true),
+    Burrow(tr("Under the Snow"), tr("Seasons"), tr("Under a snowy forest floor: a mouse reads by candlelight and a hedgehog sleeps in its bed, with roots, moss and acorns"), dark = true),
+    Porcelain(tr("Blue Porcelain"), tr("Seasons"), tr("White porcelain painted in cobalt blue and gold, with two small birds, a teapot, a candle and farms in the snow")),
     Christmas(tr("Christmas"), tr("Seasons"), tr("Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone")),
     NewYear(tr("New Year's Eve"), tr("Seasons"), tr("Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers"), dark = true),
     ;
@@ -190,6 +196,54 @@ enum class Border(
             R.drawable.newyear_left, R.drawable.newyear_right, strip = 50, above = 345, below = 350, scale = 0.5f, beside = 5, lead = 0f,
         ),
     ),
+    /** Birches, a village and snow in cut paper, made the same way. */
+    Village(
+        ThemeMode.Village, R.drawable.village_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1290, R.drawable.village_top_1290, R.drawable.village_bottom_1290),
+                GlassEnds(1896, R.drawable.village_top_1896, R.drawable.village_bottom_1896),
+                GlassEnds(2496, R.drawable.village_top_2496, R.drawable.village_bottom_2496),
+            ),
+            R.drawable.village_left, R.drawable.village_right, strip = 84, above = 515, below = 480, scale = 0.5f, beside = 12, lead = 0f,
+        ),
+    ),
+    /** An old greenhouse with string lights, made the same way. */
+    Greenhouse(
+        ThemeMode.Greenhouse, R.drawable.greenhouse_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1372, R.drawable.greenhouse_top_1372, R.drawable.greenhouse_bottom_1372),
+                GlassEnds(1800, R.drawable.greenhouse_top_1800, R.drawable.greenhouse_bottom_1800),
+                GlassEnds(2400, R.drawable.greenhouse_top_2400, R.drawable.greenhouse_bottom_2400),
+            ),
+            R.drawable.greenhouse_left, R.drawable.greenhouse_right, strip = 79, above = 465, below = 600, scale = 0.5f, beside = 12, lead = -70f,
+        ),
+    ),
+    /** A gingerbread town with icing, made the same way. */
+    Gingerbread(
+        ThemeMode.Gingerbread, R.drawable.gingerbread_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1082, R.drawable.gingerbread_top_1082, R.drawable.gingerbread_bottom_1082),
+                GlassEnds(1803, R.drawable.gingerbread_top_1803, R.drawable.gingerbread_bottom_1803),
+                GlassEnds(2403, R.drawable.gingerbread_top_2403, R.drawable.gingerbread_bottom_2403),
+            ),
+            R.drawable.gingerbread_left, R.drawable.gingerbread_right, strip = 64, above = 285, below = 510, scale = 0.5f, beside = 12, lead = -50f,
+        ),
+    ),
+    /** A painted porcelain rim, made the same way. The only one that is light. */
+    Porcelain(
+        ThemeMode.Porcelain, R.drawable.porcelain_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1400, R.drawable.porcelain_top_1400, R.drawable.porcelain_bottom_1400),
+                GlassEnds(1801, R.drawable.porcelain_top_1801, R.drawable.porcelain_bottom_1801),
+                GlassEnds(2561, R.drawable.porcelain_top_2561, R.drawable.porcelain_bottom_2561),
+            ),
+            R.drawable.porcelain_left, R.drawable.porcelain_right, strip = 80, above = 505, below = 480, scale = 0.5f, beside = 12, lead = 0f, blend = 110,
+        ),
+    ),
     /** Summer flowers on teal, made the same way. */
     Hummingbird(
         ThemeMode.Hummingbird, R.drawable.hummingbird_small,
@@ -200,6 +254,30 @@ enum class Border(
                 GlassEnds(2400, R.drawable.hummingbird_top_2400, R.drawable.hummingbird_bottom_2400),
             ),
             R.drawable.hummingbird_left, R.drawable.hummingbird_right, strip = 84, above = 400, below = 560, scale = 0.5f, beside = 12, lead = 0f,
+        ),
+    ),
+    /** Wool, cocoa and candles on dark brown, made the same way. */
+    Cozy(
+        ThemeMode.Cozy, R.drawable.cozy_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1000, R.drawable.cozy_top_1000, R.drawable.cozy_bottom_1000),
+                GlassEnds(1800, R.drawable.cozy_top_1800, R.drawable.cozy_bottom_1800),
+                GlassEnds(2400, R.drawable.cozy_top_2400, R.drawable.cozy_bottom_2400),
+            ),
+            R.drawable.cozy_left, R.drawable.cozy_right, strip = 64, above = 425, below = 540, scale = 0.5f, beside = 12, lead = 0f,
+        ),
+    ),
+    /** Snow and roots over dark earth, with a mouse and a hedgehog in their burrows, made the same way. */
+    Burrow(
+        ThemeMode.Burrow, R.drawable.burrow_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1010, R.drawable.burrow_top_1010, R.drawable.burrow_bottom_1010),
+                GlassEnds(1800, R.drawable.burrow_top_1800, R.drawable.burrow_bottom_1800),
+                GlassEnds(2400, R.drawable.burrow_top_2400, R.drawable.burrow_bottom_2400),
+            ),
+            R.drawable.burrow_left, R.drawable.burrow_right, strip = 100, above = 440, below = 450, scale = 0.5f, beside = 12, lead = 0f,
         ),
     ),
     ;
@@ -228,8 +306,10 @@ class Glass(
     val scale: Float = 0.6f,
     /** Extra room beside the text on a phone, in dp. */
     val beside: Int = 2,
-    /** The dark line where the strips meet the bottom: lead between panes and gaps between stones; a vine or a garland has none. */
+    /** The dark line where the strips meet the bottom: lead between panes and gaps between stones; a vine or a garland has none. Less than none: the bottom fades in over the strips. */
     val lead: Float = 3.4f,
+    /** Instead of such a line, the strips fade out over this much of the bottom, whose own sides fade in there (that is in its picture). */
+    val blend: Int = 0,
 )
 
 /** [width]: how many of the picture's own pixels make up the width of the page, whatever size the file is. */
