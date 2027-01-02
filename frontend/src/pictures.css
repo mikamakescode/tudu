@@ -320,6 +320,30 @@
   accent-color: #ffb38f;
 }
 
+/* Cozy Winter: wool, cocoa and candlelight on the darkest brown. Always dark. */
+:is(:root, .mini)[data-look='cozy'] {
+  --bg: #160b05;
+  --surface: #24150c;
+  --surface-2: #321f14;
+  --border: #4a3122;
+  --border-strong: #8d6c50;
+  --rule: #38241a;
+  --dots: transparent;
+  --text: #f7ead6;
+  --muted: #cbb195;
+  --accent: #f0a94e;
+  --accent-strong: #ffc983;
+  --on-accent: #2a1405;
+  --side: #1f120a;
+  --side-text: #f5e8d3;
+  --side-muted: #bfa588;
+  --pen: #a9c98d;
+  --on-pen: #14240b;
+  --leaf: #e58a8a;
+  --plum: #ffd591;
+  accent-color: #f0a94e;
+}
+
 /* ---------- a mascot in the corner ---------- */
 :root[data-mascot] {
   background-image: none;
@@ -695,37 +719,37 @@
 }
 /* On a phone the vine and the garland take a little more room than glass or stones. */
 @media (max-width: 480px) {
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .main {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='cozy'])[data-border] .main {
     padding-left: 26px;
     padding-right: 26px;
   }
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-settings {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='cozy'])[data-border] .phone-settings {
     right: 24px;
   }
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-chat {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='cozy'])[data-border] .phone-chat {
     right: 62px;
   }
   /* Today starts with a row of buttons, so these two go beside the name of the day. */
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='cozy'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 48px);
   }
 }
 /* On the smallest phones a long day name needs its whole line, so they go beside the date. */
 @media (max-width: 359px) {
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='cozy'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 102px);
   }
 }
 /* A narrow window that is wider than a phone: the border grows with it, so the text steps aside. */
 @media (min-width: 481px) and (max-width: 720px) {
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .main {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='cozy'])[data-border] .main {
     padding-left: calc(100 * var(--b));
     padding-right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-settings {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='cozy'])[data-border] .phone-settings {
     right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-chat {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='cozy'])[data-border] .phone-chat {
     right: calc(80 * var(--b) + 36px);
   }
   :root[data-look='snow'][data-border] .main {
