@@ -403,7 +403,7 @@
     </div>
   {:else if view === 'week'}
     <TimeStats days={period.days} />
-    <div class="agenda">
+    <div class="agenda spread">
       {#each period.days as d (d)}
         {@render dayBlock(d)}
       {/each}
@@ -654,6 +654,50 @@
   }
   .day.past {
     opacity: 0.65;
+  }
+  /* Week: the days stand side by side, like an open planner, as many as there is room for. */
+  @media (min-width: 1200px) {
+    .spread {
+      max-width: none;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 0;
+      overflow: hidden;
+    }
+    .spread .day {
+      position: relative;
+      min-width: 0;
+      min-height: 230px;
+      padding: 12px 12px 14px;
+      /* The lines between the days; those at the far edges fall outside. */
+      border: 0;
+      box-shadow: 1px 0 var(--rule), 0 1px var(--rule);
+    }
+    .spread h2 {
+      flex-wrap: wrap;
+      gap: 0 8px;
+      padding-right: 36px;
+    }
+    .spread .add {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+    }
+    .spread .day :global(.event) {
+      flex-direction: column;
+      gap: 0;
+    }
+  }
+  @media (min-width: 1700px) {
+    .spread {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+    .spread .day {
+      min-height: 480px;
+    }
+    .spread .date {
+      flex-basis: 100%;
+    }
   }
   h2 {
     display: flex;
