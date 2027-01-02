@@ -8,6 +8,7 @@
   import { plainText } from '../lib/myEmoji'
   import { tabs } from '../lib/tabs.svelte'
   import ChoreForm from '../lib/ChoreForm.svelte'
+  import ChoreMove from '../lib/ChoreMove.svelte'
   import ChoreTick from '../lib/ChoreTick.svelte'
   import Emoji from '../lib/Emoji.svelte'
   import EmojiPicker from '../lib/EmojiPicker.svelte'
@@ -113,7 +114,7 @@
                   <span><EmojiText text={c.title} /></span>
                   <small>{everyText(c.every_days)}, {lastText(c)}{#if c.time || c.minutes}{` · ${tr('next {when}', { when: [c.time && tr('at {time}', { time: timeLabel(c.time) }), c.minutes && tr('for {minutes}', { minutes: durationLabel(c.minutes) })].filter(Boolean).join(', ') })}`}{/if}{#if c.people.length}{' · '}{sharedWith(c.people)}{/if}</small>
                 </button>
-                <span class="when" class:now={c.due === t} class:over={daysLate(c) > 0}>{dueText(c)}</span>
+                <span class="when" class:now={c.due === t} class:over={daysLate(c) > 0}><ChoreMove chore={c} text={dueText(c)} /></span>
               </div>
               {#if open === c.id}<ChoreForm room={r} chore={c} onclose={() => (open = null)} />{/if}
             </li>

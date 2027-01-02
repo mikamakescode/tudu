@@ -3,8 +3,9 @@
   import { flip } from 'svelte/animate'
   import { api } from './api'
   import { canUntick, choresOn, cleaning, daysLate, dueText } from './cleaning.svelte'
-  import { durationLabel, timeLabel, today, validMinutes } from './dates'
+  import { addDays, durationLabel, timeLabel, today, validMinutes } from './dates'
   import { doneLast } from './order'
+  import ChoreMove from './ChoreMove.svelte'
   import ChoreTick from './ChoreTick.svelte'
   import Emoji from './Emoji.svelte'
   import EmojiText from './EmojiText.svelte'
@@ -51,8 +52,9 @@
               <button class="when" class:set={chore.time || chore.minutes} aria-expanded={open === chore.id} aria-label={tr('{title}: time and how long it takes', { title: chore.title })} title={tr('Set a time and how long it takes, just for this time')} onclick={() => toggle(chore)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z" /></svg>
               </button>
+              <ChoreMove {chore} />
               {#if isToday}
-                <button class="ghost small" title={tr('Move it to tomorrow')} aria-label={tr('{title}: not today', { title: chore.title })} onclick={() => cleaning.putOff(chore)}>{tr('Not today')}</button>
+                <button class="ghost small" title={tr('Move it to tomorrow')} aria-label={tr('{title}: not today', { title: chore.title })} onclick={() => cleaning.move(chore, addDays(today(), 1))}>{tr('Not today')}</button>
               {/if}
             {/if}
           </div>
@@ -95,7 +97,7 @@
   .line {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
   }
   .time {
     font-family: var(--font-hand);

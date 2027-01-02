@@ -1,5 +1,6 @@
 package io.github.mikamakescode.tudu.ui
 
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -70,6 +72,7 @@ import io.github.mikamakescode.tudu.data.SyncStatus
 import io.github.mikamakescode.tudu.data.everyText
 import io.github.mikamakescode.tudu.data.sharedWith
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -99,6 +102,15 @@ private fun ChoreTick(room: Room, c: Chore, day: LocalDate) {
     }
 }
 
+/** Move the coming time to another day. After that it follows its rhythm again. */
+private fun moveChore(context: Context, c: Chore, to: LocalDate) {
+    if (to.toString() == c.due) return
+    Tudu.scope.launch {
+        val error = Cleaning.change(Tudu.api) { Tudu.api.saveInCleaning("chores", c.id, body("due" to to.toString())) }
+        launch(Dispatchers.Main) { Toast.makeText(context, error ?: tr("Moved to {day}", "day" to Dates.midSentence(to)), Toast.LENGTH_SHORT).show() }
+    }
+}
+
 // ---------- Today ----------
 
 /** The chores of a day: what's due (late ones wait in today), and what was done. */
@@ -117,6 +129,8 @@ fun LazyListScope.choreItems(plan: CleaningPlan, day: LocalDate) {
         val done = day.toString() in c.done
         var timing by remember { mutableStateOf(false) }
         if (timing) ChoreTimeDialog(c) { timing = false }
+        var moving by remember { mutableStateOf(false) }
+        if (moving) ChoreDaySheet(c.title, Dates.parse(c.due), { moveChore(context, c, it) }) { moving = false }
         Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ChoreTick(room, c, day)
@@ -141,13 +155,11 @@ fun LazyListScope.choreItems(plan: CleaningPlan, day: LocalDate) {
                 if (!done) IconButton(onClick = { timing = true }) {
                     Icon(Icons.Outlined.Schedule, tr("{title}: time and how long it takes", "title" to c.title), tint = if (c.time == null && c.minutes == null) paper.muted else paper.pen, modifier = Modifier.size(20.dp))
                 }
+                if (!done) IconButton(onClick = { moving = true }) {
+                    Icon(Icons.Outlined.CalendarMonth, tr("{title}: move to another day", "title" to c.title), tint = paper.muted, modifier = Modifier.size(20.dp))
+                }
                 if (day == today && !done) TextButton(
-                    onClick = {
-                        Tudu.scope.launch {
-                            val error = Cleaning.change(Tudu.api) { Tudu.api.saveInCleaning("chores", c.id, body("due" to today.plusDays(1).toString())) }
-                            launch(kotlinx.coroutines.Dispatchers.Main) { Toast.makeText(context, error ?: tr("Moved to tomorrow"), Toast.LENGTH_SHORT).show() }
-                        }
-                    },
+                    onClick = { moveChore(context, c, today.plusDays(1)) },
                     Modifier.semantics { contentDescription = tr("{title}: not today", "title" to c.title) },
                 ) { Text(tr("Not today"), style = Type.small, color = paper.text) }
             }
@@ -272,6 +284,9 @@ private fun RoomCard(r: Room, today: LocalDate, onRoom: () -> Unit, onShare: (()
             }
             Text(r.text(today), style = Type.small, color = if (late) paper.danger else paper.muted)
         }
+        val context = LocalContext.current
+        var moving by remember { mutableStateOf<Chore?>(null) }
+        moving?.let { c -> ChoreDaySheet(c.title, Dates.parse(c.due), { moveChore(context, c, it) }) { moving = null } }
         r.chores.sortedWith(compareBy({ today.toString() in it.done }, { it.due }, { it.id })).forEach { c ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 ChoreTick(r, c, today)
@@ -280,12 +295,17 @@ private fun RoomCard(r: Room, today: LocalDate, onRoom: () -> Unit, onShare: (()
                         EmojiText(c.title, style = Type.body, color = paper.text)
                         Text(listOfNotNull("${everyText(c.every_days)}, ${c.lastText(today)}", c.onceText(), sharedWith(c.people)).joinToString(" · "), style = Type.small, color = paper.muted)
                     }
-                    Spacer(Modifier.width(8.dp))
-                    val now = c.due <= today.toString()
-                    Text(
-                        c.dueText(today), style = Type.small.copy(fontWeight = if (now) FontWeight.SemiBold else FontWeight.Normal),
-                        color = if (c.daysLate(today) > 0) paper.danger else if (now) paper.text else paper.muted,
-                    )
+                }
+                // When it's due, and the way to another day.
+                val now = c.due <= today.toString()
+                val color = if (c.daysLate(today) > 0) paper.danger else if (now) paper.text else paper.muted
+                Row(
+                    Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = tr("Move to another day")) { moving = c }.heightIn(min = 44.dp).padding(start = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(c.dueText(today), style = Type.small.copy(fontWeight = if (now) FontWeight.SemiBold else FontWeight.Normal), color = color)
+                    Spacer(Modifier.width(5.dp))
+                    Icon(Icons.Outlined.CalendarMonth, tr("{title}: move to another day", "title" to c.title), tint = color, modifier = Modifier.size(16.dp))
                 }
             }
             HorizontalDivider(color = paper.rule)

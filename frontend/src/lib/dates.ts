@@ -67,6 +67,21 @@ export function relativeInline(s: string): string {
   return relativeLabel(s)
 }
 
+/** The days to move something to with one tap. [from]: the day it has now, for "One day later". */
+export function quickDays(from?: string | null): { label: string; hint: string; date: string }[] {
+  const t = today()
+  const sat = addDays(mondayOf(t), 5)
+  const mon = addDays(mondayOf(t), 7)
+  const list = [
+    { label: tr('Today'), hint: weekdayName(t), date: t },
+    { label: tr('Tomorrow'), hint: weekdayName(addDays(t, 1)), date: addDays(t, 1) },
+  ]
+  if (sat > addDays(t, 1)) list.push({ label: tr('This weekend'), hint: weekdayName(sat), date: sat })
+  list.push({ label: tr('Next week'), hint: weekdayName(mon), date: mon })
+  if (from && from >= t) list.push({ label: tr('One day later'), hint: relativeLabel(addDays(from, 1)), date: addDays(from, 1) })
+  return list
+}
+
 /** "14:30" as the device shows times (24h or 12h). */
 export function timeLabel(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number)
