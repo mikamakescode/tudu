@@ -27,6 +27,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Beach(tr("Beach"), tr("Seasons"), tr("A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish"), dark = true),
     Fall(tr("Fall"), tr("Seasons"), tr("A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre"), dark = true),
     Snow(tr("Snow"), tr("Seasons"), tr("A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow"), dark = true),
+    Village(tr("Winter Village"), tr("Seasons"), tr("A snowy village in cut paper at dusk, with lit windows, birches, a crescent moon and a small bird by the feeder"), dark = true),
     Christmas(tr("Christmas"), tr("Seasons"), tr("Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone")),
     NewYear(tr("New Year's Eve"), tr("Seasons"), tr("Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers"), dark = true),
     ;
@@ -188,6 +189,18 @@ enum class Border(
                 GlassEnds(2400, R.drawable.newyear_top_2400, R.drawable.newyear_bottom_2400),
             ),
             R.drawable.newyear_left, R.drawable.newyear_right, strip = 50, above = 345, below = 350, scale = 0.5f, beside = 5, lead = 0f,
+        ),
+    ),
+    /** Birches, a village and snow in cut paper, made the same way. */
+    Village(
+        ThemeMode.Village, R.drawable.village_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1290, R.drawable.village_top_1290, R.drawable.village_bottom_1290),
+                GlassEnds(1896, R.drawable.village_top_1896, R.drawable.village_bottom_1896),
+                GlassEnds(2496, R.drawable.village_top_2496, R.drawable.village_bottom_2496),
+            ),
+            R.drawable.village_left, R.drawable.village_right, strip = 84, above = 515, below = 480, scale = 0.5f, beside = 12, lead = 0f,
         ),
     ),
     /** Summer flowers on teal, made the same way. */
