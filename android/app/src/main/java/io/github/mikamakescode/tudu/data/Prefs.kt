@@ -35,7 +35,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     val hasHighlighter get() = this != Analogue && this != Black && this != Steampunk && this != Moonstone && this != Night
 
     /** The playful themes, whose tab pictures are shown larger than the usual ones. The plainer themes keep them small. */
-    val bigTabs get() = group != "Classic" || this == Moonstone || this == Night
+    val bigTabs get() = group != "Classic" || this == Moonstone || this == Night || this == Botanical
 
     /** Light or dark like the phone. The others are always one of the two. */
     val followsPhone get() = this == Auto || this == Botanical || Mascot.of(this) != null
