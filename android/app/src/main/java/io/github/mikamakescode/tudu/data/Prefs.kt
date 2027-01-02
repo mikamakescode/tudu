@@ -27,6 +27,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Beach(tr("Beach"), tr("Seasons"), tr("A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish"), dark = true),
     Fall(tr("Fall"), tr("Seasons"), tr("A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre"), dark = true),
     Snow(tr("Snow"), tr("Seasons"), tr("A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow"), dark = true),
+    Burrow(tr("Under the Snow"), tr("Seasons"), tr("Under a snowy forest floor: a mouse reads by candlelight and a hedgehog sleeps in its bed, with roots, moss and acorns"), dark = true),
     Christmas(tr("Christmas"), tr("Seasons"), tr("Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone")),
     NewYear(tr("New Year's Eve"), tr("Seasons"), tr("Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers"), dark = true),
     ;
@@ -200,6 +201,18 @@ enum class Border(
                 GlassEnds(2400, R.drawable.hummingbird_top_2400, R.drawable.hummingbird_bottom_2400),
             ),
             R.drawable.hummingbird_left, R.drawable.hummingbird_right, strip = 84, above = 400, below = 560, scale = 0.5f, beside = 12, lead = 0f,
+        ),
+    ),
+    /** Snow and roots over dark earth, with a mouse and a hedgehog in their burrows, made the same way. */
+    Burrow(
+        ThemeMode.Burrow, R.drawable.burrow_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1010, R.drawable.burrow_top_1010, R.drawable.burrow_bottom_1010),
+                GlassEnds(1800, R.drawable.burrow_top_1800, R.drawable.burrow_bottom_1800),
+                GlassEnds(2400, R.drawable.burrow_top_2400, R.drawable.burrow_bottom_2400),
+            ),
+            R.drawable.burrow_left, R.drawable.burrow_right, strip = 100, above = 440, below = 450, scale = 0.5f, beside = 12, lead = 0f,
         ),
     ),
     ;
