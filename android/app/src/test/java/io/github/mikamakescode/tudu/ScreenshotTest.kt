@@ -348,6 +348,13 @@ class ScreenshotTest {
     @Test fun weekGingerbread() = shoot("gingerbread-week", ThemeMode.Gingerbread, tab = Tab.Week)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGingerbread() = end("tablet-gingerbread", ThemeMode.Gingerbread)
+    /** Burrows under the snow, made the same way. */
+    @Test fun todayBurrow() = shoot("burrow-today", ThemeMode.Burrow)
+    @Test fun endBurrow() = end("burrow-end", ThemeMode.Burrow)
+    @Test fun calendarBurrow() = shoot("burrow-calendar", ThemeMode.Burrow, tab = Tab.Calendar)
+    @Test fun weekBurrow() = shoot("burrow-week", ThemeMode.Burrow, tab = Tab.Week)
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    @Test fun tabletBurrow() = end("tablet-burrow", ThemeMode.Burrow)
     @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
     @Test fun tabletGoose() {
         shoot("tablet-goose", ThemeMode.Goose)
@@ -368,7 +375,7 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals(
             setOf(
                 ThemeMode.Auto, ThemeMode.Dark, ThemeMode.Botanical, ThemeMode.Black, ThemeMode.Steampunk, ThemeMode.Moonstone, ThemeMode.Night, ThemeMode.Spring, ThemeMode.Summer, ThemeMode.Beach, ThemeMode.Fall, ThemeMode.Snow,
-                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas, ThemeMode.NewYear, ThemeMode.Hummingbird, ThemeMode.Village, ThemeMode.Cozy, ThemeMode.Greenhouse, ThemeMode.Gingerbread,
+                ThemeMode.Goose, ThemeMode.Cat, ThemeMode.Christmas, ThemeMode.NewYear, ThemeMode.Hummingbird, ThemeMode.Village, ThemeMode.Cozy, ThemeMode.Greenhouse, ThemeMode.Gingerbread, ThemeMode.Burrow,
             ),
             dark.filterValues { it }.keys,
         )

@@ -31,6 +31,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Cozy(tr("Cozy Winter"), tr("Seasons"), tr("A knitted border with mittens, stars and a little snow, with cocoa, old books and candles on a crocheted blanket"), dark = true),
     Greenhouse(tr("Winter Greenhouse"), tr("Seasons"), tr("An old greenhouse on a winter evening, with snow on the glass, string lights, an orange tree and an armchair with a cup of something warm"), dark = true),
     Gingerbread(tr("Gingerbread"), tr("Seasons"), tr("A gingerbread town with icing and glowing sugar windows, under a garland of hearts, a star and a small bird"), dark = true),
+    Burrow(tr("Under the Snow"), tr("Seasons"), tr("Under a snowy forest floor: a mouse reads by candlelight and a hedgehog sleeps in its bed, with roots, moss and acorns"), dark = true),
     Christmas(tr("Christmas"), tr("Seasons"), tr("Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone")),
     NewYear(tr("New Year's Eve"), tr("Seasons"), tr("Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers"), dark = true),
     ;
@@ -252,6 +253,18 @@ enum class Border(
                 GlassEnds(2400, R.drawable.cozy_top_2400, R.drawable.cozy_bottom_2400),
             ),
             R.drawable.cozy_left, R.drawable.cozy_right, strip = 64, above = 425, below = 540, scale = 0.5f, beside = 12, lead = 0f,
+        ),
+    ),
+    /** Snow and roots over dark earth, with a mouse and a hedgehog in their burrows, made the same way. */
+    Burrow(
+        ThemeMode.Burrow, R.drawable.burrow_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1010, R.drawable.burrow_top_1010, R.drawable.burrow_bottom_1010),
+                GlassEnds(1800, R.drawable.burrow_top_1800, R.drawable.burrow_bottom_1800),
+                GlassEnds(2400, R.drawable.burrow_top_2400, R.drawable.burrow_bottom_2400),
+            ),
+            R.drawable.burrow_left, R.drawable.burrow_right, strip = 100, above = 440, below = 450, scale = 0.5f, beside = 12, lead = 0f,
         ),
     ),
     ;
