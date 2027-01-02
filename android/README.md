@@ -66,6 +66,9 @@ is what Obtainium looks for.
 3. Wait a few minutes. The **Android** workflow adds `tudu-0.3.0.apk` to the
    release.
 
+The tests run here too, but a failing one only shows a warning on the run and
+doesn't hold back the APK. On pull requests and on `main` it fails the run.
+
 ### Signing key
 
 Android only installs an update if it's signed with the same key as the
