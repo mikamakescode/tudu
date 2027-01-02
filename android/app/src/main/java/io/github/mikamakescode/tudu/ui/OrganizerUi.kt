@@ -2,6 +2,7 @@ package io.github.mikamakescode.tudu.ui
 
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,11 +21,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -49,22 +54,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mikamakescode.tudu.Tudu
+import io.github.mikamakescode.tudu.data.COLUMNS
 import io.github.mikamakescode.tudu.data.Dates
 import io.github.mikamakescode.tudu.data.FLOORS
 import io.github.mikamakescode.tudu.data.FoundIdeas
 import io.github.mikamakescode.tudu.data.HomeStarters
 import io.github.mikamakescode.tudu.data.HomeState
 import io.github.mikamakescode.tudu.data.LEAVING
+import io.github.mikamakescode.tudu.data.NARROWEST
 import io.github.mikamakescode.tudu.data.NewPlace
 import io.github.mikamakescode.tudu.data.Organizer
 import io.github.mikamakescode.tudu.data.PlacePicture
@@ -75,6 +87,7 @@ import io.github.mikamakescode.tudu.data.StorageIdea
 import io.github.mikamakescode.tudu.data.StoragePlace
 import io.github.mikamakescode.tudu.data.StoredThing
 import io.github.mikamakescode.tudu.data.SyncStatus
+import io.github.mikamakescode.tudu.data.TALLEST
 import io.github.mikamakescode.tudu.data.TRAITS
 import io.github.mikamakescode.tudu.data.Verdict
 import io.github.mikamakescode.tudu.data.leavingText
@@ -159,7 +172,22 @@ private fun HomePage(home: HomeState, ideas: List<NewPlace>, error: String?, sta
     val loose = home.thingsIn(null).filter { it.leaving.isEmpty() }
     val lent = home.things.filter { it.lent_to.isNotEmpty() }
 
-    Page(status, pending) {
+    var arranger by remember { mutableStateOf<Arranger?>(null) }
+    val list = rememberLazyListState()
+    BackHandler(arranger != null) { arranger = null }
+
+    Page(status, pending, list, overlay = {
+        arranger?.let { a ->
+            ArrangeBar(a, home, onCancel = { arranger = null }) {
+                doing.run({ Tudu.api.arrangeHouse(a.spots.filter { home.place(it.id) != null }) }) { arranger = null }
+            }
+        }
+    }) {
+        // Arranging needs the whole page for the house.
+        arranger?.let { a ->
+            item("house") { Box(Modifier.padding(top = ARRANGE_TOP)) { House(home, rooms, a, list) {} } }
+            return@Page
+        }
         item("top") { TopButtons(left = { OrganizerSwitch(false, onOpen) }, onSettings = onSettings) }
         item("head") {
             Column(Modifier.padding(top = 4.dp, bottom = 8.dp, end = 8.dp)) {
@@ -176,9 +204,12 @@ private fun HomePage(home: HomeState, ideas: List<NewPlace>, error: String?, sta
             items(places.take(30), key = { "fp${it.id}" }) { p -> PlaceRow(p, home.path(p.id), home.countText(p.id)) { onOpen("${p.id}") } }
             return@Page
         }
-        if (rooms.isNotEmpty()) item("house") { House(home, rooms) { onOpen("${it.id}") } }
+        if (rooms.isNotEmpty()) item("house") { House(home, rooms, onOpen = { onOpen("${it.id}") }) }
         item("room") {
-            if (rooms.isNotEmpty() && !picking) PaperButton(tr("+ Room")) { picking = true }
+            if (rooms.isNotEmpty() && !picking) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PaperButton(tr("+ Room")) { picking = true }
+                PaperButton(tr("Arrange rooms")) { arranger = Arranger(rooms) }
+            }
             else Column(Modifier.padding(end = 8.dp)) {
                 Text(if (rooms.isEmpty()) tr("Which room do you want to start with?") else tr("Which room?"), style = Type.title.copy(fontSize = 19.sp, lineHeight = 24.sp), color = paper.text, modifier = Modifier.padding(vertical = 8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,6 +237,60 @@ private fun HomePage(home: HomeState, ideas: List<NewPlace>, error: String?, sta
     }
     adding?.let { PlaceDialog(home, null, null, it) { adding = null } }
     changing?.let { ThingDialog(it, home) { changing = null } }
+}
+
+/** Over the house while its rooms are arranged: what to do with the chosen room, and Save. */
+@Composable
+private fun ArrangeBar(a: Arranger, home: HomeState, onCancel: () -> Unit, onSave: () -> Unit) {
+    val paper = LocalPaper.current
+    val s = a.picked
+    Column(
+        Modifier.padding(8.dp).widthIn(max = 640.dp).fillMaxWidth().shadow(6.dp, RoundedCornerShape(12.dp)).background(paper.surface).clickable(enabled = false) {}.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            EmojiText(home.place(s?.id)?.name ?: tr("Arrange rooms"), style = Type.title.copy(fontSize = 18.sp, lineHeight = 22.sp), color = paper.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            TextButton(onClick = onCancel) { Text(tr("Cancel"), color = paper.text) }
+            TextButton(onClick = onSave) { Text(tr("Save"), color = paper.accent) }
+        }
+        if (s == null) Text(tr("Hold a room and drag it to where it is. Drag its corner to change the size, or tap the room and type it."), style = Type.small, color = paper.muted)
+        else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Step(tr("Width"), tr("Width, {from} to {to}", "from" to NARROWEST, "to" to COLUMNS), tr("Narrower"), tr("Wider"), s.wide, NARROWEST..COLUMNS, { a.resize(s, it, 0) }) { a.size(s, it, s.high) }
+            Step(tr("Height"), tr("Height, {from} to {to}", "from" to 1, "to" to TALLEST), tr("Less tall"), tr("Taller"), s.high, 1..TALLEST, { a.resize(s, 0, it) }) { a.size(s, s.wide, it) }
+            Spacer(Modifier.weight(1f))
+            Box {
+                var open by remember { mutableStateOf(false) }
+                TextButton(onClick = { open = true }) { Text(tr(FLOORS.getValue(s.floor)) + " ▾", color = paper.text, maxLines = 1) }
+                DropdownMenu(open, onDismissRequest = { open = false }) {
+                    FLOORS.forEach { (key, label) -> DropdownMenuItem(text = { Text(tr(label), style = Type.body) }, onClick = { open = false; a.toFloor(s, key) }) }
+                }
+            }
+        }
+    }
+}
+
+/** A number to type, with − and + beside it. */
+@Composable
+private fun Step(label: String, name: String, less: String, more: String, value: Int, sizes: IntRange, onStep: (Int) -> Unit, onType: (Int) -> Unit) {
+    val paper = LocalPaper.current
+    @Composable
+    fun Sign(sign: String, name: String, can: Boolean, onClick: () -> Unit) = Box(
+        Modifier.size(34.dp, 36.dp).clip(RoundedCornerShape(8.dp)).clickable(can, onClick = onClick).semantics { contentDescription = name }, contentAlignment = Alignment.Center,
+    ) { Text(sign, style = Type.title.copy(fontSize = 22.sp), color = if (can) paper.text else paper.muted.copy(alpha = 0.5f)) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = Type.small, color = paper.muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Sign("−", less, value > sizes.first) { onStep(-1) }
+            // One digit: what is typed takes the place of what was there.
+            BasicTextField(
+                TextFieldValue("$value", TextRange(1)),
+                { new -> new.text.filter(Char::isDigit).let { if (it.length > 1) it.replaceFirst("$value", "") else it }.toIntOrNull()?.takeIf { it in sizes && it != value }?.let(onType) },
+                singleLine = true, textStyle = Type.title.copy(fontSize = 17.sp, color = paper.text, textAlign = TextAlign.Center), cursorBrush = SolidColor(paper.accent),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(32.dp).border(1.dp, paper.borderStrong, RoundedCornerShape(6.dp)).padding(vertical = 5.dp).semantics { contentDescription = name },
+            )
+            Sign("+", more, value < sizes.last) { onStep(1) }
+        }
+    }
 }
 
 // ---------- One place ----------

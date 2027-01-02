@@ -264,3 +264,32 @@ def test_a_room_knows_its_floor(c):
     assert ok(c.get(URL))["places"][-1]["floor"] == ""
     assert ok(c.patch(f"{URL}/places/{closet}", json={"parent_id": None}))["places"][-1]["floor"] == "basement"
     assert {r["name"]: r["floor"] for r in ok(c.get(f"{URL}/starters"))["rooms"]}["Shed"] == "outside"
+
+
+def spots(answer):
+    return {p["name"]: (p["floor"], p["at_col"], p["at_row"], p["wide"], p["high"]) for p in ok(answer)["places"] if p["parent_id"] is None}
+
+
+def test_arrange_the_house(c):
+    hall, kitchen, living = (place(c, n) for n in ("Hallway", "Kitchen", "Living room"))
+    shelf = place(c, "Shelf", hall)
+    # Two beside each other, and the last one gets a row of its own.
+    assert spots(c.get(URL)) == {"Hallway": ("ground", 0, 0, 3, 1), "Kitchen": ("ground", 3, 0, 3, 1), "Living room": ("ground", 0, 1, 6, 1)}
+    at = lambda i, col, row, wide, high=1, floor="ground": {"id": i, "floor": floor, "at_col": col, "at_row": row, "wide": wide, "high": high}
+    rooms = [at(hall, 4, 0, 2), at(kitchen, 0, 0, 4, 2), at(living, 0, 5, 6, floor="upstairs")]
+    assert ok(c.get(URL))["places"][3]["wide"] == 0
+    now = spots(c.put(f"{URL}/house", json={"rooms": rooms}))
+    # Nothing hangs in the air: an empty row above goes away.
+    assert now == {"Hallway": ("ground", 4, 0, 2, 1), "Kitchen": ("ground", 0, 0, 4, 2), "Living room": ("upstairs", 0, 0, 6, 1)}
+    # A new room fills a free spot, and doesn't move the others.
+    place(c, "Office")
+    assert spots(c.get(URL)) == now | {"Office": ("ground", 0, 2, 6, 1)}
+    # Saving a room without changing its floor leaves it there; another floor gives it a free spot, never on top of one.
+    assert spots(c.patch(f"{URL}/places/{hall}", json={"name": "Hall", "floor": "ground"}))["Hall"] == ("ground", 4, 0, 2, 1)
+    assert spots(c.patch(f"{URL}/places/{hall}", json={"floor": "upstairs"}))["Hall"] == ("upstairs", 0, 1, 6, 1)
+    # Two on the same spot, as from two devices at once: one goes below.
+    both = spots(c.put(f"{URL}/house", json={"rooms": [at(hall, 0, 0, 3), at(kitchen, 1, 0, 3)]}))
+    assert (both["Hall"], both["Kitchen"]) == (("ground", 0, 0, 3, 1), ("ground", 1, 1, 3, 1))
+    for bad in (at(hall, 4, 0, 3), at(hall, 0, 0, 1), at(hall, 0, 0, 3, 4), at(shelf, 0, 0, 3), at(hall, 0, 0, 3, floor="")):
+        assert c.put(f"{URL}/house", json={"rooms": [bad]}).status_code == 422
+    assert c.put(f"{URL}/house", json={"rooms": [at(9999, 0, 0, 3)]}).status_code == 404

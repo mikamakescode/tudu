@@ -14,6 +14,8 @@
   let query = $state('')
   let adding = $state(false)
   let sorting = $state(false)
+  let house = $state<House>()
+  let arranging = $state(false)
   let starters = $state<NewPlace[]>([])
 
   $effect(() => {
@@ -56,15 +58,18 @@
   {:else}
     <section>
       {#if rooms.length}
-        <House {rooms} />
+        <House {rooms} bind:this={house} bind:arranging />
       {/if}
-      {#if adding || !rooms.length}
+      {#if arranging}
+        <!-- Its own Save and Cancel are above the house. -->
+      {:else if adding || !rooms.length}
         <div class="card new">
           <h2>{rooms.length ? tr('Which room?') : tr('Which room do you want to start with?')}</h2>
           {#key rooms.length}<PlaceForm ideas={left} onclose={() => (adding = false)} />{/key}
         </div>
       {:else}
         <button class="ghost" onclick={() => (adding = true)}>{tr('+ Room')}</button>
+        <button class="ghost" onclick={() => house?.arrange()}>{tr('Arrange rooms')}</button>
       {/if}
     </section>
 

@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -437,6 +438,8 @@ class Api(private val server: () -> String, private val token: () -> String) {
     suspend fun homeStarters(): HomeStarters = json.decodeFromString(call("GET", "/organizer/starters"))
     /** Any change in the home, at [path] under /organizer. */
     suspend fun organize(method: String, path: String, fields: JsonObject? = null): HomeState = json.decodeFromString(call(method, "/organizer/$path", fields))
+    suspend fun arrangeHouse(rooms: List<Spot>): HomeState =
+        organize("PUT", "house", buildJsonObject { put("rooms", json.encodeToJsonElement(ListSerializer(Spot.serializer()), rooms)) })
     suspend fun sortThings(fields: JsonObject): SortPlan = json.decodeFromString(call("POST", "/organizer/sort", fields, slow = true))
     suspend fun decideThings(fields: JsonObject): Verdicts = json.decodeFromString(call("POST", "/organizer/decide", fields, slow = true))
     suspend fun storageIdeas(fields: JsonObject): FoundIdeas = json.decodeFromString(call("POST", "/organizer/suggest", fields, slow = true))
