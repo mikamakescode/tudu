@@ -16,7 +16,7 @@
         var m = localStorage.getItem('tudu-theme') || 'auto'
         if (['planner', 'auto', 'light', 'dark'].indexOf(m) >= 0) m = localStorage.getItem('tudu-tone') || (m === 'planner' ? 'auto' : m)
         var mascot = ['goose', 'cat', 'christmas'].indexOf(m) >= 0
-        var black = ['black', 'steampunk', 'moonstone', 'night', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'village', 'cozy', 'newyear'].indexOf(m) >= 0
+        var black = ['black', 'steampunk', 'moonstone', 'night', 'hummingbird', 'spring', 'summer', 'beach', 'fall', 'snow', 'village', 'cozy', 'greenhouse', 'newyear'].indexOf(m) >= 0
         var root = document.documentElement.dataset
         if (m === 'botanical' || mascot || black) root.look = m
         if (black) m = 'dark'
