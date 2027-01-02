@@ -27,6 +27,7 @@ enum class ThemeMode(val label: String, val group: String, val hint: String, val
     Beach(tr("Beach"), tr("Seasons"), tr("A mosaic of sea glass and pebbles, with beach roses, a tern, a crab, shells and a starfish"), dark = true),
     Fall(tr("Fall"), tr("Seasons"), tr("A border from a medieval manuscript: a hedgehog knight faces a giant snail, with a fox playing the flute and an owl in a mitre"), dark = true),
     Snow(tr("Snow"), tr("Seasons"), tr("A garland of glass leaves and silver twigs over fresh snow, with a stoat in its winter coat and a sparrow"), dark = true),
+    Greenhouse(tr("Winter Greenhouse"), tr("Seasons"), tr("An old greenhouse on a winter evening, with snow on the glass, string lights, an orange tree and an armchair with a cup of something warm"), dark = true),
     Christmas(tr("Christmas"), tr("Seasons"), tr("Evergreen, candles and snowmen, with small lights that twinkle; light or dark, like your phone")),
     NewYear(tr("New Year's Eve"), tr("Seasons"), tr("Fireworks in many colours over a floor of golden glitter, with mirror balls and streamers"), dark = true),
     ;
@@ -190,6 +191,18 @@ enum class Border(
             R.drawable.newyear_left, R.drawable.newyear_right, strip = 50, above = 345, below = 350, scale = 0.5f, beside = 5, lead = 0f,
         ),
     ),
+    /** An old greenhouse with string lights, made the same way. */
+    Greenhouse(
+        ThemeMode.Greenhouse, R.drawable.greenhouse_small,
+        glass = Glass(
+            listOf(
+                GlassEnds(1372, R.drawable.greenhouse_top_1372, R.drawable.greenhouse_bottom_1372),
+                GlassEnds(1800, R.drawable.greenhouse_top_1800, R.drawable.greenhouse_bottom_1800),
+                GlassEnds(2400, R.drawable.greenhouse_top_2400, R.drawable.greenhouse_bottom_2400),
+            ),
+            R.drawable.greenhouse_left, R.drawable.greenhouse_right, strip = 79, above = 465, below = 600, scale = 0.5f, beside = 12, lead = -70f,
+        ),
+    ),
     /** Summer flowers on teal, made the same way. */
     Hummingbird(
         ThemeMode.Hummingbird, R.drawable.hummingbird_small,
@@ -228,7 +241,7 @@ class Glass(
     val scale: Float = 0.6f,
     /** Extra room beside the text on a phone, in dp. */
     val beside: Int = 2,
-    /** The dark line where the strips meet the bottom: lead between panes and gaps between stones; a vine or a garland has none. */
+    /** The dark line where the strips meet the bottom: lead between panes and gaps between stones; a vine or a garland has none. Less than none: the bottom fades in over the strips. */
     val lead: Float = 3.4f,
 )
 
