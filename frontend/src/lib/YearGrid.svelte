@@ -56,7 +56,17 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 14px;
-    max-width: 1100px;
+  }
+  /* Rows that come out even. */
+  @media (min-width: 1320px) {
+    .year {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1700px) {
+    .year {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
   }
   .month {
     background: var(--surface);

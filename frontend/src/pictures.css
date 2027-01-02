@@ -799,8 +799,11 @@
     border-right: 1px solid var(--border);
   }
   :root[data-bordered] .page {
-    max-width: 680px;
     padding: 0 8px;
+  }
+  /* Text to read stays a narrow column. A month in Calendar needs all the room there is. */
+  :root[data-bordered] .page:not(.cal-view) {
+    max-width: 680px;
   }
   :root[data-border] .main {
     max-width: none;
