@@ -320,6 +320,30 @@
   accent-color: #ffb38f;
 }
 
+/* Winter Village: cut paper at dusk, in dusky blue with snow white, lilac and the yellow of lit windows. Always dark. */
+:is(:root, .mini)[data-look='village'] {
+  --bg: #132743;
+  --surface: #1a3152;
+  --surface-2: #223b60;
+  --border: #37527a;
+  --border-strong: #8297b8;
+  --rule: #2c466c;
+  --dots: transparent;
+  --text: #f4f2f8;
+  --muted: #b4c0d6;
+  --accent: #f6c878;
+  --accent-strong: #ffdfa6;
+  --on-accent: #2a1a05;
+  --side: #0d1c33;
+  --side-text: #eef0f8;
+  --side-muted: #a3b0c8;
+  --pen: #b9aef0;
+  --on-pen: #1a1440;
+  --leaf: #c6b9f2;
+  --plum: #ffd58a;
+  accent-color: #f6c878;
+}
+
 /* ---------- a mascot in the corner ---------- */
 :root[data-mascot] {
   background-image: none;
@@ -695,37 +719,37 @@
 }
 /* On a phone the vine and the garland take a little more room than glass or stones. */
 @media (max-width: 480px) {
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .main {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='village'])[data-border] .main {
     padding-left: 26px;
     padding-right: 26px;
   }
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-settings {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='village'])[data-border] .phone-settings {
     right: 24px;
   }
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border] .phone-chat {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='village'])[data-border] .phone-chat {
     right: 62px;
   }
   /* Today starts with a row of buttons, so these two go beside the name of the day. */
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='hummingbird'], [data-look='village'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 48px);
   }
 }
 /* On the smallest phones a long day name needs its whole line, so they go beside the date. */
 @media (max-width: 359px) {
-  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+  :root:is([data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='village'])[data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
     top: calc(var(--b-over-room) + 102px);
   }
 }
 /* A narrow window that is wider than a phone: the border grows with it, so the text steps aside. */
 @media (min-width: 481px) and (max-width: 720px) {
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .main {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='village'])[data-border] .main {
     padding-left: calc(100 * var(--b));
     padding-right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-settings {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='village'])[data-border] .phone-settings {
     right: calc(80 * var(--b));
   }
-  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'])[data-border] .phone-chat {
+  :root:is([data-look='summer'], [data-look='beach'], [data-look='fall'], [data-look='snow'], [data-look='newyear'], [data-look='hummingbird'], [data-look='village'])[data-border] .phone-chat {
     right: calc(80 * var(--b) + 36px);
   }
   :root[data-look='snow'][data-border] .main {
