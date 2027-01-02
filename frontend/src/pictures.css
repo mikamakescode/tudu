@@ -440,6 +440,30 @@
   accent-color: #f0b65a;
 }
 
+/* Blue Porcelain: cobalt and a little gold on white porcelain, with a cobalt menu for the white tab pictures. Always light. */
+:is(:root, .mini)[data-look='porcelain'] {
+  --bg: #fbfaf8;
+  --surface: #ffffff;
+  --surface-2: #eef2fb;
+  --border: #cfd9ef;
+  --border-strong: #7f95c8;
+  --rule: #dbe3f3;
+  --dots: transparent;
+  --text: #14264f;
+  --muted: #53648f;
+  --accent: #1f419e;
+  --accent-strong: #15307c;
+  --on-accent: #ffffff;
+  --side: #1b3a7a;
+  --side-text: #f5f7fd;
+  --side-muted: #b9c7e6;
+  --pen: #86600f;
+  --on-pen: #ffffff;
+  --leaf: #2a51b4;
+  --plum: #1b3a86;
+  accent-color: #1f419e;
+}
+
 /* ---------- a mascot in the corner ---------- */
 :root[data-mascot] {
   background-image: none;
@@ -851,5 +875,49 @@
   :root[data-look='snow'][data-border] .main {
     padding-left: calc(118 * var(--b));
     padding-right: calc(118 * var(--b));
+  }
+}
+/* Blue Porcelain's open page in the sidebar: lighter cobalt with a gold edge, so its white picture stands out. (On phones it's a ring.) */
+@media (min-width: 721px) {
+  :root[data-look='porcelain'] #app .side a.active {
+    background: #2f55a8;
+    box-shadow: inset 3px 0 #e0b65c;
+    color: #ffffff;
+  }
+  :root[data-look='porcelain'] #app .side a.active :is(.badge:not(.unread), .hash) {
+    color: var(--side-text) !important;
+  }
+}
+/* On phones its rim takes the same room as the vine and the garland above. */
+@media (max-width: 480px) {
+  :root[data-look='porcelain'][data-border] .main {
+    padding-left: 26px;
+    padding-right: 26px;
+  }
+  :root[data-look='porcelain'][data-border] .phone-settings {
+    right: 24px;
+  }
+  :root[data-look='porcelain'][data-border] .phone-chat {
+    right: 62px;
+  }
+  :root[data-look='porcelain'][data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+    top: calc(var(--b-over-room) + 48px);
+  }
+}
+@media (max-width: 359px) {
+  :root[data-look='porcelain'][data-border]:has(nav.days) :is(.phone-chat, .phone-settings) {
+    top: calc(var(--b-over-room) + 102px);
+  }
+}
+@media (min-width: 481px) and (max-width: 720px) {
+  :root[data-look='porcelain'][data-border] .main {
+    padding-left: calc(100 * var(--b));
+    padding-right: calc(100 * var(--b));
+  }
+  :root[data-look='porcelain'][data-border] .phone-settings {
+    right: calc(100 * var(--b));
+  }
+  :root[data-look='porcelain'][data-border] .phone-chat {
+    right: calc(100 * var(--b) + 36px);
   }
 }
