@@ -108,19 +108,32 @@ def later(items: list[Item], by: int, day: date, now: int, taken: list[Span], si
     return plan
 
 
-def fit(items: list[Item], day: date, now: int, taken: list[Span], until: int = BEDTIME, order: list[str] | None = None) -> Plan:
+def fit(items: list[Item], day: date, now: int, taken: list[Span], until: int = BEDTIME, order: list[str] | None = None,
+        since: int = 0, fixed: frozenset[str] = frozenset(), in_order: bool = False) -> Plan:
     """Give what is left a time in what is free of the day, and the next day to what doesn't fit.
 
     What has a time still to come stays put. order has the codes to place, the first first;
     without it: what was missed, then late and loose tasks by priority. Chores only if they had a time.
+    Nothing is placed before since. What is in fixed was given its time by the person: it stays, also before
+    since. in_order keeps to the order: nothing goes into a gap before what comes ahead of it.
     """
     taken = list(taken)
+    pinned = sorted(i.when.time for i in items if i.code in fixed and i.when.day == day and i.when.time is not None)
     todo = [i for i in items if i.when.day is not None and i.when.day <= day] if order is None else items
     loose = []
+    ends: dict[str, int] = {}
     for item in todo:
         ahead = item.when.day == day and item.when.time is not None and item.when.time >= now
         if item.running:
             taken.append((now, now + max(item.when.length - item.spent, 5)))
+        elif item.code in fixed:
+            if item.when.day == day and item.when.time is not None:
+                start, end = item.when.span
+                if item.when.minutes is None:
+                    # Nobody said how long it takes, so the next thing they gave a time shows when it is over.
+                    end = min([end, *(t for t in pinned if t > start)])
+                taken.append((start, end))
+                ends[item.code] = end
         elif ahead and (order is None or item.code not in order):
             taken.append(item.when.span)
         elif order is None:
@@ -133,8 +146,11 @@ def fit(items: list[Item], day: date, now: int, taken: list[Span], until: int = 
     else:
         loose.sort(key=lambda i: order.index(i.code))
     plan: Plan = {}
+    after = _up(max(now, since))
     for item in loose:
-        start = _free(_up(now), item.when.length, taken)
+        if in_order and order is not None:
+            after = max([after, *(_up(ends[c]) for c in order[:order.index(item.code)] if c in ends)])
+        start = _free(after, item.when.length, taken)
         if start + item.when.length > until:
             # What was only pulled in from later or someday stays there.
             if item.when.day is not None and item.when.day <= day:
@@ -142,6 +158,7 @@ def fit(items: list[Item], day: date, now: int, taken: list[Span], until: int = 
         else:
             plan[item.code] = replace(item.when, day=day, time=start)
             taken.append((start, start + item.when.length))
+            ends[item.code] = start + item.when.length
     return plan
 
 

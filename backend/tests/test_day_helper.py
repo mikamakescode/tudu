@@ -207,6 +207,31 @@ def test_words_of_warning(client, says):
     assert [p["note"] for p in quick] == ["", "Moved further, to after Dentist"]
 
 
+def test_cleaning_the_way_it_was_asked(client, says):
+    """Not before 9, except the laundry at 8:50, then the dishes at 9, then the rest in this order."""
+    made = _ok(client.post("/api/cleaning/rooms", json={"name": "Home", "chores": [{"title": t} for t in ("Tidy", "Vacuum", "Blankets", "Laundry", "Dishes", "Windows")]}, headers=HEAD), 201)
+    code = {}
+    for c in made["rooms"][0]["chores"]:
+        code[c["title"]] = f"C{c['id']}"
+        _ok(client.patch(f"/api/cleaning/chores/{c['id']}", json={"due": DAY, **({"time": "09:00", "minutes": 40} if c["title"] == "Dishes" else {})}, headers=HEAD))
+    change = [{"code": code["Laundry"], "time": "08:50"}, {"code": code["Dishes"], "time": "09:00"}]
+    rest = [code[t] for t in ("Windows", "Tidy", "Vacuum", "Blankets")]
+    want = {"Laundry": (DAY, "08:50"), "Windows": (DAY, "09:40"), "Tidy": (DAY, "10:10"), "Vacuum": (DAY, "10:40"), "Blankets": (NEXT, None)}
+    fit = {"codes": rest, "from": "09:00", "until": "11:30", "in_order": True}
+    a = says(client, {"say": "Ok", "change": change, "fit": fit}, now="07:12")
+    assert _to(a) == want
+    assert all(not p["note"] for p in a["proposals"])
+    # It is the same when the AI lists them under fit as well.
+    assert _to(says(client, {"say": "Ok", "change": change, "fit": {**fit, "codes": [code["Laundry"], code["Dishes"], *rest]}}, now="07:12")) == want
+
+
+def test_keeping_the_order(client, says):
+    a, b = _task(client, "Long", minutes=90), _task(client, "Short", minutes=15)
+    codes = [f"T{a}", f"T{b}"]
+    assert _to(says(client, {"say": "Ok", "fit": {"codes": codes}}, busy=[DENTIST])) == {"Long": (DAY, "16:00"), "Short": (DAY, "14:05")}
+    assert _to(says(client, {"say": "Ok", "fit": {"codes": codes, "in_order": True}}, busy=[DENTIST])) == {"Long": (DAY, "16:00"), "Short": (DAY, "17:30")}
+
+
 def test_someday_that_does_not_fit_stays(client, says):
     a = _task(client, "Shed", day=None, minutes=600)
     assert says(client, {"say": "Too big.", "fit": [f"T{a}"]})["proposals"] == []
