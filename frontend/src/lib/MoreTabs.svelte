@@ -43,6 +43,11 @@
   dialog::backdrop {
     background: rgb(15 15 30 / 0.4);
   }
+  /* Analogue's sheets are see-through, and here the page would show between the pictures. */
+  :global(:root[data-theme='analogue']) dialog {
+    background: #e3ca97 var(--paper-grain);
+    background-size: 360px 360px;
+  }
   .grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));

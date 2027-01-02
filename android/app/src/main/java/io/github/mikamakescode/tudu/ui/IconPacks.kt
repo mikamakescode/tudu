@@ -8,6 +8,24 @@ import io.github.mikamakescode.tudu.data.ThemeMode
  * picture. To add a pack: its files in drawable-nodpi, and its lines here. The web app has the same ones in assets/nav/<look>.
  */
 val ICON_PACKS: Map<ThemeMode, Map<String, Int>> = mapOf(
+    ThemeMode.Analogue to mapOf(
+        "today" to R.drawable.nav_analogue_today,
+        "week" to R.drawable.nav_analogue_week,
+        "calendar" to R.drawable.nav_analogue_calendar,
+        "projects" to R.drawable.nav_analogue_projects,
+        "kitchen" to R.drawable.nav_analogue_kitchen,
+        "plants" to R.drawable.nav_analogue_plants,
+        "cleaning" to R.drawable.nav_analogue_cleaning,
+        "goals" to R.drawable.nav_analogue_goals,
+        "workouts" to R.drawable.nav_analogue_workouts,
+        "journal" to R.drawable.nav_analogue_journal,
+        "notes" to R.drawable.nav_analogue_notes,
+        "gather" to R.drawable.nav_analogue_gather,
+        "wishes" to R.drawable.nav_analogue_wishes,
+        "prepare" to R.drawable.nav_analogue_prepare,
+        "organizer" to R.drawable.nav_analogue_organizer,
+        "chat" to R.drawable.nav_analogue_chat,
+    ),
     ThemeMode.Botanical to mapOf(
         "today" to R.drawable.nav_botanical_today,
         "week" to R.drawable.nav_botanical_week,
